@@ -25,7 +25,7 @@ from ...inbox import db, pins
 from ...log import get_logger
 from ...openclaw import gateway
 from ..window import api, data, edits
-from . import attachments, brief_page, changes, group_edit, lemon, notes, pages
+from . import attachments, brief_page, changes, commands, group_edit, lemon, notes, pages
 from .push import calls as push_calls
 from .push import pusher
 
@@ -64,6 +64,9 @@ class _WebApi(api.Api):
 
     def talk(self, channel: str) -> dict:
         return lemon.talk(channel)
+
+    def commands(self, channel: str) -> dict:
+        return commands.of(channel)
 
     def say(self, channel: str, text: str, attached: abc.Sequence[str] = ()) -> str:
         return lemon.say(channel, text, self._shared.config, attached)
@@ -141,6 +144,7 @@ _CALLS = frozenset(
     {
         "attach",
         "block_refusal",
+        "commands",
         "data",
         "detach",
         "edit",

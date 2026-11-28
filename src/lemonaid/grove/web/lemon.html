@@ -366,6 +366,7 @@ const refresh = async () => {
     call("lemon", [channel, briefColumns()]).then(v => {
       at.view = performance.now(); showView(v);
       window.groveTalks.keepView(channel, v);
+      if (!v.error) slash.warm();
     }),
     call("talk", [channel]).then(c => {
       at.talk = performance.now(); showTalk(c); at.drawn = performance.now();
@@ -397,6 +398,8 @@ const refresh = async () => {
 
 // What you've attached and haven't sent (attach.js), shown above the box.
 const attached = window.groveAttach(channel, $("attached"), line => { $("said").textContent = line; });
+// Its harness's commands, offered as you type "/" (slash.js); mail would arrive as words, not a command.
+const slash = window.groveSlash($("text"), async () => shownView?.how === "mail" ? {commands: [], problem: ""} : call("commands", [channel]));
 const send = async () => {
   if (attached.busy()) { $("said").textContent = "wait for the files to finish uploading"; return; }
 
