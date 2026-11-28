@@ -55,10 +55,18 @@ def grove(keys: web_config.WebConfig) -> str:
 
 def _phone(keys: web_config.WebConfig, name: str, own: tuple[str, ...] = ()) -> str:
     """A page made for a phone, which edits a lemon in a sheet of its own (`edit.js`) and keeps
-    conversations to draw at once (`talks.js`), and runs its *own* scripts before its body's."""
+    conversations to draw at once (`talks.js`), and runs its *own* scripts before its body's. The
+    phone pages' shared look (`phone.css`) comes before the page's own styles, which refine it."""
     here = resources.files(__package__)
     scripts = "\n".join(here.joinpath(each).read_text() for each in ("edit.js", "talks.js", *own))
-    return _first(f"{_keys(keys)}\n{scripts}", here.joinpath(name).read_text())
+    body = (
+        here.joinpath(name)
+        .read_text()
+        .replace(
+            "<style>", f"<style>\n{here.joinpath('phone.css').read_text()}</style>\n<style>", 1
+        )
+    )
+    return _first(f"{_keys(keys)}\n{scripts}", body)
 
 
 def lemon(keys: web_config.WebConfig) -> str:

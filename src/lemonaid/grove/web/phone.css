@@ -1,0 +1,72 @@
+/* The look every phone page shares, inlined ahead of each page's own styles (pages.py): one set
+   of tokens, then the parts more than one page draws: the colored title bar at the top, the bar
+   of buttons at the bottom, list rows, and the sheet that holding something opens. */
+:root {
+  --bg:#0b0e13; --surface:#151a22; --raised:#232a37; --raised-hi:#2f3747; --line:#1e2430;
+  --text:#e6ebf2; --text-2:#b4bcc8; --muted:#7c8696; --faint:#545c69;
+  --accent:#f2d94e; --accent-ink:#0b0e13;  /* the title bar's: a group's color, once a page knows it */
+  --danger:#e5534b; --ok:#5fbf6a; --link:#8ab4f8; --unread:#f2d94e;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px;
+  --r-s:6px; --r-m:10px; --r-l:16px; --r-pill:999px;
+  --t-xs:11px; --t-s:13px; --t-m:15px; --t-l:17px;
+  --sans:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono:"SF Mono", Menlo, monospace;
+}
+html, body { margin:0; background:var(--bg); color:var(--text); -webkit-tap-highlight-color:transparent; }
+body { font:var(--t-m)/1.4 var(--sans); }
+@keyframes pulse { 50% { opacity:0.35; } }
+
+/* The title bar: one thin row on every page, the page's color edge to edge, rounded where it meets
+   the page. Its words share a baseline; its icons and pills are centered and never make it taller. */
+body > header { flex-shrink:0; box-sizing:border-box; display:flex; align-items:baseline; gap:10px; white-space:nowrap; overflow:hidden;
+  background:var(--accent); color:var(--accent-ink); border-radius:0 0 var(--r-l) var(--r-l);
+  padding:calc(6px + env(safe-area-inset-top)) var(--s4) 6px; }
+body > header h1 { flex:0 1 auto; margin:0; font:700 var(--t-m)/21px var(--sans); letter-spacing:-0.01em; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+body > header .sum { flex:1 1 0; font-size:var(--t-s); opacity:0.72; min-width:0; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+body > header a { color:inherit; }
+body > header .icon { align-self:center; display:flex; margin-left:auto; padding:var(--s2); margin-block:calc(-1 * var(--s2)); margin-right:calc(-1 * var(--s2)); color:inherit; opacity:0.85; }
+body > header .icon :is(svg, img) { width:20px; height:20px; }
+
+/* The bottom bar, by the thumb: the lemonaid button, then a row of rounded buttons. */
+nav:empty { display:none; }
+body > nav { flex-shrink:0; display:flex; gap:var(--s2); padding:var(--s2) 10px calc(var(--s2) + env(safe-area-inset-bottom));
+  background:var(--surface); border-radius:var(--r-l) var(--r-l) 0 0; }
+body > nav > * { flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; min-height:48px; box-sizing:border-box;
+  border-radius:var(--r-m); font:700 var(--t-m)/1.25 var(--sans); }
+body > nav > a, body > nav > button { background:var(--raised); color:var(--text); text-decoration:none; border:0; }
+body > nav > a.home { flex:0 0 52px; background:none; box-shadow:inset 0 0 0 1.5px var(--raised-hi); }
+body > nav > a.home img { width:30px; height:30px; }
+body > nav > a.home.none { opacity:0.4; }
+nav .lemon { position:relative; font-size:12px; color:var(--text-2); font-weight:600; text-align:center; overflow:hidden; }
+nav .lemon::after { content:""; position:absolute; left:10px; right:10px; bottom:0; height:3px; border-radius:3px 3px 0 0; background:var(--status, transparent); }
+nav .lemon .busy { position:absolute; top:6px; left:6px; width:7px; height:7px; border-radius:50%; background:var(--text); animation:pulse 1.6s ease-in-out infinite; }
+nav .lemon .badge { position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:var(--unread); }
+nav .lemon.new { color:#f4f6fa; font-weight:800; }
+nav .label { min-width:0; padding:0 var(--s2); overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+
+/* A list's rows, divided by hairlines. */
+.row { display:flex; gap:var(--s3); align-items:center; box-sizing:border-box; color:inherit; text-decoration:none; }
+.row:active { background:var(--surface); }
+
+/* The sheet that holding a lemon or a group opens (edit.js): its choices as one rounded list,
+   what goes ahead and Cancel as buttons of their own below it. */
+#edits { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; justify-content:flex-end; background:#000a; font:var(--t-m)/1.4 var(--sans); }
+#edits[hidden] { display:none; }
+#edits .sheet { display:flex; flex-direction:column; max-height:80%; overflow-y:auto; padding:var(--s2) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
+  background:var(--surface); color:var(--text); border-radius:var(--r-l) var(--r-l) 0 0; box-shadow:0 -8px 24px #0006; }
+#edits .sheet::before { content:""; flex:0 0 4px; width:36px; margin:0 auto var(--s2); border-radius:var(--r-pill); background:var(--raised-hi); }
+#edits .title { padding:0 var(--s1) var(--s2); color:var(--muted); font-size:var(--t-s); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#edits button { flex-shrink:0; min-height:48px; padding:0 var(--s4); font:inherit; font-weight:600; text-align:left; background:var(--raised); color:var(--text); border:0; border-radius:0; }
+#edits button:active { background:var(--raised-hi); }
+#edits button:not(.go, .quiet):not(button:not(.go, .quiet) + *) { border-top-left-radius:var(--r-m); border-top-right-radius:var(--r-m); }
+#edits button:not(.go, .quiet):not(:has(+ button:not(.go, .quiet))) { border-bottom-left-radius:var(--r-m); border-bottom-right-radius:var(--r-m); }
+#edits button:not(.go, .quiet) + button:not(.go, .quiet) { box-shadow:inset 0 1px 0 var(--line); }
+#edits button.go, #edits button.quiet { margin-top:var(--s2); text-align:center; border-radius:var(--r-m); }
+#edits button.go { background:var(--accent); color:var(--accent-ink); font-weight:700; }
+#edits button.quiet { color:var(--text-2); }
+#edits input { font:inherit; font-size:16px; padding:11px var(--s3); background:var(--bg); color:var(--text); border:1px solid var(--raised-hi); border-radius:var(--r-m); outline:none; }
+#edits input:focus { border-color:var(--accent); }
+#edits input + button:not(.go, .quiet), #edits button:not(.go, .quiet) + input { margin-top:var(--s2); }
+#edits .said { padding:var(--s1) var(--s1) var(--s2); color:var(--text); }
+#edits .said.problem { color:var(--danger); }
+[data-hold] { -webkit-touch-callout:none; user-select:none; }

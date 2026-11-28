@@ -2,46 +2,39 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>lemonaid</title>
 <style>
-html,body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none; background:#0b0e13; color:#e6ebf2; }
+html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
 /* Held to the screen's edges, and only the list scrolls, so nothing moves the bars off the screen.
    The keyboard shrinks the page (interactive-widget in the viewport) rather than sliding it up. */
-body { font:15px/1.4 "SF Mono", Menlo, monospace; display:flex; flex-direction:column; position:fixed; inset:0; }
-a { color:inherit; text-decoration:none; }
+body { display:flex; flex-direction:column; position:fixed; inset:0; }
 /* What only informs is at the top; what you press is in the bar at the bottom, by your thumb. */
-header { flex-shrink:0; }
-header { display:grid; grid-template-columns:1fr auto; gap:2px 12px; align-items:center; padding:8px 14px; background:#161b24; }
-header .more { grid-row:1 / 3; grid-column:2; display:flex; padding:6px; margin:-6px; color:#c9d1dc; }
-header .chip { align-self:flex-start; max-width:100%; box-sizing:border-box; background:#f2d94e; color:#0b0e13; padding:1px 8px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#sum { color:#7c8696; font-size:13px; }
 /* The list starts at the bottom, its most pressing row lowest, and scrolls up. */
-main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column-reverse; padding-bottom:4px; }
-.chips { flex:0 0 auto; display:flex; gap:4px; }
-.chips span { display:flex; align-items:center; gap:4px; padding:1px 7px; border-radius:10px; font-size:13px; font-weight:700; }
-.chips .new { min-width:20px; justify-content:center; box-sizing:border-box; color:#0b0e13; background:#f2d94e; font-weight:800; }
-.chips .idle { color:#5a6270; font-weight:500; }
-.chips .busy { color:#e6ebf2; background:#2d3442; }
-.chips .busy i { width:7px; height:7px; border-radius:50%; background:#e6ebf2; animation:pulse 1.6s ease-in-out infinite; }
-.row { display:flex; gap:12px; align-items:center; min-height:52px; padding:8px 14px; border-top:1px solid #1d232e; }
-.row:first-child { border-bottom:1px solid #1d232e; }  /* the lowest, as the list starts at the bottom */
-.row:active { background:#161b24; }
-.swatch { flex:0 0 6px; align-self:stretch; border-radius:3px; }
-.dot { flex:0 0 12px; height:12px; border-radius:50%; }
+main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column-reverse; padding:var(--s1) 0; }
+.chips { flex:0 0 auto; display:flex; gap:var(--s1); font-variant-numeric:tabular-nums; }
+.chips span { display:flex; align-items:center; gap:var(--s1); padding:1px 7px; border-radius:var(--r-pill); font-size:var(--t-s); font-weight:700; }
+.chips .new { min-width:20px; justify-content:center; box-sizing:border-box; color:var(--accent-ink); background:var(--unread); font-weight:800; }
+.chips .idle { color:var(--faint); font-weight:500; }
+.chips .busy { color:var(--text); background:var(--raised-hi); }
+.chips .busy i { width:7px; height:7px; border-radius:50%; background:var(--text); animation:pulse 1.6s ease-in-out infinite; }
+.row { min-height:52px; padding:var(--s2) var(--s4); box-shadow:inset 0 1px 0 var(--line); }
+.row:first-child { box-shadow:inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }  /* the lowest, as the list starts at the bottom */
+.swatch { flex:0 0 6px; align-self:stretch; border-radius:var(--r-pill); }
+.dot { flex:0 0 10px; height:10px; border-radius:50%; }
 .dot.working { animation:pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity:0.35; } }
 .main { flex:1; min-width:0; display:flex; flex-direction:column; }
-.name { font-weight:500; color:#b4bcc8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sub { color:#7c8696; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sub span + span::before { content:"  "; white-space:pre; }
+.name { font-weight:500; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sub { color:var(--muted); font-size:var(--t-s); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sub span + span::before { content:"\00b7"; margin:0 5px; color:var(--faint); }
+.sub .id { font-family:var(--mono); font-size:12px; }
 .trail { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
-.age { color:#7c8696; font-size:13px; line-height:16px; white-space:nowrap; }
-.badge { width:10px; height:10px; border-radius:50%; }
-.row.new .name { font-weight:800; color:#f4f6fa; }
-.row.new .age { color:#f2d94e; font-weight:700; }
-.row.new .badge { background:#f2d94e; }
-.problem { color:#e5534b; padding:14px; }
+.age { color:var(--muted); font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.badge { width:8px; height:8px; border-radius:50%; }
+.row.new .name { font-weight:700; color:#f4f6fa; }
+.row.new .age { color:var(--unread); font-weight:700; }
+.row.new .badge { background:var(--unread); }
+.problem { color:var(--danger); padding:var(--s4); }
 </style>
 </head><body>
-<header><span class="chip" id="title"></span><a class="more" href="settings" title="settings" aria-label="settings"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.6" stroke-width="3.2" stroke-dasharray="3.38 3.38"/><circle cx="12" cy="12" r="5.6" stroke-width="3.6"/></svg></a><span id="sum"></span></header>
+<header><h1 id="title"></h1><span class="sum" id="sum"></span><a class="icon" href="settings" title="settings" aria-label="settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.4" stroke-width="3" stroke-dasharray="3.3 3.3"/><circle cx="12" cy="12" r="5.2" stroke-width="2.2"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></a></header>
 <main id="list"></main>
 <nav id="nav"></nav>
 <script>
@@ -94,7 +87,7 @@ function lemonRows(b) {
     const color = STATUS[l.status] || "#9aa3ad";
     const sub = [
       l.status ? `<span style="color:${color}">${esc(l.status)}</span>` : "",
-      l.brief_id ? `<span>${esc(l.brief_id)}</span>` : "",
+      l.brief_id ? `<span class="id">${esc(l.brief_id)}</span>` : "",
       ...(l.prs || []).map(([number]) => `<span>#${esc(number)}</span>`),
     ].join("");
     return `<a class="row${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold>
@@ -102,6 +95,12 @@ function lemonRows(b) {
       <span class="main"><span class="name">${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span><span class="sub">${sub || "<span>idle</span>"}</span></span>
       <span class="trail"><span class="age">${esc(l.age === "just now" ? "now" : l.age.replace(/ ago$/, ""))}</span><span class="badge"${l.unread ? ' title="unread"' : ""}></span></span></a>`;
   }).join("");
+}
+
+// The title bar's short count, of the group shown or the whole grove: what fits beside its name on a phone.
+function counts(lemons) {
+  const working = lemons.filter(l => l.working).length, unread = lemons.filter(l => l.unread).length;
+  return [`${lemons.length} lemons`, working ? `${working} mid-turn` : "", unread ? `${unread} unread` : ""].filter(Boolean).join(" \u00b7 ");
 }
 
 function draw() {
@@ -116,14 +115,15 @@ function draw() {
     ({html: nav, lemons: inBar} = window.groveBar.draw(DATA.blocks, PINS, b ? "the groups" : last ? "the last lemon" : ""));
   }
   const body = DATA.error ? `<div class="problem">${esc(DATA.error)}</div>` : b ? lemonRows(b) : groupRows();
-  const summary = offline ? window.groveTalks.offline(keptAt) : DATA.summary || "";
+  const summary = offline ? window.groveTalks.offline(keptAt) : DATA.error ? "" : counts(b ? lemonsOf(b) : DATA.blocks.flatMap(lemonsOf));
   const page = [title, summary, nav, body, b ? b.color : ""].join("\u0000");
   if (page === drawn) return;
   drawn = page;
   const [t, sum, n, list] = page.split("\u0000");
-  const chip = document.getElementById("title");
-  chip.textContent = t;
-  chip.style.background = b ? b.color : ""; chip.style.color = b ? b.ink : "";  // a group's page is in its color
+  document.getElementById("title").textContent = t;
+  const root = document.documentElement.style;  // a group's page is in its color
+  if (b) { root.setProperty("--accent", b.color); root.setProperty("--accent-ink", b.ink); }
+  else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
   document.getElementById("sum").textContent = sum;
   document.getElementById("nav").innerHTML = n;
   document.getElementById("list").innerHTML = list;

@@ -2,24 +2,23 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>lemonaid vaults</title>
 <style>
-html,body { margin:0; background:#0b0e13; color:#e6ebf2; }
-body { font:15px/1.4 "SF Mono", Menlo, monospace; }
-header { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; background:#161b24; }
-header .chip { background:#f2d94e; color:#0b0e13; padding:1px 8px; font-weight:800; }
-header a { display:flex; }
-header a img { width:22px; height:22px; }
-main { padding:8px 14px; max-width:40em; }
-p { color:#aab3c2; }
-.row { display:grid; grid-template-columns:minmax(6em, auto) 1fr auto; gap:6px 10px; align-items:center; padding:8px 0; border-bottom:1px solid #222a36; }
-.row .name { font-weight:700; overflow:hidden; text-overflow:ellipsis; }
-.row input[type=text] { font:inherit; background:#14161b; color:#e6ebf2; border:1px solid #3a4250; padding:4px 6px; min-width:0; }
-.row input[type=text]:disabled { color:#5a6270; }
-.row label { color:#aab3c2; white-space:nowrap; }
-.said { color:#5fbf6a; min-height:1.4em; }
-.problem { color:#e5534b; }
+main { padding:var(--s2) var(--s3) var(--s4); max-width:40em; }
+p { color:var(--text-2); margin:var(--s3) var(--s1); }
+code { font-family:var(--mono); font-size:0.9em; background:var(--surface); padding:1px 4px; border-radius:4px; }
+#rows:has(.row) { background:var(--surface); border-radius:var(--r-m); overflow:hidden; }
+.row { display:grid; grid-template-columns:minmax(6em, auto) 1fr auto; gap:6px 10px; align-items:center; padding:var(--s2) var(--s3); }
+.row + .row { box-shadow:inset 0 1px 0 var(--line); }
+.row .name { font-weight:600; overflow:hidden; text-overflow:ellipsis; }
+.row input[type=text] { font:inherit; font-size:16px; background:var(--bg); color:var(--text); border:1px solid var(--raised-hi); border-radius:var(--r-s); padding:3px 8px; min-width:0; outline:none; }
+.row input[type=text]:focus { border-color:var(--accent); }
+.row input[type=text]:disabled { color:var(--faint); }
+.row label { display:flex; gap:6px; align-items:center; color:var(--text-2); font-size:var(--t-s); white-space:nowrap; }
+.row input[type=checkbox] { accent-color:var(--accent); }
+.said { color:var(--ok); min-height:1.4em; margin:var(--s2) var(--s1); }
+.problem { color:var(--danger); }
 </style>
 </head><body>
-<header><span class="chip">vaults on this device</span><a href="./" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a></header>
+<header><h1>vaults on this device</h1><a class="icon" href="./" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a></header>
 <main>
 <p>A brief links a note by the name of its vault on the server. Where this device names that vault otherwise, write its name here; where it doesn't have the vault, tick "not here" and its links show as plain text. A blank name keeps the server's.</p>
 <div id="rows"></div>

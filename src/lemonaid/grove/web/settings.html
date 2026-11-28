@@ -2,35 +2,38 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>lemonaid settings</title>
 <style>
-html,body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none; background:#0b0e13; color:#e6ebf2; }
-body { font:15px/1.4 "SF Mono", Menlo, monospace; display:flex; flex-direction:column; position:fixed; inset:0; }
-a { color:inherit; text-decoration:none; }
-header { flex-shrink:0; display:flex; align-items:center; padding:8px 14px; background:#161b24; }
-header b { background:#f2d94e; color:#0b0e13; padding:1px 8px; }
-main { flex:1; min-height:0; overflow-y:auto; padding:8px 14px; }
-h2 { margin:18px 0 4px; font-size:13px; color:#7c8696; font-weight:400; text-transform:lowercase; }
-h2:first-child { margin-top:4px; }
-.row:active { background:#161b24; }
-.row > span:last-child { color:#5a6270; font-size:22px; }
-.row { display:flex; justify-content:space-between; align-items:center; min-height:48px; border-top:1px solid #1d232e; }
-label { display:flex; gap:12px; align-items:center; min-height:48px; border-top:1px solid #1d232e; }
-input[type=checkbox] { width:22px; height:22px; accent-color:#f2d94e; }
-.sub { color:#7c8696; font-size:13px; }
-button { width:100%; min-height:48px; margin-top:12px; border:0; border-radius:8px; background:#2d3442; color:#e6ebf2; font:inherit; font-weight:700; }
+html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
+body { display:flex; flex-direction:column; position:fixed; inset:0; }
+main { flex:1; min-height:0; overflow-y:auto; padding:var(--s2) var(--s3) var(--s4); }
+/* Each section's rows in one rounded card, under a small heading. */
+h2 { margin:var(--s4) var(--s1) 6px; font-size:var(--t-xs); color:var(--muted); font-weight:600; letter-spacing:0.06em; text-transform:uppercase; }
+h2:first-child { margin-top:var(--s2); }
+.card { background:var(--surface); border-radius:var(--r-m); overflow:hidden; }
+.card > * + * { box-shadow:inset 0 1px 0 var(--line); }
+.row, label { min-height:48px; padding:10px var(--s3); box-sizing:border-box; }
+.row { justify-content:space-between; }
+.row > span:last-child { color:var(--faint); font-size:22px; }
+label { display:flex; gap:var(--s3); align-items:center; }
+input[type=checkbox] { flex:0 0 auto; width:22px; height:22px; margin:0; accent-color:var(--accent); }
+.sub { color:var(--muted); font-size:var(--t-s); }
+button { width:100%; min-height:48px; margin-top:var(--s2); border:0; border-radius:var(--r-m); background:var(--raised); color:var(--text); font:inherit; font-weight:600; }
 button:disabled { opacity:0.4; }
-#said { margin-top:12px; color:#7c8696; min-height:1.4em; }
-#said.problem { color:#e5534b; }
+#said { margin:var(--s2) var(--s1) 0; color:var(--muted); font-size:var(--t-s); min-height:1.4em; }
+#said:empty { display:none; }
+#said.problem { color:var(--danger); }
 </style>
 </head><body>
-<header><b>settings</b></header>
+<header><h1>settings</h1></header>
 <main>
   <h2>notifications</h2>
-  <label><input type="checkbox" id="on"><span>On for this device<br><span class="sub">The server tells this phone when a lemon has something new to say, even with the app closed. Opening the lemon's page reads it.</span></span></label>
+  <div class="card"><label><input type="checkbox" id="on"><span>On for this device<br><span class="sub">The server tells this phone when a lemon has something new to say, even with the app closed. Opening the lemon's page reads it.</span></span></label></div>
   <button id="test" disabled>Send a test</button>
   <div id="said"></div>
   <h2>elsewhere</h2>
+  <div class="card">
   <a class="row" href="vaults"><span>Vaults<br><span class="sub">Which vaults this device opens notes in.</span></span><span>›</span></a>
   <a class="row" href="grove"><span>Canvas<br><span class="sub">The full grove, made for a pointer and a keyboard.</span></span><span>›</span></a>
+  </div>
 </main>
 <nav id="nav"></nav>
 <script>
