@@ -6,19 +6,6 @@
   const EDITS = [["rename", "Rename"], ["snooze", "Snooze"], ["pin", ""], ["group", "Move to group"], ["archive", "Archive"]];
   const HOLD_MS = 500, SLOP = 10;  // how long a hold is, and how far a finger may move while holding
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-  document.head.insertAdjacentHTML("beforeend", `<style>
-#edits { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; justify-content:flex-end; background:#0009; font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-#edits[hidden] { display:none; }
-#edits .sheet { display:flex; flex-direction:column; gap:8px; max-height:80%; overflow-y:auto; padding:12px 14px calc(12px + env(safe-area-inset-bottom)); background:#161b24; color:#e6ebf2; border-radius:12px 12px 0 0; }
-#edits .title { color:#7c8696; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#edits button { flex-shrink:0; min-height:48px; padding:0 14px; font:inherit; font-weight:700; text-align:left; background:#2d3442; color:#e6ebf2; border:0; border-radius:8px; }
-#edits button.go { text-align:center; background:#f2d94e; color:#0b0e13; }
-#edits button.quiet { text-align:center; background:none; color:#7c8696; }
-#edits input { font:inherit; font-size:16px; padding:10px; background:#0b0e13; color:#e6ebf2; border:1px solid #3a4250; border-radius:8px; }
-#edits .said { padding:4px 0; color:#e6ebf2; }
-#edits .said.problem { color:#e5534b; }
-[data-hold] { -webkit-touch-callout:none; user-select:none; }
-</style>`);
 
   // The browser's TypeError is a request nothing answered, which may still have reached the grove.
   const failure = e => e instanceof TypeError ? `Couldn't reach the grove (${e.message}); check before trying again` : String(e);
