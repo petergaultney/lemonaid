@@ -49,6 +49,19 @@ def test_windows_are_labelled_and_relabelled_as_they_change(server):
     assert outcome == ["stopped"]
 
 
+def test_windows_are_labelled_while_the_helper_pane_is_still_writing(server, monkeypatch):
+    socket, tmux = server
+    monkeypatch.setattr(label_client, "_NOTICE", "lemonaid " * 1500)  # still echoing as it attaches
+    stop = threading.Event()
+    client = threading.Thread(target=lambda: label_client.run(socket, stop))
+    client.start()
+    try:
+        shared.until(lambda: _label(tmux, "work:0"))
+    finally:
+        stop.set()
+        client.join(10)
+
+
 def test_the_client_reports_its_server_gone(server):
     socket, tmux = server
     outcome: list[str] = []

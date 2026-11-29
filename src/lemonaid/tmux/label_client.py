@@ -27,7 +27,9 @@ def _attach(socket: str, errors: ty.IO[str]) -> subprocess.Popen[str]:
     return subprocess.Popen(
         [
             *("tmux", "-N", "-S", socket, "-C"),  # -N: never start a server for a stale socket
-            *("new-session", "-A", "-s", SESSION, "-x", "10", "-y", "10"),
+            # Flags set later strand tmux 3.4's answers behind output its pane has pending.
+            *("new-session", "-A", "-f", "no-output,ignore-size", "-s", SESSION),
+            *("-x", "10", "-y", "10"),
             *("/bin/sh", "-c", f"echo '{_NOTICE}'; exec sleep 2147483647"),  # its only pane
         ],
         stdin=subprocess.PIPE,
@@ -53,7 +55,6 @@ def _answers(socket: str) -> bool:
 
 
 def _subscribe(session: label_session.Session) -> None:
-    session.send("refresh-client -f no-output,ignore-size")
     session.send(
         "refresh-client -B "
         + window_labels.quoted(f"{window_labels.SUBSCRIPTION}::{window_labels.CHANGES}")
