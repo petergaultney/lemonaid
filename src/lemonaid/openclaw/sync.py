@@ -21,7 +21,7 @@ from . import archived, lemons, sessions, threads
 _log = get_logger("openclaw.sync")
 
 CHATS = frozenset({"matrix", "signal", "whatsapp", "telegram", "main"})
-DAYS = 90.0  # how recently a conversation was active to be a lemon
+DAYS = 90.0  # how recently someone wrote in a conversation for it to be a lemon
 _BY = "openclaw sync"
 _SYNCED = "openclaw_sync"  # metadata key marking a row this added
 _TIMEOUT_SECONDS = 60
@@ -76,10 +76,10 @@ def _chat(key: str) -> str:
 
 
 def _name(found: sessions.Session, agent: Agent) -> str:
-    if not agent.default:
-        return agent.name
-
     parts = found.key.split(":", 4)
+    if not agent.default:
+        return f"{agent.name} - main" if parts[2:] == ["main"] else agent.name
+
     match parts[2:]:
         case ["matrix", _, room]:
             return f"{agent.name} - room {room.removeprefix('!')[:6]}"
@@ -100,12 +100,14 @@ def _thread(key: str) -> bool:
 def conversations(
     found: abc.Mapping[str, sessions.Session], now_ms: int, max_age_ms: int, chats: abc.Set[str]
 ) -> list[sessions.Session]:
+    """The sessions someone wrote in within *max_age_ms*. An agent's heartbeat runs in its main
+    session without counting as a message, so a main session only heartbeats have run in is none."""
     return [
         each
         for each in found.values()
         if _chat(each.key) in chats
         and not _thread(each.key)
-        and now_ms - each.updated_ms < max_age_ms
+        and now_ms - each.interacted_ms < max_age_ms
     ]
 
 
