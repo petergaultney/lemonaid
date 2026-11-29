@@ -21,17 +21,51 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 .dot { flex:0 0 10px; height:10px; border-radius:50%; }
 .dot.working { animation:pulse 1.6s ease-in-out infinite; }
 .main { flex:1; min-width:0; display:flex; flex-direction:column; }
-.name { font-weight:500; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sub { color:var(--muted); font-size:var(--t-s); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sub span + span::before { content:"\00b7"; margin:0 5px; color:var(--faint); }
+.line { display:flex; align-items:baseline; gap:var(--s2); min-width:0; height:16px; }
+.line:first-child { height:20px; }  /* fixed, so a mixed font on a line never makes a row taller */
+.name { flex:1 1 auto; min-width:0; line-height:20px; font-weight:500; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sub { flex:1 1 auto; min-width:0; color:var(--muted); font-size:var(--t-s); line-height:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sub span + span::before, .meta span + span::before { content:"\00b7"; margin:0 5px; color:var(--faint); }
 .sub .id { font-family:var(--mono); font-size:12px; }
-.trail { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
-.age { color:var(--muted); font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.badge { width:8px; height:8px; border-radius:50%; }
+.sub .pr { color:var(--text-2); font-weight:600; }
+.sub .br { color:#c678dd; opacity:0.7; }
+.meta { flex:0 0 auto; font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.meta .ctx { font-weight:600; }
+.age { flex:0 0 auto; color:var(--muted); font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.badge { flex:0 0 auto; align-self:center; width:8px; height:8px; border-radius:50%; }  /* left of the age, so the ages stay in one column */
 .row.new .name { font-weight:700; color:#f4f6fa; }
 .row.new .age { color:var(--unread); font-weight:700; }
 .row.new .badge { background:var(--unread); }
 .problem { color:var(--danger); padding:var(--s4); }
+/* A tree's lemons: its most pressing one a full row, the rest small rows under it on a rail from
+   its dot. Folded, the rest are only dots on the rail's stub; the rail's column folds and unfolds it. */
+.tree { position:relative; box-shadow:inset 0 1px 0 var(--line); }
+.tree:first-child { box-shadow:inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+.tree .row { box-shadow:none; }
+.gut { flex:0 0 10px; align-self:stretch; position:relative; display:flex; align-items:center; justify-content:center; margin:calc(-1 * var(--s2)) 0; }
+.gut::before, .gut::after { content:""; position:absolute; left:4px; width:2px; background:var(--raised-hi); }
+.lead .gut::after { top:calc(50% + 5px); bottom:0; }
+.tree:not(.open) .lead .gut::after { display:none; }
+.mate .gut { margin:-2px 0; }
+.mate .gut::before { top:0; height:calc(50% - 4px); }
+.mate:not(:last-child) .gut::after { top:calc(50% + 4px); bottom:0; }
+.mate .dot { flex-basis:8px; height:8px; }
+.stub { position:absolute; top:calc(50% + 8px); left:2px; display:flex; flex-direction:column; gap:2px; }
+.stub i { width:6px; height:6px; border-radius:50%; }
+.stub i.new { box-shadow:0 0 0 1.5px var(--unread); }
+.stub b { margin-left:-2px; font:700 9px/9px var(--sans); color:var(--muted); }  /* the rest, past room for two dots */
+.stub b.new { color:var(--unread); }
+.tree.open .stub { display:none; }
+.mates { display:none; }
+.tree.open .mates { display:block; }
+.mate { min-height:34px; padding:2px var(--s4); }
+.mate .name { font-size:var(--t-s); line-height:16px; }
+.mate .line { height:14px; }
+.mate .line:first-child { height:16px; }
+.mate :is(.sub, .meta, .age) { font-size:var(--t-xs); line-height:14px; }
+.mate .sub .id { font-size:10.5px; }
+.fold { position:absolute; left:0; top:0; width:40px; height:52px; padding:0; border:0; background:none; cursor:pointer; }
+.tree.open .fold { height:100%; }
 </style>
 </head><body>
 <header><h1 id="title"></h1><span class="sum" id="sum"></span><a class="icon" href="settings" title="settings" aria-label="settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.4" stroke-width="3" stroke-dasharray="3.3 3.3"/><circle cx="12" cy="12" r="5.2" stroke-width="2.2"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></a></header>
@@ -81,20 +115,64 @@ function groupRows() {
     <span class="main"><span class="name">${esc(named(b))}</span></span>${tally(b)}</a>`).join("");
 }
 
+const FOLDS = "lemonaid-folds";  // the trees folded or unfolded by hand, by key: true unfolded
+const folds = () => { try { return JSON.parse(localStorage.getItem(FOLDS)) || {}; } catch { return {}; } };
+const byUrgency = (x, y) => rank(x) - rank(y) || y.working - x.working || y.updated - x.updated;
+const ageOf = l => l.age === "just now" ? "now" : l.age.replace(/ ago$/, "");
+const colorOf = l => STATUS[l.status] || "#9aa3ad";
+
+// The inbox's colors for a context reading (inbox/context_color.py) and a model (provider_color.py).
+const STOPS = [[0, [75, 0, 130]], [15, [50, 130, 255]], [40, [0, 200, 100]], [70, [255, 220, 0]], [100, [255, 60, 30]], [130, [255, 0, 255]]];
+function contextColor(reading) {
+  const p = Math.max(0, Math.min(130, parseInt(reading, 10)));
+  const i = STOPS.findIndex(([at]) => p <= at), [[p1, c1], [p2, c2]] = [STOPS[Math.max(0, i - 1)], STOPS[i]];
+  return `rgb(${c1.map((c, k) => Math.round(c + (p2 > p1 ? (p - p1) / (p2 - p1) : 0) * (c2[k] - c)))})`;
+}
+const MODEL = {anthropic: "#d88760", openai: "#c0c4c8"};
+
+// Two lines, as the desktop grove's two pages of a row: who the lemon is and when it last spoke,
+// then what it is doing (status, Brief-ID, PRs, branch) and what it runs on (model, context).
+function lemonRow(l, cls, gut) {
+  const sub = [
+    l.status ? `<span style="color:${colorOf(l)}">${esc(l.status)}</span>` : "",
+    l.brief_id ? `<span class="id">${esc(l.brief_id)}</span>` : "",
+    ...(l.prs || []).map(([number]) => `<span class="pr">#${esc(number)}</span>`),
+    l.branch ? `<span class="br">${esc(l.branch.split("/").pop())}</span>` : "",
+  ].join("");
+  const meta = [
+    l.model ? `<span style="color:${MODEL[(l.provider || "").toLowerCase()] || "var(--text-2)"}">${esc(l.model)}</span>` : "",
+    /^\d+%$/.test(l.context || "") ? `<span class="ctx" style="color:${contextColor(l.context)}">${esc(l.context)}</span>` : "",
+  ].join("");
+  const dot = `<span class="dot${l.working ? " working" : ""}" style="background:${colorOf(l)}"></span>`;
+  return `<a class="row ${cls}${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold>
+    ${gut ? `<span class="gut">${dot}${gut}</span>` : dot}
+    <span class="main">
+      <span class="line"><span class="name">${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span><span class="badge"${l.unread ? ' title="unread"' : ""}></span><span class="age">${esc(ageOf(l))}</span></span>
+      <span class="line"><span class="sub">${sub || "<span>idle</span>"}</span><span class="meta">${meta}</span></span>
+    </span></a>`;
+}
+
+// A tree-mate's row is a smaller copy of a lemon's.
+// A tree unfolds by itself while a mate is unread or mid-turn, unless it was folded or unfolded by hand.
+function treeRows(lemons, key, hand) {
+  if (lemons.length === 1) return lemonRow(lemons[0], "", "");
+  const [lead, ...mates] = lemons;
+  const open = hand[key] ?? mates.some(l => l.unread || l.working);
+  const [dotted, rest] = mates.length > 2 ? [mates.slice(0, 1), mates.slice(1)] : [mates, []];
+  const stub = `<span class="stub">${dotted.map(l => `<i class="${l.unread ? "new" : ""}" style="background:${colorOf(l)}"></i>`).join("")}${
+    rest.length ? `<b class="${rest.some(l => l.unread) ? "new" : ""}">+${rest.length}</b>` : ""}</span>`;
+  const label = `${open ? "fold" : "unfold"} ${mates.length} more in ${lead.name}`;
+  return `<div class="tree${open ? " open" : ""}">${lemonRow(lead, "lead", stub)}
+    <div class="mates">${mates.map(l => lemonRow(l, "mate", " ")).join("")}</div>
+    <button class="fold" data-fold="${esc(key)}" aria-expanded="${open}" aria-label="${esc(label)}" title="${esc(label)}"></button></div>`;
+}
+
+// Most pressing first, which the list draws lowest; a tree goes where its most pressing lemon would.
 function lemonRows(b) {
-  const lemons = lemonsOf(b).sort((x, y) => rank(x) - rank(y) || y.working - x.working || y.updated - x.updated);
-  return lemons.map(l => {
-    const color = STATUS[l.status] || "#9aa3ad";
-    const sub = [
-      l.status ? `<span style="color:${color}">${esc(l.status)}</span>` : "",
-      l.brief_id ? `<span class="id">${esc(l.brief_id)}</span>` : "",
-      ...(l.prs || []).map(([number]) => `<span>#${esc(number)}</span>`),
-    ].join("");
-    return `<a class="row${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold>
-      <span class="dot${l.working ? " working" : ""}" style="background:${color}"></span>
-      <span class="main"><span class="name">${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span><span class="sub">${sub || "<span>idle</span>"}</span></span>
-      <span class="trail"><span class="age">${esc(l.age === "just now" ? "now" : l.age.replace(/ ago$/, ""))}</span><span class="badge"${l.unread ? ' title="unread"' : ""}></span></span></a>`;
-  }).join("");
+  const hand = folds();
+  return b.trees.filter(t => t.lemons.length).map(t => [[...t.lemons].sort(byUrgency), t.key])
+    .sort(([x], [y]) => byUrgency(x[0], y[0]))
+    .map(([ls, key]) => treeRows(ls, key, hand)).join("");
 }
 
 // The title bar's short count, of the group shown or the whole grove: what fits beside its name on a phone.
@@ -194,6 +272,15 @@ addEventListener("pageshow", goUp);
 addEventListener("resize", draw);
 addEventListener("hashchange", () => { draw(); document.getElementById("list").scrollTop = 0; });  // its bottom
 document.addEventListener("click", e => {
+  const fold = e.target.closest("[data-fold]");
+  if (fold) {
+    const hand = folds();
+    hand[fold.dataset.fold] = fold.getAttribute("aria-expanded") !== "true";
+    try { localStorage.setItem(FOLDS, JSON.stringify(hand)); } catch {}
+    drawn = "";
+    draw();
+    return;
+  }
   const row = e.target.closest("[data-channel]");
   if (row && window.groveNote) window.groveNote("jump", {channel: row.dataset.channel});
 });
