@@ -177,3 +177,35 @@ def test_a_turn_settled_from_a_worker_thread_runs_the_rule_check(monkeypatch, tm
         assert db.get_by_channel(
             conn, sessions.channel("agent:main:x"), unread_only=False
         ).is_unread
+
+
+def test_observing_starts_the_scout_host_when_registrations_wait(monkeypatch):
+    started = []
+    monkeypatch.setattr(observe.scout_roster, "listed", lambda: {"a": object()})
+    monkeypatch.setattr(observe.scout_start, "ensure_host", lambda: started.append(True))
+
+    _observed(monkeypatch, lambda *args: None, rounds=2)
+
+    assert started == [True]
+
+
+def test_observing_leaves_the_scout_host_stopped_without_registrations(monkeypatch):
+    monkeypatch.setattr(observe.scout_roster, "listed", lambda: {})
+
+    def refuse():
+        raise AssertionError("started a host with nothing to serve")
+
+    monkeypatch.setattr(observe.scout_start, "ensure_host", refuse)
+
+    _observed(monkeypatch, lambda *args: None, rounds=1)
+
+
+def test_observing_outlives_a_scout_host_that_will_not_start(monkeypatch):
+    monkeypatch.setattr(observe.scout_roster, "listed", lambda: {"a": object()})
+
+    def fail():
+        raise OSError("no systemd-run")
+
+    monkeypatch.setattr(observe.scout_start, "ensure_host", fail)
+
+    assert _observed(monkeypatch, lambda *args: None, rounds=1) == [5.0]

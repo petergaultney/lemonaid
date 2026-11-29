@@ -19,6 +19,7 @@ from ..conversation import openclaw as conversation
 from ..front_end import chat
 from ..inbox import db
 from ..log import get_logger
+from ..watch import scout_roster, scout_start
 from . import failures, gateway, plugin_install, sessions, sync, turns
 
 _log = get_logger("openclaw.observe")
@@ -81,10 +82,22 @@ def _recorder(cli: str) -> turns.Record:
     return record
 
 
+def _restore_scout_host() -> None:
+    """A registration whose lemon is gone is ended by its own scout, so none need be checked here."""
+    if not scout_roster.listed():
+        return
+
+    try:
+        scout_start.ensure_host()
+    except (OSError, subprocess.SubprocessError):
+        _log.exception("can't start the scout host")
+
+
 def run(cli: str, days: float, every: float) -> ty.NoReturn:
     """A dropped connection is opened again within *every* seconds."""
     if not gateway.hold(_recorder(cli)):
         _log.warning("not following OpenClaw's turns: lemonaid lacks the `openclaw` extra")
+    _restore_scout_host()
     while True:
         try:
             gateway.listen()
