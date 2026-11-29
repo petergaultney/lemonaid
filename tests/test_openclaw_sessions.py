@@ -42,6 +42,13 @@ def test_parse_keys_sessions_by_session_key():
     )
 
 
+def test_a_session_without_a_last_interaction_has_had_no_message():
+    entry = json.loads(_listing(ROOM_KEY))["sessions"][0]
+    del entry["lastInteractionAt"]
+
+    assert sessions._parse(json.dumps({"sessions": [entry]}))[ROOM_KEY].interacted_ms == 0
+
+
 def test_parse_skips_entries_without_a_key():
     assert sessions._parse(json.dumps({"sessions": [{"sessionId": "x"}, {"key": ""}]})) == {}
 

@@ -18,14 +18,18 @@ AGENTS = {"main": AGENT, "garden": BARN}
 ROOM = "agent:main:matrix:channel:!r00mA1b2:grove.example"
 SIGNAL = "agent:main:signal:direct:uuid:abc"
 BARN_ROOM = "agent:garden:matrix:channel:!g4rd3n:grove.example"
+BARN_MAIN = "agent:garden:main"
 CRON = "agent:main:cron:3fa3"
 THREAD = f"{ROOM}:thread:a5a3"
 
 
 def _session(key: str, age_days: float = 1) -> sessions.Session:
-    return sessions.Session(
-        key, "id", key.split(":")[1], "group", "done", int(NOW - age_days * DAY), 0, 0
-    )
+    at = int(NOW - age_days * DAY)
+    return sessions.Session(key, "id", key.split(":")[1], "group", "done", at, 0, 0, at)
+
+
+def _heartbeat(found: sessions.Session, at: int) -> sessions.Session:
+    return found._replace(updated_ms=at)
 
 
 def _rows() -> dict[str, db.Notification]:
@@ -44,6 +48,28 @@ def test_conversations_are_recent_chats_and_leave_out_cron_runs_and_threads():
     kept = sync.conversations(found, NOW, 14 * DAY, sync.CHATS)
 
     assert {each.key for each in kept} == {ROOM, SIGNAL}
+
+
+def test_a_main_session_only_heartbeats_have_run_in_is_no_conversation():
+    only_heartbeats = _heartbeat(_session(BARN_MAIN)._replace(interacted_ms=0), NOW)
+    written_long_ago = _heartbeat(_session(BARN_MAIN, 30)._replace(key="agent:main:main"), NOW)
+    found = {each.key: each for each in (only_heartbeats, written_long_ago)}
+
+    assert sync.conversations(found, NOW, 14 * DAY, sync.CHATS) == []
+
+
+def test_a_main_session_someone_wrote_in_is_a_conversation_named_apart_from_its_agents_room():
+    written = _heartbeat(_session(BARN_MAIN), NOW)
+    kept = sync.conversations({BARN_MAIN: written}, NOW, 14 * DAY, sync.CHATS)
+    with db.connect() as conn:
+        sync.sync(conn, [*kept, _session(BARN_ROOM)], AGENTS, chat.NAME, {}, {})
+
+    rows = _rows()
+    assert kept == [written]
+    assert (rows[sessions.channel(BARN_MAIN)].name, rows[sessions.channel(BARN_ROOM)].name) == (
+        "garden - main",
+        "garden",
+    )
 
 
 def test_sync_adds_each_conversation_named_for_its_agent_in_its_workspace():
@@ -139,6 +165,24 @@ def test_agents_reads_the_cli(tmp_path):
     cli.chmod(0o755)
 
     assert sync.agents(str(cli)) == AGENTS
+
+
+def test_a_heartbeat_brings_back_no_archived_main_session():
+    an_hour_ago = int(time.time() * 1000) - 3_600_000
+    written = _session(BARN_MAIN)._replace(updated_ms=an_hour_ago, interacted_ms=an_hour_ago)
+    later = int(time.time() * 1000) + 60_000
+    with db.connect() as conn:
+        sync.sync(conn, [written], AGENTS, chat.NAME, {}, {BARN_MAIN: written})
+        db.archive_channel(conn, sessions.channel(BARN_MAIN), "stale", cause="archived", by="grove")
+        by_hand = sync.sync(
+            conn, [written], AGENTS, chat.NAME, {}, {BARN_MAIN: _heartbeat(written, later)}
+        )
+
+        sync.sync(conn, [written], AGENTS, chat.NAME, {}, {})
+        quiet = sync.sync(conn, [], AGENTS, chat.NAME, {}, {BARN_MAIN: _heartbeat(written, later)})
+
+    assert (by_hand, quiet) == (([], []), ([], []))
+    assert _rows()[sessions.channel(BARN_MAIN)].is_archived
 
 
 def test_a_conversation_someone_archived_stays_archived():
