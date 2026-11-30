@@ -2,13 +2,15 @@
 own.
 
 The window shows the server's own pages, as a browser does, so they are always the server's
-version: a lemon's page opens in the same window, and its `grove` link comes back. A link a page
-opens in a new tab, such as a chat room or a PR, opens in the browser.
+version: a lemon's page opens in the same window, and its `grove` link comes back. A link in a page
+is opened on this machine: a web link in the browser, an `obsidian://` link in Obsidian.
 """
 
 import urllib.parse
 
 import webview
+
+from . import links
 
 
 def run(url: str) -> None:
@@ -18,5 +20,6 @@ def run(url: str) -> None:
         f"{base}grove",
         width=1200,
         height=800,
+        js_api=links.LinkApi(),
     )
     webview.start(private_mode=False)  # keeps the pages' storage: saved views, kept conversations
