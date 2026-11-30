@@ -52,23 +52,29 @@ def _open(a: argparse.Namespace) -> None:
             f"no editor server has a workspace that holds {a.path}, and none runs in your"
             " terminal workspace"
         )
-    answer = _ask(candidates, {"op": "show", "path": str(target), "line": a.line, "focus": a.focus})
+    server, answer = _ask(
+        candidates, {"op": "show", "path": str(target), "line": a.line, "focus": a.focus}
+    )
     if not answer.get("shown"):
         raise _NoEditor(f"the editor didn't open {a.path}")
+    if a.focus:  # and take you there: the editor's tmux window or WezTerm pane
+        location.bring_forward(server.location)
 
 
 def _notify(a: argparse.Namespace) -> None:
     servers = registry.live()
     if not servers:
         raise _NoEditor("no editor server is running")
-    _ask(servers, {"op": "message", "text": a.message})
+    _ask(servers, {"op": "message", "text": a.message})  # shown wherever that editor is
 
 
 def _nvim_path(_: argparse.Namespace) -> None:
     print(_NVIM_CLIENT)
 
 
-def _ask(servers: list[registry.Record], message: dict[str, ty.Any]) -> dict[str, ty.Any]:
+def _ask(
+    servers: list[registry.Record], message: dict[str, ty.Any]
+) -> tuple[registry.Record, dict[str, ty.Any]]:
     """Ask the server in the caller's terminal workspace, else the newest, passing over any
     that doesn't answer."""
     unreachable = []
@@ -80,7 +86,7 @@ def _ask(servers: list[registry.Record], message: dict[str, ty.Any]) -> dict[str
             continue
         if "error" in answer:
             raise _NoEditor(answer["error"])
-        return answer
+        return server, answer
     raise _NoEditor("; ".join(unreachable))
 
 
@@ -115,7 +121,10 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     opening.add_argument("path", type=pathlib.Path)
     opening.add_argument("--line", type=int, help="the line to show, from 1")
     opening.add_argument(
-        "--focus", action="store_true", help="move the cursor there; by default it stays put"
+        "--focus",
+        action="store_true",
+        help="move the cursor there, and switch your terminal to the editor's tmux window or"
+        " WezTerm pane; by default the cursor stays put",
     )
     opening.set_defaults(editor_func=_open)
 
