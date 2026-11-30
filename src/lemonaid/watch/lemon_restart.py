@@ -107,7 +107,7 @@ def _watcher(lemon_id: str, wait: float) -> registry.Waiter | None:
             return found[0]
 
         now = time.monotonic()
-        if now >= deadline and not (now < restart_deadline and scout_roster.restarting()):
+        if now >= deadline and not (now < restart_deadline and scout_roster.host_coming()):
             return None
 
         time.sleep(0.5)

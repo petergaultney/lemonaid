@@ -63,7 +63,7 @@ def _spawn() -> None:
         return
 
     with log.open("a") as out:
-        subprocess.Popen(
+        process = subprocess.Popen(
             command,
             env=env,
             cwd=Path.home(),
@@ -72,6 +72,7 @@ def _spawn() -> None:
             stderr=out,
             start_new_session=True,
         )
+    scout_roster.mark_starting(process.pid)
 
 
 def ensure_host() -> None:
