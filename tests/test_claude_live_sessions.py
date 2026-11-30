@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from lemonaid.claude import live_sessions, session_socket
+from lemonaid.harness.claude import live_sessions, session_socket
 
 _FORMAT = "%a %b %d %H:%M:%S %Y"
 _STARTED_UTC = "Sat Oct 24 13:31:18 2026"  # what Claude Code writes

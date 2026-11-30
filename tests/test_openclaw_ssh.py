@@ -8,7 +8,7 @@ import shlex
 import subprocess
 from unittest.mock import patch
 
-from lemonaid.openclaw.ssh import (
+from lemonaid.harness.openclaw.ssh import (
     _ssh_run,
     find_most_recent_session,
     get_last_user_message,
@@ -27,7 +27,7 @@ def _mock_run(stdout: str = "", returncode: int = 0, stderr: str = ""):
 # --- _ssh_run ---
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_ssh_run_success(mock_run):
     mock_run.return_value = _mock_run(stdout="hello\n")
     result = _ssh_run("host", "echo hello")
@@ -38,19 +38,19 @@ def test_ssh_run_success(mock_run):
     assert "BatchMode=yes" in call_args
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_ssh_run_failure(mock_run):
     mock_run.return_value = _mock_run(returncode=1, stderr="error")
     assert _ssh_run("host", "bad cmd") is None
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_ssh_run_timeout(mock_run):
     mock_run.side_effect = subprocess.TimeoutExpired(cmd="ssh", timeout=10)
     assert _ssh_run("host", "slow cmd") is None
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_ssh_run_os_error(mock_run):
     mock_run.side_effect = OSError("no such file")
     assert _ssh_run("host", "cmd") is None
@@ -59,7 +59,7 @@ def test_ssh_run_os_error(mock_run):
 # --- read_session_header ---
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_read_session_header_valid(mock_run):
     header = {"type": "session", "id": "abc-123", "cwd": "/home/user"}
     mock_run.return_value = _mock_run(stdout=json.dumps(header))
@@ -67,25 +67,25 @@ def test_read_session_header_valid(mock_run):
     assert result == header
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_read_session_header_wrong_type(mock_run):
     mock_run.return_value = _mock_run(stdout=json.dumps({"type": "message"}))
     assert read_session_header("host", "/path") is None
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_read_session_header_invalid_json(mock_run):
     mock_run.return_value = _mock_run(stdout="not json")
     assert read_session_header("host", "/path") is None
 
 
-@patch("lemonaid.openclaw.ssh.subprocess.run")
+@patch("lemonaid.harness.openclaw.ssh.subprocess.run")
 def test_read_session_header_ssh_failure(mock_run):
     mock_run.return_value = _mock_run(returncode=1)
     assert read_session_header("host", "/path") is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_read_session_header_shell_escapes_path(mock_ssh):
     mock_ssh.return_value = None
     path = "/tmp/it's bad; echo pwned.jsonl"
@@ -96,7 +96,7 @@ def test_read_session_header_shell_escapes_path(mock_ssh):
 # --- find_most_recent_session ---
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_find_most_recent_session_success(mock_ssh):
     session_path = (
         "/home/user/.openclaw/agents/agent-1/sessions/a1b2c3d4-e5f6-7890-abcd-ef1234567890.jsonl"
@@ -119,7 +119,7 @@ def test_find_most_recent_session_success(mock_ssh):
     assert cwd == "/home/user/project"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_find_most_recent_session_no_files(mock_ssh):
     mock_ssh.return_value = None
     path, session_id, _agent_id, _cwd = find_most_recent_session("host")
@@ -127,7 +127,7 @@ def test_find_most_recent_session_no_files(mock_ssh):
     assert session_id is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_find_most_recent_session_no_uuid(mock_ssh):
     """Non-UUID filename should return all Nones."""
     mock_ssh.side_effect = [
@@ -137,7 +137,7 @@ def test_find_most_recent_session_no_uuid(mock_ssh):
     assert path is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_find_most_recent_session_extracts_agent_id(mock_ssh):
     """Agent ID comes from the path structure."""
     path_str = (
@@ -150,7 +150,7 @@ def test_find_most_recent_session_extracts_agent_id(mock_ssh):
     assert agent_id == "my-fancy-agent"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_list_recent_sessions_returns_multiple(mock_ssh):
     path_1 = "/home/.openclaw/agents/a1/sessions/a1b2c3d4-e5f6-7890-abcd-ef1234567890.jsonl"
     path_2 = "/home/.openclaw/agents/a2/sessions/b1b2c3d4-e5f6-7890-abcd-ef1234567890.jsonl"
@@ -168,7 +168,7 @@ def test_list_recent_sessions_returns_multiple(mock_ssh):
 # --- get_session_name ---
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_label(mock_ssh):
     """Label takes priority over session key."""
     index = {
@@ -182,7 +182,7 @@ def test_get_session_name_label(mock_ssh):
     assert name == "My Cool Session"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_key_segment(mock_ssh):
     """Without label, uses last segment of session key."""
     index = {
@@ -195,7 +195,7 @@ def test_get_session_name_key_segment(mock_ssh):
     assert name == "testing"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_prefix_match(mock_ssh):
     """Matches by 8-char prefix of session ID."""
     index = {
@@ -208,26 +208,26 @@ def test_get_session_name_prefix_match(mock_ssh):
     assert name == "testing"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_not_found(mock_ssh):
     index = {"agent:main:other": {"sessionId": "ffffffff"}}
     mock_ssh.return_value = json.dumps(index)
     assert get_session_name("host", "agent-1", "a1b2c3d4-xxxx") is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_ssh_failure(mock_ssh):
     mock_ssh.return_value = None
     assert get_session_name("host", "agent-1", "abc") is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_invalid_json(mock_ssh):
     mock_ssh.return_value = "not json"
     assert get_session_name("host", "agent-1", "abc") is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_name_shell_escapes_agent_id(mock_ssh):
     mock_ssh.return_value = None
     agent_id = "agent'bad;whoami"
@@ -239,7 +239,7 @@ def test_get_session_name_shell_escapes_agent_id(mock_ssh):
 # --- get_session_key ---
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_key_found(mock_ssh):
     index = {
         "agent:main:testing": {
@@ -251,7 +251,7 @@ def test_get_session_key_found(mock_ssh):
     assert key == "agent:main:testing"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_session_key_not_found(mock_ssh):
     index = {"agent:main:other": {"sessionId": "ffffffff"}}
     mock_ssh.return_value = json.dumps(index)
@@ -261,7 +261,7 @@ def test_get_session_key_not_found(mock_ssh):
 # --- get_last_user_message ---
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_last_user_message_found(mock_ssh):
     lines = [
         json.dumps(
@@ -281,7 +281,7 @@ def test_get_last_user_message_found(mock_ssh):
     assert get_last_user_message("host", "/path") == "Fix the bug"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_last_user_message_truncated(mock_ssh):
     long_text = "A" * 200
     lines = [
@@ -298,7 +298,7 @@ def test_get_last_user_message_truncated(mock_ssh):
     assert result.endswith("...")
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_last_user_message_no_user_messages(mock_ssh):
     lines = [
         json.dumps({"type": "message", "message": {"role": "assistant", "content": "hello"}}),
@@ -307,13 +307,13 @@ def test_get_last_user_message_no_user_messages(mock_ssh):
     assert get_last_user_message("host", "/path") is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_last_user_message_ssh_failure(mock_ssh):
     mock_ssh.return_value = None
     assert get_last_user_message("host", "/path") is None
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_last_user_message_string_content(mock_ssh):
     """User message with string content (not list)."""
     lines = [
@@ -323,7 +323,7 @@ def test_get_last_user_message_string_content(mock_ssh):
     assert get_last_user_message("host", "/path") == "Just a string"
 
 
-@patch("lemonaid.openclaw.ssh._ssh_run")
+@patch("lemonaid.harness.openclaw.ssh._ssh_run")
 def test_get_last_user_message_shell_escapes_path(mock_ssh):
     mock_ssh.return_value = None
     path = "/tmp/one'two;echo hi.jsonl"

@@ -6,11 +6,11 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import launch
-from ..claude.projects import find_session_project
-from ..config import TmuxSessionConfig
-from ..launch import resolve
-from ..log import get_logger
+from ... import launch
+from ...config import TmuxSessionConfig
+from ...harness.claude.projects import find_session_project
+from ...launch import resolve
+from ...log import get_logger
 from . import submit
 from .navigation import is_inside_tmux
 
@@ -127,7 +127,7 @@ def create_session(
 
         # Send /rename to claude windows after a delay.
         # Disabled by default since lemonaid now derives notification names from
-        # the tmux session name automatically (see claude/notify.py get_tmux_session_name).
+        # the tmux session name automatically (see harness/claude/notify.py get_tmux_session_name).
         if claude_rename:
             claude_win_indices = [
                 base_index + i for i, cmd in enumerate(windows) if cmd.strip().startswith("claude")

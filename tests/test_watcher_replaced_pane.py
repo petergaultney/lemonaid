@@ -1,7 +1,7 @@
 """A pane replaced by another that got the same tty is archived by its pane id."""
 
+from lemonaid.front_end.tmux import navigation
 from lemonaid.lemon_watchers import watcher
-from lemonaid.tmux import navigation
 
 _TTY = "/dev/ttys120"
 _ORDER = (100, 50, 3)

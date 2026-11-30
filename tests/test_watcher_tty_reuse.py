@@ -1,7 +1,7 @@
 """A tty outlives the agent session that ran on it."""
 
+from lemonaid.front_end.tmux import navigation
 from lemonaid.lemon_watchers import watcher
-from lemonaid.tmux import navigation
 
 
 def _row(channel: str, tty: str | None, created_at: float):

@@ -10,9 +10,9 @@ import sqlite3
 import typing as ty
 from collections import abc
 
-from ..inbox import db
-from ..lemon_watchers import owners as lemon_owners
-from ..log import get_logger
+from ...inbox import db
+from ...lemon_watchers import owners as lemon_owners
+from ...log import get_logger
 from . import navigation, recorded_pane
 
 _log = get_logger("tmux.relink")

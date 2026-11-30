@@ -7,9 +7,9 @@ import types
 import pytest
 
 from lemonaid.config import BackendConfig, Config
+from lemonaid.front_end.wezterm import client, location
 from lemonaid.inbox import db
 from lemonaid.messages import autoresume_wezterm, revive, wake
-from lemonaid.wezterm import client, location
 
 _IDLE = "✻ Worked for 8s\n\n────────\n\u276f \n────────\n  status line\n"
 _DIALOG = "Do you want to proceed?\n\u276f 1. Yes\n  2. No\n"

@@ -10,6 +10,7 @@ import asyncio
 from rich.console import Console
 from rich.text import Text
 
+from lemonaid.front_end.tmux import scratch
 from lemonaid.inbox import db
 from lemonaid.inbox.tui import app
 from lemonaid.inbox.tui.rows import backend_indicators, cards, table_rows
@@ -23,7 +24,6 @@ from lemonaid.inbox.tui.utils import (
     jump_gutter,
     styled_cell,
 )
-from lemonaid.tmux import scratch
 
 
 def test_the_context_line_never_wraps():

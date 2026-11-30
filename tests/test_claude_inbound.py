@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from lemonaid.claude import inbound, session_socket
+from lemonaid.harness.claude import inbound, session_socket
 
 _LEMON = ["claude", "--allow-dangerously-skip-permissions"]
 

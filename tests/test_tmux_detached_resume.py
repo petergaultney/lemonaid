@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from lemonaid.config import Config
-from lemonaid.tmux import recreate
+from lemonaid.front_end.tmux import recreate
 
 
 def test_recorded_session_identity_wins_over_other_cwd_matches(monkeypatch):

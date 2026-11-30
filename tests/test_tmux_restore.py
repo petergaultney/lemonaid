@@ -2,8 +2,8 @@
 
 import subprocess
 
+from lemonaid.front_end.tmux import placement, restore
 from lemonaid.restore import run
-from lemonaid.tmux import placement, restore
 
 
 def _spot(session: str = "relay", index: int = 2, creates: bool = True) -> run.Spot:

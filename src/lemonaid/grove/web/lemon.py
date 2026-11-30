@@ -11,14 +11,14 @@ import time
 from collections import abc
 from pathlib import Path
 
-from ... import conversation, front_end, groups
+from ... import conversation, groups
 from ...brief import attached, family, identity, pr, render, target
 from ...config import Config
-from ...front_end import chat, interface, pick
-from ...grove import model
+from ...front_end import chat, interface, location, pick
+from ...harness.openclaw import failures, gateway, sessions
 from ...inbox import db, pins, turns
 from ...messages import tell_delivery
-from ...openclaw import failures, gateway, sessions
+from .. import model
 from ..draw import colors
 from . import attachments, brief_page
 
@@ -34,7 +34,7 @@ _HOW = {
 
 
 def _front_end(row: db.Notification) -> tuple[str, interface.FrontEnd | None]:
-    name = front_end.location.of(row.metadata, row.switch_source).front_end
+    name = location.of(row.metadata, row.switch_source).front_end
     return name, pick.named(name)
 
 

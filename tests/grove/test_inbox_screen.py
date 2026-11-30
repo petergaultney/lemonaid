@@ -3,11 +3,11 @@
 import asyncio
 import itertools
 
+from lemonaid.front_end.tmux import fast_popup
 from lemonaid.grove.layout import view
 from lemonaid.grove.tui.screen import GroveScreen
 from lemonaid.inbox import db
 from lemonaid.inbox.tui.app import LemonaidApp
-from lemonaid.tmux import fast_popup
 
 _ids = itertools.count(4100)
 

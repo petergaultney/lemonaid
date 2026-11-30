@@ -7,11 +7,10 @@ cmux for each session (`handlers.where_sessions_are`), never of its tty.
 import os
 from collections import abc
 
-from .. import cmux
-from ..config import Config
-from ..lemon_watchers import watcher
-from ..log import get_logger
-from . import interface
+from ...config import Config
+from ...lemon_watchers import watcher
+from ...log import get_logger
+from .. import cmux, interface
 
 _log = get_logger("front_end.cmux")
 

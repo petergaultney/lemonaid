@@ -9,7 +9,7 @@ import pytest
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
-from lemonaid.claude import install_hooks, status_note
+from lemonaid.harness.claude import install_hooks, status_note
 from lemonaid.inbox import db
 
 _SESSION = "abcd1234-0000-0000-0000-000000000000"

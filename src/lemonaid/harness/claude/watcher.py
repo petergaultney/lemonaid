@@ -9,7 +9,7 @@ Provides Claude-specific functions for the unified watcher:
 from collections import abc
 from pathlib import Path
 
-from ..lemon_watchers.common import ContextReading, ModelInfo, short_filename
+from ...lemon_watchers.common import ContextReading, ModelInfo, short_filename
 from . import context_window
 
 # Channel prefix for Claude notifications

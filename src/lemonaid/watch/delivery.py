@@ -16,7 +16,7 @@ import tempfile
 import typing as ty
 from collections import abc
 
-from ..codex import channels, processes
+from ..harness.codex import channels, processes
 from ..launch.restart import gates
 from ..log import get_logger
 

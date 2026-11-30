@@ -9,9 +9,8 @@ import time
 import typing as ty
 from pathlib import Path
 
-from .. import front_end
 from ..config import Config
-from ..front_end import pick
+from ..front_end import location, pick
 from ..inbox import db, ended
 from ..launch.restart import native, state
 from ..lemon_watchers import owners as lemon_owners
@@ -31,7 +30,7 @@ class Outcome(ty.NamedTuple):
 
 def bring_back(row: db.Notification, start: bool, config: Config, text: str) -> str:
     """Resume (*start*) or prompt *row*'s lemon on *text*. Returns why not, or ""."""
-    terminal = front_end.location.of(row.metadata, row.switch_source).front_end
+    terminal = location.of(row.metadata, row.switch_source).front_end
     found = pick.named(terminal)
     if found and (revive := found.start if start else found.prompt):
         return revive(row, config, text)

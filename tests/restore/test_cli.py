@@ -8,11 +8,11 @@ from collections import abc
 import pytest
 
 from lemonaid.config import Config
+from lemonaid.front_end.tmux import home, navigation, relink, restore_relink, server
+from lemonaid.front_end.tmux import restore as tmux_restore
 from lemonaid.inbox import db, ended
 from lemonaid.restore import auto, cli, inbox_report, report, wake
 from lemonaid.restore_config import RestoreConfig
-from lemonaid.tmux import home, navigation, relink, restore_relink, server
-from lemonaid.tmux import restore as tmux_restore
 
 # Two lemons in window 1 of two sessions, as restore commonly rebuilds them.
 LEMONS = {"claude:main": "main", "claude:work": "work"}

@@ -3,14 +3,14 @@
 A row records a tty, and ttys are reused, so a harness on that tty may be some
 other lemon. The process says whose it is: a Claude process lists its session
 in `~/.claude/sessions/<pid>.json`, and a Codex process runs the thread its hooks
-reported (`codex/processes.py`).
+reported (`harness/codex/processes.py`).
 """
 
 from collections import abc
 
-from ..claude import live_sessions
-from ..codex import channels as codex_channels
-from ..codex import processes
+from ..harness.claude import live_sessions
+from ..harness.codex import channels as codex_channels
+from ..harness.codex import processes
 from ..inbox import db
 
 Owners = abc.Mapping[str, set[str]]  # a session or thread id, and the ttys running it

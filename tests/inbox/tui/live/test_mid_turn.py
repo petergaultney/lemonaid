@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid import claude
 from lemonaid.brief import attached, render, target
 from lemonaid.brief import store as brief_store
+from lemonaid.harness import claude
 from lemonaid.inbox import db, turns
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.briefs import brief_questions, brief_view

@@ -1,4 +1,4 @@
-"""Runs a tmux command; callers outside `lemonaid/tmux/` go through this."""
+"""Runs a tmux command; callers outside `lemonaid/front_end/tmux/` go through this."""
 
 import subprocess
 from collections import abc

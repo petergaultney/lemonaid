@@ -1,7 +1,7 @@
 """Read a handoff marker from the outgoing Claude session's final reply."""
 
 from ... import auto_read
-from ...claude import watcher
+from ...harness.claude import watcher
 from ...inbox import db
 from ...lemon_watchers import read_jsonl_tail
 

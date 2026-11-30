@@ -9,8 +9,8 @@ from collections import abc
 from pathlib import Path
 
 from .. import brief, daily_date, home
-from ..codex import channels, processes
 from ..config import load_config
+from ..harness.codex import channels, processes
 from ..inbox import db
 from ..inbox.channel import full_channel_id
 from ..launch.restart import state

@@ -7,8 +7,8 @@ import sys
 import pytest
 
 from lemonaid import process_table
+from lemonaid.front_end.tmux import navigation
 from lemonaid.lemon_watchers import tty_processes, watcher
-from lemonaid.tmux import navigation
 
 
 def _row(channel: str, tty: str):

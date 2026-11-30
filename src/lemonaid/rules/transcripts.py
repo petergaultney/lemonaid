@@ -15,7 +15,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from ..codex import daemon_setup
+from ..harness.codex import daemon_setup
 from ..log import get_logger
 
 _log = get_logger("rules.transcripts")

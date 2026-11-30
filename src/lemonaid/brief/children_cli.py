@@ -10,8 +10,8 @@ import time
 import typing as ty
 from collections import abc
 
-from .. import tmux
 from ..config import load_config
+from ..front_end import tmux
 from ..inbox import db
 from ..log import get_logger
 from ..places import ownership

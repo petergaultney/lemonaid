@@ -10,8 +10,8 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import front_end
 from ..brief import attached, status
+from ..front_end import location
 from ..inbox import db
 from ..launch import window
 from ..lemon_watchers import owners
@@ -65,7 +65,7 @@ def _listed_waiters(text: str) -> list[str]:
 
 
 def _pane(row: db.Notification, alive: bool | None) -> str | None:
-    if not alive or front_end.location.of(row.metadata, row.switch_source).front_end != "tmux":
+    if not alive or location.of(row.metadata, row.switch_source).front_end != "tmux":
         return None
 
     screen = autoresume_tmux.screen(row)

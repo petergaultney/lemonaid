@@ -4,8 +4,8 @@ import re
 import pytest
 
 from lemonaid import rules_config
+from lemonaid.harness.openclaw import sessions, turn_end
 from lemonaid.inbox import db
-from lemonaid.openclaw import sessions, turn_end
 from lemonaid.rules import patterns, report, snapshot
 from tests.rules import shared
 

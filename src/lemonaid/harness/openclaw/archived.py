@@ -9,7 +9,7 @@ import sqlite3
 import time
 from collections import abc
 
-from ..inbox import db, ended
+from ...inbox import db, ended
 from . import sessions
 
 BY = "openclaw archive"

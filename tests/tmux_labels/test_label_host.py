@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from lemonaid.tmux import label_host, label_servers, labels_cli, window_labels
+from lemonaid.front_end.tmux import label_host, label_servers, labels_cli, window_labels
 from lemonaid.watch import host_services, scout_host, scout_start
 
 from . import shared

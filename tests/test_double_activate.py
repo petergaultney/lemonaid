@@ -1,8 +1,8 @@
 from lemonaid import handlers
 from lemonaid.config import Config, TuiConfig
+from lemonaid.front_end.tmux import keep_focus
 from lemonaid.inbox import db
 from lemonaid.inbox.tui.switching import double_activate
-from lemonaid.tmux import keep_focus
 
 
 def test_second_activation_of_same_row_inside_window_is_double():

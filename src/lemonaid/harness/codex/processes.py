@@ -19,9 +19,9 @@ import time
 import typing as ty
 from pathlib import Path
 
-from .. import process_table
-from ..launch.restart import process, state
-from ..log import get_logger
+from ... import process_table
+from ...launch.restart import process, state
+from ...log import get_logger
 
 _log = get_logger("codex.processes")
 _TIMEOUT = 1

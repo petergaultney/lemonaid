@@ -9,7 +9,7 @@ import os
 import subprocess
 import typing as ty
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("wezterm.client")
 

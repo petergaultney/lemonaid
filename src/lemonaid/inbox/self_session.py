@@ -11,7 +11,7 @@ import sqlite3
 import subprocess
 import typing as ty
 
-from .. import tmux
+from ..front_end import tmux
 from ..log import get_logger
 from . import db
 

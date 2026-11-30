@@ -1,7 +1,7 @@
 """Open the scratch pane on the brief of the window a key was pressed in."""
 
-from ..brief import attached, sidebar, target
-from ..inbox import db, emoji
+from ...brief import attached, sidebar, target
+from ...inbox import db, emoji
 from . import here
 
 

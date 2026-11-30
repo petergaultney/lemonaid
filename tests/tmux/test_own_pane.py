@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from lemonaid.front_end.tmux import own_pane
+from lemonaid.front_end.tmux import restore as tmux_restore
 from lemonaid.inbox import db
-from lemonaid.tmux import own_pane
-from lemonaid.tmux import restore as tmux_restore
 
 
 @pytest.fixture

@@ -9,10 +9,10 @@ lost lemon in a window, opens it and types the line that resumes it, for restore
 import subprocess
 from collections import abc
 
-from ..inbox import db
-from ..launch import window as launch_window
-from ..log import get_logger
-from ..restore import run
+from ...inbox import db
+from ...launch import window as launch_window
+from ...log import get_logger
+from ...restore import run
 from . import (
     home,
     inspect,

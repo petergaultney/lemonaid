@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
+from lemonaid.front_end.tmux import scratch
 from lemonaid.inbox.tui.app import LemonaidApp
-from lemonaid.tmux import scratch
 from tests.scratch_autosave.shared import start
 
 

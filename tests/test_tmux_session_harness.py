@@ -4,7 +4,7 @@ import shlex
 import subprocess
 
 from lemonaid.config import TmuxSessionConfig
-from lemonaid.tmux import session
+from lemonaid.front_end.tmux import session
 
 
 def _created_sessions(monkeypatch) -> list[dict]:

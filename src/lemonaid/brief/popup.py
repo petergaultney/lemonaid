@@ -4,7 +4,7 @@ import subprocess
 import sys
 from collections import abc
 
-from .. import tmux
+from ..front_end import tmux
 from . import dismiss, target
 
 _MAX_POPUP_WIDTH = 140

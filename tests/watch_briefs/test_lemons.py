@@ -4,7 +4,7 @@ import os
 import pytest
 
 from lemonaid.brief import archive, lemon_table
-from lemonaid.claude import session_socket
+from lemonaid.harness.claude import session_socket
 from lemonaid.inbox import db
 from lemonaid.restore import auto
 from lemonaid.watch import briefs_events, briefs_orphans, lemon_liveness

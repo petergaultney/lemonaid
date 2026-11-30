@@ -4,8 +4,8 @@ import subprocess
 import time
 from collections.abc import Iterable, Sequence
 
+from ....front_end.tmux import navigation, pane_state
 from ....lemon_watchers import get_tmux_socket
-from ....tmux import navigation, pane_state
 from ... import db, sections
 
 

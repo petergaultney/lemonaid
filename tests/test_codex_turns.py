@@ -7,7 +7,7 @@ import time
 import pytest
 
 import lemonaid.inbox.turns
-from lemonaid.codex import notify, queued, turns
+from lemonaid.harness.codex import notify, queued, turns
 from lemonaid.inbox import db
 from tests import codex_fakes
 

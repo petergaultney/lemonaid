@@ -5,7 +5,7 @@ import json
 import time
 from pathlib import Path
 
-from lemonaid.codex import notify, turns
+from lemonaid.harness.codex import notify, turns
 from lemonaid.inbox import db
 
 _THREAD = "01a20eb1-4deb-7e01-a186-41f492b40d0b"

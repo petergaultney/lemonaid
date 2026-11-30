@@ -12,7 +12,7 @@ import asyncio
 import sys
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 from .patcher import check_status
 
 _log = get_logger("claude.patch_status")

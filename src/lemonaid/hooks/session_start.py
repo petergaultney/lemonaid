@@ -10,8 +10,8 @@ import lemonaid.tasks.briefs.session
 
 from .. import brief, docs
 from ..brief.handoff import clear as handoff_clear
-from ..codex import startup, thread_name
 from ..config import load_config
+from ..harness.codex import startup, thread_name
 from ..inbox import db
 from ..inbox.channel import channel_id
 from ..launch.restart import native

@@ -18,8 +18,8 @@ from lemonaid.brief.handoff import cli as handoff_cli
 from lemonaid.brief.handoff import coordinator as handoff_coordinator
 from lemonaid.brief.handoff import self_started
 from lemonaid.brief.handoff import state as handoff_state
+from lemonaid.harness.openclaw import gateway, lemons, sessions, sync
 from lemonaid.launch.restart import pane, process
-from lemonaid.openclaw import gateway, lemons, sessions, sync
 
 THREAD = "01a2132a-0c1d-7000-8000-000000000003"
 

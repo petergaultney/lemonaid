@@ -11,9 +11,9 @@ import pytest
 
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
-from lemonaid.claude import session_socket
-from lemonaid.codex import processes as codex_processes
-from lemonaid.codex import queued
+from lemonaid.harness.claude import session_socket
+from lemonaid.harness.codex import processes as codex_processes
+from lemonaid.harness.codex import queued
 from lemonaid.inbox import db
 from lemonaid.messages import autoresume, cli, recipient, store, tell_delivery, waiter
 from lemonaid.watch import scout_failures, scout_roster

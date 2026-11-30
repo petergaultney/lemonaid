@@ -54,7 +54,7 @@ import pathlib
 import sys
 
 from ..doc_plugins import configured
-from ..openclaw import plugin_install, sessions
+from ..harness.openclaw import plugin_install, sessions
 from . import (
     brief_record,
     cursors,

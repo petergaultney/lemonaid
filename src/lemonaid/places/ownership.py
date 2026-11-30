@@ -15,8 +15,8 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from .. import tmux
 from ..config import Config, PlaceRoot
+from ..front_end import tmux
 from ..log import get_logger
 from . import hooks
 

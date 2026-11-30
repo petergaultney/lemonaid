@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.claude import session_socket
+from lemonaid.harness.claude import session_socket
 
 _SESSION = "abcd1234-1111-2222-3333-444455556666"
 

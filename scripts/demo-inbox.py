@@ -364,7 +364,7 @@ def _socket() -> str:
 
 def _position_state(position: str, width: int) -> None:
     """Write the position (and a sidebar's width) this server will start with, before anything reads it."""
-    from lemonaid.tmux import scratch
+    from lemonaid.front_end.tmux import scratch
 
     path = scratch.get_state_path() / f"tmux-scratch-{SERVER}-position"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -376,7 +376,7 @@ def _position_state(position: str, width: int) -> None:
 def _end_server() -> None:
     """End the demo server. It reads your tmux config, which may refuse `kill-server`
     until this alias is removed (see "Guarding the server from scripts" in docs/tmux.md)."""
-    from lemonaid.tmux import server
+    from lemonaid.front_end.tmux import server
 
     for args in (("set-option", "-su", "command-alias[4242]"), ("kill-server",)):
         done = _tmux(*args)

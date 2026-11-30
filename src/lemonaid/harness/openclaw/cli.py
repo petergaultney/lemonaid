@@ -4,8 +4,8 @@ import argparse
 import os
 from pathlib import Path
 
-from ..front_end import chat
-from ..inbox import db
+from ...front_end import chat
+from ...inbox import db
 from . import hook, lemons, observe, plugin_cli, sessions, sync
 from .notify import dismiss_session, handle_dismiss, handle_notification, handle_register
 

@@ -10,11 +10,11 @@ import json
 import sys
 import time
 
-from ..config import load_config
-from ..hooks import own_change
-from ..inbox import db
-from ..log import get_logger
-from ..watch import own_edits
+from ...config import load_config
+from ...hooks import own_change
+from ...inbox import db
+from ...log import get_logger
+from ...watch import own_edits
 from . import failures, plugin_install, run_records, turn_end
 
 _log = get_logger("openclaw.hook")

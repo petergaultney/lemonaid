@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from lemonaid.brief import attached, store
-from lemonaid.claude import inbound, session_socket
+from lemonaid.harness.claude import inbound, session_socket
 from lemonaid.hooks import stop_check
 from lemonaid.inbox import db
 from lemonaid.messages import store as messages

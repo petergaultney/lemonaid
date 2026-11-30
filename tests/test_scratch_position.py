@@ -9,7 +9,7 @@ number as the other and producing a 10-column pane nobody can read.
 import subprocess
 
 from lemonaid import config
-from lemonaid.tmux import scratch
+from lemonaid.front_end.tmux import scratch
 
 
 def _pane_size(monkeypatch, value: str) -> None:

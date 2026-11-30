@@ -8,6 +8,7 @@ from textual.widgets import ContentSwitcher, DataTable
 
 from lemonaid import config
 from lemonaid.brief import cli, session, sidebar, target
+from lemonaid.front_end.tmux import follow
 from lemonaid.inbox import db, view
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.briefs.attention_bar import AttentionBar
@@ -16,7 +17,6 @@ from lemonaid.inbox.tui.briefs.brief_view import BriefView
 from lemonaid.inbox.tui.live import group_headers
 from lemonaid.inbox.tui.rows import brief_cards
 from lemonaid.inbox.tui.views.usage_screen import UsageScreen
-from lemonaid.tmux import follow
 
 
 def _target(tmp_path: Path) -> target.Target:

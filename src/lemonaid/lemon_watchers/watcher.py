@@ -16,8 +16,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal, Protocol
 
-from .. import auto_read, tmux
-from ..codex import processes
+from .. import auto_read
+from ..front_end import tmux
+from ..harness.codex import processes
 from ..launch.restart import state
 from ..log import get_logger
 from . import untracked

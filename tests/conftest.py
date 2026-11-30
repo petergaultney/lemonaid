@@ -10,11 +10,11 @@ os.environ["LEMONAID_LOG"] = str(_LAST_RESORT / "lemonaid.log")
 
 import pytest  # noqa: E402
 
-from lemonaid.claude import notify, print_mode, session_socket  # noqa: E402
-from lemonaid.codex import app_server as codex_app_server  # noqa: E402
-from lemonaid.codex import processes as codex_processes  # noqa: E402
-from lemonaid.codex import queued as codex_queued  # noqa: E402
-from lemonaid.codex import threads as codex_threads  # noqa: E402
+from lemonaid.harness.claude import notify, print_mode, session_socket  # noqa: E402
+from lemonaid.harness.codex import app_server as codex_app_server  # noqa: E402
+from lemonaid.harness.codex import processes as codex_processes  # noqa: E402
+from lemonaid.harness.codex import queued as codex_queued  # noqa: E402
+from lemonaid.harness.codex import threads as codex_threads  # noqa: E402
 from lemonaid.hooks import end_reports  # noqa: E402
 from lemonaid.inbox import db, presence  # noqa: E402
 from lemonaid.inbox.tui import app as tui_app  # noqa: E402
@@ -101,7 +101,7 @@ def _private_tmux_directory():
 def _no_real_tmux(monkeypatch):
     """Point every un-stubbed `tmux` call at a socket that does not exist.
 
-    Setters in tmux/scratch.py mirror state into tmux options, so a test that
+    Setters in front_end/tmux/scratch.py mirror state into tmux options, so a test that
     only meant to exercise a file write would otherwise set options on the
     developer's own server. Tests that want a server start their own and
     override this.

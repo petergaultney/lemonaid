@@ -2,7 +2,7 @@
 
 import argparse
 
-from ..hooks import install, stop_check
+from ...hooks import install, stop_check
 from . import install_hooks, session_end, status_note
 from .bootstrap import run_bootstrap
 from .install_hooks import install_session_start, uninstall_session_start

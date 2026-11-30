@@ -1,6 +1,6 @@
 """What tmux must have recorded, before a crash, to bring a running lemon back after it."""
 
-from ..inbox import db, doctor
+from ...inbox import db, doctor
 
 ADVICE = "See `lemonaid tmux doctor`; `lemonaid tmux adopt` adds unknown panes."
 

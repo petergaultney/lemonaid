@@ -14,9 +14,9 @@ import subprocess
 import typing as ty
 from collections import abc
 
-from ..launch import window as launch_window
-from ..log import get_logger
-from ..restore import run
+from ...launch import window as launch_window
+from ...log import get_logger
+from ...restore import run
 from . import command, own_pane
 
 _log = get_logger("tmux.restore_reserve")

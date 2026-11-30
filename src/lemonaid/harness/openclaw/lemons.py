@@ -12,7 +12,7 @@ import sqlite3
 import typing as ty
 from pathlib import Path
 
-from ..inbox import db
+from ...inbox import db
 from . import sessions
 
 

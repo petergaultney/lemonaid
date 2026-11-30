@@ -5,10 +5,10 @@ import sqlite3
 import time
 from collections import abc
 
-from .. import auto_read, rules_config
-from ..inbox import db
-from ..log import get_logger
-from ..rules import end_of_turn, report
+from ... import auto_read, rules_config
+from ...inbox import db
+from ...log import get_logger
+from ...rules import end_of_turn, report
 from . import sessions
 
 _log = get_logger("openclaw.turn_end")

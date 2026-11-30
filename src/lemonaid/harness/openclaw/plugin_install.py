@@ -20,8 +20,8 @@ import sys
 from collections import abc
 from pathlib import Path
 
-from ..log import get_logger
-from ..watch import own_edits
+from ...log import get_logger
+from ...watch import own_edits
 
 _log = get_logger("openclaw.plugin")
 

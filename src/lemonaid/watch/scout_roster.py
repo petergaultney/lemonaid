@@ -15,7 +15,7 @@ import typing as ty
 import uuid
 from collections import abc
 
-from ..claude import session_socket
+from ..harness.claude import session_socket
 from ..inbox import db
 from ..log import get_logger
 from . import scout_failures, wait_state, waiter_lock

@@ -14,7 +14,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 from . import stored
 
 _log = get_logger("codex.snapshot")

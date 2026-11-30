@@ -1,6 +1,6 @@
 """A hook's reported thread decides which conversation it is about."""
 
-from lemonaid.codex import notify
+from lemonaid.harness.codex import notify
 from tests import codex_fakes
 
 _THREAD = "01a15bb9-250e-7b00-85b9-1dd66e595f01"

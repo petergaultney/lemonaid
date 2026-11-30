@@ -6,7 +6,7 @@ import json
 import pytest
 
 from lemonaid import docs
-from lemonaid.claude import cli, projects, resume
+from lemonaid.harness.claude import cli, projects, resume
 from lemonaid.inbox import db
 
 

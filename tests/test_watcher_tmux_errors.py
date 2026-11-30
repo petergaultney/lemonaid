@@ -12,8 +12,8 @@ import subprocess
 import pytest
 
 from lemonaid import handlers
+from lemonaid.front_end.tmux import navigation
 from lemonaid.lemon_watchers import watcher
-from lemonaid.tmux import navigation
 
 
 def _tmux_fails(monkeypatch) -> None:

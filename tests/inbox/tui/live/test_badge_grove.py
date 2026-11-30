@@ -12,13 +12,13 @@ import pytest
 from lemonaid import groups
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
+from lemonaid.front_end.tmux import fast_popup
 from lemonaid.grove.source import inbox_keys
 from lemonaid.grove.tui.screen import GroveScreen
 from lemonaid.inbox import attention, db
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.tables.table import ClickToActTable
 from lemonaid.inbox.tui.watchers import watcher_hooks
-from lemonaid.tmux import fast_popup
 
 _ids = itertools.count(1300)
 

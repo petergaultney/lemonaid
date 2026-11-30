@@ -4,8 +4,8 @@ import os
 from collections import abc
 from pathlib import Path
 
-from .. import tmux
 from ..config import Config, PlaceRoot
+from ..front_end import tmux
 from . import hooks, ownership, plan, session, workspace, workspace_purpose
 from .toss_target import TossTarget
 

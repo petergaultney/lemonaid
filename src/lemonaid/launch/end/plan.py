@@ -6,8 +6,8 @@ from collections import abc
 
 from ...brief import archive, status
 from ...config import Config
+from ...harness.openclaw import sessions
 from ...inbox import db
-from ...openclaw import sessions
 from ...watch import lemon_restart, registry
 from ..restart import planning
 from . import closing, done, openclaw

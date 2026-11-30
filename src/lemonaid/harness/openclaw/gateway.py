@@ -21,7 +21,7 @@ import typing as ty
 import uuid
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 from . import turns
 
 try:  # the `openclaw` extra

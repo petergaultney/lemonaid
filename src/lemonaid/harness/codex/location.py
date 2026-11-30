@@ -3,8 +3,9 @@
 import os
 from typing import Any
 
-from .. import launch_token, wezterm
-from ..lemon_watchers import (
+from ... import launch_token
+from ...front_end import wezterm
+from ...lemon_watchers import (
     get_cmux_surface,
     get_tmux_pane_tty,
     get_tmux_session_name,

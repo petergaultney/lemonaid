@@ -7,8 +7,8 @@ from then on.
 
 from collections import abc
 
-from ..log import get_logger
-from ..watch import scout_start
+from ...log import get_logger
+from ...watch import scout_start
 from . import app_server, snapshot, stored
 
 _log = get_logger("codex.threads")

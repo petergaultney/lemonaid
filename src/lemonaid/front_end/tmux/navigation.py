@@ -7,7 +7,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 from . import pane_state
 
 _log = get_logger("tmux.navigation")

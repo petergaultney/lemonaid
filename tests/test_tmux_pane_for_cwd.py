@@ -8,7 +8,7 @@ switching bug, so the ambiguous case is reported rather than guessed.
 
 import subprocess
 
-from lemonaid.tmux import navigation
+from lemonaid.front_end.tmux import navigation
 
 
 def _panes(monkeypatch, *rows: str) -> None:

@@ -10,7 +10,7 @@ import pytest
 
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
-from lemonaid.codex import notify as codex_notify
+from lemonaid.harness.codex import notify as codex_notify
 from lemonaid.inbox import db
 from lemonaid.messages import cli, service, store, waiter
 from lemonaid.messages.service import ensure_running as real_ensure_running

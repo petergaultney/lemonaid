@@ -8,7 +8,7 @@ import pytest
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
-from lemonaid.codex import notify
+from lemonaid.harness.codex import notify
 from lemonaid.inbox import db, emoji
 from lemonaid.inbox.migrations import m010_full_codex_channels
 from tests import codex_fakes

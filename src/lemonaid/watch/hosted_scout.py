@@ -8,13 +8,13 @@ from collections import abc
 from pathlib import Path
 
 from ..brief import attached, identity
-from ..claude import session_socket
+from ..harness.claude import session_socket
+from ..harness.openclaw import sessions
 from ..hooks import session_gate
 from ..inbox import db
 from ..launch.restart import gates
 from ..log import get_logger
 from ..messages import store, waiter
-from ..openclaw import sessions
 from . import (
     attachment,
     batch_wait,

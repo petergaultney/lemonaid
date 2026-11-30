@@ -10,9 +10,9 @@ import lemonaid.watch.cli
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.front_end import chat
+from lemonaid.harness.openclaw import run_records, sessions
 from lemonaid.inbox import db
 from lemonaid.messages import cli, recipient, store, tell_delivery, waiter
-from lemonaid.openclaw import run_records, sessions
 from lemonaid.watch import hosted_scout, openclaw_scout, scout_roster, wait_cli, wait_state
 
 KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"

@@ -10,7 +10,7 @@ import re
 import shlex
 import subprocess
 
-from ..log import get_logger
+from ...log import get_logger
 from .utils import _extract_text_from_content
 
 _log = get_logger("openclaw.ssh")

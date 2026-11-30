@@ -22,7 +22,7 @@ import shutil
 import tempfile
 
 from ..brief import lemon
-from ..codex import channels
+from ..harness.codex import channels
 from ..inbox import db
 from . import own_edits
 

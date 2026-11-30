@@ -7,7 +7,7 @@ from collections import abc
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..codex import limits
+from ..harness.codex import limits
 from . import paths
 
 _CLAUDE_WINDOW_MINUTES = {"five_hour": 300, "seven_day": 10080}

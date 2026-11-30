@@ -9,7 +9,7 @@ from lemonaid.brief.handoff import coordinator as handoff_coordinator
 from lemonaid.brief.handoff import pane as handoff_tmux
 from lemonaid.brief.handoff import self_started
 from lemonaid.brief.handoff import state as handoff_state
-from lemonaid.openclaw import gateway, sync
+from lemonaid.harness.openclaw import gateway, sync
 
 
 @pytest.fixture

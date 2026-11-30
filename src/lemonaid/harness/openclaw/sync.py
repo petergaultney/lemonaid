@@ -14,8 +14,8 @@ import types
 import typing as ty
 from collections import abc
 
-from ..inbox import db, ended
-from ..log import get_logger
+from ...inbox import db, ended
+from ...log import get_logger
 from . import archived, lemons, sessions, threads
 
 _log = get_logger("openclaw.sync")

@@ -32,11 +32,11 @@ demo = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(demo)  # points every LEMONAID_* variable at the demo's scratch directory
 
 from lemonaid.brief import attached, identity  # noqa: E402
+from lemonaid.front_end.tmux import jump_target  # noqa: E402
 from lemonaid.groups import store as groups  # noqa: E402
 from lemonaid.grove.layout import state  # noqa: E402
 from lemonaid.inbox import db  # noqa: E402
 from lemonaid.lineage import links  # noqa: E402
-from lemonaid.tmux import jump_target  # noqa: E402
 
 
 class Lemon(ty.NamedTuple):

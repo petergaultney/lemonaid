@@ -10,7 +10,7 @@ caller marks it only once the line has reached the lemon.
 import datetime as dt
 from pathlib import Path
 
-from .tmux import navigation
+from .front_end.tmux import navigation
 
 
 def seen_path(channel: str) -> Path:

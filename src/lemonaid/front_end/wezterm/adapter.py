@@ -4,9 +4,8 @@ import json
 import subprocess
 from collections import abc
 
-from .. import wezterm
-from ..config import Config
-from . import interface
+from ...config import Config
+from .. import interface, wezterm
 
 
 def _pane_for_tty(tty: str) -> tuple[str | None, int | None]:

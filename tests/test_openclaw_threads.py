@@ -5,8 +5,8 @@ import json
 import sqlite3
 
 from lemonaid.front_end import chat
+from lemonaid.harness.openclaw import lemons, sessions, sync, threads
 from lemonaid.inbox import db
-from lemonaid.openclaw import lemons, sessions, sync, threads
 
 AGENTS = {"main": sync.Agent("main", "Ada", "/srv/agent-home", True)}
 ROOM = "agent:main:matrix:channel:!r00mA1b2:grove.example"

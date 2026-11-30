@@ -15,7 +15,7 @@ import time
 import typing as ty
 from collections import abc
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("codex.app_server")
 

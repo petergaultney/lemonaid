@@ -64,8 +64,7 @@ def _find_trio_pattern(content: bytes, check_patched: bool = False) -> bytes | N
         )
     else:
         trio = re.search(
-            rb"=600000,([a-zA-Z][a-zA-Z0-9_$]*)=30000,"
-            rb"([a-zA-Z][a-zA-Z0-9_$]*)=6000(?![0-9])",
+            rb"=600000,([a-zA-Z][a-zA-Z0-9_$]*)=30000," rb"([a-zA-Z][a-zA-Z0-9_$]*)=6000(?![0-9])",
             content,
         )
     if trio is None:

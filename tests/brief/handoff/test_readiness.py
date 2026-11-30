@@ -8,7 +8,7 @@ from lemonaid.brief.handoff import claude as handoff_claude
 from lemonaid.brief.handoff import codex as handoff_codex
 from lemonaid.brief.handoff import coordinator as handoff_coordinator
 from lemonaid.brief.handoff import state as handoff_state
-from lemonaid.codex import stored
+from lemonaid.harness.codex import stored
 
 
 def _codex_request(setup, notes: str):

@@ -2,7 +2,7 @@
 
 import subprocess
 
-from .. import tmux
+from ..front_end import tmux
 
 
 def exists(name: str) -> bool:

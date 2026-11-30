@@ -31,7 +31,7 @@ from pathlib import Path
 import pytest
 
 from lemonaid import log
-from lemonaid.claude import session_socket
+from lemonaid.harness.claude import session_socket
 from lemonaid.inbox import db
 
 _STAND_IN = Path(__file__).parent / "stand_in"

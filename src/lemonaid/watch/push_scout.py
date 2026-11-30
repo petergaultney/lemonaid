@@ -13,7 +13,7 @@ import pathlib
 import time
 from collections import abc
 
-from ..claude import inbound, session_socket
+from ..harness.claude import inbound, session_socket
 from ..inbox.channel import channel_id
 from ..log import get_logger
 from . import (

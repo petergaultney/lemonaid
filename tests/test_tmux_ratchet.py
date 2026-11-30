@@ -1,12 +1,12 @@
-"""Ratchet: code outside `lemonaid/tmux/` and tmux's front end (`front_end/tmux.py`)
-reaches tmux only from files listed in _ALLOWED.
+"""Ratchet: code outside `lemonaid/front_end/tmux/` reaches tmux only from files listed in
+_ALLOWED, other than through tmux's front end (`front_end/tmux/adapter.py`).
 
-Delete names from _ALLOWED as files stop importing `lemonaid.tmux` or spawning `tmux`;
+Delete names from _ALLOWED as files stop importing `lemonaid.front_end.tmux` or spawning `tmux`;
 a file may not be added.
 
 The check sees imports of `tmux` and list literals that start with "tmux"; a tuple, a
 shell string or `shutil.which("tmux")` is not detected, so a pass is not proof that
-nothing outside `tmux/` spawns it.
+nothing outside `front_end/tmux/` spawns it.
 """
 
 import ast
@@ -21,11 +21,11 @@ _ALLOWED: set[str] = {
     "brief/popup.py",
     "brief/session.py",
     "brief/sidebar.py",
-    "claude/status_note.py",
     "cli.py",
     "daily_date.py",
     "go.py",
     "handlers.py",
+    "harness/claude/status_note.py",
     "inbox/doctor.py",
     "inbox/resume_archived.py",
     "inbox/self_session.py",
@@ -52,27 +52,36 @@ _ALLOWED: set[str] = {
 }
 
 
-def _is_tmux_module(name: str) -> bool:
-    parts = name.split(".")
-
-    return parts[0] == "tmux" or parts[:2] == ["lemonaid", "tmux"]
+_TMUX = "lemonaid.front_end.tmux"
+_ADAPTER = f"{_TMUX}.adapter"  # tmux's front end, which code outside tmux may use
 
 
-def _couples_to_tmux(tree: ast.AST, depth: int) -> bool:
-    """*depth* is how many packages below `lemonaid` the file is, so a relative import
-    of `tmux` counts only when it reaches `lemonaid.tmux`."""
+def _reaches_tmux(module: str) -> bool:
+    return (module == _TMUX or module.startswith(f"{_TMUX}.")) and not module.startswith(_ADAPTER)
+
+
+def _absolute(node: ast.ImportFrom, package: str) -> str:
+    if not node.level:
+        return node.module or ""
+
+    base = package.split(".")[: len(package.split(".")) - node.level + 1]
+    return ".".join([*base, *([node.module] if node.module else [])])
+
+
+def _couples_to_tmux(tree: ast.AST, package: str) -> bool:
+    """*package* is the file's own dotted package, against which relative imports resolve."""
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and _is_tmux_module(node.module):
-            return True
+        if isinstance(node, ast.ImportFrom):
+            module = _absolute(node, package)
+            if any(
+                _reaches_tmux(f"{module}.{alias.name}")
+                if module in (_TMUX, "lemonaid.front_end")
+                else _reaches_tmux(module)
+                for alias in node.names
+            ):
+                return True
 
-        if (
-            isinstance(node, ast.ImportFrom)
-            and (node.module == "lemonaid" or (not node.module and node.level == depth + 1))
-            and any(alias.name == "tmux" for alias in node.names)
-        ):
-            return True
-
-        if isinstance(node, ast.Import) and any(_is_tmux_module(a.name) for a in node.names):
+        if isinstance(node, ast.Import) and any(_reaches_tmux(a.name) for a in node.names):
             return True
 
         if (
@@ -88,11 +97,10 @@ def _couples_to_tmux(tree: ast.AST, depth: int) -> bool:
 
 def _coupled_files() -> set[str]:
     return {
-        path.relative_to(_SRC).as_posix()
+        rel.as_posix()
         for path in _SRC.rglob("*.py")
-        if path.relative_to(_SRC).parts[0] != "tmux"
-        and path.relative_to(_SRC).as_posix() != "front_end/tmux.py"
-        and _couples_to_tmux(ast.parse(path.read_text()), len(path.relative_to(_SRC).parts) - 1)
+        if (rel := path.relative_to(_SRC)).parts[:2] != ("front_end", "tmux")
+        and _couples_to_tmux(ast.parse(path.read_text()), ".".join(["lemonaid", *rel.parts[:-1]]))
     }
 
 

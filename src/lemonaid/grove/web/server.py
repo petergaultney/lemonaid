@@ -21,9 +21,9 @@ from collections import abc
 
 from ...brief import pr
 from ...config import Config
+from ...harness.openclaw import gateway
 from ...inbox import db, pins
 from ...log import get_logger
-from ...openclaw import gateway
 from ..window import api, data, edits
 from . import attachments, brief_page, changes, commands, group_edit, lemon, notes, pages
 from .push import calls as push_calls

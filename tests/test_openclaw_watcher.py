@@ -5,8 +5,8 @@ import subprocess
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from lemonaid.openclaw import watcher as openclaw_watcher
-from lemonaid.openclaw.watcher import (
+from lemonaid.harness.openclaw import watcher as openclaw_watcher
+from lemonaid.harness.openclaw.watcher import (
     describe_activity,
     get_model,
     needs_attention,
@@ -315,7 +315,7 @@ def test_attention_non_message():
     assert needs_attention({}) is False
 
 
-@patch("lemonaid.openclaw.watcher.subprocess.run")
+@patch("lemonaid.harness.openclaw.watcher.subprocess.run")
 def test_read_jsonl_tail_ssh_shell_escapes_path(mock_run):
     path = "/tmp/it's bad; echo pwned.jsonl"
     mock_run.return_value = subprocess.CompletedProcess(
@@ -330,8 +330,10 @@ def test_read_lines_caches_remote_host_config_lookup():
     openclaw_watcher._get_remote_host.cache_clear()
     fake_config = SimpleNamespace(openclaw=SimpleNamespace(remote_host="remote"))
     with (
-        patch("lemonaid.openclaw.watcher.load_config", return_value=fake_config) as mock_load,
-        patch("lemonaid.openclaw.watcher._read_jsonl_tail_ssh", return_value=[]),
+        patch(
+            "lemonaid.harness.openclaw.watcher.load_config", return_value=fake_config
+        ) as mock_load,
+        patch("lemonaid.harness.openclaw.watcher._read_jsonl_tail_ssh", return_value=[]),
     ):
         read_lines(openclaw_watcher.Path("/tmp/session.jsonl"))
         read_lines(openclaw_watcher.Path("/tmp/session.jsonl"))

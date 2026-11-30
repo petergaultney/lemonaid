@@ -1,4 +1,4 @@
-from lemonaid.codex import limits
+from lemonaid.harness.codex import limits
 from lemonaid.usage import samples
 
 

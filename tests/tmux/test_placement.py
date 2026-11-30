@@ -1,7 +1,7 @@
 """Where each lost lemon goes back."""
 
+from lemonaid.front_end.tmux import placement
 from lemonaid.inbox import db
-from lemonaid.tmux import placement
 
 
 def _row(

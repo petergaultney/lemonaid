@@ -8,9 +8,9 @@ It opens in a workspace of its own.
 from pathlib import Path
 from typing import Any
 
-from ..config import Config
-from ..log import get_logger
-from ..resume import build_resume_command
+from ...config import Config
+from ...log import get_logger
+from ...resume import build_resume_command
 from . import navigation
 
 _log = get_logger("cmux.recreate")

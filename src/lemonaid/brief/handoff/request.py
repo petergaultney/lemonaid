@@ -8,9 +8,9 @@ import sys
 import time
 
 from ...config import load_config
+from ...harness.openclaw import sessions
 from ...inbox import db, unarchive
 from ...messages import to_brief
-from ...openclaw import sessions
 from ...resume import build_resume_command
 from ...watch import openclaw_scout
 from .. import identity, lemon

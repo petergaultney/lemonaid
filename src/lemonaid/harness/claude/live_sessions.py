@@ -5,7 +5,7 @@ import os
 import subprocess
 import time
 
-from ..log import get_logger
+from ...log import get_logger
 from . import session_socket
 
 _log = get_logger("claude.live_sessions")

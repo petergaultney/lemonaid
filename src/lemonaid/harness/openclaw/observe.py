@@ -14,12 +14,12 @@ import threading
 import time
 import typing as ty
 
-from ..config import load_config
-from ..conversation import openclaw as conversation
-from ..front_end import chat
-from ..inbox import db
-from ..log import get_logger
-from ..watch import scout_roster, scout_start
+from ...config import load_config
+from ...conversation import openclaw as conversation
+from ...front_end import chat
+from ...inbox import db
+from ...log import get_logger
+from ...watch import scout_roster, scout_start
 from . import failures, gateway, plugin_install, sessions, sync, turns
 
 _log = get_logger("openclaw.observe")

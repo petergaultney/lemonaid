@@ -39,8 +39,8 @@ import sys
 import time
 from pathlib import Path
 
-from ..inbox import provider_color
-from ..usage import samples
+from ...inbox import provider_color
+from ...usage import samples
 from . import context_window, statusline_label
 
 # Colors matching common prompt themes

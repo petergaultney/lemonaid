@@ -73,7 +73,7 @@ def prepare(tmp_path, monkeypatch, session_hook):
                         [
                             sys.executable,
                             "-c",
-                            'import json,sys;from lemonaid.claude.context_window import save;d=json.load(sys.stdin);save(d);print(d["model"]["id"])',
+                            'import json,sys;from lemonaid.harness.claude.context_window import save;d=json.load(sys.stdin);save(d);print(d["model"]["id"])',
                         ]
                     ),
                 },

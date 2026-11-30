@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from lemonaid.claude import install_hooks
+from lemonaid.harness.claude import install_hooks
 
 
 def _settings(tmp_path, content=None):

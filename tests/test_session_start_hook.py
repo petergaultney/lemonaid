@@ -7,7 +7,7 @@ That is exactly the session a restore has to find, which is what this one is for
 
 import json
 
-from lemonaid.claude import notify
+from lemonaid.harness.claude import notify
 from lemonaid.inbox import db
 
 

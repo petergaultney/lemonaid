@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from lemonaid.claude import install_hooks, session_end
+from lemonaid.harness.claude import install_hooks, session_end
 from lemonaid.inbox import db
 
 

@@ -6,8 +6,8 @@ import json
 
 import pytest
 
+from lemonaid.harness.openclaw import failures, hook, plugin_install, sessions
 from lemonaid.inbox import db
-from lemonaid.openclaw import failures, hook, plugin_install, sessions
 from lemonaid.watch import own_edits
 
 KEY = "agent:main:matrix:channel:!room:example.org"

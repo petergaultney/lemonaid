@@ -7,7 +7,7 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import tmux
+from ..front_end import tmux
 from ..log import get_logger
 
 _log = get_logger("launch.window")

@@ -4,15 +4,14 @@ import subprocess
 from collections import abc
 from pathlib import Path
 
-from .. import tmux
-from ..config import Config
-from ..launch import window
-from ..launch.restart import pane
-from ..lemon_watchers import watcher
-from ..log import get_logger
-from ..restore import asked, run
-from ..tmux import command_popup, rename, restore, summon_prefix
-from . import interface
+from ...config import Config
+from ...launch import window
+from ...launch.restart import pane
+from ...lemon_watchers import watcher
+from ...log import get_logger
+from ...restore import asked, run
+from .. import interface, tmux
+from . import command_popup, rename, restore, summon_prefix
 
 _log = get_logger("front_end.tmux")
 

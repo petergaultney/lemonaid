@@ -4,8 +4,8 @@ import threading
 import time
 from collections import abc
 
-from ....claude import notify
-from ....codex import threads
+from ....harness.claude import notify
+from ....harness.codex import threads
 from ....log import get_logger
 from ... import db, session_title
 

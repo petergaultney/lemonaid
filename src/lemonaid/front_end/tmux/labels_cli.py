@@ -4,7 +4,7 @@ import argparse
 import subprocess
 import sys
 
-from ..watch import scout_start
+from ...watch import scout_start
 from . import label_servers
 
 _HELP = """\

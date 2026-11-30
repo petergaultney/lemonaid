@@ -24,7 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 from . import follow, here
 from .navigation import get_state_path
 

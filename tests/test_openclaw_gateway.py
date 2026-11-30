@@ -13,7 +13,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from websockets import exceptions as websocket_errors
 
-from lemonaid.openclaw import failures, gateway, turns
+from lemonaid.harness.openclaw import failures, gateway, turns
 
 
 class _Socket:

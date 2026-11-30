@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from .. import tmux
+from ..front_end import tmux
 
 LEMON_NAME_ENV = "LEMON_NAME"
 

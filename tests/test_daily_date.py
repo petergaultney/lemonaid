@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 from lemonaid import config, daily_date
-from lemonaid.claude import notify
+from lemonaid.harness.claude import notify
 
 _LINE = re.compile(r"It's \d{1,2}:\d\d[ap]m [A-Z][a-z]+day, \d{4}-\d\d-\d\d\.")
 
@@ -61,18 +61,20 @@ def _fake_connect():
 
 def _submit(capsys) -> str:
     with (
-        patch("lemonaid.claude.notify.db.connect", _fake_connect),
-        patch("lemonaid.claude.notify.db.register_working"),
-        patch("lemonaid.claude.notify.handoff_transfer.reclaim"),
-        patch("lemonaid.claude.notify.session_title.pending", return_value=""),
-        patch("lemonaid.claude.notify.session_title.canonical", side_effect=lambda *a: a[2]),
+        patch("lemonaid.harness.claude.notify.db.connect", _fake_connect),
+        patch("lemonaid.harness.claude.notify.db.register_working"),
+        patch("lemonaid.harness.claude.notify.handoff_transfer.reclaim"),
+        patch("lemonaid.harness.claude.notify.session_title.pending", return_value=""),
         patch(
-            "lemonaid.claude.notify.resolve_session_name",
+            "lemonaid.harness.claude.notify.session_title.canonical", side_effect=lambda *a: a[2]
+        ),
+        patch(
+            "lemonaid.harness.claude.notify.resolve_session_name",
             return_value=notify.SessionName("s", notify.TITLE_SOURCE),
         ),
-        patch("lemonaid.claude.notify.get_tmux_session_name", return_value=None),
-        patch("lemonaid.claude.notify.get_tty", return_value=None),
-        patch("lemonaid.claude.notify.get_git_branch", return_value=None),
+        patch("lemonaid.harness.claude.notify.get_tmux_session_name", return_value=None),
+        patch("lemonaid.harness.claude.notify.get_tty", return_value=None),
+        patch("lemonaid.harness.claude.notify.get_git_branch", return_value=None),
     ):
         notify.handle_submit('{"session_id":"abc123","cwd":"/tmp/project"}')
     out = capsys.readouterr().out

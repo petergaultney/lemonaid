@@ -12,7 +12,7 @@ import subprocess
 from collections import abc
 from pathlib import Path
 
-from .. import tmux
+from ..front_end import tmux
 from ..log import get_logger
 from . import escape, hooks, inbox_cleanup, ownership, windows
 

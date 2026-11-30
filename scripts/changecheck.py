@@ -15,7 +15,7 @@ CHANGES_DIR = "changes/"
 
 _PACKAGED_DOC = "docs/for-lemons.md"  # pyproject.toml force-includes it in the wheel
 _HOOK_DEFINITIONS = frozenset(
-    {"src/lemonaid/hooks/install.py", "src/lemonaid/claude/install_hooks.py"}
+    {"src/lemonaid/hooks/install.py", "src/lemonaid/harness/claude/install_hooks.py"}
 )  # what `lemonaid hooks install` writes into each harness's settings
 
 

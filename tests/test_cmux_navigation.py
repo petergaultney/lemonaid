@@ -1,6 +1,6 @@
 """Where a cmux session is, for switching to it and for the watcher.
 
-The rule is in cmux/navigation.py: the recorded surface while it keeps the
+The rule is in front_end/cmux/navigation.py: the recorded surface while it keeps the
 recorded tty, else a surface cmux bound the session to where its agent runs,
 else (for a row recorded without a surface) the surface on its tty.
 """
@@ -12,8 +12,8 @@ import subprocess
 import pytest
 
 from lemonaid import handlers
-from lemonaid.cmux import navigation
 from lemonaid.config import Config
+from lemonaid.front_end.cmux import navigation
 from lemonaid.inbox import db, unarchive
 from lemonaid.lemon_watchers import watcher
 from lemonaid.lemon_watchers.common import detect_terminal_switch_source

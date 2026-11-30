@@ -1,11 +1,11 @@
-"""Tests for lemonaid.opencode.utils module."""
+"""Tests for lemonaid.harness.opencode.utils module."""
 
 import json
 import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
-from lemonaid.opencode import utils
+from lemonaid.harness.opencode import utils
 
 
 def test_get_session_schema_without_data_column(tmp_path: Path):
@@ -20,7 +20,7 @@ def test_get_session_schema_without_data_column(tmp_path: Path):
         )
         conn.commit()
 
-    with patch("lemonaid.opencode.utils.get_db_path", return_value=db_path):
+    with patch("lemonaid.harness.opencode.utils.get_db_path", return_value=db_path):
         session = utils._get_session(session_id)
 
     assert session == {
@@ -45,7 +45,7 @@ def test_get_cwd_and_name_with_data_column(tmp_path: Path):
         )
         conn.commit()
 
-    with patch("lemonaid.opencode.utils.get_db_path", return_value=db_path):
+    with patch("lemonaid.harness.opencode.utils.get_db_path", return_value=db_path):
         cwd, name = utils.get_cwd_and_name(session_id)
 
     assert cwd == "/tmp/from-data"

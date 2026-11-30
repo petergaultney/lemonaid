@@ -7,8 +7,8 @@ from unittest import mock
 import pytest
 from textual.app import App
 
-from lemonaid import tmux
 from lemonaid.brief import children, family, pr, render, status, store, target
+from lemonaid.front_end import tmux
 from lemonaid.inbox import db
 from lemonaid.inbox.tui.briefs.brief_view import BriefView
 from lemonaid.lineage import links

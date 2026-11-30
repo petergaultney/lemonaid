@@ -18,7 +18,7 @@ import os
 import subprocess
 import sys
 
-from ..log import get_logger
+from ...log import get_logger
 from . import popup_guard
 from .command import run
 

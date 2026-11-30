@@ -2,7 +2,7 @@ import pytest
 
 from lemonaid import go
 from lemonaid.brief import attached, identity, store
-from lemonaid.cmux import navigation
+from lemonaid.front_end.cmux import navigation
 from lemonaid.inbox import db
 
 from .shared import run
@@ -41,7 +41,7 @@ def located(monkeypatch):
             raise Located.answer
         return Located.answer
 
-    monkeypatch.setattr(go.front_end.cmux, "locate", locate)
+    monkeypatch.setattr(go.adapter, "locate", locate)
     monkeypatch.setattr(
         go.cmux.navigation,
         "switch_to_surface",

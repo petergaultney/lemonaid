@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from lemonaid.tmux import here, scratch
+from lemonaid.front_end.tmux import here, scratch
 
 
 def test_a_pane_names_itself(monkeypatch):

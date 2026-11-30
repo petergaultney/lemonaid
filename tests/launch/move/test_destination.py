@@ -3,9 +3,9 @@ import subprocess
 import pytest
 
 from lemonaid.config import Config, PlaceRoot, PlacesConfig
+from lemonaid.front_end.tmux import relocation
 from lemonaid.launch.move import destination
 from lemonaid.places import hooks, lifecycle
-from lemonaid.tmux import relocation
 
 _TMUX = {"tmux_session": "src", "tmux_socket": "/tmp/sock", "tty": "/dev/ttys001"}
 

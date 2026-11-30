@@ -14,9 +14,9 @@ from pathlib import Path
 from .. import brief, lineage
 from ..brief import archive
 from ..config import load_config
+from ..harness.openclaw import sessions
 from ..launch.restart import state
 from ..log import get_logger
-from ..openclaw import sessions
 from ..watch import openclaw_scout, push_scout
 from . import autoresume, bring_back, recipient, recreate, service, store, wake
 

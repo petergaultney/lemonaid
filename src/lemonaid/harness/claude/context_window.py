@@ -6,8 +6,8 @@ against, which differs by model and by plan.
 
 from pathlib import Path
 
-from ..launch.restart import native
-from ..usage import paths
+from ...launch.restart import native
+from ...usage import paths
 
 
 def _windows_dir() -> Path:

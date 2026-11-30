@@ -2,8 +2,8 @@
 
 import pytest
 
+from lemonaid.harness.openclaw import run_records, sessions
 from lemonaid.inbox import db
-from lemonaid.openclaw import run_records, sessions
 
 KEY = "agent:main:x"
 

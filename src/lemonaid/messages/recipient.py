@@ -15,14 +15,14 @@ from collections import abc
 from pathlib import Path
 
 from .. import handlers, process_table
-from ..claude import session_socket
-from ..codex import channels as codex_channels
-from ..codex import daemon_setup, processes, queued
-from ..codex import turns as codex_turns
+from ..harness.claude import session_socket
+from ..harness.codex import channels as codex_channels
+from ..harness.codex import daemon_setup, processes, queued
+from ..harness.codex import turns as codex_turns
+from ..harness.openclaw import sessions
 from ..inbox import db, turns
 from ..inbox.channel import channel_id
 from ..lemon_watchers import owners
-from ..openclaw import sessions
 from ..watch import scout_failures, scout_roster
 from . import waiter
 

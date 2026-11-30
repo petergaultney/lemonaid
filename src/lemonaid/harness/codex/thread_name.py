@@ -9,8 +9,8 @@ the next prompt or by the Codex service's next refresh, whichever comes first.
 
 from collections import abc
 
-from ..inbox import db, session_title
-from ..log import get_logger
+from ...inbox import db, session_title
+from ...log import get_logger
 from . import app_server, channels, stored
 
 _log = get_logger("codex.thread_name")

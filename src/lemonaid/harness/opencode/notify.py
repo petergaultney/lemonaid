@@ -4,11 +4,11 @@ import json
 import os
 import sys
 
-from .. import auto_read
-from ..config import load_config
-from ..inbox import db
-from ..inbox.channel import UnidentifiedSession
-from ..lemon_watchers import (
+from ... import auto_read
+from ...config import load_config
+from ...inbox import db
+from ...inbox.channel import UnidentifiedSession
+from ...lemon_watchers import (
     detect_terminal_switch_source,
     get_cmux_surface,
     get_git_branch,
@@ -16,7 +16,7 @@ from ..lemon_watchers import (
     get_tty,
     shorten_path,
 )
-from ..log import get_logger
+from ...log import get_logger
 from . import watcher
 from .utils import get_cwd_and_name
 

@@ -1,4 +1,4 @@
-from lemonaid.claude import print_mode
+from lemonaid.harness.claude import print_mode
 
 
 def _tree(monkeypatch, argvs: dict[int, list[str]], parents: dict[int, int]) -> None:

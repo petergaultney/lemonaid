@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from lemonaid import config
-from lemonaid.tmux import navigation as tmux_navigation
-from lemonaid.wezterm import navigation as wezterm_navigation
+from lemonaid.front_end.tmux import navigation as tmux_navigation
+from lemonaid.front_end.wezterm import navigation as wezterm_navigation
 
 
 def test_config_defaults_to_the_xdg_path(monkeypatch):

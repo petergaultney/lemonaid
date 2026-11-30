@@ -10,7 +10,7 @@ import datetime
 import json
 from collections import abc
 
-from ..openclaw import failures, gateway
+from ..harness.openclaw import failures, gateway
 from . import entry
 
 _TIMEOUT_SECONDS = 30

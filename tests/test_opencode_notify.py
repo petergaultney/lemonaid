@@ -1,9 +1,9 @@
-"""Tests for lemonaid.opencode.notify module."""
+"""Tests for lemonaid.harness.opencode.notify module."""
 
 from contextlib import contextmanager
 from unittest.mock import patch
 
-from lemonaid.opencode import notify
+from lemonaid.harness.opencode import notify
 
 
 @contextmanager
@@ -15,15 +15,17 @@ def test_handle_notification_from_event_payload():
     payload = '{"type":"session.idle","properties":{"sessionID":"ses_abc123"}}'
 
     with (
-        patch("lemonaid.opencode.notify.db.connect", _fake_connect),
+        patch("lemonaid.harness.opencode.notify.db.connect", _fake_connect),
         patch(
-            "lemonaid.opencode.notify.get_cwd_and_name",
+            "lemonaid.harness.opencode.notify.get_cwd_and_name",
             return_value=("/tmp/project", "Test Session"),
         ),
-        patch("lemonaid.opencode.notify.get_tty", return_value="/dev/ttys001"),
-        patch("lemonaid.opencode.notify.detect_terminal_switch_source", return_value="tmux"),
-        patch("lemonaid.opencode.notify.get_git_branch", return_value="main"),
-        patch("lemonaid.opencode.notify.db.add") as mock_add,
+        patch("lemonaid.harness.opencode.notify.get_tty", return_value="/dev/ttys001"),
+        patch(
+            "lemonaid.harness.opencode.notify.detect_terminal_switch_source", return_value="tmux"
+        ),
+        patch("lemonaid.harness.opencode.notify.get_git_branch", return_value="main"),
+        patch("lemonaid.harness.opencode.notify.db.add") as mock_add,
     ):
         notify.handle_notification(stdin_data=payload)
 

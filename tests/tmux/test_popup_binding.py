@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from lemonaid.tmux import fast_popup, popup_binding
+from lemonaid.front_end.tmux import fast_popup, popup_binding
 
 
 def _until(check, seconds: float = 5.0) -> bool:

@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from lemonaid.claude import install_hooks
-from lemonaid.codex import hook_trust
+from lemonaid.harness.claude import install_hooks
+from lemonaid.harness.codex import hook_trust
 from lemonaid.hooks import end_reports, install
 
 _REPORTED = end_reports.reported

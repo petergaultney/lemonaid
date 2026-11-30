@@ -12,8 +12,8 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from ..claude import install_hooks
-from ..codex import daemon_setup, hook_trust
+from ..harness.claude import install_hooks
+from ..harness.codex import daemon_setup, hook_trust
 from ..log import get_logger
 from . import install
 

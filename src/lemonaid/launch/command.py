@@ -12,8 +12,8 @@ from collections import abc
 from pathlib import Path
 
 from ..config import TmuxSessionConfig
+from ..front_end.tmux import navigation
 from ..inbox import db
-from ..tmux import navigation
 
 PROMPT_VARIABLE = "LEMONAID_PROMPT"
 

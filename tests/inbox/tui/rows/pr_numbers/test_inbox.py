@@ -5,10 +5,10 @@ import pytest
 
 from lemonaid.brief import migrate
 from lemonaid.config import PlaceRoot
+from lemonaid.front_end.tmux import scratch
 from lemonaid.inbox import db
 from lemonaid.inbox.tui import app
 from lemonaid.inbox.tui.rows import pr_numbers, row_cells
-from lemonaid.tmux import scratch
 
 from .shared import table
 

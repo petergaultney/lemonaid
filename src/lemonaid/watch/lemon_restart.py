@@ -12,8 +12,8 @@ import typing as ty
 from collections import abc
 
 from ..brief import identity, lemon
-from ..codex import channels
 from ..config import load_config
+from ..harness.codex import channels
 from ..log import get_logger
 from . import (
     codex_waiter,

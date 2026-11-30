@@ -9,10 +9,10 @@ import time
 import typing as ty
 
 from ..config import BackendConfig, Config
+from ..front_end.wezterm import client, spawn
 from ..inbox import db
 from ..lemon_watchers import owners
 from ..restore import launch
-from ..wezterm import client, spawn
 from . import autoresume_tmux, wake
 
 _SUBMIT_PAUSE_SECONDS = 1.0  # lets the composer take the typed text before submitting

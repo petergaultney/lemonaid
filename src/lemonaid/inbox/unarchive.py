@@ -14,10 +14,10 @@ import time
 from collections import abc
 
 from .. import handlers
+from ..front_end.tmux import navigation
 from ..handlers import check_pane_exists_by_tty
 from ..lemon_watchers import watcher
 from ..log import get_logger
-from ..tmux import navigation
 from . import db
 
 _log = get_logger("inbox.unarchive")

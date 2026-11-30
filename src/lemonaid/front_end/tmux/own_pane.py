@@ -9,10 +9,10 @@ import subprocess
 import typing as ty
 from collections import abc
 
-from ..inbox import db
-from ..launch import window as launch_window
-from ..launch.restart import process
-from ..log import get_logger
+from ...inbox import db
+from ...launch import window as launch_window
+from ...launch.restart import process
+from ...log import get_logger
 from . import command
 
 _log = get_logger("tmux.own_pane")

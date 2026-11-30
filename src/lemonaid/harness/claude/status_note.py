@@ -15,10 +15,10 @@ import sys
 import time
 from pathlib import Path
 
-from .. import brief
-from ..hooks import session_brief
-from ..log import get_logger
-from ..tmux import navigation
+from ... import brief
+from ...front_end.tmux import navigation
+from ...hooks import session_brief
+from ...log import get_logger
 
 _log = get_logger("claude.status_note")
 

@@ -12,11 +12,11 @@ from collections import Counter, abc
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import tmux
-from ..claude import install_hooks
 from ..config import Config, load_config
-from ..inbox import db, transcript
+from ..front_end import tmux
+from ..harness.claude import install_hooks
 from ..resume import build_resume_command
+from . import db, transcript
 
 _CLAUDE_PROCESSES = ("claude", "codex", "openclaw", "opencode")
 _MIN_TRANSCRIPT_BYTES = 5000

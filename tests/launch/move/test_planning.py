@@ -1,7 +1,7 @@
 import pytest
 
-from lemonaid.claude import launch_args, trust
 from lemonaid.config import BackendConfig, Config, PlaceRoot, PlacesConfig
+from lemonaid.harness.claude import launch_args, trust
 from lemonaid.inbox import db
 from lemonaid.launch.move import planning
 from lemonaid.launch.move.destination import Destination

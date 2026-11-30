@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.openclaw import plugin_install
+from lemonaid.harness.openclaw import plugin_install
 
 KEY = "agent:main:x"
 _PLUGIN = Path(plugin_install.__file__).parent / "gateway_plugin" / "index.js"

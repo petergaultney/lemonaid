@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("codex.permissions")
 

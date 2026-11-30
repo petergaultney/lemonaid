@@ -9,7 +9,7 @@ so this module takes the snapshot as an argument and decides nothing else.
 import typing as ty
 from collections import abc
 
-from ..tmux import session as tmux_session
+from ..front_end.tmux import session as tmux_session
 from . import ownership
 
 

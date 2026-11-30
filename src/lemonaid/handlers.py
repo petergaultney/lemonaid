@@ -5,10 +5,11 @@ import subprocess
 from collections import abc
 from typing import Any, Literal
 
-from . import cmux, front_end, tmux
-from .codex import channels as codex_channels
-from .codex import processes
+from . import front_end
 from .config import Config, load_config
+from .front_end import cmux, tmux
+from .harness.codex import channels as codex_channels
+from .harness.codex import processes
 from .inbox import db, openers
 from .log import get_logger
 
@@ -96,7 +97,9 @@ def where_sessions_are(
     if not in_cmux:
         return {}
 
-    return cmux.navigation.where(in_cmux, front_end.cmux.runs_harness, reuse_sweep=not fresh)
+    return cmux.navigation.where(
+        in_cmux, front_end.cmux.adapter.runs_harness, reuse_sweep=not fresh
+    )
 
 
 def codex_tmux_locations() -> dict[str, list[dict[str, Any]]] | None:

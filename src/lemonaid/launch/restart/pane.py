@@ -3,7 +3,7 @@
 import dataclasses
 import time
 
-from ...claude import launch_args
+from ...harness.claude import launch_args
 from .. import window
 from . import process
 

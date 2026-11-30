@@ -5,13 +5,13 @@ import asyncio
 from rich.console import Console
 from rich.text import Text
 
+from lemonaid.front_end.tmux import scratch
 from lemonaid.inbox import db
 from lemonaid.inbox.tui import app
 from lemonaid.inbox.tui.rows import brief_rows
 from lemonaid.inbox.tui.rows.brief_cards import CardBrief
 from lemonaid.inbox.tui.tables import layout
 from lemonaid.inbox.tui.utils import ATTENTION_COLOR, here_bar_style, jump_gutter
-from lemonaid.tmux import scratch
 
 _CONSOLE = Console(color_system="truecolor")
 

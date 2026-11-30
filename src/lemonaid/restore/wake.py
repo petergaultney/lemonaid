@@ -10,8 +10,8 @@ import time
 from collections import abc
 
 from ..brief import attached
-from ..codex import channels
 from ..config import Config
+from ..harness.codex import channels
 from ..inbox import db
 from ..messages import store
 from ..watch import codex_waiter, push_path, push_scout, wait_state

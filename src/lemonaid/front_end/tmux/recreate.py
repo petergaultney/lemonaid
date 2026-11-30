@@ -5,9 +5,9 @@ import shlex
 import subprocess
 from typing import Any
 
-from ..config import Config
-from ..log import get_logger
-from ..resume import build_resume_command
+from ...config import Config
+from ...log import get_logger
+from ...resume import build_resume_command
 from . import navigation
 
 _log = get_logger("tmux.recreate")

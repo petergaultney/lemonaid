@@ -11,7 +11,7 @@ import os
 import pathlib
 import typing as ty
 
-from ..watch import waiter_lock
+from ...watch import waiter_lock
 
 SUBSCRIPTION = "lemonaid-panes"
 CLIENT_FIELDS = (

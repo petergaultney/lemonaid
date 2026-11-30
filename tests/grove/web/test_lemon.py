@@ -13,9 +13,9 @@ from lemonaid.config import Config
 from lemonaid.front_end import interface, pick
 from lemonaid.grove import model
 from lemonaid.grove.web import attachments, lemon
+from lemonaid.harness.openclaw import turns
 from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
-from lemonaid.openclaw import turns
 
 CHANNEL = "claude:abc"
 
