@@ -72,8 +72,10 @@ def _changing() -> abc.Iterator[sqlite3.Connection]:
         conn.execute("BEGIN IMMEDIATE")
         try:
             yield conn
-        finally:
-            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")  # a change that fails partway changes nothing
+            raise
+        conn.execute("COMMIT")
     finally:
         conn.close()
     show_pending()
@@ -135,21 +137,30 @@ def _preview(text: str) -> str:
 
 class _Row(ty.NamedTuple):
     comments: tuple[str, ...]
+    # each reply as `<id>@<when it was posted>`: an id can come back once its comment is
+    # stripped, so a dismissal is matched on the reply it showed, not on the id alone
+    versions: tuple[str, ...]
     message: str
     name: str
+
+
+def _version(comment: str, at: float) -> str:
+    return f"{comment}@{at!r}"
 
 
 def _row(conn: sqlite3.Connection, lemon: str, path: str) -> _Row | None:
     """The row for *lemon*'s replies in *path* as it is now, or None when none is unread."""
     rows = conn.execute(
-        "SELECT comment, author, first_line FROM unread WHERE lemon = ? AND path = ? ORDER BY at",
+        "SELECT comment, author, first_line, at FROM unread WHERE lemon = ? AND path = ?"
+        " ORDER BY at",
         (lemon, path),
     ).fetchall()
     if not rows:
         return None
-    _, author, first_line = rows[-1]
+    _, author, first_line, _ = rows[-1]
     return _Row(
-        tuple(comment for comment, _, _ in rows),
+        tuple(comment for comment, _, _, _ in rows),
+        tuple(_version(comment, at) for comment, _, _, at in rows),
         f"{_preview(author)}: {_preview(first_line)}",
         f"↳ 💬 {_preview(pathlib.Path(path).name)} · {len(rows)} unread",
     )
@@ -163,7 +174,14 @@ def _show(conn: sqlite3.Connection, lemon: str, path: str, held: int) -> int | N
         host.read_row(channel(target, lemon), held)
         return None
     return host.show_row(
-        channel(target, lemon), now.message, now.name, lemon, target, now.comments, held
+        channel(target, lemon),
+        now.message,
+        now.name,
+        lemon,
+        target,
+        now.comments,
+        now.versions,
+        held,
     )
 
 
@@ -185,11 +203,16 @@ def _drop_if_dismissed(conn: sqlite3.Connection, lemon: str, path: str) -> None:
     if there is None or there.get("status") != "read":
         return
     metadata = there.get("metadata")
-    showed = metadata.get("comments") if isinstance(metadata, dict) else None
+    showed = metadata.get("replies") if isinstance(metadata, dict) else None
     if not isinstance(showed, list):
         return
-    # the replies the person put away; any we couldn't show them yet stay unread
-    dismissed = [comment for comment in now.comments if comment in showed]
+    # the replies the person put away; any we couldn't show them yet stay unread, and so
+    # does a new reply that reuses a dismissed one's id
+    dismissed = [
+        comment
+        for comment, version in zip(now.comments, now.versions, strict=True)
+        if version in showed
+    ]
     conn.executemany(
         "DELETE FROM unread WHERE lemon = ? AND path = ? AND comment = ?",
         [(lemon, path, comment) for comment in dismissed],

@@ -59,16 +59,19 @@ def show_row(
     under: str,
     path: pathlib.Path,
     comments: abc.Sequence[str],
+    versions: abc.Sequence[str],
     holding: int | None = None,
 ) -> int | None:
     """Add or update the inbox row on *channel*, drawn under the lemon *under*, unread; its
-    id, which stays the same for the channel. *comments* are the replies it shows, kept in
-    its metadata so we can tell later which replies the person dismissed."""
+    id, which stays the same for the channel. *comments* are the ids of the replies it
+    shows, and *versions* tell those replies apart from later ones with the same id; both
+    go in its metadata, so we can tell later which replies the person dismissed."""
     metadata = {
         "opener": "editor",
         "path": str(path),
         "open_uri": path.as_uri(),
-        "comments": list(comments),
+        "comments": list(comments),  # for whoever reads the row: the comment ids to look for
+        "replies": list(versions),  # what pith compares, when it reads the row back
     }
     said = _lemonaid(
         "inbox", "add", channel, message, "-n", name,

@@ -492,3 +492,26 @@ def test_a_dismissal_while_an_update_was_failing_keeps_only_the_reply_not_yet_sh
 
     assert notice.unread_ids(path) == ["Second"]
     assert inbox_rows()[row]["name"] == "↳ 💬 a.md · 1 unread"
+
+
+@pytest.mark.parametrize("gone_by", ["a strip", "reading it in the panel"])
+def test_a_new_reply_that_reuses_a_gone_reply_s_id_is_unread(tmp_path, gone_by) -> None:
+    """Ids are unique within a file only, so one can come back once its comment is gone; the
+    row the old one left behind mustn't count the new one as dismissed (SolveMud, #661)."""
+    path = tmp_path / "a.md"
+    notice.replied(path, "A (Author)", "Same", "one", lemon="claude:a")
+    if gone_by == "a strip":
+        notice.removed(path, {"Same"}, "Review this.\n", "markdown")
+    else:
+        notice.seen(path, ["Same"])
+    row = notice.channel(path, "claude:a")
+    read_before = inbox_rows()[row]["status"]
+
+    notice.replied(path, "A (Author)", "Same", "a new one", lemon="claude:a")
+
+    assert read_before == "read"
+    assert notice.unread_ids(path) == ["Same"]
+    assert (inbox_rows()[row]["status"], inbox_rows()[row]["name"]) == (
+        "unread",
+        "↳ 💬 a.md · 1 unread",
+    )
