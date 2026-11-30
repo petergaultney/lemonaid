@@ -51,7 +51,7 @@ pith keeps its own state (unread replies, the editor servers' sockets, file lock
 
 ## Anchors
 
-An anchor's id is the id of the thread's first comment.
+An anchor's id is the id of the thread's first comment. Markers and the threads section are spelled `lma:` (`[lma:Id]`, `[lma:threads]`), as they were before pith was a plugin: files already hold many of them, so the spelling stays.
 
 | Marker | Where | What removing it removes |
 |---|---|---|

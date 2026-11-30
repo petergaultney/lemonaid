@@ -29,7 +29,7 @@ def locked(path: Path, *, wait_seconds: float = 5.0) -> abc.Iterator[None]:
 
     `replace` alone can't keep two pith writers apart: both can compare before either
     renames, and the second rename drops the first writer's change. Editors don't take this
-    lock, so it only orders pith's own writers. It is an `flock` on a file in lemonaid's
+    lock, so it only orders pith's own writers. It is an `flock` on a file in pith's
     state directory, keyed by the real path, so a crashed holder releases it and nothing
     appears beside the file. Raises `Busy` after *wait_seconds*, such as when the holder is
     suspended.
@@ -44,7 +44,7 @@ def locked(path: Path, *, wait_seconds: float = 5.0) -> abc.Iterator[None]:
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise Busy(f"another lemonaid process is writing {path}") from None
+                    raise Busy(f"another pith process is writing {path}") from None
                 time.sleep(_LOCK_POLL_SECONDS)
         yield
 

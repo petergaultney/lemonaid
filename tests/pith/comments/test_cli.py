@@ -324,12 +324,14 @@ def test_a_lemon_s_reply_shows_in_the_inbox_under_it_until_it_is_seen(
         "hide_when_read": True,
         "status": "unread",
     }
+    replies = shown["metadata"].pop("replies")
     assert shown["metadata"] == {
         "opener": "editor",
         "path": str(code.resolve()),
         "open_uri": code.resolve().as_uri(),
         "comments": [first],
     }
+    assert [r.partition("@")[0] for r in replies] == [first]
     assert (after_seeing_one["name"], after_seeing_one["status"]) == (
         "↳ 💬 a.py · 1 unread",
         "unread",
