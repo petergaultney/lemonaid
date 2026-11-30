@@ -38,7 +38,12 @@
     if (asked) { early[name] = null; return asked; }
     return post(name, args);
   };
-  const open = url => { if (/^https?:\/\//.test(url)) window.open(url, "_blank", "noopener"); };
+  // A pywebview window opens a link through its own Python side, on this machine; a browser, in a new tab.
+  let native = null;
+  const open = url => {
+    if (native && native.open_link) return native.open_link(url);
+    if (/^https?:\/\//.test(url)) window.open(url, "_blank", "noopener");
+  };
   const here = {
     open_link: async url => open(url),
     jump: async channel => {
@@ -60,6 +65,7 @@
   // comes first.
   let started = false;
   window.addEventListener("pywebviewready", event => {
+    if (window.pywebview.api !== api) native ??= window.pywebview.api;  // not this shim's own, which a browser has
     window.pywebview.api = api;
     if (started) event.stopImmediatePropagation();
     started = true;

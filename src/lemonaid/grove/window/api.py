@@ -1,7 +1,6 @@
 """The page's calls into Python, as `window.pywebview.api.<name>`."""
 
 import dataclasses
-import webbrowser
 from collections import abc
 from typing import Any
 
@@ -9,7 +8,7 @@ from ...config import Config
 from ...front_end import pick
 from ...log import get_logger
 from ..tui.frame import Grove
-from . import data, edits, settings, usage
+from . import data, edits, links, settings, usage
 
 _log = get_logger("grove.window")
 
@@ -124,11 +123,7 @@ class Api:
         return done
 
     def open_link(self, url: str) -> None:
-        """Open a PR's link in the browser; only web links, since the page draws what lemons wrote."""
-        if url.startswith(("https://", "http://")):
-            webbrowser.open(url)
-        else:
-            _log.warning("not opening %r", url)
+        links.open_link(url)
 
     def look(self) -> dict:
         """What the config says about how the page looks."""

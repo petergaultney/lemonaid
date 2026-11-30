@@ -92,6 +92,7 @@ textarea::placeholder { color:#6b7484; }
 #attached .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#e6ebf2; }
 #attached .size { color:#7c8696; font-size:11px; }
 #attached .remove { position:absolute; top:-7px; right:-7px; width:22px; height:22px; border-radius:50%; border:2px solid #161b24; background:#5a6270; color:#fff; font:700 13px/1 system-ui, sans-serif; padding:0; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+#linktip { display:none; position:fixed; left:0; bottom:0; max-width:80%; padding:2px 8px; background:#1b2230; color:#e6ebf2; font-size:12px; border-top-right-radius:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; z-index:50; pointer-events:none; }
 #attached .remove::after { content:""; position:absolute; inset:-10px; }  /* a thumb-sized target around the small dot */
 #attached .remove:hover { background:#e5534b; }
 #attached .tile.uploading > :not(.spinner) { opacity:0.45; }
@@ -258,7 +259,7 @@ let shownBrief = null, shownLog = null, busy = false;
 // The brief as the inbox's brief pane draws it: the server's drawn card, children and files
 // (sanitized HTML), and the worker's Markdown between them.
 const clean = html => window.DOMPurify
-  ? DOMPurify.sanitize(html, {SANITIZE_NAMED_PROPS: true})
+  ? DOMPurify.sanitize(html, {SANITIZE_NAMED_PROPS: true, ALLOWED_URI_REGEXP: /^(?:https?|mailto|obsidian):/i})
   : escape(new DOMParser().parseFromString(html, "text/html").body.textContent);
 const drawn = (html, kind = "") => `<pre class="drawn ${kind}">${clean(html)}</pre>`;
 const drawSection = s => [
@@ -292,6 +293,25 @@ const briefColumns = () => {
   return each > 0 && inner > 0 ? Math.floor(inner / each) : 80;
 };
 // Its edits (edit.js); archived, it is gone from the grove, so the page goes back to it.
+// A pywebview window (`grove window remote`) neither shows where a link points nor hands a custom scheme
+// to the system, so there its links go through the window's own `open_link`, with the target shown in a tip.
+const nativeOpen = () => window.pywebview && window.pywebview.api && window.pywebview.api.open_link;
+const linkAt = event => event.target.closest && event.target.closest("#brief a[href], #log a[href]");
+document.addEventListener("click", event => {
+  const link = linkAt(event), open = nativeOpen();
+  if (!link || !open || event.defaultPrevented || !/^(?:https?|mailto|obsidian):/i.test(link.href)) return;
+
+  event.preventDefault();
+  open(link.href);
+});
+const tip = document.createElement("div");
+tip.id = "linktip";
+document.body.appendChild(tip);
+document.addEventListener("mouseover", event => {
+  const link = linkAt(event);
+  tip.textContent = link && nativeOpen() ? link.href : "";
+  tip.style.display = tip.textContent ? "block" : "none";
+});
 let shownView = null;
 $("edit").addEventListener("click", () => window.groveEdit(
   {channel, name: shownView.name, pinned: shownView.pinned, unread: shownView.unread},
