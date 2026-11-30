@@ -148,6 +148,12 @@ export function register(api, settings, run = runner(settings), now = Date.now) 
       error: event.error ?? "",
     });
   });
+  api.on("resolve_exec_env", async (event, ctx) => {
+    // Names the session to every command it runs, so `lemonaid ... --self` finds its lemon
+    // whatever model runtime the session uses.
+    const sessionKey = event?.sessionKey ?? ctx?.sessionKey;
+    return sessionKey ? { OPENCLAW_SESSION_KEY: sessionKey } : undefined;
+  });
   api.on("gateway_start", async () => {
     await fire("gateway-start", { at: now() / 1000 });
   });
@@ -156,7 +162,8 @@ export function register(api, settings, run = runner(settings), now = Date.now) 
 export default {
   id: "lemonaid",
   name: "lemonaid",
-  description: "Tells lemonaid when a session's turns run and end, and what its tool calls change.",
+  description:
+    "Tells lemonaid when a session's turns run and end and what its tool calls change, and names the session to its commands.",
   register(api) {
     register(api, settingsFrom(dirname(fileURLToPath(import.meta.url))));
   },

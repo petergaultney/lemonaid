@@ -71,9 +71,7 @@ def hosted_codex_home() -> Path | None:
     return path if path.is_relative_to(agents) else None
 
 
-SESSION_KEY_ENV = (
-    "OPENCLAW_SESSION_KEY"  # set on every command a session runs, by a patched gateway
-)
+SESSION_KEY_ENV = "OPENCLAW_SESSION_KEY"  # set on each `exec` command, by lemonaid's plugin
 
 
 def hosted_key() -> str:
