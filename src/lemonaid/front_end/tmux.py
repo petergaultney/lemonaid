@@ -11,7 +11,7 @@ from ..launch.restart import pane
 from ..lemon_watchers import watcher
 from ..log import get_logger
 from ..restore import asked, run
-from ..tmux import command_popup, rename, restore
+from ..tmux import command_popup, rename, restore, summon_prefix
 from . import interface
 
 _log = get_logger("front_end.tmux")
@@ -196,3 +196,7 @@ def popup(command: abc.Sequence[str], title: str) -> int | None:
 
 def rename_session(old: str, new: str) -> str:
     return rename.session(old, new)
+
+
+def summon_key_prefix() -> str:
+    return summon_prefix.prefix_key()
