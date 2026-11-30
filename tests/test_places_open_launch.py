@@ -14,9 +14,9 @@ import pytest
 
 from lemonaid.brief import store
 from lemonaid.config import Config, PlaceRoot, PlacesConfig, TmuxSessionConfig
+from lemonaid.front_end.tmux import session
 from lemonaid.inbox import db
 from lemonaid.places import cli, lifecycle
-from lemonaid.tmux import session
 
 _PROMPT = """Sam's "brief"; $HOME `whoami` \\n it's here"""
 

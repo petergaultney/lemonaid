@@ -6,7 +6,7 @@ message updates at all, which in the inbox reads as a session that went quiet
 rather than one nobody can see.
 """
 
-from lemonaid.claude import watcher
+from lemonaid.harness.claude import watcher
 
 
 def test_the_recorded_path_wins(tmp_path, monkeypatch):
@@ -30,7 +30,7 @@ def test_the_cwd_derivation_still_works(tmp_path, monkeypatch):
     (project / "sid1.jsonl").write_text("{}\n")
 
     monkeypatch.setattr(
-        "lemonaid.claude.projects.find_project_path",
+        "lemonaid.harness.claude.projects.find_project_path",
         lambda cwd: project if cwd == "/tmp/proj" else None,
     )
 
@@ -44,11 +44,11 @@ def test_a_session_id_lookup_rescues_a_cwd_that_does_not_derive(tmp_path, monkey
     (project / "sid2.jsonl").write_text("{}\n")
 
     monkeypatch.setattr(
-        "lemonaid.claude.projects.find_project_path",
+        "lemonaid.harness.claude.projects.find_project_path",
         lambda cwd: project if cwd == "/real/dir" else None,
     )
     monkeypatch.setattr(
-        "lemonaid.claude.projects.find_session_project",
+        "lemonaid.harness.claude.projects.find_session_project",
         lambda session_id: "/real/dir" if session_id == "sid2" else None,
     )
 

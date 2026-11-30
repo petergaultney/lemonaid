@@ -8,17 +8,17 @@ the lemon dead.
 
 import os
 
-from ..brief.handoff import state as handoff_state
-from ..brief.handoff import transfer as handoff_transfer
-from ..inbox import db
-from ..inbox.channel import full_channel_id
-from ..lemon_watchers import (
+from ...brief.handoff import state as handoff_state
+from ...brief.handoff import transfer as handoff_transfer
+from ...inbox import db
+from ...inbox.channel import full_channel_id
+from ...lemon_watchers import (
     detect_terminal_switch_source,
     get_git_branch,
     get_name_from_cwd,
     shorten_path,
 )
-from ..log import get_logger
+from ...log import get_logger
 from . import channels, location, threads
 
 _log = get_logger("codex.startup")

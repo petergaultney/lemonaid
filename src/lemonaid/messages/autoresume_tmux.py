@@ -8,13 +8,13 @@ import re
 import subprocess
 import time
 
-from .. import front_end, tmux
 from ..config import BackendConfig, Config
+from ..front_end import location, tmux
+from ..front_end.tmux import navigation, submit
 from ..inbox import db
 from ..launch import window
 from ..lemon_watchers import owners
 from ..restore import launch
-from ..tmux import navigation, submit
 from . import wake
 
 _SUBMIT_PAUSE_SECONDS = 1.0  # lets the composer take the typed text before Enter
@@ -61,7 +61,7 @@ def recreate(row: db.Notification, cwd: str) -> tuple[str, str]:
 
     Its first window is a shell; the lemon is resumed in a window of its own.
     """
-    where = front_end.location.of(row.metadata, row.switch_source)
+    where = location.of(row.metadata, row.switch_source)
     name = where.workspace
     if where.front_end != "tmux" or not name:
         return "", ""

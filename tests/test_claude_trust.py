@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.claude import trust
+from lemonaid.harness.claude import trust
 
 
 def _config(tmp_path, projects):
@@ -63,7 +63,7 @@ def test_concurrent_grants_all_survive(tmp_path):
             [
                 sys.executable,
                 "-c",
-                "import sys; from pathlib import Path; from lemonaid.claude import trust; "
+                "import sys; from pathlib import Path; from lemonaid.harness.claude import trust; "
                 "trust.grant(Path(sys.argv[1]), Path(sys.argv[2]))",
                 f"/destination-{n}",
                 str(config),

@@ -6,8 +6,8 @@ import typing as ty
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from ..inbox import db
-from ..log import get_logger
+from ...inbox import db
+from ...log import get_logger
 from .projects import find_project_path
 
 _log = get_logger("claude.summarize")

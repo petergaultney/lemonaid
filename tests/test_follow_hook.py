@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.tmux import follow, navigation, scratch
+from lemonaid.front_end.tmux import follow, navigation, scratch
 from tests import tmux_hook_sync
 
 
@@ -599,7 +599,7 @@ def test_resizing_the_terminal_holds_the_slot_at_its_saved_size():
 def test_the_resize_hook_is_installed_under_a_name_tmux_fires():
     """`window-resized` is not listed by `show-hooks -g` until it is set, which
     makes a wrong name look identical to an unset one."""
-    from lemonaid.tmux import follow as f
+    from lemonaid.front_end.tmux import follow as f
 
     source = Path(f.__file__).read_text()
     assert '"window-resized": resize_hook_command()' in source

@@ -9,8 +9,8 @@ no tty at all once that pane closes. Neither says where this session is.
 import os
 import subprocess
 
-from ..lemon_watchers import untracked
-from ..log import get_logger
+from ...lemon_watchers import untracked
+from ...log import get_logger
 
 _log = get_logger("codex.hosting")
 

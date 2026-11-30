@@ -1,10 +1,10 @@
-"""Tests for lemonaid.opencode.watcher module."""
+"""Tests for lemonaid.harness.opencode.watcher module."""
 
 import json
 import sqlite3
 from pathlib import Path
 
-from lemonaid.opencode import watcher
+from lemonaid.harness.opencode import watcher
 
 
 def test_describe_activity_tool_bash():

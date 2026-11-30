@@ -15,7 +15,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("openclaw.failures")
 

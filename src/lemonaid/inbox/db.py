@@ -446,7 +446,7 @@ _STICKY_METADATA = (
     "model",
     "context_tokens",
     "context_window",
-    # A Codex lemon's turns, recorded by its hooks (`codex/turns.py`), and an OpenClaw lemon's
+    # A Codex lemon's turns, recorded by its hooks (`harness/codex/turns.py`), and an OpenClaw lemon's
     # (`record_turn_times`).
     "turn_id",
     "turn_ended_id",

@@ -12,7 +12,7 @@ import os
 import pathlib
 import typing as ty
 
-from ..tmux import navigation
+from ..front_end.tmux import navigation
 
 
 class Outcome(enum.Enum):

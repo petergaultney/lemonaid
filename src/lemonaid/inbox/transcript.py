@@ -2,8 +2,8 @@
 
 from collections import abc
 
-from ..claude import session_socket
-from ..codex import channels, threads
+from ..harness.claude import session_socket
+from ..harness.codex import channels, threads
 from . import db
 
 

@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from lemonaid.claude import notify as claude_notify
-from lemonaid.codex import notify as codex_notify
+from lemonaid.harness.claude import notify as claude_notify
+from lemonaid.harness.codex import notify as codex_notify
+from lemonaid.harness.openclaw import notify as openclaw_notify
+from lemonaid.harness.opencode import notify as opencode_notify
 from lemonaid.inbox import db
 from lemonaid.inbox.channel import UnidentifiedSession, channel_id
-from lemonaid.openclaw import notify as openclaw_notify
-from lemonaid.opencode import notify as opencode_notify
 from tests import codex_fakes
 
 

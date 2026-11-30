@@ -14,9 +14,9 @@ Until now the only way to pick up new code was `prefix+:kill-pane` then
 
 import subprocess
 
-from .. import brief
-from ..config import load_config
-from ..log import get_logger
+from ... import brief
+from ...config import load_config
+from ...log import get_logger
 from . import follow, scratch, scratch_brief
 
 _log = get_logger("tmux.restart")

@@ -8,10 +8,10 @@ from lemonaid import launch_config
 from lemonaid.brief import store
 from lemonaid.brief.handoff import launch as handoff_launch
 from lemonaid.config import Config, PlaceRoot, PlacesConfig, TmuxSessionConfig
+from lemonaid.front_end.tmux import session
 from lemonaid.inbox import db
 from lemonaid.launch import passthrough
 from lemonaid.places import cli
-from lemonaid.tmux import session
 from tests.test_places_open_launch import _recorder, _wait_for, tmux  # noqa: F401
 
 

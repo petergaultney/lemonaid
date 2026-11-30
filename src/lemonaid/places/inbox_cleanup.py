@@ -6,9 +6,9 @@ import time
 from collections import abc
 from typing import NamedTuple
 
-from .. import tmux
 from ..audit import events
 from ..brief import archive, attached
+from ..front_end import tmux
 from ..inbox import db, ended, teardown_evidence
 from ..log import get_logger
 from . import archive_scope, ownership, windows

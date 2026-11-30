@@ -11,9 +11,9 @@ import json
 import sys
 import time
 
-from ..inbox import db
-from ..inbox.channel import channel_id
-from ..log import get_logger
+from ...inbox import db
+from ...inbox.channel import channel_id
+from ...log import get_logger
 
 _log = get_logger("claude.session_end")
 

@@ -1,6 +1,6 @@
 import subprocess
 
-from lemonaid.tmux import grove_window
+from lemonaid.front_end.tmux import grove_window
 
 _BOUND = "bind-key -T prefix Space run-shell -b 'tmux new-session -d -s _lma_grove_window ...'\n"
 

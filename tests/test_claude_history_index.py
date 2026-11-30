@@ -3,7 +3,7 @@
 import json
 import os
 
-from lemonaid.claude import projects
+from lemonaid.harness.claude import projects
 
 
 def _append(path, *entries: dict) -> None:

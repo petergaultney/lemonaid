@@ -5,9 +5,9 @@ import os
 import threading
 
 from lemonaid.config import Config
+from lemonaid.front_end.tmux import readiness as tmux_readiness
 from lemonaid.inbox import db, doctor, ended
 from lemonaid.restore import auto, readiness
-from lemonaid.tmux import readiness as tmux_readiness
 
 
 def _row(channel: str, **metadata: object) -> db.Notification:

@@ -8,7 +8,7 @@ defeats the session-based recovery.
 
 import subprocess
 
-from lemonaid.tmux import scratch
+from lemonaid.front_end.tmux import scratch
 
 
 def _panes(monkeypatch, listing: str, killed: list[str] | None = None) -> None:

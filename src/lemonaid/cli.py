@@ -10,12 +10,17 @@ import sys
 import lemonaid.audit.cli
 import lemonaid.brief.cli
 import lemonaid.brief.sweep_service
-import lemonaid.claude.cli
-import lemonaid.codex.cli
-import lemonaid.codex.service
 import lemonaid.docs.cli
+import lemonaid.front_end.tmux.cli
+import lemonaid.front_end.tmux.label_host
+import lemonaid.front_end.wezterm.cli
 import lemonaid.groups.cli
 import lemonaid.grove.cli
+import lemonaid.harness.claude.cli
+import lemonaid.harness.codex.cli
+import lemonaid.harness.codex.service
+import lemonaid.harness.openclaw.cli
+import lemonaid.harness.opencode.cli
 import lemonaid.home.cli
 import lemonaid.home.redirects
 import lemonaid.hooks.cli
@@ -24,8 +29,6 @@ import lemonaid.lemon_keys.cli
 import lemonaid.lineage.cli
 import lemonaid.messages.cli
 import lemonaid.messages.mailbox_command
-import lemonaid.openclaw.cli
-import lemonaid.opencode.cli
 import lemonaid.places.cli
 import lemonaid.po_box.cli
 import lemonaid.restore.cli
@@ -34,8 +37,6 @@ import lemonaid.skills.cli
 import lemonaid.tasks.cli
 import lemonaid.tasks.inspection.service
 import lemonaid.terminal.cli
-import lemonaid.tmux.cli
-import lemonaid.tmux.label_host
 import lemonaid.usage.cli
 import lemonaid.watch.cli
 import lemonaid.watch.notifications_cli
@@ -44,10 +45,10 @@ import lemonaid.watch.restart
 import lemonaid.watch.run_cli
 import lemonaid.watch.source_cli
 import lemonaid.watch.wait_cli
-import lemonaid.wezterm.cli
 
-from . import claude, errors, for_lemons, go, inbox
+from . import errors, for_lemons, go, inbox
 from .config import ensure_config_exists, get_config_path
+from .harness import claude
 from .launch import passthrough
 
 
@@ -173,10 +174,10 @@ def main() -> None:
     lemonaid.watch.notifications_cli.setup_parser(subparsers)
     lemonaid.hooks.cli.setup_parser(subparsers)
     lemonaid.docs.cli.setup_parser(subparsers)
-    lemonaid.claude.cli.setup_parser(subparsers)
-    lemonaid.codex.cli.setup_parser(subparsers)
-    lemonaid.openclaw.cli.setup_parser(subparsers)
-    lemonaid.opencode.cli.setup_parser(subparsers)
+    lemonaid.harness.claude.cli.setup_parser(subparsers)
+    lemonaid.harness.codex.cli.setup_parser(subparsers)
+    lemonaid.harness.openclaw.cli.setup_parser(subparsers)
+    lemonaid.harness.opencode.cli.setup_parser(subparsers)
     lemonaid.places.cli.setup_parser(subparsers)
     lemonaid.audit.cli.setup_parser(subparsers)
     lemonaid.restore.cli.setup_parser(subparsers)
@@ -185,20 +186,20 @@ def main() -> None:
     lemonaid.skills.cli.setup_parser(subparsers)
     lemonaid.tasks.cli.setup_parser(subparsers)
     lemonaid.terminal.cli.setup_parser(subparsers)
-    lemonaid.tmux.cli.setup_parser(subparsers)
+    lemonaid.front_end.tmux.cli.setup_parser(subparsers)
     lemonaid.usage.cli.setup_parser(subparsers)
     lemonaid.watch.wait_cli.setup_parser(subparsers)
     lemonaid.watch.run_cli.setup_parser(subparsers)
     lemonaid.watch.cli.setup_parser(
         subparsers,
         (
-            lemonaid.tmux.label_host.service,
+            lemonaid.front_end.tmux.label_host.service,
             lemonaid.tasks.inspection.service.service,
-            lemonaid.codex.service.service,
+            lemonaid.harness.codex.service.service,
             lemonaid.brief.sweep_service.service,
         ),
     )
-    lemonaid.wezterm.cli.setup_parser(subparsers)
+    lemonaid.front_end.wezterm.cli.setup_parser(subparsers)
     setup_config_parser(subparsers)
     setup_mark_read_parser(subparsers)
     setup_mark_unread_parser(subparsers)

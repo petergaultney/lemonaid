@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from lemonaid.harness.openclaw import cli, observe, sessions
 from lemonaid.inbox import db
-from lemonaid.openclaw import cli, observe, sessions
 from lemonaid.rules import hits, patterns, snapshot
 from tests.rules import shared
 

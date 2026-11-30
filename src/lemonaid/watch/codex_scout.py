@@ -11,7 +11,7 @@ from collections import abc
 from pathlib import Path
 
 from ..brief import identity
-from ..codex import channels, processes
+from ..harness.codex import channels, processes
 from ..launch.restart import process
 from ..log import LOG_PATH, get_logger
 from . import batch_text, codex_waiter, delivery, process_exit, push_scout

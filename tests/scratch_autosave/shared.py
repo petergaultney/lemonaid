@@ -1,4 +1,4 @@
-from lemonaid.tmux import scratch, scratch_autosave
+from lemonaid.front_end.tmux import scratch, scratch_autosave
 from tests.test_follow_hook import _followed_pane
 
 

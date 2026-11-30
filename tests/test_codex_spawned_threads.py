@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from lemonaid.codex import notify as codex_notify
+from lemonaid.harness.codex import notify as codex_notify
 from lemonaid.inbox import db
 from lemonaid.lemon_watchers import watcher
 from tests import codex_fakes

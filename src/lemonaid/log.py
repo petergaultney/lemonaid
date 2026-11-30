@@ -2,7 +2,7 @@
 
 All components log to /tmp/lemonaid.log via Python's logging module, or to
 $LEMONAID_LOG when set. The path is read once, at import.
-Filter with grep: grep 'lemonaid.claude' /tmp/lemonaid.log
+Filter with grep: grep 'lemonaid.harness.claude' /tmp/lemonaid.log
 """
 
 import logging

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from lemonaid.openclaw.notify import _pick_session_candidate, _session_id_matches
+from lemonaid.harness.openclaw.notify import _pick_session_candidate, _session_id_matches
 
 
 def test_session_id_matches_exact_and_prefix():

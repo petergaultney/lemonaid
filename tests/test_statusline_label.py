@@ -1,6 +1,6 @@
 import json
 
-from lemonaid.claude import statusline
+from lemonaid.harness.claude import statusline
 
 _PAYLOAD = {
     "workspace": {"current_dir": "/tmp/x"},

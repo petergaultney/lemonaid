@@ -10,7 +10,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from lemonaid.claude import notify
+from lemonaid.harness.claude import notify
 from lemonaid.inbox import db
 
 _SESSION = "abc12345-0000-0000-0000-000000000000"
@@ -330,7 +330,7 @@ def test_register_working_upgrades_name_too():
 
 def test_claude_turns_every_non_alphanumeric_into_a_dash():
     """An underscore is as gone from the folder name as a slash or a dot."""
-    from lemonaid.claude.projects import cwd_to_project_dir
+    from lemonaid.harness.claude.projects import cwd_to_project_dir
 
     assert cwd_to_project_dir("/Users/first.last/play/_lemonaid") == (
         "-Users-first-last-play--lemonaid"

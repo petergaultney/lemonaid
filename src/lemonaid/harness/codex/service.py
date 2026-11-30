@@ -12,8 +12,8 @@ import shutil
 import threading
 import time
 
-from ..log import get_logger
-from ..watch import host_services
+from ...log import get_logger
+from ...watch import host_services
 from . import app_server, snapshot, stored, thread_name
 
 _log = get_logger("codex.service")

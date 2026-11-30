@@ -11,9 +11,9 @@ import subprocess
 import threading
 import typing as ty
 
-from ..config import load_config
-from ..log import get_logger
-from ..watch import waiter_lock
+from ...config import load_config
+from ...log import get_logger
+from ...watch import waiter_lock
 from . import pane_state, window_labels
 
 _log = get_logger("tmux.label_session")

@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 
 from ..brief import attached, identity, lemon
-from ..codex import channels
+from ..harness.codex import channels
+from ..harness.openclaw import sessions
 from ..hooks import session_gate
 from ..inbox import db
 from ..launch.restart import gates
 from ..messages import store, waiter
-from ..openclaw import sessions
 from . import (
     attachment,
     batch_text,

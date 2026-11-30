@@ -5,7 +5,8 @@ from collections import abc
 from typing import Any
 
 from ...config import Config
-from ...front_end import pick, tmux
+from ...front_end import pick
+from ...front_end.tmux import adapter
 from ...log import get_logger
 from ..tui.frame import Grove
 from . import data, edits, links, settings, usage
@@ -133,7 +134,7 @@ class Api:
             "flipKey": tui.grove_flip_key,
             "flipHold": tui.grove_flip == "hold",
             "usageKey": tui.keybindings.usage_view,
-            "summonPrefix": tmux.summon_key_prefix(),
+            "summonPrefix": adapter.summon_key_prefix(),
             "summoned": True,  # each summon opens on the whole grove
         }
 

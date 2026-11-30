@@ -9,8 +9,8 @@ import dataclasses
 import threading
 import time
 
-from ..log import get_logger
-from ..watch import host_services
+from ...log import get_logger
+from ...watch import host_services
 from . import label_client, label_servers
 
 _log = get_logger("tmux.label_host")

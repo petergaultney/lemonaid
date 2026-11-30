@@ -3,7 +3,7 @@ from unittest import mock
 
 import pytest
 
-from lemonaid.tmux import summon_prefix
+from lemonaid.front_end.tmux import summon_prefix
 
 
 def _shown(stdout: str):

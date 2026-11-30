@@ -1,7 +1,7 @@
 """`lemonaid restore relink`: rows follow the lemon's own process, never a bare tty."""
 
+from lemonaid.front_end.tmux import relink
 from lemonaid.inbox import db
-from lemonaid.tmux import relink
 
 _HQ_PANE = {
     "tty": "/dev/ttys001",

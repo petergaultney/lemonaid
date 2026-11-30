@@ -4,9 +4,10 @@ import json
 import os
 import subprocess
 
-from .. import handlers, tmux
+from .. import handlers
 from ..config import Config, load_config
-from ..tmux import follow, scratch
+from ..front_end import tmux
+from ..front_end.tmux import follow, scratch
 from . import target
 
 

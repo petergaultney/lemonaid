@@ -7,8 +7,8 @@ import time
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
 from lemonaid.front_end import chat
+from lemonaid.harness.openclaw import lemons, sessions, sync
 from lemonaid.inbox import db
-from lemonaid.openclaw import lemons, sessions, sync
 
 NOW = 1_800_000_000_000
 DAY = 86_400_000

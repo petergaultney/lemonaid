@@ -8,7 +8,7 @@ made on (`tmux_session_order`).
 import subprocess
 import typing as ty
 
-from ..log import get_logger
+from ...log import get_logger
 from . import command
 
 _log = get_logger("tmux.server")

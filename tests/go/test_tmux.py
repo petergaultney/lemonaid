@@ -67,8 +67,8 @@ def test_inbox_jump_without_tty_returns_to_author_from_reviewer(server, clients,
 
 def test_background_repair_precedes_author_click(server, clients, monkeypatch):
     from lemonaid import handlers
-    from lemonaid.codex import processes
     from lemonaid.config import Config
+    from lemonaid.harness.codex import processes
     from lemonaid.inbox import db
 
     author = _record(server, "source:0")
@@ -103,8 +103,8 @@ def test_linked_physical_pane_with_verified_owner_remains_switchable(
     server, clients, monkeypatch, destination
 ):
     from lemonaid import handlers
-    from lemonaid.codex import processes
     from lemonaid.config import Config
+    from lemonaid.harness.codex import processes
     from lemonaid.inbox import db
 
     row = _record(server, "source:0")

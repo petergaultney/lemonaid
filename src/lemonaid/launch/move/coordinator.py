@@ -11,9 +11,9 @@ import sys
 import time
 from pathlib import Path
 
-from ...claude import trust
 from ...config import load_config
 from ...front_end import pick
+from ...harness.claude import trust
 from ...inbox import db
 from ...watch import registry, stopping
 from ..restart import native, process, state

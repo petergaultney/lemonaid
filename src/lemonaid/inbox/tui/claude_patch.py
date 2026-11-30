@@ -4,7 +4,7 @@ from pathlib import Path
 
 from textual.app import App
 
-from ...claude.patcher import apply_patch
+from ...harness.claude.patcher import apply_patch
 from . import error_screen
 
 

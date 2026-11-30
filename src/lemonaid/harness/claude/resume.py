@@ -5,11 +5,11 @@ import shlex
 import sys
 from pathlib import Path
 
-from .. import docs
-from ..config import load_config
-from ..inbox import db
-from ..inbox.channel import UnidentifiedSession, channel_id
-from ..resume_directory import surviving_directory
+from ... import docs
+from ...config import load_config
+from ...inbox import db
+from ...inbox.channel import UnidentifiedSession, channel_id
+from ...resume_directory import surviving_directory
 from .projects import find_session_project
 
 

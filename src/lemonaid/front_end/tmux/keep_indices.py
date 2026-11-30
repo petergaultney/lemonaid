@@ -8,7 +8,7 @@ as it was.
 
 import subprocess
 
-from ..log import get_logger
+from ...log import get_logger
 from . import command
 
 _log = get_logger("tmux.keep_indices")

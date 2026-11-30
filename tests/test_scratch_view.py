@@ -1,8 +1,8 @@
 import argparse
 
 from lemonaid import config, keys
+from lemonaid.front_end.tmux import cli
 from lemonaid.inbox.tui import bindings
-from lemonaid.tmux import cli
 
 
 def test_scratch_view_defaults_to_the_inbox():

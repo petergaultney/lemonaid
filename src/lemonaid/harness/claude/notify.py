@@ -28,13 +28,14 @@ import sys
 import typing as ty
 from pathlib import Path
 
-from .. import auto_read, daily_date, launch_token, wezterm
-from ..brief.handoff import state as handoff_state
-from ..brief.handoff import transfer as handoff_transfer
-from ..config import load_config
-from ..inbox import db, session_title
-from ..inbox.channel import UnidentifiedSession, channel_id
-from ..lemon_watchers import (
+from ... import auto_read, daily_date, launch_token
+from ...brief.handoff import state as handoff_state
+from ...brief.handoff import transfer as handoff_transfer
+from ...config import load_config
+from ...front_end import wezterm
+from ...inbox import db, session_title
+from ...inbox.channel import UnidentifiedSession, channel_id
+from ...lemon_watchers import (
     detect_terminal_switch_source,
     get_cmux_surface,
     get_git_branch,
@@ -47,7 +48,7 @@ from ..lemon_watchers import (
     read_jsonl_tail,
     shorten_path,
 )
-from ..log import get_logger
+from ...log import get_logger
 from . import print_mode, watcher
 
 _log = get_logger("claude.notify")

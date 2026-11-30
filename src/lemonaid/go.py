@@ -9,12 +9,13 @@ import sys
 from collections import abc
 from urllib.parse import quote, unquote, urlsplit
 
-from . import cmux, front_end
 from .brief import lemon, store
+from .front_end import cmux
+from .front_end.cmux import adapter
+from .front_end.tmux import jump_target, navigation, server
 from .inbox import db, ended
 from .log import get_logger
 from .restore import asked
-from .tmux import jump_target, navigation, server
 
 _log = get_logger("go")
 
@@ -146,7 +147,7 @@ def jump_tmux(found: db.Notification, client: str) -> None:
 def _jump_cmux(found: db.Notification) -> None:
     """Focus the surface the inbox would switch to, but never resume a lemon that has none."""
     try:
-        surface = front_end.cmux.locate(found.metadata)
+        surface = adapter.locate(found.metadata)
     except cmux.navigation.CmuxUnavailable as error:
         raise LookupError("cmux did not answer; no jump made") from error
 

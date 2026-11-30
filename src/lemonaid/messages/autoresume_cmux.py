@@ -7,8 +7,8 @@ no waiter can't be prompted, only told about.
 import shlex
 from pathlib import Path
 
-from ..cmux import navigation
 from ..config import Config
+from ..front_end.cmux import navigation
 from ..inbox import db
 from ..launch import command
 from ..resume import build_resume_command

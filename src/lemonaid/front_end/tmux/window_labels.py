@@ -7,7 +7,7 @@ client lists those for every window and relabels a window only when they change.
 import typing as ty
 from collections import abc
 
-from .. import window_status
+from ... import window_status
 
 SUBSCRIPTION = "lemonaid-labels"
 LABEL = "@lemonaid_label"

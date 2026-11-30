@@ -2,7 +2,7 @@
 
 import argparse
 
-from ..config import load_config
+from ...config import load_config
 from . import fast_popup, popup_binding, popup_resident
 
 

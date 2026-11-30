@@ -6,20 +6,20 @@ import sys
 import time
 from pathlib import Path
 
-from .. import auto_read, messages
-from ..brief.handoff import state as handoff_state
-from ..brief.handoff import transfer as handoff_transfer
-from ..config import load_config
-from ..inbox import db
-from ..inbox.channel import UnidentifiedSession, full_channel_id
-from ..launch.restart import native
-from ..lemon_watchers import (
+from ... import auto_read, messages
+from ...brief.handoff import state as handoff_state
+from ...brief.handoff import transfer as handoff_transfer
+from ...config import load_config
+from ...inbox import db
+from ...inbox.channel import UnidentifiedSession, full_channel_id
+from ...launch.restart import native
+from ...lemon_watchers import (
     detect_terminal_switch_source,
     get_git_branch,
     get_name_from_cwd,
     shorten_path,
 )
-from ..log import get_logger
+from ...log import get_logger
 from . import channels, location, permissions, thread_name, threads, turns
 from .utils import extract_session_id_from_filename
 

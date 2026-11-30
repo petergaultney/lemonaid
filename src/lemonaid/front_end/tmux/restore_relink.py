@@ -7,8 +7,8 @@ running is lost no longer, whether restore started it or someone resumed it by h
 import typing as ty
 from collections import abc
 
-from ..inbox import db, ended
-from ..restore import run
+from ...inbox import db, ended
+from ...restore import run
 from . import relink
 
 

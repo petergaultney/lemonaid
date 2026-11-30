@@ -11,9 +11,9 @@ from collections import abc
 from pathlib import Path
 
 from ...front_end import chat
+from ...harness.openclaw import lemons, sessions, sync
 from ...inbox import db
 from ...launch import handoff, openclaw_session
-from ...openclaw import lemons, sessions, sync
 
 
 def _agent(conn: sqlite3.Connection, source: str) -> sync.Agent:

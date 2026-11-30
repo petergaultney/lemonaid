@@ -7,7 +7,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from ..claude import session_socket
+from ..harness.claude import session_socket
 from ..inbox import db
 from . import scout_roster
 

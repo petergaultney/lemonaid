@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from lemonaid.codex import notify, thread_name
+from lemonaid.harness.codex import notify, thread_name
 from lemonaid.inbox import db, emoji
 from tests import codex_fakes
 

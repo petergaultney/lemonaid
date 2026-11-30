@@ -6,15 +6,16 @@ import time
 import typing as ty
 from collections import abc
 
-import lemonaid.openclaw.watcher  # noqa: F401  (sets openclaw.watcher)
+import lemonaid.harness.openclaw.watcher  # noqa: F401  (sets openclaw.watcher)
 
-from .... import claude, config, handlers, openclaw, opencode, status_registry
+from .... import config, handlers, status_registry
 from ....audit import events
 from ....brief import attached
 from ....brief import status as brief_status
-from ....claude import live_sessions
-from ....codex import turns
 from ....config import Config
+from ....harness import claude, openclaw, opencode
+from ....harness.claude import live_sessions
+from ....harness.codex import turns
 from ....hooks import end_reports
 from ....lemon_watchers import ModelInfo, start_unified_watcher, tty_processes, watcher
 from ....restore import auto, front_ends, loss, readiness

@@ -10,7 +10,7 @@ import uuid
 import pytest
 from tests import tmux_hook_sync
 
-from lemonaid.tmux import fast_popup, popup_guard
+from lemonaid.front_end.tmux import fast_popup, popup_guard
 
 _SESSION = "_lma_grove"
 _HOOKS = ("client-attached", "client-session-changed")

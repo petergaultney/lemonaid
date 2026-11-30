@@ -6,7 +6,7 @@ import stat
 import pytest
 
 from lemonaid.conversation import entry, openclaw
-from lemonaid.openclaw import turns
+from lemonaid.harness.openclaw import turns
 
 KEY = "agent:main:signal:direct:uuid:abc"
 

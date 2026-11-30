@@ -15,7 +15,7 @@ Both read hooks in the same format, Claude from `~/.claude/settings.json` and Co
   call for (`docs/hook.py`).
 
 Codex also gets `lemonaid codex turn`, run without Codex waiting for it, on UserPromptSubmit,
-PreToolUse, PostToolUse, Interrupt and PostModelRequest. It records the lemon's turns and what it is doing (`codex/turns.py`), and clears a
+PreToolUse, PostToolUse, Interrupt and PostModelRequest. It records the lemon's turns and what it is doing (`harness/codex/turns.py`), and clears a
 permission notice when its requested tool starts or returns.
 
 Each Codex handler gets a `statusMessage` naming it (`lemonaid: session-start`), and the
@@ -31,7 +31,7 @@ import shlex
 import typing as ty
 from pathlib import Path
 
-from ..claude import install_hooks
+from ..harness.claude import install_hooks
 
 HARNESSES = ("claude", "codex")
 

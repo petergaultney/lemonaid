@@ -2,7 +2,7 @@
 
 import json
 
-from lemonaid.codex import session_end
+from lemonaid.harness.codex import session_end
 from lemonaid.inbox import db
 
 _THREAD = "01a1c858-ae4b-7422-8aa1-225b2a14e84a"

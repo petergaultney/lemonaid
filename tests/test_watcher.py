@@ -1,6 +1,6 @@
-"""Tests for lemonaid.claude.watcher module."""
+"""Tests for lemonaid.harness.claude.watcher module."""
 
-from lemonaid.claude.watcher import describe_activity, get_model
+from lemonaid.harness.claude.watcher import describe_activity, get_model
 
 
 def test_get_model_from_assistant_message():
@@ -109,7 +109,7 @@ def test_describe_activity_user_input():
     # describe_activity returns None, but should_dismiss returns True
     assert describe_activity(entry) is None
 
-    from lemonaid.claude.watcher import should_dismiss
+    from lemonaid.harness.claude.watcher import should_dismiss
 
     assert should_dismiss(entry) is True
 

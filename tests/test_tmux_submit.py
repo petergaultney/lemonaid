@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from lemonaid.tmux import submit
+from lemonaid.front_end.tmux import submit
 
 
 def test_submit_uses_literal_csi_u_for_control_enter(monkeypatch):

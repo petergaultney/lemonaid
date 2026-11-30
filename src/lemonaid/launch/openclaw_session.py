@@ -19,8 +19,8 @@ from pathlib import Path
 
 from .. import brief
 from ..front_end import chat
+from ..harness.openclaw import gateway, lemons, sessions, sync
 from ..inbox import db
-from ..openclaw import gateway, lemons, sessions, sync
 from ..watch import children_waiter, openclaw_scout
 from . import handoff
 

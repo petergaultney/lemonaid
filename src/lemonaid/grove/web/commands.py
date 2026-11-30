@@ -9,8 +9,8 @@ import time
 from pathlib import Path
 
 from ... import slash
+from ...harness.openclaw import sessions
 from ...inbox import db
-from ...openclaw import sessions
 
 KEEP_SECONDS = 300.0
 _TIMEOUT = 20.0

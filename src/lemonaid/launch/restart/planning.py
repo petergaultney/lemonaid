@@ -6,13 +6,13 @@ import shlex
 import typing as ty
 
 from ...brief import identity, lemon
-from ...claude import launch_args
 from ...config import Config
+from ...harness.claude import launch_args
 from ...inbox import db
-from ...launch import command
 from ...messages import recipient
 from ...restore import launch
 from ...watch import registry
+from .. import command
 from . import native, pane, process, state
 
 PROMPT = (

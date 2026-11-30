@@ -5,8 +5,8 @@ import os
 import sys
 from pathlib import Path
 
-from .. import cmux, wezterm
 from ..config import Config
+from ..front_end import cmux, wezterm
 from ..watch import children_waiter
 from . import handoff, plan, window
 

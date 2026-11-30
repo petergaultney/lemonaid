@@ -4,10 +4,10 @@ import argparse
 import sys
 from pathlib import Path
 
-from ..codex import daemon_setup
-from ..config import BackendConfig, load_config
-from ..inbox import doctor
-from ..restore import cli as restore_cli
+from ...config import BackendConfig, load_config
+from ...harness.codex import daemon_setup
+from ...inbox import doctor
+from ...restore import cli as restore_cli
 from . import labels_cli, popup_cli, scratch, scratch_brief
 from . import restart as tmux_restart
 from .navigation import go_back, swap_back_location

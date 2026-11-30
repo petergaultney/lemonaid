@@ -2,7 +2,7 @@
 
 import pytest
 
-from lemonaid.openclaw import turns
+from lemonaid.harness.openclaw import turns
 
 KEY = "agent:main:phone"
 T = 1795671692000

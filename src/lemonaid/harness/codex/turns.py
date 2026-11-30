@@ -16,8 +16,8 @@ import time
 import typing as ty
 from pathlib import Path
 
-from ..inbox import db
-from ..log import get_logger
+from ...inbox import db
+from ...log import get_logger
 from . import channels, queued, rollout_window
 
 _log = get_logger("codex.turns")

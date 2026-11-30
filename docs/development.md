@@ -86,10 +86,10 @@ Opinions about how one person works go in that person's own overlays and instruc
 
 ## Keeping tmux replaceable
 
-Code outside `src/lemonaid/tmux/` should not run `tmux` or import `lemonaid.tmux`, so another terminal UI can take its place.
-`tests/test_tmux_ratchet.py` fails when a file outside `tmux/` does either unless the file is in its `_ALLOWED` set, which holds the files that still do.
+Code outside `src/lemonaid/front_end/tmux/` should not run `tmux` or import `lemonaid.front_end.tmux`, other than tmux's front end (`front_end/tmux/adapter.py`), so another terminal UI can take its place.
+`tests/test_tmux_ratchet.py` fails when a file outside `front_end/tmux/` does either unless the file is in its `_ALLOWED` set, which holds the files that still do.
 A change that removes the last such use from a file deletes the file from `_ALLOWED` (the test also fails on stale entries), and a new file may not be added.
-Code that needs a tmux command calls a function in `src/lemonaid/tmux/`, and those functions run it through `tmux.run`.
+Code that needs a tmux command calls a function in `src/lemonaid/front_end/tmux/`, and those functions run it through `tmux.run`.
 
 ## Where the inbox TUI's code lives
 

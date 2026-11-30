@@ -7,7 +7,7 @@ the host comes back.
 import typing as ty
 from collections import abc
 
-from ... import front_end
+from ...front_end import chat, location
 from ...inbox import db
 
 
@@ -21,9 +21,9 @@ def _workspace(n: db.Notification) -> tuple[str, str]:
     """(key, label) of *n*'s own tree. A tmux tree's key is its session, which renaming the tree
     renames; another front end's key holds its instance too, so equal names never merge.
     """
-    where = front_end.location.of(n.metadata, n.switch_source)
+    where = location.of(n.metadata, n.switch_source)
     if (
-        where.front_end == front_end.chat.NAME
+        where.front_end == chat.NAME
     ):  # each conversation is its own; many share an agent's directory
         return n.channel, n.name or n.channel
 

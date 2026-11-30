@@ -7,8 +7,8 @@ import pytest
 
 from lemonaid.brief import lemon
 from lemonaid.front_end import chat
+from lemonaid.harness.openclaw import cli, lemons, sessions
 from lemonaid.inbox import db
-from lemonaid.openclaw import cli, lemons, sessions
 
 KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
 THREAD = "01a2131f-7a40-78e0-af29-d83548f8dbe3"

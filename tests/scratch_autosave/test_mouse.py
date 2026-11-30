@@ -6,7 +6,7 @@ import subprocess
 import termios
 import time
 
-from lemonaid.tmux import scratch, scratch_autosave
+from lemonaid.front_end.tmux import scratch, scratch_autosave
 from tests.scratch_autosave.shared import settle, start
 
 

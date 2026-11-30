@@ -18,21 +18,17 @@ from textual.widgets import ContentSwitcher, DataTable, Footer, Input, Static
 from textual.widgets.data_table import RowKey
 
 from ... import brief, keys, messages
-from ...claude import patch_status
-from ...claude.patcher import find_binary
 from ...config import load_config
 from ...front_end import pick
-from ...grove import popup_app
-from ...grove.source import inbox_keys, inbox_screen
-from ...grove.tui import jump_bar
-from ...lemon_watchers import (
-    detect_terminal_switch_source,
-    stop_unified_watcher,
+from ...front_end.tmux import (
+    fast_popup,
+    grove_window,
+    navigation,
+    pane_state,
+    rename,
+    scratch_autosave,
 )
-from ...log import get_logger
-from ...skills import refresh
-from ...tmux import fast_popup, grove_window, navigation, pane_state, rename, scratch_autosave
-from ...tmux.scratch import (
+from ...front_end.tmux.scratch import (
     _clear_state,
     _hide,
     current_position,
@@ -42,6 +38,17 @@ from ...tmux.scratch import (
     save_current_size,
     size_has_drifted,
 )
+from ...grove import popup_app
+from ...grove.source import inbox_keys, inbox_screen
+from ...grove.tui import jump_bar
+from ...harness.claude import patch_status
+from ...harness.claude.patcher import find_binary
+from ...lemon_watchers import (
+    detect_terminal_switch_source,
+    stop_unified_watcher,
+)
+from ...log import get_logger
+from ...skills import refresh
 from .. import attention, db, lemon_items, sections, undo
 from . import (
     bar_click,

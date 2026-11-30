@@ -2,11 +2,11 @@
 
 import argparse
 
-from .. import wezterm
 from ..config import Config
 from ..launch import openclaw_session, where, window
 from ..messages import autoresume_cmux, autoresume_tmux, autoresume_wezterm
-from . import chat, interface, terminals, tmux
+from . import chat, interface, terminals, wezterm
+from .tmux import adapter
 
 
 def _beside_tmux(args: argparse.Namespace, config: Config) -> tuple[dict, str]:
@@ -25,10 +25,10 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 _beside_tmux,
                 autoresume_tmux.start,
                 autoresume_tmux.prompt,
-                restore=tmux.restorer,
-                relocation=tmux.relocation(),
-                popup=tmux.popup,
-                rename_workspace=tmux.rename_session,
+                restore=adapter.restorer,
+                relocation=adapter.relocation(),
+                popup=adapter.popup,
+                rename_workspace=adapter.rename_session,
             )
         case "wezterm":
             return interface.FrontEnd(

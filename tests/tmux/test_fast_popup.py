@@ -1,7 +1,7 @@
 import json
 import subprocess
 
-from lemonaid.tmux import fast_popup
+from lemonaid.front_end.tmux import fast_popup
 
 
 def _fake(monkeypatch, client: str, running: str | None = None, attached: str = ""):

@@ -4,8 +4,8 @@ of the summon key shows it at once instead of waiting seconds for it to start.
 
 import sys
 
-from ..grove.window import control
-from ..log import get_logger
+from ...grove.window import control
+from ...log import get_logger
 from . import command
 
 _log = get_logger("grove.window")

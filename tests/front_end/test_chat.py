@@ -6,8 +6,8 @@ import stat
 
 from lemonaid.config import Config
 from lemonaid.front_end import chat, pick
+from lemonaid.harness.openclaw import sessions
 from lemonaid.inbox import db
-from lemonaid.openclaw import sessions
 
 KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
 

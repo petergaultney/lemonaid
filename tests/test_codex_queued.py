@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.codex import processes, queued
+from lemonaid.harness.codex import processes, queued
 from lemonaid.inbox import db
 from lemonaid.messages import recipient
 

@@ -1,6 +1,6 @@
 import pytest
 
-from lemonaid.codex import daemon_setup
+from lemonaid.harness.codex import daemon_setup
 
 
 def _home(tmp_path, config: str | None):

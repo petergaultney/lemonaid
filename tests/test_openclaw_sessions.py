@@ -3,8 +3,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from lemonaid.harness.openclaw import sessions
 from lemonaid.inbox import db
-from lemonaid.openclaw import sessions
 from lemonaid.watch import turns
 from tests.lineage.shared import lemon
 

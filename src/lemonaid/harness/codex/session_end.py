@@ -10,8 +10,8 @@ import json
 import sys
 import time
 
-from ..inbox import db
-from ..log import get_logger
+from ...inbox import db
+from ...log import get_logger
 from . import channels
 
 _log = get_logger("codex.session_end")

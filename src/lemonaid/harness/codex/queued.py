@@ -14,7 +14,7 @@ import sqlite3
 import typing as ty
 from pathlib import Path
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("codex.queued")
 

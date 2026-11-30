@@ -25,10 +25,10 @@ _REAL_POPEN = subprocess.Popen
 # They run as `true` so the stall check still covers the rest of the loop.
 _ALLOWED_ON_LOOP = frozenset(
     {
-        "tmux.scratch_autosave.install_guards",
-        "tmux.navigation.focused_ttys",
+        "front_end.tmux.scratch_autosave.install_guards",
+        "front_end.tmux.navigation.focused_ttys",
         "inbox.tui.watchers.focus.pane_receives_keys",
-        "tmux.scratch_autosave._sample",
+        "front_end.tmux.scratch_autosave._sample",
     }
 )
 

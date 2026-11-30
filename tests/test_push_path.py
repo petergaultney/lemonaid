@@ -2,7 +2,7 @@
 
 import pytest
 
-from lemonaid.claude import inbound, session_socket
+from lemonaid.harness.claude import inbound, session_socket
 from lemonaid.watch import push_path
 
 

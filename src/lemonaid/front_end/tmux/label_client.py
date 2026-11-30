@@ -12,7 +12,7 @@ import tempfile
 import threading
 import typing as ty
 
-from ..log import get_logger
+from ...log import get_logger
 from . import label_session, pane_state, window_labels
 
 _log = get_logger("tmux.label_client")

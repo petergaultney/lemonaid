@@ -4,10 +4,10 @@ and one that came back without restore is left alone, however close the two star
 import threading
 import time
 
+from lemonaid.front_end.tmux import restore as tmux_restore
 from lemonaid.inbox import db
 from lemonaid.messages import resume_log, start_lock, store
 from lemonaid.restore import launch, report, run, starts
-from lemonaid.tmux import restore as tmux_restore
 
 _LEMON_ID = "lost-task.LostOne"
 

@@ -4,7 +4,7 @@ lists, which its prompt takes as `$name`."""
 from collections import abc
 from pathlib import Path
 
-from ..codex import app_server
+from ..harness.codex import app_server
 from .entry import Command
 
 _TERMINAL = "shows only in the terminal"

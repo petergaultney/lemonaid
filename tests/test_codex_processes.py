@@ -8,7 +8,7 @@ import time
 import pytest
 
 from lemonaid import process_table
-from lemonaid.codex import processes
+from lemonaid.harness.codex import processes
 from lemonaid.launch.restart import state
 
 _thread_ttys = processes.thread_ttys

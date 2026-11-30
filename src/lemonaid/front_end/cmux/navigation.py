@@ -19,7 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("cmux")
 

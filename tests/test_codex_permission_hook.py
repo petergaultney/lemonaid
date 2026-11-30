@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from lemonaid.codex import notify
+from lemonaid.harness.codex import notify
 from lemonaid.inbox import db
 from tests import codex_fakes
 

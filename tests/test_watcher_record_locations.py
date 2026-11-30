@@ -5,8 +5,8 @@ idle one can go days without one - and those are the sessions whose position is
 hardest to reconstruct after a crash.
 """
 
+from lemonaid.front_end.tmux import navigation
 from lemonaid.lemon_watchers import common, watcher
-from lemonaid.tmux import navigation
 
 _at = navigation.PaneLocation
 

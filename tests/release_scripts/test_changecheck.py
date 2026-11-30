@@ -73,6 +73,9 @@ def test_pr_outside_src_may_add_a_change_file():
 
 
 def test_changing_installed_hooks_needs_an_entry_saying_to_reinstall_them():
-    for definitions in ("src/lemonaid/hooks/install.py", "src/lemonaid/claude/install_hooks.py"):
+    for definitions in (
+        "src/lemonaid/hooks/install.py",
+        "src/lemonaid/harness/claude/install_hooks.py",
+    ):
         assert len(_check([("M", definitions), _ADDED])) == 1
         assert _check([("M", definitions), ("A", "changes/2026-10-14-new-hook.md")]) == []

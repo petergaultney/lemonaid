@@ -7,10 +7,10 @@ from collections import abc
 from pathlib import Path
 
 from .. import groups
+from ..harness.openclaw import lemons, sessions
 from ..inbox import self_session
 from ..inbox.channel import channel_id
 from ..log import get_logger
-from ..openclaw import lemons, sessions
 from . import attached, identity, store
 
 _log = get_logger("brief.lemon")
@@ -38,7 +38,7 @@ def self_channel(conn: sqlite3.Connection, explicit: str = "", fallback: str = "
             raise
 
     if session_id := os.environ.get("CODEX_THREAD_ID"):
-        from ..codex import channels
+        from ..harness.codex import channels
 
         return channels.channel(session_id)
 

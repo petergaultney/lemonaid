@@ -3,7 +3,7 @@
 import types
 from collections import abc
 
-from lemonaid.codex import stored, thread_name, threads
+from lemonaid.harness.codex import stored, thread_name, threads
 
 
 def thread(

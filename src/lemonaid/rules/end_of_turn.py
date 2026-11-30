@@ -17,8 +17,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 from .. import brief, rules_config
-from ..claude import notify, print_mode
 from ..config import load_config
+from ..harness.claude import notify, print_mode
 from ..hooks import session_brief
 from ..inbox import db
 from ..log import get_logger

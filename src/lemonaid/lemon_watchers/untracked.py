@@ -3,7 +3,7 @@
 A Codex TUI can run its sessions on a shared `codex app-server` daemon, whose hooks have
 no terminal of the session's own, so its rows record no tty and every tty-keyed liveness
 check passes them over. Such a session is gone once no Codex process, the daemon
-included, runs its thread (`codex/processes.py`).
+included, runs its thread (`harness/codex/processes.py`).
 """
 
 import os

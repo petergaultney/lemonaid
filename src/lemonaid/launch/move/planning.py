@@ -5,9 +5,9 @@ import shlex
 from pathlib import Path
 
 from ...brief import identity, lemon
-from ...claude import launch_args, trust
 from ...config import Config
 from ...front_end import location, pick
+from ...harness.claude import launch_args, trust
 from ...inbox import db
 from ...restore import launch
 from ...resume import build_resume_command

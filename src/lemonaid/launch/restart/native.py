@@ -5,8 +5,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from ...claude import launch_args
-from ...codex import channels
+from ...harness.claude import launch_args
+from ...harness.codex import channels
 from ...inbox import db
 from ...inbox.channel import channel_id
 from ...log import get_logger

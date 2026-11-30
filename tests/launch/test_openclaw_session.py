@@ -7,15 +7,15 @@ from pathlib import Path
 
 import pytest
 
+import lemonaid.harness.openclaw.cli
 import lemonaid.launch.cli
 import lemonaid.launch.passthrough
-import lemonaid.openclaw.cli
 from lemonaid.brief import attached, identity, store
 from lemonaid.front_end import chat
+from lemonaid.harness.openclaw import gateway, lemons, sessions, sync
 from lemonaid.inbox import db
 from lemonaid.launch import openclaw_session
 from lemonaid.lineage import links
-from lemonaid.openclaw import gateway, lemons, sessions, sync
 
 PARENT_KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
 PARENT_THREAD = "01a2131f-7a40-78e0-af29-d83548f8dbe3"
@@ -124,7 +124,9 @@ def test_registering_from_inside_keeps_the_name_it_started_with(capsys, gateway_
         patch.setattr(sessions, "listed", lambda cli: {key: found})
         patch.setenv("CODEX_THREAD_ID", child_thread)
         with contextlib.suppress(SystemExit):
-            lemonaid.openclaw.cli.cmd_register(argparse.Namespace(session_key=key, claim=False))
+            lemonaid.harness.openclaw.cli.cmd_register(
+                argparse.Namespace(session_key=key, claim=False)
+            )
 
     with db.connect() as conn:
         row = db.get_by_channel(conn, sessions.channel(key), unread_only=False)

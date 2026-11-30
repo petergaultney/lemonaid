@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..brief import attached, identity, status
 from ..brief.handoff import state as handoff_state
-from ..codex import channels, processes, threads
+from ..harness.codex import channels, processes, threads
 from ..log import get_logger
 from . import deaf_waiter, scout_start, wait_state, waiter_lock
 

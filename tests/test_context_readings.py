@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from lemonaid.claude import context_window
-from lemonaid.claude import watcher as claude_watcher
+from lemonaid.harness.claude import context_window
+from lemonaid.harness.claude import watcher as claude_watcher
 from lemonaid.lemon_watchers.common import ContextReading
 
 

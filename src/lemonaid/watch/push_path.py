@@ -2,7 +2,7 @@
 
 import typing as ty
 
-from ..claude import inbound
+from ..harness.claude import inbound
 from . import push_scout, wait_state
 
 

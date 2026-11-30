@@ -10,7 +10,7 @@ import subprocess
 
 from lemonaid import brief
 from lemonaid.config import Config
-from lemonaid.tmux import restart, scratch, scratch_brief
+from lemonaid.front_end.tmux import restart, scratch, scratch_brief
 
 
 def _tmux(monkeypatch, calls: list[list[str]], respawn_rc: int = 0) -> None:

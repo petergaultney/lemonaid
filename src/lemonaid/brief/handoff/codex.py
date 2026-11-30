@@ -2,7 +2,7 @@
 
 from collections import abc
 
-from ...codex import channels, threads
+from ...harness.codex import channels, threads
 from ...inbox import db
 
 _PHRASE_TURNS = 5  # how far back a typed handoff phrase is still looked for

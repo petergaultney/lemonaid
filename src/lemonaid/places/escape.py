@@ -10,7 +10,7 @@ import sqlite3
 import subprocess
 from collections import abc
 
-from .. import tmux
+from ..front_end import tmux
 from ..inbox import db
 from ..log import get_logger
 

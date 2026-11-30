@@ -5,7 +5,7 @@ import json
 import os
 import pathlib
 
-from ..log import get_logger
+from ...log import get_logger
 
 _log = get_logger("tmux.label_servers")
 

@@ -136,7 +136,7 @@ def _get_ancestor_tty(max_depth: int = _ANCESTOR_DEPTH) -> str | None:
 def get_cmux_surface() -> str | None:
     """The cmux surface this process runs in, recorded beside its tty.
 
-    A tty name can pass to another surface; the pair cannot. See cmux/navigation.py.
+    A tty name can pass to another surface; the pair cannot. See front_end/cmux/navigation.py.
     """
     return os.environ.get("CMUX_SURFACE_ID") or None
 

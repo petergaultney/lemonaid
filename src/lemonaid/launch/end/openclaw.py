@@ -6,7 +6,7 @@ OpenClaw, which keeps the transcript; a new message there brings session and lem
 import pathlib
 import subprocess
 
-from ...openclaw import sessions
+from ...harness.openclaw import sessions
 from ...watch import openclaw_cli, watch_list
 
 _ARCHIVE_SECONDS = 30

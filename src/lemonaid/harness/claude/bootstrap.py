@@ -9,9 +9,9 @@ import json
 import typing as ty
 from pathlib import Path
 
-from ..inbox.channel import channel_id
-from ..lemon_watchers import shorten_path
-from ..log import get_logger
+from ...inbox.channel import channel_id
+from ...lemon_watchers import shorten_path
+from ...log import get_logger
 
 _log = get_logger("claude.bootstrap")
 
@@ -159,7 +159,7 @@ def _filter_existing(
 
 def run_bootstrap(dry_run: bool = False) -> BootstrapResult:
     """Scan Claude session indices and import historical sessions into lemonaid."""
-    from ..inbox import db
+    from ...inbox import db
 
     entries_found, skipped_sidechain = _scan_session_indices()
 

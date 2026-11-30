@@ -6,9 +6,9 @@ import subprocess
 from collections import abc
 
 from ..brief import attached, identity, lemon
+from ..front_end.tmux import navigation
 from ..lineage import links
 from ..log import get_logger
-from ..tmux import navigation
 
 _log = get_logger("watch.briefs.orphans")
 

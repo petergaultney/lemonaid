@@ -9,7 +9,7 @@ window or by another lemon recorded in the same one, gets the next free index.
 import typing as ty
 from collections import abc
 
-from ..inbox import db
+from ...inbox import db
 
 
 class Spot(ty.NamedTuple):

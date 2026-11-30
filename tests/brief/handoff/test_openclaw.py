@@ -15,8 +15,8 @@ from lemonaid.brief.handoff import pane as handoff_tmux
 from lemonaid.brief.handoff import request as handoff_request
 from lemonaid.brief.handoff import self_started
 from lemonaid.brief.handoff import state as handoff_state
+from lemonaid.harness.openclaw import gateway, lemons, sessions, sync
 from lemonaid.inbox import db
-from lemonaid.openclaw import gateway, lemons, sessions, sync
 
 THREAD = "01a2132a-0c1d-7000-8000-000000000002"
 

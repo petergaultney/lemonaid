@@ -17,7 +17,7 @@ import os
 import sqlite3
 import subprocess
 
-from ..codex import threads
+from ..harness.codex import threads
 from ..inbox import db
 from ..inbox.channel import channel_id
 from ..lemon_watchers import watcher

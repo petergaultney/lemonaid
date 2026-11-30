@@ -6,7 +6,7 @@
 import typing as ty
 from collections import abc
 
-from ..openclaw import gateway
+from ..harness.openclaw import gateway
 from .entry import Command
 
 _NATIVE_ONLY = "native"  # a command a chat app's own command menu takes, but not typed text

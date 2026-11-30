@@ -8,7 +8,7 @@ keys it arrives as: each a character, or Textual's name for it (`ctrl+b`).
 import subprocess
 from collections import abc
 
-from .. import tmux
+from ..front_end import tmux
 
 _TMUX_QUERY_TIMEOUT_SECONDS = 0.5
 

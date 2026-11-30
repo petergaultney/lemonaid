@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid import tmux
-from lemonaid.front_end import tmux as tmux_front_end
+from lemonaid.front_end import tmux
 from lemonaid.inbox import db, ended
 from lemonaid.inbox.tui.watchers import watcher_hooks
 from lemonaid.restore import cli, loss
@@ -55,13 +54,13 @@ def test_a_row_is_lost_only_when_its_server_is_gone_or_replaced(
     monkeypatch.setattr(tmux.server, "started", lambda socket: server)
     metadata = {"tmux_socket": _SOCKET, **({"tmux_session_order": order} if order else {})}
 
-    assert tmux_front_end.lost([metadata]) == [verdict]
+    assert tmux.adapter.lost([metadata]) == [verdict]
 
 
 def test_a_row_with_no_recorded_socket_is_never_judged(monkeypatch):
     monkeypatch.setattr(tmux.server, "started", lambda socket: tmux.server.GONE)
 
-    assert tmux_front_end.lost([{"tmux_session_order": [5, 100, 1]}]) == [None]
+    assert tmux.adapter.lost([{"tmux_session_order": [5, 100, 1]}]) == [None]
 
 
 def test_marking_keeps_lost_rows_active_and_archives_those_that_ended_themselves(monkeypatch):

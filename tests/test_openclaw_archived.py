@@ -3,8 +3,8 @@
 import time
 
 from lemonaid.front_end import chat
+from lemonaid.harness.openclaw import archived, lemons, sessions, sync
 from lemonaid.inbox import db, ended
-from lemonaid.openclaw import archived, lemons, sessions, sync
 
 NOW = 1_800_000_000_000
 AGENT = sync.Agent("main", "Ada", "/srv/agent-home", True)

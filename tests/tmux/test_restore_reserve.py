@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from lemonaid.front_end.tmux import placement
+from lemonaid.front_end.tmux import restore as tmux_restore
 from lemonaid.restore import run
-from lemonaid.tmux import placement
-from lemonaid.tmux import restore as tmux_restore
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from lemonaid.tmux import follow, scratch, scratch_autosave
+from lemonaid.front_end.tmux import follow, scratch, scratch_autosave
 from tests.scratch_autosave.shared import settle, start
 
 

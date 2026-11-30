@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.tmux import label_client, label_session, window_labels
+from lemonaid.front_end.tmux import label_client, label_session, window_labels
 
 from . import shared
 

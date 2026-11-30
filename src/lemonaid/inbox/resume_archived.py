@@ -2,8 +2,9 @@
 
 import sqlite3
 
-from .. import resume, tmux
+from .. import resume
 from ..config import Config
+from ..front_end import tmux
 from ..log import get_logger
 from . import db, unarchive
 

@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from lemonaid import tmux
 from lemonaid.brief import attached
 from lemonaid.config import Config
+from lemonaid.front_end import tmux
 from lemonaid.hooks import end_reports
 from lemonaid.inbox import db, ended
 from lemonaid.inbox.tui.watchers import watcher_hooks

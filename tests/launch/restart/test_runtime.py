@@ -8,8 +8,8 @@ import sys
 
 import pytest
 
-from lemonaid.claude import session_socket
 from lemonaid.config import Config
+from lemonaid.harness.claude import session_socket
 from lemonaid.inbox import db
 from lemonaid.launch.restart import coordinator, native, pane, planning, process, state
 from lemonaid.messages import store, waiter

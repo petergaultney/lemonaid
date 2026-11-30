@@ -5,7 +5,7 @@ import threading
 
 import pytest
 
-from lemonaid.tmux import label_client, navigation, pane_state
+from lemonaid.front_end.tmux import label_client, navigation, pane_state
 from lemonaid.watch import waiter_lock
 
 from . import shared

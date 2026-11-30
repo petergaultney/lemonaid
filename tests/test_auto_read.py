@@ -8,14 +8,14 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from lemonaid import auto_read, for_lemons
-from lemonaid.claude import notify as claude_notify
-from lemonaid.codex import notify as codex_notify
 from lemonaid.config import load_config
+from lemonaid.harness.claude import notify as claude_notify
+from lemonaid.harness.codex import notify as codex_notify
+from lemonaid.harness.openclaw import watcher as openclaw_watcher
+from lemonaid.harness.opencode import notify as opencode_notify
+from lemonaid.harness.opencode import watcher as opencode_watcher
 from lemonaid.inbox import db
 from lemonaid.lemon_watchers import watcher
-from lemonaid.openclaw import watcher as openclaw_watcher
-from lemonaid.opencode import notify as opencode_notify
-from lemonaid.opencode import watcher as opencode_watcher
 from tests import codex_fakes
 
 _A_MINUTE_AGO = (datetime.now(UTC) - timedelta(minutes=1)).isoformat().replace("+00:00", "Z")

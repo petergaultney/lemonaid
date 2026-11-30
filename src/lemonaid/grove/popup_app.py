@@ -1,6 +1,6 @@
 """The grove as a fast tmux popup: the module `lemonaid tmux popup grove` finds by its name.
 
-See `lemonaid.tmux.popup_resident` for what `run` is asked to do.
+See `lemonaid.front_end.tmux.popup_resident` for what `run` is asked to do.
 """
 
 from collections import abc

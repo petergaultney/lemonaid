@@ -3,8 +3,9 @@ and never resumes it beside the restore."""
 
 import asyncio
 
-from lemonaid import front_end, handlers
+from lemonaid import handlers
 from lemonaid.config import Config
+from lemonaid.front_end.tmux import adapter
 from lemonaid.inbox import db
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.switching.resume_error import ResumeErrorScreen
@@ -51,10 +52,10 @@ def test_showing_it_while_a_restore_runs_never_resumes_it(monkeypatch):
     monkeypatch.setattr(handlers.tmux.recreate, "resume", lambda m, c: calls.append("resume"))
     metadata = {**row.metadata, "channel": row.channel, "name": "lost one"}
 
-    assert front_end.tmux.show(metadata, Config()) is True  # no restore runs: it resumes
+    assert adapter.show(metadata, Config()) is True  # no restore runs: it resumes
     with auto.lock():
-        assert front_end.tmux.show(metadata, Config()) is False
-        assert front_end.tmux.show(metadata, Config(), on_resume=calls.append) is False
+        assert adapter.show(metadata, Config()) is False
+        assert adapter.show(metadata, Config(), on_resume=calls.append) is False
 
     assert calls == ["recreate"]
     assert asked.channels() == {"claude:lost"}

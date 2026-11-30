@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 
 import lemonaid.cli
-from lemonaid.codex import snapshot
+from lemonaid.harness.codex import snapshot
 from tests import codex_fakes
 from tests.cli_startup_shared import run
 
@@ -91,6 +91,24 @@ getattr(importlib.import_module(module), function)()
     if lemonaid.cli.sys.version_info >= (3, 15):
         code += _NO_TEXTUAL
     run(tmp_path, code, stdin="{}")
+
+
+@pytest.mark.parametrize("script", ["lemonaid-tmux-window-status", "lemonaid-tmux-session-name"])
+def test_tmux_title_scripts_avoid_front_ends_and_launch(tmp_path, script):
+    """tmux runs these on every status redraw."""
+    run(
+        tmp_path,
+        f"""
+import importlib
+import sys
+sys.argv = {[script, *_SCRIPT_CASES[script]]!r}
+module, function = {_SCRIPTS[script].value!r}.split(':')
+getattr(importlib.import_module(module), function)()
+loaded = [m for m in sys.modules if m.split('.')[:2] in (['lemonaid', 'front_end'], ['lemonaid', 'launch'])]
+assert not loaded, loaded
+""",
+        stdin="{}",
+    )
 
 
 @pytest.mark.skipif(lemonaid.cli.sys.version_info < (3, 15), reason="PEP 810 requires Python 3.15")

@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from lemonaid.codex import app_server, service, snapshot, stored, threads
+from lemonaid.harness.codex import app_server, service, snapshot, stored, threads
 from lemonaid.watch import scout_start
 
 _ASK = threads._ask  # conftest stubs it for every other test

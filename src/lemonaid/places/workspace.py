@@ -3,7 +3,7 @@
 from collections import abc
 
 from ..config import Config
-from ..tmux import session
+from ..front_end.tmux import session
 from . import hooks, ownership, workspace_purpose
 from .toss_target import TossTarget
 

@@ -2,7 +2,7 @@
 
 import subprocess
 
-from ..restore import report
+from ...restore import report
 
 _TIMEOUT_SECONDS = 5
 

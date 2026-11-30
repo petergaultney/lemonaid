@@ -10,10 +10,10 @@ import os
 import sys
 from pathlib import Path
 
-from ..config import load_config
-from ..inbox import db
-from ..inbox.channel import UnidentifiedSession, channel_id
-from ..lemon_watchers import (
+from ...config import load_config
+from ...inbox import db
+from ...inbox.channel import UnidentifiedSession, channel_id
+from ...lemon_watchers import (
     detect_terminal_switch_source,
     get_cmux_surface,
     get_git_branch,
@@ -21,7 +21,7 @@ from ..lemon_watchers import (
     get_tty,
     shorten_path,
 )
-from ..log import get_logger
+from ...log import get_logger
 from . import ssh
 from .utils import (
     extract_session_id_from_filename,

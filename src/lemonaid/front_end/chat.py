@@ -10,8 +10,8 @@ import uuid
 from collections import abc
 
 from ..config import Config
+from ..harness.openclaw import gateway, sessions
 from ..inbox import db
-from ..openclaw import gateway, sessions
 from . import interface
 
 NAME = "openclaw-chat"

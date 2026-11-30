@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from lemonaid.openclaw import plugin_install
+from lemonaid.harness.openclaw import plugin_install
 
 
 def _installing() -> list[list[str]]:

@@ -17,7 +17,7 @@ import typing as ty
 from collections import abc
 
 from ..brief import identity, lemon
-from ..codex import channels
+from ..harness.codex import channels
 from ..inbox import db
 from . import scout_roster, stop_sender, termination, waiter_lock
 

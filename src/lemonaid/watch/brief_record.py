@@ -9,7 +9,7 @@ import tempfile
 from collections import abc
 
 from ..brief import attached, doc_table, identity, lemon, store, verbs_cli, waiters
-from ..codex import channels
+from ..harness.codex import channels
 from ..inbox import db
 from ..messages import mailbox_command
 from ..plugins import running
