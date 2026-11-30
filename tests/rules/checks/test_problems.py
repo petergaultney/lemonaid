@@ -96,3 +96,18 @@ def test_an_example_that_backtracks_is_a_problem_not_a_hang(tmp_path, monkeypatc
         f"merge-ask: took over 0.05 s on its no_match example {'a' * 60 + '!'!r}",
         f"reviewer-ask: took over 0.05 s on its no_match example {'a' * 400!r}",
     ]
+
+
+def test_an_after_command_is_checked_as_a_regex_is(tmp_path):
+    problems = _problems(
+        tmp_path,
+        {**shared.AFTER_PUSH, "after_command": "(unclosed"},
+        {**shared.REVIEWER_ASK, "after_command": r"(\w+\s?)+push"},
+    )
+
+    compiles, nests = problems
+    assert compiles.startswith("merge-ask: after_command regex does not compile")
+    assert nests == (
+        "reviewer-ask: after_command regex nests one quantifier inside another, "
+        "which can hang on a long message"
+    )

@@ -111,4 +111,6 @@ def problems(patterns: abc.Sequence[Pattern]) -> abc.Iterator[str]:
         if pattern.mode == "tell" and not pattern.say:
             yield f"{pattern.id}: a tell pattern needs say, the line telling a lemon what to do"
         yield from _regex_problems(pattern)
+        if pattern.after_command and (problem := regex_problem(pattern.after_command)):
+            yield f"{pattern.id}: after_command {problem}"
         yield from _rule_problems(pattern)
