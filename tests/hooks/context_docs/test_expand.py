@@ -93,3 +93,23 @@ def test_unresolvable_imports_are_skipped(tmp_path):
 
     assert "REAL" in text
     assert text.count("Contents of") == 2
+
+
+def test_leading_frontmatter_is_dropped(tmp_path):
+    root = _write(tmp_path / "root.md", "---\ntype: Notes\n---\nBODY\n@a.md")
+    _write(tmp_path / "a.md", "---\ntype: Notes\n...\nALPHA")
+
+    text = context_docs.expand(root)
+
+    assert "type: Notes" not in text
+    assert "BODY" in text and "ALPHA" in text
+
+
+def test_a_dashes_line_that_is_not_frontmatter_is_kept(tmp_path):
+    root = _write(tmp_path / "root.md", "intro\n---\nkey: v\n---\n@a.md")
+    _write(tmp_path / "a.md", "---\nunterminated: yes\n")
+
+    text = context_docs.expand(root)
+
+    assert "intro\n---\nkey: v\n---" in text
+    assert "unterminated: yes" in text
