@@ -91,3 +91,38 @@ def test_nvim_path_prints_the_client_plugin_directory(capsys) -> None:
     assert exited.value.code == 0
     assert (plugin / "lsp" / "pith.lua").is_file()
     assert (plugin / "lua" / "pith" / "init.lua").is_file()
+
+
+@pytest.mark.parametrize("focus", [True, False])
+def test_open_with_focus_takes_you_to_the_editor_s_tmux_pane(monkeypatch, tmp_path, focus) -> None:
+    monkeypatch.setenv("PITH_STATE_DIR", str(tmp_path / "state"))
+    guide = tmp_path / "repo" / "guide.md"
+    registry.write(
+        registry.Record(
+            pid=os.getpid(),
+            socket="/nowhere.sock",
+            roots=(str(tmp_path / "repo"),),
+            location=location.Location("tmux", "/tmp/tmux-1/default", "work", pane="%7"),
+            started=1.0,
+        )
+    )
+    monkeypatch.setattr(cli.registry, "request", lambda record, message: {"shown": True})
+    ran: list[list[str]] = []
+    monkeypatch.setattr(location, "_output", lambda command: ran.append(command) or "")
+    parser = argparse.ArgumentParser()
+    cli.setup_parser(parser.add_subparsers(dest="command"))
+    args = parser.parse_args(["editor", "open", str(guide), *(["--focus"] if focus else [])])
+
+    with pytest.raises(SystemExit):
+        args.func(args)
+
+    tmux = ["tmux", "-S", "/tmp/tmux-1/default"]
+    assert ran == (
+        [
+            [*tmux, "switch-client", "-t", "%7"],
+            [*tmux, "select-window", "-t", "%7"],
+            [*tmux, "select-pane", "-t", "%7"],
+        ]
+        if focus
+        else []
+    )

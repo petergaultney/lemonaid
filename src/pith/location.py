@@ -25,10 +25,10 @@ def here() -> Location:
     WezTerm is navigated by tmux."""
     if os.environ.get("TMUX"):
         socket = os.environ["TMUX"].split(",")[0]
-        return Location("tmux", socket, _tmux_session() or "")
+        return Location("tmux", socket, _tmux_session() or "", pane=os.environ.get("TMUX_PANE", ""))
     if pane := os.environ.get("WEZTERM_PANE", ""):
         socket = os.environ.get("WEZTERM_UNIX_SOCKET", "")
-        return Location("wezterm", socket, _wezterm_workspace(pane))
+        return Location("wezterm", socket, _wezterm_workspace(pane), pane=pane)
     if surface := os.environ.get("CMUX_SURFACE_ID"):
         return Location("cmux", pane=surface)
     return Location("plain")
@@ -71,3 +71,20 @@ def _wezterm_workspace(pane: str) -> str:
         return ""
     found = next((p for p in panes if p.get("pane_id") == int(pane)), None)
     return str(found.get("workspace") or "") if found else ""
+
+
+def bring_forward(where: Location) -> bool:
+    """Show the terminal pane *where* names in the calling terminal: switch this tmux client
+    to its session, window and pane, or activate the WezTerm pane. False when there's no
+    pane to go to or the terminal refused."""
+    if where.front_end == "tmux" and where.pane:
+        tmux = ["tmux", *(["-S", where.instance] if where.instance else [])]
+        steps = [
+            [*tmux, "switch-client", "-t", where.pane],
+            [*tmux, "select-window", "-t", where.pane],
+            [*tmux, "select-pane", "-t", where.pane],
+        ]
+        return all(_output(step) is not None for step in steps)
+    if where.front_end == "wezterm" and where.pane:
+        return _output(["wezterm", "cli", "activate-pane", "--pane-id", where.pane]) is not None
+    return False
