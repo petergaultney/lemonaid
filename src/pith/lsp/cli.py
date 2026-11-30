@@ -58,7 +58,7 @@ def _open(a: argparse.Namespace) -> None:
     if not answer.get("shown"):
         raise _NoEditor(f"the editor didn't open {a.path}")
     if a.focus:  # and take you there: the editor's tmux window or WezTerm pane
-        location.bring_forward(server.location)
+        location.bring_forward(server.location, location.here())
 
 
 def _notify(a: argparse.Namespace) -> None:

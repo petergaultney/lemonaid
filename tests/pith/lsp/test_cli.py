@@ -93,8 +93,18 @@ def test_nvim_path_prints_the_client_plugin_directory(capsys) -> None:
     assert (plugin / "lua" / "pith" / "init.lua").is_file()
 
 
-@pytest.mark.parametrize("focus", [True, False])
-def test_open_with_focus_takes_you_to_the_editor_s_tmux_pane(monkeypatch, tmp_path, focus) -> None:
+@pytest.mark.parametrize(
+    ("focus", "caller_server", "switched"),
+    [
+        (True, "/tmp/tmux-1/default", True),
+        (False, "/tmp/tmux-1/default", False),
+        # another tmux server: switching there would move a client you aren't looking at
+        (True, "/tmp/tmux-1/other", False),
+    ],
+)
+def test_open_with_focus_takes_you_to_the_editor_s_tmux_pane(
+    monkeypatch, tmp_path, focus, caller_server, switched
+) -> None:
     monkeypatch.setenv("PITH_STATE_DIR", str(tmp_path / "state"))
     guide = tmp_path / "repo" / "guide.md"
     registry.write(
@@ -107,6 +117,9 @@ def test_open_with_focus_takes_you_to_the_editor_s_tmux_pane(monkeypatch, tmp_pa
         )
     )
     monkeypatch.setattr(cli.registry, "request", lambda record, message: {"shown": True})
+    monkeypatch.setattr(
+        cli.location, "here", lambda: location.Location("tmux", caller_server, "lma", pane="%2")
+    )
     ran: list[list[str]] = []
     monkeypatch.setattr(location, "_output", lambda command: ran.append(command) or "")
     parser = argparse.ArgumentParser()
@@ -116,13 +129,29 @@ def test_open_with_focus_takes_you_to_the_editor_s_tmux_pane(monkeypatch, tmp_pa
     with pytest.raises(SystemExit):
         args.func(args)
 
-    tmux = ["tmux", "-S", "/tmp/tmux-1/default"]
     assert ran == (
         [
-            [*tmux, "switch-client", "-t", "%7"],
-            [*tmux, "select-window", "-t", "%7"],
-            [*tmux, "select-pane", "-t", "%7"],
+            ["tmux", "switch-client", "-t", "%7"],
+            ["tmux", "select-window", "-t", "%7"],
+            ["tmux", "select-pane", "-t", "%7"],
         ]
-        if focus
+        if switched
         else []
     )
+
+
+@pytest.mark.parametrize(
+    "caller",
+    [
+        location.Location("tmux", "/tmp/tmux-1/default", "lma"),  # a run-shell job: no pane
+        location.Location("wezterm", "", "", pane="3"),  # no socket to tell instances apart
+    ],
+)
+def test_focus_moves_nothing_for_a_caller_it_can_t_place(monkeypatch, caller) -> None:
+    ran: list[list[str]] = []
+    monkeypatch.setattr(location, "_output", lambda command: ran.append(command) or "")
+    editor = location.Location(caller.front_end, caller.instance, "work", pane="7")
+
+    moved = location.bring_forward(editor, caller)
+
+    assert (moved, ran) == (False, [])
