@@ -158,3 +158,16 @@ def test_a_push_lemonaid_refuses_is_blocked(tmp_path):
     )
 
     assert found["returned"] == [{"block": True, "blockReason": "refused"}]
+
+
+def test_each_command_a_session_runs_is_given_its_session_key(tmp_path):
+    found = _run(
+        tmp_path,
+        [
+            ["resolve_exec_env", {"sessionKey": KEY, "toolName": "exec"}, {"sessionKey": KEY}],
+            ["resolve_exec_env", {"toolName": "exec"}, {}],
+        ],
+    )
+
+    assert found["returned"] == [{"OPENCLAW_SESSION_KEY": KEY}, None]
+    assert found["ran"] == []
