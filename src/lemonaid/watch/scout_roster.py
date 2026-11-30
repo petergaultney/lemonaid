@@ -11,6 +11,7 @@ import fcntl
 import json
 import os
 import pathlib
+import time
 import typing as ty
 import uuid
 from collections import abc
@@ -21,6 +22,7 @@ from ..log import get_logger
 from . import scout_failures, wait_state, waiter_lock
 
 _log = get_logger("watch.scout_roster")
+_START_WAIT = 30.0  # seconds a newly started host may take to take its lock
 
 
 class Registration(ty.NamedTuple):
@@ -48,6 +50,10 @@ def host_lock_path() -> pathlib.Path:
 
 def _restarting_path() -> pathlib.Path:
     return _state() / "scout-host.restarting"
+
+
+def _starting_path() -> pathlib.Path:
+    return _state() / "scout-host.starting"
 
 
 def log_path() -> pathlib.Path:
@@ -141,16 +147,41 @@ def mark_restarting() -> None:
     _restarting_path().write_text(str(os.getpid()))
 
 
+def mark_starting(pid: int) -> None:
+    """Record that *pid* is a host just started, until it takes the host lock or exits."""
+    _starting_path().parent.mkdir(parents=True, exist_ok=True)
+    _starting_path().write_text(str(pid))
+
+
 def host_started() -> None:
     _restarting_path().unlink(missing_ok=True)
+    _starting_path().unlink(missing_ok=True)
 
 
-def restarting() -> bool:
-    """Whether a host that marked itself restarting still runs, so its replacement is coming."""
+def _live_pid(marked: pathlib.Path) -> int:
     try:
-        pid = int(_restarting_path().read_text())
+        pid = int(marked.read_text())
         os.kill(pid, 0)
     except (OSError, ValueError):
+        return 0
+
+    return pid
+
+
+def _starting() -> bool:
+    """Whether a host started in the last `_START_WAIT` seconds has yet to take the host lock.
+
+    The bound covers a host that died unreaped, which still answers to its pid.
+    """
+    try:
+        if time.time() - _starting_path().stat().st_mtime > _START_WAIT:
+            return False
+    except OSError:
         return False
 
-    return True
+    return _live_pid(_starting_path()) not in (0, host_pid())
+
+
+def host_coming() -> bool:
+    """Whether a host is restarting, or was just started and has yet to take the host lock."""
+    return bool(_live_pid(_restarting_path())) or _starting()

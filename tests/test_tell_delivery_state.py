@@ -408,7 +408,7 @@ def test_a_claude_whose_scout_host_is_restarting_is_listening(monkeypatch):
     lemon_id = _attach("claude:restarting", {})
     scout_roster.register(lemon_id, "claude:restarting", "", "")
     monkeypatch.setattr(scout_roster, "host_pid", lambda: 0)
-    monkeypatch.setattr(scout_roster, "restarting", lambda: True)
+    monkeypatch.setattr(scout_roster, "host_coming", lambda: True)
     row = db.Notification(id=1, channel="claude:restarting", message="", status="read")
 
     state = recipient.classify(
@@ -426,6 +426,6 @@ def test_a_registered_scout_with_no_host_is_not_listening(monkeypatch):
     lemon_id = _attach("claude:orphaned", {})
     scout_roster.register(lemon_id, "claude:orphaned", "", "")
     monkeypatch.setattr(scout_roster, "host_pid", lambda: 0)
-    monkeypatch.setattr(scout_roster, "restarting", lambda: False)
+    monkeypatch.setattr(scout_roster, "host_coming", lambda: False)
 
     assert not recipient._scout_listening(lemon_id)

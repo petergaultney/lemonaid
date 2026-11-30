@@ -260,7 +260,7 @@ def _scout_listening(lemon_id: str) -> bool:
     would call a lemon with a registered scout deaf.
     """
     return scout_roster.read(lemon_id) is not None and bool(
-        scout_roster.host_pid() or scout_roster.restarting()
+        scout_roster.host_pid() or scout_roster.host_coming()
     )
 
 

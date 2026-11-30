@@ -177,7 +177,9 @@ def _hosted(lemon_id: str, channel: str, grace: float, restart_wait: float) -> b
     restart_deadline = time.monotonic() + restart_wait
     while channel not in _scout_channels(lemon_id) or not wait_state.is_armed(lemon_id):
         now = time.monotonic()
-        if now >= deadline and not (now < restart_deadline and scout_roster.restarting()):
+        if now < restart_deadline and scout_roster.host_coming():
+            deadline = max(deadline, now + grace)  # the grace counts from when the host runs
+        elif now >= deadline:
             return False
 
         time.sleep(0.1)
@@ -195,8 +197,8 @@ def ensure(
 
     A scout still pushing into the lemon's previous session (before `/clear` or a resume)
     is replaced: the new registration stops a hosted one, and an older scout process exits
-    once it notices its session is gone. While the host is restarting, waits up to
-    *restart_wait* seconds past *grace* for the new host to start the scout.
+    once it notices its session is gone. While a host is restarting or starting, waits up to
+    *restart_wait* seconds for it, then *grace* more for it to start the scout.
     """
     channel = channel_id("claude", session_id)
     deaf_waiter.clear(lemon_id, channel)
