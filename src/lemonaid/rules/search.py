@@ -20,7 +20,12 @@ def _expire(signum: int, frame: ty.Any) -> None:
 
 
 @contextlib.contextmanager
-def _limit(seconds: float) -> abc.Iterator[None]:
+def limit(seconds: float) -> abc.Iterator[None]:
+    """Raises TooSlow in the block once *seconds* have passed, and at once when none are
+    left. Blocks under it can't nest: the inner one's end cancels the outer timer."""
+    if seconds <= 0:
+        raise TooSlow
+
     previous = signal.signal(signal.SIGALRM, _expire)
     signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
@@ -32,8 +37,13 @@ def _limit(seconds: float) -> abc.Iterator[None]:
 
 def search(regex: str, text: str, seconds: float) -> re.Match[str] | None:
     """Raises TooSlow when compiling and searching take longer than *seconds*."""
-    if seconds <= 0:
-        raise TooSlow
-
-    with _limit(seconds):
+    with limit(seconds):
         return re.search(regex, text)
+
+
+def in_any(regex: str, texts: abc.Iterable[str], seconds: float) -> bool:
+    """Whether *regex* is found in one of *texts*; raises TooSlow when compiling and every
+    search take longer than *seconds* together."""
+    with limit(seconds):
+        compiled = re.compile(regex)
+        return any(compiled.search(text) for text in texts)

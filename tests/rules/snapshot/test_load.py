@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 
 from lemonaid.rules import patterns, snapshot
 from tests.rules import shared
@@ -33,3 +34,16 @@ def test_editing_the_pattern_file_changes_nothing_until_the_next_promote(tmp_pat
     source.write_text("[[pattern]\nhalf-saved")
 
     assert [pattern.id for pattern in snapshot.load(source)] == ["merge-ask"]
+
+
+def test_a_snapshot_promoted_before_after_command_existed_still_loads(tmp_path):
+    source = shared.write(tmp_path, shared.MERGE_ASK)
+    snapshot.promote(source, patterns.load(source).patterns, _NOW)
+    written = json.loads(snapshot.path().read_text())
+    for entry in written["patterns"]:
+        del entry["after_command"]
+    snapshot.path().write_text(json.dumps(written))
+
+    [loaded] = snapshot.load(source)
+
+    assert loaded.after_command == ""

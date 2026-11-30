@@ -75,8 +75,8 @@ def test_a_snooze_held_through_turns_stays_and_wakes_unread(monkeypatch):
     assert (_now(n).status, _now(n).snooze_prev_status) == ("snoozed", "unread")
 
 
-def _rules(tmp_path, mode: str) -> rules_config.RulesConfig:
-    source = shared.write(tmp_path / "patterns", {**shared.MERGE_ASK, "mode": mode})
+def _rules(tmp_path, mode: str, fields: dict = shared.MERGE_ASK) -> rules_config.RulesConfig:
+    source = shared.write(tmp_path / "patterns", {**fields, "mode": mode})
     snapshot.promote(source, patterns.load(source).patterns, dt.datetime.now().astimezone())
     return rules_config.RulesConfig(source, "rules-desk")
 
@@ -116,5 +116,16 @@ def test_a_failed_turn_is_not_checked(monkeypatch, tmp_path, sent):
     _row("read")
 
     turn_end.settle(KEY, "CI is green. Ready to merge?", (), _rules(tmp_path, "tell"), failed=True)
+
+    assert sent == []
+
+
+def test_a_pattern_with_an_after_command_never_applies_to_an_openclaw_lemon(
+    monkeypatch, tmp_path, sent
+):
+    _row("read")
+    rules = _rules(tmp_path, "report", shared.AFTER_PUSH)
+
+    turn_end.settle(KEY, "CI is green. Ready to merge?", (), rules, failed=False)
 
     assert sent == []

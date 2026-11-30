@@ -344,7 +344,7 @@ def test_the_waiter_check_still_runs_when_a_pattern_runs_out_of_time(monkeypatch
     source = shared.write(tmp_path / "rules", slow)
     snapshot.promote(source, patterns.load(source).patterns, dt.datetime.now(dt.UTC))
     shared.configure(Path(os.environ["LEMONAID_CONFIG"]), source)
-    monkeypatch.setattr(end_of_turn, "_SEARCH_SECONDS", 0.05)
+    monkeypatch.setattr(end_of_turn, "SEARCH_SECONDS", 0.05)
     _briefed()
     started = time.monotonic()
 

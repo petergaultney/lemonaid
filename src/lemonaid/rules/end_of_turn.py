@@ -1,11 +1,11 @@
 """The end-of-turn check: the message a lemon ended its turn with, against the promoted patterns.
 
-It runs in lemonaid's Stop hook in both harnesses, whose input carries that message, and
-never looks at tool calls. Every match is logged; a match is reported to `[rules]
-report_to` within the limits in `hits`, and a `tell` pattern also holds the stop once
-with the rule. Each search has a time limit, and all of them together a budget, so no
-pattern can keep the hook from finishing. Any error is logged in one line and lets the
-turn end.
+It runs in lemonaid's Stop hook in both harnesses, whose input carries that message. It
+reads the session's commands only once a pattern with an `after_command` matches. Every
+match is logged; a match is reported to `[rules] report_to` within the limits in `hits`,
+and a `tell` pattern also holds the stop once with the rule. Each search has a time
+limit, and all of them together a budget, so no pattern can keep the hook from
+finishing. Any error is logged in one line and lets the turn end.
 """
 
 import re
@@ -22,14 +22,14 @@ from ..harness.claude import notify, print_mode
 from ..hooks import session_brief
 from ..inbox import db
 from ..log import get_logger
-from . import hits, report, search, snapshot
+from . import commands, hits, report, search, snapshot, transcripts
 from .patterns import Pattern
 
 _log = get_logger("rules.end_of_turn")
 
 _CAP = 20 * 1024  # bytes read from the end of a message
-_SEARCH_SECONDS = 0.5  # one pattern on one message
-_BUDGET = 2.0  # every pattern on one message
+SEARCH_SECONDS = 0.5  # one pattern on one message, or on the commands a session ran
+BUDGET = 2.0  # every pattern on one message, with reading and searching the session's commands
 
 
 class Checked(ty.NamedTuple):
@@ -45,14 +45,14 @@ def applies(pattern: Pattern, cwd: str) -> bool:
     return not pattern.cwd or fnmatch(cwd, str(Path(pattern.cwd).expanduser()))
 
 
-def matches(patterns: abc.Iterable[Pattern], text: str, cwd: str) -> Checked:
-    deadline = time.monotonic() + _BUDGET
+def matches(patterns: abc.Iterable[Pattern], text: str, cwd: str, deadline: float) -> Checked:
+    """*deadline* is the `time.monotonic()` time by which every search ends."""
     found, too_slow = [], []
     for pattern in patterns:
         if not applies(pattern, cwd):
             continue
 
-        seconds = min(_SEARCH_SECONDS, deadline - time.monotonic())
+        seconds = min(SEARCH_SECONDS, deadline - time.monotonic())
         try:
             if match := search.search(pattern.regex, text, seconds):
                 found.append((pattern, match))
@@ -67,6 +67,15 @@ def _final_message(data: dict, harness: str) -> str:
 
     said = data.get("last_assistant_message")
     return said if isinstance(said, str) else ""
+
+
+def _ran(transcript: str, harness: str) -> abc.Iterable[str]:
+    """The session's commands, read from *transcript* only when iterated."""
+    if not transcript:
+        return ()
+
+    read = commands.claude if harness == "claude" else commands.codex
+    return transcripts.commands_in(Path(transcript), read)
 
 
 def _is_report_address(conn: sqlite3.Connection, address: str, channel: str) -> bool:
@@ -84,9 +93,12 @@ def check(
     said: str,
     config: rules_config.RulesConfig,
     now: float,
+    *,
+    ran: abc.Iterable[str],
 ) -> list[Pattern]:
     """Log and report what the message *said* to end a turn on *channel* matches; the `tell`
-    patterns among the matches."""
+    patterns among the matches. *ran* is the commands the session ran, read only when a
+    matching pattern has an `after_command`."""
     if config.patterns is None:
         return []
 
@@ -95,9 +107,16 @@ def check(
         return []
 
     text = capped(said)
-    found, too_slow = matches(patterns, text, cwd)
+    deadline = time.monotonic() + BUDGET
+    found, too_slow = matches(patterns, text, cwd, deadline)
     for pattern in too_slow:
         _log.warning("skipped %s, out of time on a final message in %s", pattern.id, cwd)
+    gated = [pattern for pattern, _ in found if pattern.after_command]
+    opened = commands.opened(gated, ran, SEARCH_SECONDS, deadline) if gated else set()
+    for pattern in gated:
+        if pattern.id not in opened:
+            _log.info("%s matched, but %s hasn't run its after_command", pattern.id, channel)
+    found = [(pattern, match) for pattern, match in found if commands.met(pattern, opened)]
     if not found:
         return []
 
@@ -121,14 +140,16 @@ def _check(data: dict, harness: str, config: rules_config.RulesConfig, now: floa
     if config.patterns is None or (harness == "claude" and print_mode.is_print_session()):
         return ""
 
+    transcript = data.get("transcript_path") or ""
     told = check(
         session_brief.channel(harness, data.get("session_id")),
         harness,
         data.get("cwd") or "",
-        data.get("transcript_path") or "",
+        transcript,
         _final_message(data, harness),
         config,
         now,
+        ran=_ran(transcript, harness),
     )
     return "\n\n".join(report.telling(pattern) for pattern in told)
 

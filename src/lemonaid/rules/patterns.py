@@ -14,7 +14,7 @@ from pathlib import Path
 MODES = ("report", "tell")
 
 _REQUIRED = ("id", "regex", "rule_file", "rule_starts")
-_OPTIONAL = ("mode", "say", "cwd")
+_OPTIONAL = ("mode", "say", "cwd", "after_command")
 _EXAMPLES = ("match", "no_match")
 
 
@@ -28,6 +28,7 @@ class Pattern(ty.NamedTuple):
     cwd: str  # a glob the session's working directory must match; "" for any
     match: tuple[str, ...]
     no_match: tuple[str, ...]
+    after_command: str = ""  # a regex a command the session ran must match first; "" for none
 
 
 class Parsed(ty.NamedTuple):
@@ -68,6 +69,7 @@ def _pattern(entry: dict, base: Path) -> Pattern:
         cwd=entry.get("cwd", "").strip(),
         match=tuple(entry.get("match", ())),
         no_match=tuple(entry.get("no_match", ())),
+        after_command=entry.get("after_command", ""),
     )
 
 

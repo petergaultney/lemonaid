@@ -2,7 +2,7 @@
 
 Lemonaid can check the message each lemon ends its turn with against a file of regexes, each naming a rule a match suggests the lemon broke. Every match is logged. A match can be reported to a lemon you name, which judges it, and a pattern that has proved itself can also tell the lemon the rule before its turn ends.
 
-It reads only that final message, never tool calls. It names no rule itself: the patterns and the rules they cite are yours.
+It reads that final message, and the commands the session ran only for a pattern that asks for them. It names no rule itself: the patterns and the rules they cite are yours.
 
 ## Turning it on
 
@@ -31,6 +31,7 @@ rule_starts = "- **A PR ready to merge"   # the rule's paragraph or list item st
 mode = "report"                           # or "tell"; "report" when left out
 say = "Set the Status to merge and don't ask."  # what a told lemon does now; tell mode needs it
 cwd = "~/work/repo/*"                     # optional: only sessions whose working directory matches
+after_command = '''\bgit push\b'''        # optional: only sessions that have run a matching command
 match = ["Want me to merge it?", "CI is green. Ready to merge?"]
 no_match = ["The user merged it.", "I resolved the merge conflict."]
 ```
@@ -39,12 +40,14 @@ no_match = ["The user merged it.", "I resolved the merge conflict."]
 
 `cwd` is a glob in `fnmatch`'s sense, so `*` crosses directories.
 
+`after_command` is a regex. A pattern with one matches a turn only if the session ran a matching command before the turn ended, so a lemon talking about work it hasn't done, such as another lemon's, isn't counted. Each command is searched as the harness records it: a Claude `Bash` call's command, or a Codex shell call's command line. Codex's `exec` tool runs a script that calls its shell tool, so the whole script counts as the command. Subagents' commands don't count. OpenClaw lemons' commands aren't read, so a pattern with an `after_command` never matches one of their turns. The hook reads the session's transcript only once such a pattern has matched the message. Reading and searching it come out of the hook's time limits below; a pattern still closed when they run out isn't counted, and is logged.
+
 ### What `rules check` checks
 
 `lemonaid rules check` reads the configured file, or `--file`, and exits 1 listing every problem. `--promote` writes the copy only when there are none.
 
-- Each regex compiles.
-- No regex nests one quantifier inside another, such as `(\w+\s?)+`, the commonest way a regex backtracks for hours on a long message. Such a regex's examples aren't run.
+- Each `regex` and `after_command` compiles.
+- None nests one quantifier inside another, such as `(\w+\s?)+`, the commonest way a regex backtracks for hours on a long message. Such a regex's examples aren't run.
 - Every `match` example matches, every `no_match` example doesn't, each within half a second, and each pattern has at least one of each.
 - Exactly one paragraph or list item in `rule_file` starts with `rule_starts`.
 - Ids are unique, keys are known, and a `tell` pattern has `say`.
@@ -72,7 +75,7 @@ Limits:
 
 Every match goes to `rules/hits.jsonl` in lemonaid's state directory (`~/.local/state/lemonaid` unless `LEMONAID_STATE_DIR` moves it), with what happened to it: `reported`, `repeat`, `held`, or `logged` when there is no `report_to`.
 
-The hook reads at most the last 20 KB of a message. Python's `re` has no timeout of its own, so the hook gives each search half a second and all of them two seconds; a pattern that runs out of time is skipped for that message and logged. `claude -p` sessions, subagents and spawned Codex threads aren't checked. Any error in the check is logged in one line to lemonaid's log and lets the turn end.
+The hook reads at most the last 20 KB of a message. Python's `re` has no timeout of its own, so the hook gives each search half a second and all of them two seconds, including reading and searching the commands an `after_command` needs; a pattern that runs out of time is skipped for that message and logged. `claude -p` sessions, subagents and spawned Codex threads aren't checked. Any error in the check is logged in one line to lemonaid's log and lets the turn end.
 
 ## Trying a pattern on past turns
 
@@ -80,4 +83,4 @@ The hook reads at most the last 20 KB of a message. Python's `re` has no timeout
 lemonaid rules replay merge-ask --since 14d
 ```
 
-`replay` runs patterns from the pattern file, promoted or not, over the final messages of every Claude and Codex turn since then, and lists each hit with its time, harness, working directory, excerpt and transcript, then a count per pattern. Name no ids to run every pattern. Run it before promoting a new pattern to count its false positives. A pattern that runs out of time on a message, as the hook would, is named with that message and not run on the rest. It reads Claude's transcripts under `~/.claude/projects` (`CLAUDE_CONFIG_DIR` moves it) and Codex's under `~/.codex/sessions` and `archived_sessions` (`CODEX_HOME` moves it), and leaves out subagents and spawned threads.
+`replay` runs patterns from the pattern file, promoted or not, over the final messages of every Claude and Codex turn since then, and lists each hit with its time, harness, working directory, excerpt and transcript, then a count per pattern. Name no ids to run every pattern. Run it before promoting a new pattern to count its false positives. A pattern with an `after_command` counts a turn only once its session has run the command, before `--since` or after. A pattern that runs out of time on a message, as the hook would, is named with that message and not run on the rest. It reads Claude's transcripts under `~/.claude/projects` (`CLAUDE_CONFIG_DIR` moves it) and Codex's under `~/.codex/sessions` and `archived_sessions` (`CODEX_HOME` moves it), and leaves out subagents and spawned threads.
