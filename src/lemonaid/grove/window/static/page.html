@@ -102,6 +102,7 @@ let labelScales = {grove: 0.85, block: 0.95};
 
 const labelScale = () => labelScales[zoomed ? "block" : "grove"];
 let shown = false;  // the app says when the window is up; nothing animates while it is hidden
+let summonPrefix = "", prefixAt = null;  // tmux's prefix, when it is one character, and when it was last pressed
 let flipped = false, flipKey = ";", flipHold = true;  // the lists' other page, and the key that shows it
 let usageKey = "U", usageTimer = 0, usageAsked = 0;  // the inbox's usage table, in a box, while it's open
 // Hidden after a jump or a dismissal, it goes back to the whole grove at once, so the next summon
@@ -128,6 +129,7 @@ function wholeGrove() {
 }
 window.setShown = v => {
   shown = v;
+  if (v && (fitW !== innerWidth || fitH !== innerHeight || DPR !== (devicePixelRatio || 1))) refit();  // placed while hidden: its resize event is still debouncing
   if (!v && DATA) wholeGrove();
   if (DATA) draw();
 };
@@ -149,14 +151,16 @@ let listMarks = [];  // what drawList drew that a click reaches, a lemon's row o
 const worst = t => RANK.find(s => t.lemons.some(l => l.status === s)) || "";
 const sx = x => (x - view.x) * view.k, sy = y => (y - view.y) * view.k * YS;
 
+let DPR = 1, fitW = 0, fitH = 0;  // the scale and window size the canvas was fitted to; neither is announced reliably
 function measure() {
-  const dpr = devicePixelRatio || 1, w = innerWidth, h = innerHeight - 44;
+  const dpr = DPR = devicePixelRatio || 1, w = fitW = innerWidth, h = innerHeight - 44;
+  fitH = innerHeight;
   cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + "px"; cv.style.height = h + "px";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.font = '600 13px "SF Mono", Menlo, monospace';
   CW = ctx.measureText("M").width; RH = Math.round(CW * 2.05); YS = RH / CW; CAP = ctx.measureText("H").actualBoundingBoxAscent;
 }
-const W = () => cv.width / (devicePixelRatio || 1), H = () => cv.height / (devicePixelRatio || 1);
+const W = () => cv.width / DPR, H = () => cv.height / DPR;
 const screen = () => ({W: W(), H: H(), CW, RH, YS});
 // Each view's last pan and zoom, the whole grove's and each block's (by its group), kept between summons
 // and restarts; a view with none opens at its own fit.
@@ -853,7 +857,7 @@ let bgKey = "";
 // Stars, landmarks and ground change only with the view, so they are drawn once into *bg* and a
 // pulse frame redraws only trees and labels over it.
 function drawBackground() {
-  const dpr = devicePixelRatio || 1, key = [view.x, view.y, view.k, cv.width, cv.height, window.groveShape].join();
+  const dpr = DPR, key = [view.x, view.y, view.k, cv.width, cv.height, window.groveShape].join();
   if (key === bgKey) return;
   bgKey = key; bg.width = cv.width; bg.height = cv.height;
   const main = ctx; ctx = bg.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -911,7 +915,7 @@ let stillView = null, resting = 0;
 function moveFrame() {
   if (!stillView) return draw();
 
-  const dpr = devicePixelRatio || 1, s = view.k / stillView.k;
+  const dpr = DPR, s = view.k / stillView.k;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.setTransform(s, 0, 0, s, (stillView.x - view.x) * view.k * dpr, (stillView.y - view.y) * view.k * YS * dpr);
   ctx.drawImage(still, 0, 0); ctx.restore();
@@ -922,6 +926,8 @@ function moveFrame() {
 function keepStill() { still.width = cv.width; still.height = cv.height; still.getContext("2d").drawImage(cv, 0, 0); stillView = {...view}; }
 function draw() {
   if (!DATA) return;
+  if ((devicePixelRatio || 1) !== DPR) return refit();  // a change of display the media query hasn't reported yet
+
   inHistory();
   if (!summoned) try { sessionStorage.setItem(zoomedKey, zoomed || ""); } catch {}
   clearTimeout(resting); resting = 0;
@@ -1145,6 +1151,15 @@ function dotKey(e) {
   jumpTo(t.lemons[i]);
 }
 
+function prefixTwice(e) {  // a held key's auto-repeats are not a second press
+  if (e.repeat) return false;
+
+  const again = prefixAt !== null && performance.now() - prefixAt < 800;
+  prefixAt = again ? null : performance.now();
+
+  return again;
+}
+
 function onKey(e) {
   if (dialogOpen()) {  // its own field takes the keys (menu.js); Escape closes it from anywhere
     if (e.key === "Escape") { e.preventDefault(); closeMenus(); }
@@ -1178,6 +1193,11 @@ function onKey(e) {
   }
   if (e.key === "q" && !typed) return window.pywebview.api.dismiss();
   if (e.key === " " && !typed) return window.pywebview.api.to_terminal();  // the summon key's own key; floating, the window stays up
+  if (summonPrefix && e.key === summonPrefix && !typed) {  // tmux's prefix pressed twice summons the window, so twice sends it back
+    if (prefixTwice(e)) return window.pywebview.api.to_terminal();
+
+    return;
+  }
   if (e.key === "." && zoomed) { dot = {letter: "", num: ""}; return status(); }
   if (e.key === ".") { view = homeView(DATA.blocks, zoomed, screen()); keepView(); return draw(); }  // back to this view's fit
   if (/^[0-9]$/.test(e.key)) { typed = (typed + e.key).slice(-2); return zoomTo(DATA.blocks.some(b => b.digit === typed) ? typed : e.key); }
@@ -1364,7 +1384,7 @@ window.addEventListener("pywebviewready", async () => {
   const look = await window.pywebview.api.look();
   document.documentElement.style.setProperty("--opacity", look.opacity);
   summoned = look.summoned ?? summoned;
-  flipKey = look.flipKey ?? flipKey; flipHold = look.flipHold ?? flipHold; usageKey = look.usageKey ?? usageKey;
+  flipKey = look.flipKey ?? flipKey; flipHold = look.flipHold ?? flipHold; usageKey = look.usageKey ?? usageKey; summonPrefix = look.summonPrefix ?? summonPrefix;
   const kept = await window.pywebview.api.settings();
   views = Object.fromEntries(Object.entries(kept.views || {}).filter(([size]) => /^\d+x\d+$/.test(size)));  // by window size
   Object.assign(labelScales, kept.labelScales || {});
@@ -1373,10 +1393,15 @@ window.addEventListener("pywebviewready", async () => {
 // Redrawn once a resize rests: each redraw clears the canvas and a full frame takes a while on a big
 // display, so redrawing on every step of a resize flickers. Then this size's own view.
 let resizing = 0;
+const refit = () => { measure(); bgKey = ""; layouts = {}; if (DATA) { goTo(zoomed); draw(); } };
 window.addEventListener("resize", () => {
   clearTimeout(resizing);
-  resizing = setTimeout(() => { measure(); layouts = {}; if (DATA) { goTo(zoomed); draw(); } }, 150);
+  resizing = setTimeout(refit, 150);
 });
+// Moving the window to a display of another scale changes devicePixelRatio without a resize, so the
+// canvas would keep drawing at the old scale: a media query on the current one says when it stops holding.
+const watchScale = () => matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`).addEventListener("change", () => { refit(); watchScale(); }, {once: true});
+watchScale();
 window.addEventListener("focus", () => { typed = ""; drag = press = moving = search = dot = selecting = null; if (DATA && summoned) { goTo(null); draw(); } });  // a summon opens on the whole grove
 </script>
 <script src="menu.js"></script>

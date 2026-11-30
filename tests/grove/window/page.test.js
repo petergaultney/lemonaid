@@ -356,3 +356,24 @@ for (const loaded of [true, false]) test(`a home key return ${loaded ? "to a res
   listeners.pageshow();  // an ordinary restore afterwards leaves the grove as it is
   assert.deepEqual(calls, loaded ? ["whole", "draw"] : []);
 });
+
+function prefixPresses(presses) {
+  let now = 0;
+  const context = {prefixAt: null, performance: {now: () => now}};
+  vm.createContext(context);
+  vm.runInContext(`${source("prefixTwice")}`, context);
+  return presses.map(([at, repeat]) => {
+    now = at;
+    return context.prefixTwice({repeat: !!repeat});
+  });
+}
+
+test("two physical prefix presses within 800 ms count as a double press", () => {
+  assert.deepEqual(prefixPresses([[1000], [1100]]), [false, true]);
+  assert.deepEqual(prefixPresses([[1000], [1900]]), [false, false]);
+});
+
+test("a first prefix press just after startup, or a held key's repeat, is not a double press", () => {
+  assert.deepEqual(prefixPresses([[500]]), [false]);
+  assert.deepEqual(prefixPresses([[1000], [1500, true]]), [false, false]);
+});

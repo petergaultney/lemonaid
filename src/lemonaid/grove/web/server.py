@@ -46,7 +46,11 @@ class _WebApi(api.Api):
         self._prs = prs
 
     def look(self) -> dict:
-        return {**super().look(), "summoned": False}  # a browser's page stays open
+        return {
+            **super().look(),
+            "summoned": False,
+            "summonPrefix": "",
+        }  # a browser's page stays open, and has no tmux prefix
 
     def jump(self, channel: str) -> str | dict[str, str]:  # type: ignore[override]
         with db.connect() as conn:
