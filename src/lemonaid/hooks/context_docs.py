@@ -1,7 +1,7 @@
 """A document and the files its `@path` imports name, expanded the way Claude Code loads CLAUDE.md.
 
 Each file appears once, in depth-first order after the file that first imports it, under a
-`Contents of <path>:` line. An import is `@` at the start of a line or after whitespace,
+`Contents of <path>:` line, without its leading YAML frontmatter. An import is `@` at the start of a line or after whitespace,
 outside fenced code and code spans; `~` expands, a relative path is relative to the
 importing file, and `\\ ` is a space. Imports that name no readable file are logged and skipped.
 """
@@ -10,6 +10,7 @@ import re
 import typing as ty
 from pathlib import Path
 
+from ..docs import sections
 from ..log import get_logger
 
 _log = get_logger("hooks.context_docs")
@@ -68,7 +69,7 @@ def _walk(path: Path, depth: int, seen: set[Path]) -> ty.Iterator[tuple[Path, st
     if text is None:
         return
 
-    yield path, text
+    yield path, sections.without_frontmatter(text)
     if depth >= MAX_DEPTH:
         if next(_imports(text), None) is not None:
             _log.warning("did not follow imports in %s: deeper than %d", path, MAX_DEPTH)
