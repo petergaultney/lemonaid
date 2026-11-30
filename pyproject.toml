@@ -5,6 +5,7 @@ description = "Attention inbox for managing notifications from lemons and other 
 readme = "docs/pypi.md"
 requires-python = ">=3.11"
 dependencies = [
+    "markdown-it-py>=3",
     "pyyaml>=6",
     "textual>=0.89.0",
     "wordybin==0.2.0",
@@ -28,6 +29,11 @@ openclaw = [
     "cryptography>=42",
     "websockets>=15",
 ]
+# pith's language server (`pith lsp`), which an editor starts for review comments.
+lsp = [
+    "lsprotocol>=2025.0.0",
+    "pygls>=2.1",
+]
 # Push notifications from the web grove (`lemonaid grove serve`) to a phone that installed it.
 push = [
     "cryptography>=42",
@@ -43,6 +49,7 @@ Issues = "https://github.com/petergaultney/lemonaid/issues"
 [dependency-groups]
 dev = [
     "cryptography>=42",
+    "lemonaid-inbox[lsp]",
     "pre-commit",
     "pytest",
     "pytest-xdist>=3.8.0",
@@ -58,6 +65,7 @@ lemonaid-tmux-session-name = "lemonaid.window_status:session_main"
 lemonaid-claude-statusline = "lemonaid.harness.claude.statusline:main"
 lemonaid-relay-comments = "lemonaid_relay_comments.cli:main"
 lemonaid-slack = "lemonaid_slack.cli:main"
+pith = "pith.cli:main"
 
 [build-system]
 requires = ["hatchling", "hatch-vcs"]
@@ -70,7 +78,7 @@ source = "vcs"
 raw-options = { fallback_version = "0.0.0" }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lemonaid", "src/lemonaid_relay_comments", "src/lemonaid_slack"]
+packages = ["src/lemonaid", "src/lemonaid_relay_comments", "src/lemonaid_slack", "src/pith"]
 
 # Installed alongside the package so `lemonaid for-lemons` works from any
 # install, not only an editable one pointing back at a checkout.
