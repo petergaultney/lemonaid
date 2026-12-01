@@ -1,7 +1,5 @@
 # The grove
 
-> **Beta.** The grove is new and still changing. Its keys, its drawing, its commands and their JSON, and the layout files it keeps (`grove.json` and `grove-view.json` in lemonaid's state directory) may all change between releases without notice or migration. A release may lay out a grove afresh. Don't build on the formats yet.
-
 ![The grove: four blocks of trees around a packhouse, each tree tagged with its session and a status color](images/grove-overview.png)
 
 Zoomed into a block, each tree lists its lemons:
@@ -164,7 +162,7 @@ Keep it running as a systemd user service, or for a try, `systemd-run --user lem
 
 To see every recent OpenClaw conversation in it, not only the sessions that registered, run `lemonaid openclaw observe` as well; see [openclaw.md](openclaw.md#every-conversation-in-the-grove).
 
-## The grove window (beta, macOS)
+## The grove window (macOS)
 
 The grove can also open in a native window that covers your terminal's window, drawn in pixels rather than terminal cells: finer trees, smaller text, smooth zoom, and the grove's layout from the same `grove.json`. It is a second view of the grove, and the inbox and the terminal grove keep working as before.
 

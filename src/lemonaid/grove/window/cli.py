@@ -1,4 +1,4 @@
-"""`lemonaid grove window`: the grove in a native window over the terminal (beta, macOS)."""
+"""`lemonaid grove window`: the grove in a native window over the terminal (macOS)."""
 
 import argparse
 import sys
@@ -48,7 +48,7 @@ def _cmd_binding(args: argparse.Namespace) -> None:
 
 def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     window = grove_subparsers.add_parser(
-        "window", help="The grove in a native window a tmux key summons over the terminal (beta)"
+        "window", help="The grove in a native window a tmux key summons over the terminal"
     )
     commands = window.add_subparsers(dest="grove_window_command", required=True)
     commands.add_parser("run", help="Run the window here, hidden until summoned").set_defaults(

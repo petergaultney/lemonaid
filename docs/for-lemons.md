@@ -1072,9 +1072,7 @@ rather than reusing an old answer. If nothing matches, ask which lemon they mean
 ### The grove
 
 The grove (`Space` in `lma`, `docs/grove.md`) draws each group as a block and each session as a
-tree, at places that stay put. It is beta: its commands, their JSON and the layout files may
-change between releases, so read them fresh each time and don't write tools that depend on
-their shape. To see it, or help the person arrange it:
+tree, at places that stay put. To see it, or help the person arrange it:
 
 ```bash
 lemonaid grove show --json             # blocks, plots, trees, letters, lemons

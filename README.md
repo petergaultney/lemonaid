@@ -12,7 +12,7 @@ The [`lma` inbox](docs/inbox.md) lists your lemons, puts the ones that need you 
 
 Finished sessions stay searchable, and you can resume them later. An [audit log](docs/audit.md) records who changed whose brief, place or session.
 
-[The grove](docs/grove.md) (beta) draws the same lemons as a map that doesn't rearrange itself, so you find a lemon by where it lives. It opens in the terminal or in a native macOS window.
+[The grove](docs/grove.md) draws the same lemons as a map that doesn't rearrange itself, so you find a lemon by where it lives. It opens in the terminal or in a native macOS window.
 
 <img width="900" alt="The grove in its native window on macOS: four blocks of trees around a packhouse, each tree tagged with its session and a status color" src="docs/images/grove-window.png" />
 
