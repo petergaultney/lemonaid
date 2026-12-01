@@ -9,7 +9,7 @@ import pytest
 
 import pith.lsp
 from pith import location
-from pith.comments import notice
+from pith.comments import edits, notice
 from pith.lsp import cli, registry
 
 from ..conftest import terminal_commands
@@ -319,13 +319,16 @@ def test_with_no_nvim_to_start_the_command_fails_so_the_inbox_can_fall_back(
     monkeypatch, capsys, shown, tmp_path
 ) -> None:
     monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    monkeypatch.setenv("EDITOR", "no-such-editor")  # not nvim, and yet no warning about that
     note = tmp_path / "notes" / "guide.md"
     _lemon_wrote_in(monkeypatch, note, session="work")
 
     exit_code = _editor_open(str(note))
 
     assert (exit_code, terminal_commands()) == (1, [])
-    assert "nvim isn't on PATH" in capsys.readouterr().err
+    assert capsys.readouterr().err == (
+        "pith editor: no-such-editor isn't on PATH, so no editor can open beside claude:abc\n"
+    )
 
 
 def test_an_nvim_found_by_a_relative_path_is_passed_absolute(monkeypatch, shown, tmp_path) -> None:
@@ -375,3 +378,47 @@ def test_nvim_as_editor_or_by_default_opens_without_a_warning(
 
     assert terminal_commands()[0][4] == (editor or "/opt/bin/nvim")
     assert "pith client" not in capsys.readouterr().err
+
+
+def _replied_in(code: pathlib.Path) -> None:
+    """*code* holds a thread anchored on its line 5, with an unread reply from claude:abc."""
+    text = "import os\n\n\ndef f(x):\n    return x + 1\n"
+    added = edits.add_comment(
+        text,
+        "python",
+        12,
+        len(text),
+        author="caleb.gregory",
+        body="why?",
+        at="2026-12-01T00:00:00Z",
+        comment_id="Root",
+    )
+    text = edits.apply(text, added.edits)
+    replied = edits.reply(
+        text,
+        "python",
+        "Root",
+        author="HillyHad (Author)",
+        body="because",
+        at="2026-12-01T00:01:00Z",
+        comment_id="Reply",
+    )
+    code.parent.mkdir(parents=True, exist_ok=True)
+    code.write_text(edits.apply(text, replied.edits))
+    notice.replied(code, "HillyHad (Author)", "Reply", "because", lemon="claude:abc")
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"), [((), "+5"), (("--line", "2"), "+2")], ids=["the reply's", "--line"]
+)
+def test_without_a_line_the_editor_opens_at_the_lemons_latest_unread_reply(
+    monkeypatch, shown, tmp_path, line, expected
+) -> None:
+    code = tmp_path / "scratch" / "code.py"
+    _replied_in(code)
+    lemons = {"claude:abc": {"front_end": "tmux", "instance": _SERVER, "workspace": "work"}}
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+
+    _editor_open(str(code), "--lemon", "claude:abc", *line)
+
+    assert terminal_commands()[0][5] == expected
