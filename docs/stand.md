@@ -25,6 +25,12 @@ With the `openclaw` extra installed (`uv tool install 'lemonaid-inbox[openclaw]'
 
 A browser on the server itself (`localhost`) switches the terminal instead, as the grove window does.
 
+#### Known gaps
+
+- **Only tmux and OpenClaw lemons are supported.** The stand reaches a lemon through its front end, so a WezTerm lemon's page would type into its pane too, but that path is untested, and showing or clearing a draft works only in tmux.
+- **A lemon in cmux gets mail,** because lemonaid can't type into cmux.
+- **A draft is read from the screen,** so a line the terminal wrapped shows as two lines, and only the part of a long draft that fits on screen is shown. A Codex draft that starts with a numbered item (`1. `) isn't shown or cleared, because Codex draws its approval choices that way.
+
 #### On the home network, with pairing
 
 `lemonaid stand serve --lan` serves a laptop's grove to your phone or another computer on your home network, and only to browsers you have paired. It listens on the address of the interface that carries the default route (never on `0.0.0.0` or a VPN's tunnel), answers only browsers on that interface's subnet, and answers only requests addressed to that address or the laptop's `.local` name, which stops another site's page from reaching it by re-resolving its own name to the laptop. It serves only while the default gateway's MAC address is the router recorded as home, and checks every few seconds, so you can leave it running: away from home it stops listening and ends the connections it had open, and it comes back when you do, at the laptop's new address if DHCP gave it one.
