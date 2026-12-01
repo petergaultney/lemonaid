@@ -7,7 +7,7 @@ import time
 from collections import abc
 from pathlib import Path
 
-from ..front_end import tmux
+from ..front_end import screen_text, tmux
 from ..log import get_logger
 
 _log = get_logger("launch.window")
@@ -172,8 +172,9 @@ def run(pane: Pane, line: str) -> str:
 
 
 def dialog_in(screen: str) -> str:
-    """The startup dialog *screen* shows, described, or ""."""
-    return next((what for text, what in _STARTUP_DIALOGS.items() if text in screen), "")
+    """The startup dialog *screen*, plain or styled, shows, described, or ""."""
+    shown = screen_text.visible(screen)
+    return next((what for text, what in _STARTUP_DIALOGS.items() if text in shown), "")
 
 
 def startup_dialog(target: str, wait: float = _DIALOG_WAIT_SECONDS) -> str:

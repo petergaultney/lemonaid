@@ -14,6 +14,36 @@ _IDLE = "✻ Worked for 8s\n\n────────\n\u276f \n─────
 _DIALOG = "Do you want to proceed?\n\u276f 1. Yes\n  2. No\n"
 
 
+def _claude(composer: str) -> str:
+    """The bottom of an idle Claude 2.1.331 pane captured with `capture-pane -e`, scrubbed."""
+    return (
+        "\x1b[38;5;246m✻\x1b[39m \x1b[38;5;246mChurned for 59s · done 11:49 AM\x1b[39m\n"
+        "\x1b[38;5;246m⏺\x1b[39m \x1b[38;5;246mCompacted\x1b[39m \x1b[38;5;246mwhile\x1b[39m"
+        " \x1b[38;5;246midle,\x1b[39m \x1b[38;5;246mbefore the prompt cache expired\x1b[39m\n"
+        "\x1b[38;5;244m──────\x1b[39m \x1b[38;5;244mreview\x1b[39m \x1b[38;5;244m─\n"
+        f"{composer}\n"
+        "\x1b[38;5;244m────────\n"
+        "\x1b[39m  \x1b[38;5;214m<11:49:01\x1b[39m \x1b[31m59.9s\x1b[38;5;246m>\x1b[39m"
+        "                \x1b[38;5;114m✔\x1b[39m \x1b[38;5;114mUpdate\x1b[39m"
+        " \x1b[38;5;114minstalled\x1b[39m \x1b[38;5;114m·\x1b[39m \x1b[38;5;114mRestart\x1b[39m"
+        " \x1b[38;5;114mto\x1b[39m \x1b[38;5;114mupdate\x1b[39m\n"
+        "  \x1b[38;5;220m⏵⏵\x1b[39m \x1b[38;5;220mauto mode on\x1b[39m                "
+        "\x1b[38;5;114m\x1b]8;id=17948hr;https://example.invalid/session?from=cli\x1b\\/rc"
+        "\x1b[39m\x1b]8;;\x1b\\\n"
+    )
+
+
+def _codex(composer: str) -> str:
+    """The bottom of an idle Codex pane captured with `capture-pane -e`, scrubbed."""
+    return (
+        "\x1b[1;2m\u203a \x1b[0m\x1b[48;5;8mmail from a lemon\n"
+        "\n"
+        f"{composer}\n"
+        "\n"
+        "  \x1b[2mgpt-5.5 high · ~/work\x1b[0m\n"
+    )
+
+
 def _row(**metadata) -> db.Notification:
     return db.Notification(
         id=1,
@@ -87,6 +117,19 @@ def test_prompt_never_types_into_a_terminal_this_lemon_does_not_run_in(tmux, run
     assert not [call for call in tmux.calls if call[3] == "send-keys"]
 
 
+def test_prompt_types_under_a_faint_suggestion_in_a_styled_capture(tmux):
+    tmux.screen = _claude("\x1b[39m\u276f\xa0\x1b[2mI ticked the drafts, post them\x1b[0m")
+
+    assert (
+        autoresume_tmux.prompt(_row(tty="/dev/ttys5", session_id="abc12345-full"), Config()) == ""
+    )
+    assert next(call for call in tmux.calls if call[3] == "capture-pane")[3:6] == [
+        "capture-pane",
+        "-p",
+        "-e",
+    ]
+
+
 def test_prompt_refuses_a_pane_showing_a_dialog(tmux):
     tmux.screen = _DIALOG
 
@@ -100,11 +143,57 @@ def test_prompt_refuses_a_pane_showing_a_dialog(tmux):
     ("screen", "ready"),
     [
         (_IDLE, True),
-        ("\u203a Ask Codex to do anything\n", True),
         (_DIALOG, False),
         ("\u276f half a draft\n", False),
         ("\u203a Ask Codex to do anything, then explain\n", False),
+        ("\u203a \x1b[2mAsk Codex to do anything\x1b[0m, then explain\n", False),
         ("$ \n", False),
+        pytest.param(_claude("\x1b[39m\u276f\xa0"), True, id="claude-empty"),
+        pytest.param(
+            _claude("\x1b[39m\u276f\xa0\x1b[2mI ticked the drafts, post them\x1b[0m"),
+            True,
+            id="claude-faint-suggestion",
+        ),
+        pytest.param(
+            _claude("\x1b[39m\u276f\xa0\x1b[38;5;153m/effort\x1b[39m medium"),
+            False,
+            id="claude-draft",
+        ),
+        pytest.param(
+            _claude("\x1b[39m\u276f\xa0\x1b[38;5;2mgreen draft\x1b[39m"),
+            False,
+            id="color-2-not-faint",
+        ),
+        pytest.param(
+            _claude("\x1b[39m\u276f\xa0\x1b[38;2;2;2;2mrgb draft\x1b[39m"),
+            False,
+            id="rgb-2-not-faint",
+        ),
+        pytest.param(
+            _claude("\x1b[39m\u276f\xa0\x1b[38:2::12:34:2mrgb draft\x1b[0m"),
+            False,
+            id="colon-rgb-2-not-faint",
+        ),
+        pytest.param(
+            _claude("\x1b[39m\u276f\xa0\x1b[2mfaint\x1b[22m then typed"), False, id="faint-ended"
+        ),
+        pytest.param(
+            _codex("\x1b[1m\u203a\x1b[0m \x1b[2mAsk Codex to do anything\x1b[0m"),
+            True,
+            id="codex-empty",
+        ),
+        pytest.param(
+            _codex("\x1b[1m\u203a\x1b[0m \x1b[2mExplain this codebase\x1b[0m"),
+            True,
+            id="codex-other-placeholder",
+        ),
+        pytest.param(_codex("\x1b[1m\u203a\x1b[0m half a draft"), False, id="codex-draft"),
+        pytest.param(
+            "\x1b[1mIs\x1b[0m \x1b[1mthis\x1b[0m a project you created or one you trust?\n"
+            "\x1b[39m\u276f\xa0\n",
+            False,
+            id="styled-trust-dialog",
+        ),
     ],
 )
 def test_ready_for_input(screen, ready):
