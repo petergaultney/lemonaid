@@ -1,4 +1,4 @@
-"""One-time pairing codes. `grove pair` issues one at a time: a long code for a QR and a short one
+"""One-time pairing codes. `stand pair` issues one at a time: a long code for a QR and a short one
 to type, either of which pairs one browser, once, before it expires. Only their hashes are kept."""
 
 import dataclasses

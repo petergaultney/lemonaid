@@ -994,7 +994,7 @@ Read by `lemonaid-claude-statusline` on each render.
 
 ## `[web]`
 
-Keys in the grove's pages in a browser (`lemonaid grove serve`), and nowhere else.
+Keys in the grove's pages in a browser (`lemonaid stand serve`), and nowhere else.
 
 ```toml
 [web]

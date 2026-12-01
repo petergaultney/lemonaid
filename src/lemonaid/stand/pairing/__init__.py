@@ -1,1 +1,1 @@
-"""Pairing a browser with `lemonaid grove serve`: a one-time code, then a device cookie."""
+"""Pairing a browser with `lemonaid stand serve`: a one-time code, then a device cookie."""

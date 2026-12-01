@@ -1,4 +1,4 @@
-"""`lemonaid grove pair`: a QR code and a typed code, and the first pairing records home."""
+"""`lemonaid stand pair`: a QR code and a typed code, and the first pairing records home."""
 
 import argparse
 import ipaddress
@@ -22,7 +22,7 @@ def _serving_lan():
 
 
 def test_pairing_needs_to_know_where_the_grove_is_served():
-    with pytest.raises(SystemExit, match="grove serve --lan"):
+    with pytest.raises(SystemExit, match="stand serve --lan"):
         _pair()
 
 

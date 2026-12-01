@@ -34,11 +34,11 @@ lsp = [
     "lsprotocol>=2025.0.0",
     "pygls>=2.1",
 ]
-# The QR code `lemonaid grove pair` shows for a phone; without it, a phone types the code too.
+# The QR code `lemonaid stand pair` shows for a phone; without it, a phone types the code too.
 pair = [
     "segno>=1.6",
 ]
-# Push notifications from the web grove (`lemonaid grove serve`) to a phone that installed it.
+# Push notifications from the web grove (`lemonaid stand serve`) to a phone that installed it.
 push = [
     "cryptography>=42",
 ]

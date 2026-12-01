@@ -120,7 +120,7 @@ def local_name() -> str:
 
 
 def home() -> str:
-    """The home router's MAC address, as `grove pair` recorded it, or ""."""
+    """The home router's MAC address, as `stand pair` recorded it, or ""."""
     return str(store.read(_FILE).get("router", ""))
 
 

@@ -31,7 +31,7 @@
 <body>
 <main>
   <h1>Pair with the grove</h1>
-  <p>Run <code>lemonaid grove pair</code> on the grove's computer, then type the code it shows.</p>
+  <p>Run <code>lemonaid stand pair</code> on the grove's computer, then type the code it shows.</p>
   <form id="form">
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false"
            placeholder="XXXX-XXXX" aria-label="Pairing code">
@@ -54,7 +54,7 @@
       return;
     }
     said.textContent = answer.status === 403
-      ? "That code is wrong or has expired. Run lemonaid grove pair again for a new one."
+      ? "That code is wrong or has expired. Run lemonaid stand pair again for a new one."
       : `The grove refused (${answer.status}).`;
   }
 

@@ -1,4 +1,4 @@
-"""`lemonaid grove pair` and `lemonaid grove devices`: pairing a browser with `grove serve`, and
+"""`lemonaid stand pair` and `lemonaid stand devices`: pairing a browser with `stand serve`, and
 the browsers paired."""
 
 import argparse
@@ -15,7 +15,7 @@ except ImportError:  # the `pair` extra
 from . import codes, devices, lan, store
 
 _DAY = 24 * 60 * 60
-SERVED_FILE = "served.json"  # where `grove serve` says it serves, for `pair`'s link
+SERVED_FILE = "served.json"  # where `stand serve` says it serves, for `pair`'s link
 
 
 def _home_checked(new_home: bool) -> lan.Spot:
@@ -28,12 +28,12 @@ def _home_checked(new_home: bool) -> lan.Spot:
     home = lan.home()
     if home and home != spot.router and not new_home:
         sys.exit(
-            "This isn't the home network `grove pair` recorded first. If the router is new, run"
-            " `lemonaid grove pair --new-home`."
+            "This isn't the home network `stand pair` recorded first. If the router is new, run"
+            " `lemonaid stand pair --new-home`."
         )
     if home != spot.router:
         lan.record_home(spot.router)
-        print("Recorded this network's router as home: the grove serves only here.")
+        print("Recorded this network's router as home: the stand serves only here.")
     return spot
 
 
@@ -52,7 +52,7 @@ def _cmd_pair(args: argparse.Namespace) -> None:
     url = (args.url or served.get("url", "")).rstrip("/")
     if not url:
         sys.exit(
-            "Start `lemonaid grove serve --lan` (or `--pair`) first, so pairing knows its address,"
+            "Start `lemonaid stand serve --lan` (or `--pair`) first, so pairing knows its address,"
             " or pass --url"
         )
     by_address, either = url, ""
@@ -101,7 +101,7 @@ def _cmd_devices(args: argparse.Namespace) -> None:
 
 def _cmd_revoke(args: argparse.Namespace) -> None:
     if not args.all and not args.ids:
-        sys.exit("Name the devices to revoke (`lemonaid grove devices` lists them), or pass --all")
+        sys.exit("Name the devices to revoke (`lemonaid stand devices` lists them), or pass --all")
 
     gone = devices.revoke(None if args.all else set(args.ids))
     for d in gone:
@@ -116,10 +116,10 @@ def _cmd_revoke(args: argparse.Namespace) -> None:
 def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     pair = grove_subparsers.add_parser(
         "pair",
-        help="Show a one-time code that pairs a browser with `grove serve`",
+        help="Show a one-time code that pairs a browser with `stand serve`",
         description="Show a QR code for a phone, and a link and short code for a computer. Either"
         " pairs one browser, once, within 5 minutes; a new code cancels the last. On the home"
-        " network (`grove serve --lan`), the first pairing records this network's router as home.",
+        " network (`stand serve --lan`), the first pairing records this network's router as home.",
     )
     pair.add_argument("--label", default="", help="the device's name (default: from its browser)")
     pair.add_argument(
@@ -141,14 +141,14 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
 
     listed = grove_subparsers.add_parser(
         "devices",
-        help="List the browsers paired with `grove serve`, or revoke them",
+        help="List the browsers paired with `stand serve`, or revoke them",
         description="A paired browser stays paired until it is revoked or goes unused for as long"
-        " as `grove pair --lasts` said (7 days by default).",
+        " as `stand pair --lasts` said (7 days by default).",
     )
     listed.set_defaults(func=_cmd_devices)
     revoke = listed.add_subparsers(dest="action").add_parser(
         "revoke", help="Unpair devices by id, or every device with --all"
     )
-    revoke.add_argument("ids", nargs="*", help="ids from `lemonaid grove devices`")
+    revoke.add_argument("ids", nargs="*", help="ids from `lemonaid stand devices`")
     revoke.add_argument("--all", action="store_true", help="unpair every device")
     revoke.set_defaults(func=_cmd_revoke)

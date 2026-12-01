@@ -1,4 +1,4 @@
-"""`lemonaid grove window remote`: another machine's web grove (`grove serve`) in a window of its
+"""`lemonaid grove window remote`: another machine's web grove (`stand serve`) in a window of its
 own.
 
 The window shows the server's own pages, as a browser does, so they are always the server's

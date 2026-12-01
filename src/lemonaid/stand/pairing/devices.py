@@ -1,6 +1,6 @@
 """Paired browsers. A browser keeps a random cookie and this file keeps its SHA-256 hash, so a
 copy of the file pairs no one; 256 random bits need no salt. A device expires when it has gone
-unused for as long as it was paired to last (`grove pair --lasts`)."""
+unused for as long as it was paired to last (`stand pair --lasts`)."""
 
 import dataclasses
 import hashlib
@@ -8,7 +8,7 @@ import secrets
 
 from . import store
 
-LASTS_SECONDS = 7 * 24 * 60 * 60  # unless `grove pair --lasts` says otherwise
+LASTS_SECONDS = 7 * 24 * 60 * 60  # unless `stand pair --lasts` says otherwise
 TOUCH_SECONDS = 60.0  # a device's last use is written at most this often
 _FILE = "devices.json"
 

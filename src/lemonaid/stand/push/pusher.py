@@ -15,7 +15,7 @@ from ...log import get_logger
 from .. import lemon
 from . import devices, events, webpush
 
-_log = get_logger("grove.web.push")
+_log = get_logger("stand.push")
 
 _NO_CLEARS = {"web.push.apple.com"}
 QUIET_SECONDS = 60.0  # a lemon's events closer together than this after its last are dropped

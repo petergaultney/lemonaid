@@ -1,4 +1,4 @@
-"""What `grove serve` asks of a request before it answers: that it came from the home network to
+"""What `stand serve` asks of a request before it answers: that it came from the home network to
 one of the server's own names, and, when pairing is on, from a paired browser.
 
 The `Host` check stops DNS rebinding: a page on another site whose name re-resolves to this
