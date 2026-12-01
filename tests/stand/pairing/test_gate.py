@@ -1,0 +1,201 @@
+"""The server's gate: only paired browsers, from the local network, to the server's own names."""
+
+import http.client
+import http.server
+import ipaddress
+import json
+import threading
+import time
+
+import pytest
+
+from lemonaid.stand import changes, server
+from lemonaid.stand.pairing import codes, devices, gate
+
+
+class _Calls:
+    def data(self):
+        return {"blocks": []}
+
+    def push_subscribe(self, subscription):
+        return "on"
+
+    def push_device(self, endpoint):
+        return endpoint.endswith("/kept")
+
+
+def _serving(let_in_for):
+    """A server on loopback whose gate *let_in_for* makes from its port."""
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+    port = httpd.server_address[1]
+    httpd.RequestHandlerClass = server._handler(
+        _Calls(),
+        {"grove": (b"<html>page</html>", "text/html"), "pair": (b"<html>pair</html>", "text/html")},
+        changes.Changes(),
+        let_in_for(port),
+    )
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, port
+
+
+@pytest.fixture
+def lan_gate():
+    def at(port: int) -> gate.Gate:
+        return gate.Gate(
+            frozenset({f"127.0.0.1:{port}", f"grove-host.local:{port}"}),
+            ipaddress.IPv4Network("127.0.0.0/8"),
+            pairing=True,
+        )
+
+    httpd, port = _serving(at)
+    yield port
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def _ask(port, method, path, body=None, headers=None):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    sent = {"Content-Type": "application/json", **(headers or {})}
+    connection.request(
+        method, path, body=json.dumps(body) if body is not None else None, headers=sent
+    )
+    response = connection.getresponse()
+    content = response.read()
+    connection.close()
+    return response, content
+
+
+def _paired(port) -> str:
+    issued = codes.issue(time.time())
+    response, _ = _ask(port, "POST", "/api/pair", {"code": issued.typed})
+    assert response.status == 200
+    return response.getheader("Set-Cookie").split(";")[0]
+
+
+def test_an_unpaired_browser_is_sent_to_pair_and_its_calls_are_refused(lan_gate):
+    page, _ = _ask(lan_gate, "GET", "/")
+    call, _ = _ask(lan_gate, "POST", "/api/data", [])
+    pair, content = _ask(lan_gate, "GET", "/pair")
+
+    assert (page.status, page.getheader("Location")) == (302, "/pair")
+    assert call.status == 401
+    assert (pair.status, content) == (200, b"<html>pair</html>")
+
+
+def test_the_pending_code_pairs_a_browser_with_a_strict_lasting_cookie(lan_gate):
+    issued = codes.issue(time.time())
+    response, content = _ask(
+        lan_gate,
+        "POST",
+        "/api/pair",
+        {"code": issued.long},
+        {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Version/19.0 Mobile Safari/604.1"},
+    )
+    flags = response.getheader("Set-Cookie").split("; ")
+
+    assert json.loads(content) == {"paired": "iPhone Safari"}
+    assert {"HttpOnly", "SameSite=Strict", f"Max-Age={devices.LASTS_SECONDS}"} <= set(flags)
+    assert "Secure" not in flags
+    assert response.getheader("Referrer-Policy") == "no-referrer"
+
+
+def test_a_paired_browser_reaches_the_grove(lan_gate):
+    cookie = _paired(lan_gate)
+    page, content = _ask(lan_gate, "GET", "/", headers={"Cookie": cookie})
+    call, answer = _ask(lan_gate, "POST", "/api/data", [], {"Cookie": cookie})
+
+    assert (page.status, content) == (200, b"<html>page</html>")
+    assert page.getheader("Cache-Control") == "no-store"
+    assert (call.status, json.loads(answer)) == (200, {"blocks": []})
+
+
+def test_a_code_pairs_only_once(lan_gate):
+    issued = codes.issue(time.time())
+    _ask(lan_gate, "POST", "/api/pair", {"code": issued.typed})
+
+    assert _ask(lan_gate, "POST", "/api/pair", {"code": issued.typed})[0].status == 403
+
+
+def test_a_revoked_browser_is_refused(lan_gate):
+    cookie = _paired(lan_gate)
+    devices.revoke(None)
+
+    assert _ask(lan_gate, "POST", "/api/data", [], {"Cookie": cookie})[0].status == 401
+
+
+def test_a_page_on_a_name_rebound_to_this_address_is_refused(lan_gate):
+    cookie = _paired(lan_gate)
+    rebound = {"Host": f"attacker.example:{lan_gate}", "Cookie": cookie}
+
+    assert _ask(lan_gate, "GET", "/", headers=rebound)[0].status == 403
+    assert _ask(lan_gate, "GET", "/pair", headers=rebound)[0].status == 403
+    local = {"Host": f"GROVE-HOST.local:{lan_gate}", "Cookie": cookie}
+    assert _ask(lan_gate, "GET", "/", headers=local)[0].status == 200
+
+
+def test_a_browser_outside_the_subnet_is_refused():
+    httpd, port = _serving(
+        lambda port: gate.Gate(network=ipaddress.IPv4Network("10.99.0.0/16"), pairing=True)
+    )
+    try:
+        assert _ask(port, "GET", "/pair")[0].status == 403
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_a_server_over_https_marks_its_cookie_secure():
+    httpd, port = _serving(lambda port: gate.Gate(pairing=True, secure=True))
+    try:
+        issued = codes.issue(time.time())
+        response, _ = _ask(port, "POST", "/api/pair", {"code": issued.typed})
+        assert "Secure" in response.getheader("Set-Cookie").split("; ")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_without_pairing_the_server_answers_as_before():
+    httpd, port = _serving(lambda port: gate.OPEN)
+    try:
+        assert _ask(port, "GET", "/")[0].status == 200
+        assert _ask(port, "POST", "/api/pair", {"code": "BBBB-BBBB"})[0].status == 404
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def test_a_devices_label_comes_from_its_browser():
+    android = "Mozilla/5.0 (Linux; Android 17; Pixel) AppleWebKit Chrome/140.0 Mobile Safari/537.36"
+    mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) Gecko/20100101 Firefox/145.0"
+
+    assert (gate.label(android), gate.label(mac), gate.label("")) == (
+        "Android Chrome",
+        "Mac Firefox",
+        "a browser",
+    )
+
+
+def test_push_turned_on_by_a_paired_browser_stops_when_it_is_revoked(lan_gate):
+    cookie = _paired(lan_gate)
+    subscription = {"endpoint": "https://push.example/phone", "keys": {}}
+    _ask(lan_gate, "POST", "/api/push_subscribe", [subscription], {"Cookie": cookie})
+
+    assert devices.pushable(time.time()) == {"https://push.example/phone"}
+    devices.revoke(None)
+    assert devices.pushable(time.time()) == set()
+
+
+def test_a_browser_paired_to_last_longer_keeps_its_cookie_that_long(lan_gate):
+    issued = codes.issue(time.time(), lasts=30 * 86400.0)
+    response, _ = _ask(lan_gate, "POST", "/api/pair", {"code": issued.typed})
+
+    assert "Max-Age=2592000" in response.getheader("Set-Cookie").split("; ")
+
+
+def test_push_turned_on_before_pairing_is_linked_when_the_page_checks_it(lan_gate):
+    cookie = _paired(lan_gate)
+    _ask(lan_gate, "POST", "/api/push_device", ["https://push.example/kept"], {"Cookie": cookie})
+    _ask(lan_gate, "POST", "/api/push_device", ["https://push.example/gone"], {"Cookie": cookie})
+
+    assert devices.pushable(time.time()) == {"https://push.example/kept"}
