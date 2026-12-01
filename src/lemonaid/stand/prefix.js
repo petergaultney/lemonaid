@@ -4,7 +4,9 @@
 // a page that has one. Any other key after the prefix is dropped. On the grove itself, the home key
 // goes back to the lemon last shown, as closing the grove window does. A phone's list of groups
 // is the grove: a group's list goes up to the groups, and the groups to the last lemon. A phone's
-// home button (the lemonaid icon) does what the keys do.
+// home button (the lemonaid icon) does what the keys do. The prefix and then `g` switches groves:
+// in a desktop window that holds several (`grove window remote`), to the next one; anywhere else, it
+// opens the picker (groves.js).
 (() => {
   // The lemon page last shown in this browser, for the grove to go back to.
   const lastKey = "lemonaid-last-lemon";
@@ -52,6 +54,12 @@
       box.dispatchEvent(new Event("input", {bubbles: true}));
     }
   };
+  // The window's own Python, when a desktop window put it there. The canvas's shim.js puts its own
+  // calls to the server in its place and keeps the window's as `groveNative`; other pages leave it.
+  const switchGroves = async () => {
+    const native = "groveNative" in window ? window.groveNative : window.pywebview && window.pywebview.api;
+    if (!(native && native.next_grove && await native.next_grove())) window.grovePick();
+  };
   let armed = false;
   document.addEventListener("keydown", event => {
     if (event.isComposing || ["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
@@ -66,5 +74,6 @@
     if (is(event, back)) window.groveKey();
     else if (is(event, typed) && !p.ctrl) typeIn(prefix);
     else if (is(event, toBrief)) document.dispatchEvent(new CustomEvent("grove-brief"));
+    else if (event.key === "g" && !event.ctrlKey) switchGroves();
   }, true);
 })();

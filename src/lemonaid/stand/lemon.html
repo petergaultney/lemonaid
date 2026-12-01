@@ -138,7 +138,7 @@ textarea::placeholder { color:#6b7484; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
-<header><a class="home" href="./" onclick="event.preventDefault(); window.groveHome()" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
+<header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveHome()" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
 <section id="brief" tabindex="-1"></section>
 <div id="divider" title="drag to size the brief"></div>
@@ -148,7 +148,7 @@ textarea::placeholder { color:#6b7484; }
 <div id="how"></div></form>
 </section>
 </main>
-<nav class="tabs"><a class="home" href="./" onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="send" type="submit" form="say">send</button></nav>
+<nav class="tabs"><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="send" type="submit" form="say">send</button></nav>
 <script>
 const channel = new URLSearchParams(location.search).get("channel") || "";
 // The page's own elements, found once before any rendered content can carry the same ids.
@@ -338,8 +338,9 @@ const showView = v => {
   if (v.error) { $("log").innerHTML = `<div class="problem">${escape(v.error)}</div>`; return; }
   document.title = v.name; $("name").textContent = v.name;
   // "" keeps the yellow
-  document.documentElement.style.setProperty("--accent", v.color || "#f2d94e");
-  document.documentElement.style.setProperty("--accent-ink", v.ink || "#0b0e13");
+  const root = document.documentElement.style;  // a lemon in no colored group takes the grove's color
+  if (v.color) { root.setProperty("--accent", v.color); root.setProperty("--accent-ink", v.ink || "#0b0e13"); }
+  else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
   $("status").textContent = v.status || "";
   const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", review: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
   $("status").style.background = tone;

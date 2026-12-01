@@ -21,6 +21,18 @@ button:disabled { opacity:0.4; }
 #said { margin:var(--s2) var(--s1) 0; color:var(--muted); font-size:var(--t-s); min-height:1.4em; }
 #said:empty { display:none; }
 #said.problem { color:var(--danger); }
+.row.grove { display:flex; align-items:center; gap:var(--s2); justify-content:flex-start; }
+.row.grove > a, .row.grove > div { flex:1; min-width:0; overflow-wrap:anywhere; color:inherit; text-decoration:none; }
+.row.grove button { width:auto; min-height:36px; margin:0; padding:0 var(--s3); background:transparent; color:var(--muted); font-weight:400; }
+.row.grove.edit { display:flex; flex-wrap:wrap; gap:var(--s2); }
+.row.grove.edit input[name=name] { flex:1 1 60%; min-height:40px; padding:0 var(--s2); border:1px solid var(--line); border-radius:var(--r-s); background:var(--raised); color:var(--text); font:inherit; }
+.row.grove.edit input[type=color] { width:48px; min-height:40px; padding:2px; border:1px solid var(--line); border-radius:var(--r-s); background:var(--raised); }
+.row.grove.edit button[type=submit] { color:var(--text); font-weight:600; }
+form.card { padding:var(--s2) var(--s3); display:grid; gap:var(--s2); }
+form input { min-height:40px; padding:0 var(--s2); border:1px solid var(--line); border-radius:var(--r-s); background:var(--raised); color:var(--text); font:inherit; }
+form button { margin:0; }
+#grove-said { margin:var(--s2) var(--s1) 0; color:var(--danger); font-size:var(--t-s); }
+#grove-said:empty { display:none; }
 </style>
 </head><body>
 <header><h1>settings</h1></header>
@@ -29,6 +41,14 @@ button:disabled { opacity:0.4; }
   <div class="card"><label><input type="checkbox" id="on"><span>On for this device<br><span class="sub">The server tells this phone when a lemon has something new to say, even with the app closed. Opening the lemon's page reads it.</span></span></label></div>
   <button id="test" disabled>Send a test</button>
   <div id="said"></div>
+  <h2>groves</h2>
+  <div class="card" id="groves"></div>
+  <form class="card" id="add-grove">
+    <input id="grove-name" placeholder="name, such as home-server" autocapitalize="off" spellcheck="false">
+    <input id="grove-url" placeholder="address, such as http://home-server:8770/" type="url" autocapitalize="off" spellcheck="false">
+    <button type="submit">Add a grove</button>
+  </form>
+  <div id="grove-said"></div>
   <h2>elsewhere</h2>
   <div class="card">
   <a class="row" href="vaults"><span>Vaults<br><span class="sub">Which vaults this device opens notes in.</span></span><span>›</span></a>
@@ -100,6 +120,42 @@ $("test").addEventListener("click", async () => {
   try { say(sub ? await call("push_test", sub.endpoint) : "this device isn't on"); } catch (error) { say(String(error.message || error), true); }
 });
 start().catch(error => say(String(error.message || error), true));
+
+// The groves this browser switches between (groves.js): tap one to switch, or Edit to rename or
+// recolor it, this one included. Holding the lemonaid icon on any page opens the same switch.
+let editing = "";  // the address of the grove whose row shows its edit form, or ""
+const drawGroves = () => {
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+  const {here, list, dot} = window.groveGroves;
+  const me = here();
+  const row = (g, mine) => editing === g.url
+    ? `<form class="row grove edit" data-url="${esc(g.url)}"><input name="name" value="${esc(g.name)}" autocapitalize="off" spellcheck="false" aria-label="name"><input name="color" type="color" value="${esc(g.color)}" aria-label="color"><button type="submit">Save</button>${mine ? "" : '<button type="button" data-remove>Remove</button>'}<button type="button" data-cancel>Cancel</button></form>`
+    : `<div class="row grove">${dot(g)}${mine ? "<div>" : `<a href="#" data-switch="${esc(g.url)}">`}<span>${mine ? "This grove: " : ""}<b>${esc(g.name)}</b><br><span class="sub">${esc(g.url)}</span></span>${mine ? "</div>" : "</a>"}<button type="button" data-edit="${esc(g.url)}">Edit</button></div>`;
+  $("groves").innerHTML = [row(me, true), ...list().map(g => row(g, false))].join("")
+    + '<div class="row grove"><div class="sub">Hold the lemonaid icon on any page to switch, or press the prefix key and then g.</div></div>';
+};
+$("groves").addEventListener("click", e => {
+  const go = e.target.closest("[data-switch]"), open = e.target.closest("[data-edit]");
+  const form = e.target.closest("form");
+  if (go) { e.preventDefault(); window.groveGroves.open(window.groveGroves.list().find(g => g.url === go.dataset.switch)); }
+  else if (open) { editing = open.dataset.edit; drawGroves(); }
+  else if (form && e.target.closest("[data-remove]")) { window.groveGroves.remove(form.dataset.url); editing = ""; drawGroves(); }
+  else if (form && e.target.closest("[data-cancel]")) { editing = ""; drawGroves(); }
+});
+$("groves").addEventListener("submit", e => {
+  e.preventDefault();
+  const form = e.target;
+  const problem = window.groveGroves.edit(form.dataset.url, form.elements.name.value, form.elements.color.value);
+  $("grove-said").textContent = problem;
+  if (!problem) { editing = ""; drawGroves(); }
+});
+$("add-grove").addEventListener("submit", e => {
+  e.preventDefault();
+  const problem = window.groveGroves.add($("grove-name").value, $("grove-url").value);
+  $("grove-said").textContent = problem;
+  if (!problem) { $("grove-name").value = ""; $("grove-url").value = ""; drawGroves(); }
+});
+drawGroves();
 
 // The bar at the bottom, as on the list of groups (bar.js); its lemonaid button goes to that list.
 window.groveUp = () => { location.href = "groups"; return true; };

@@ -191,7 +191,7 @@ function draw() {
   if (!DATA) return;
   const b = opened();
   remember(b ? named(b) : null);
-  const title = b ? named(b) : "lemonaid";
+  const title = b ? named(b) : (window.groveGroves.list().length ? window.groveGroves.here().name : "lemonaid");
   let nav = "";
   if (!DATA.error) {
     let last = null;
@@ -208,6 +208,7 @@ function draw() {
   const root = document.documentElement.style;  // a group's page is in its color
   if (b) { root.setProperty("--accent", b.color); root.setProperty("--accent-ink", b.ink); }
   else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
+  document.body.classList.toggle("grove-titled", !b);
   document.getElementById("sum").textContent = sum;
   document.getElementById("nav").innerHTML = n;
   document.getElementById("list").innerHTML = list;

@@ -25,3 +25,10 @@ def test_stand_serves_pairs_and_lists_devices():
 def test_grove_no_longer_serves():
     with pytest.raises(SystemExit):
         _parsed("grove", "serve")
+
+
+def test_a_groves_color_is_served_as_six_hex_digits():
+    assert cli._grove(_parsed("stand", "serve", "--color", "#FfF")).color == "#ffffff"
+    assert cli._grove(_parsed("stand", "serve")).color == ""
+    with pytest.raises(SystemExit):
+        cli._grove(_parsed("stand", "serve", "--color", "blue"))

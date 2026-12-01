@@ -73,13 +73,43 @@ def _paired(port) -> str:
 
 
 def test_an_unpaired_browser_is_sent_to_pair_and_its_calls_are_refused(lan_gate):
-    page, _ = _ask(lan_gate, "GET", "/")
+    page, _ = _ask(lan_gate, "GET", "/", headers={"Sec-Fetch-Site": "none"})
     call, _ = _ask(lan_gate, "POST", "/api/data", [])
     pair, content = _ask(lan_gate, "GET", "/pair")
 
     assert (page.status, page.getheader("Location")) == (302, "/pair")
     assert call.status == 401
     assert (pair.status, content) == (200, b"<html>pair</html>")
+
+
+def test_another_sites_link_is_asked_again_from_the_grove_itself_to_carry_the_cookie(lan_gate):
+    navigated = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}
+    hop, content = _ask(lan_gate, "GET", "/groups", headers=navigated)
+    again, _ = _ask(
+        lan_gate, "GET", "/groups", headers={**navigated, "Sec-Fetch-Site": "same-origin"}
+    )
+    framed, _ = _ask(lan_gate, "GET", "/groups", headers={**navigated, "Sec-Fetch-Mode": "no-cors"})
+    paired, page = _ask(
+        lan_gate, "GET", "/grove", headers={**navigated, "Cookie": _paired(lan_gate)}
+    )
+
+    assert (hop.status, content) == (200, gate.HOP)
+    assert (again.status, again.getheader("Location")) == (302, "/pair")
+    assert framed.status == 302
+    assert (paired.status, page) == (200, b"<html>page</html>")
+
+
+def test_over_plain_http_a_page_without_the_cookie_hops_once_then_pairs(lan_gate):
+    hop, content = _ask(lan_gate, "GET", "/groups")
+    marked = hop.getheader("Set-Cookie")
+    again, _ = _ask(lan_gate, "GET", "/groups", headers={"Cookie": marked.split(";")[0]})
+    paired, page = _ask(lan_gate, "GET", "/grove", headers={"Cookie": _paired(lan_gate)})
+
+    assert (hop.status, content) == (200, gate.HOP)
+    assert {"HttpOnly", "SameSite=Strict"} <= set(marked.split("; "))
+    assert (again.status, again.getheader("Location")) == (302, "/pair")
+    assert "Max-Age=0" in again.getheader("Set-Cookie")
+    assert (paired.status, page) == (200, b"<html>page</html>")
 
 
 def test_the_pending_code_pairs_a_browser_with_a_strict_lasting_cookie(lan_gate):

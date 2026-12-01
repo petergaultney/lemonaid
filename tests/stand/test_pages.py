@@ -1,20 +1,30 @@
 """The pages `stand serve` sends: each runs the web grove's scripts before its own."""
 
 import json
+import re
+import shutil
+import subprocess
+
+import pytest
 
 from lemonaid import web_config
 from lemonaid.stand import pages
 
 
 def test_the_grove_gets_the_shim_before_its_own_scripts():
-    page = pages.grove(web_config.WebConfig())
+    page = pages.canvas(web_config.WebConfig(), pages.Grove())
 
     assert page.index("window.pywebview = {api") < page.index("window.groveData = async")
 
 
 def test_every_page_gets_the_web_keys_before_its_own_scripts():
     keys = web_config.WebConfig(prefix="C-a")
-    for page in (pages.grove(keys), pages.lemon(keys), pages.groups(keys), pages.vaults(keys)):
+    for page in (
+        pages.canvas(keys, pages.Grove()),
+        pages.lemon(keys, pages.Grove()),
+        pages.groups(keys, pages.Grove()),
+        pages.vaults(keys, pages.Grove()),
+    ):
         given = page.index(
             'window.groveKeys = {"prefix": "C-a", "home": "prefix", "literal": "h", "brief": "b"}'
         )
@@ -22,7 +32,7 @@ def test_every_page_gets_the_web_keys_before_its_own_scripts():
 
 
 def test_every_page_links_the_icons_that_are_served():
-    served = pages.served(web_config.WebConfig(), "lemonaid")
+    served = pages.served(web_config.WebConfig(), pages.Grove())
     for name in ("grove", "lemon", "groups", "vaults"):
         head = served[name][0].decode().split("</head>")[0]
         assert 'href="icon.svg"' in head and 'href="apple-touch-icon.png"' in head
@@ -31,11 +41,23 @@ def test_every_page_links_the_icons_that_are_served():
     assert served["apple-touch-icon.png"][0].startswith(b"\x89PNG")
     installed = json.loads(served["manifest.webmanifest"][0])
     assert (installed["name"], installed["short_name"]) == ("lemonaid", "lemonaid")
-    named = pages.served(web_config.WebConfig(), "barn")["manifest.webmanifest"][0]
+    named = pages.served(web_config.WebConfig(), pages.Grove("barn"))["manifest.webmanifest"][0]
     assert json.loads(named)["short_name"] == "barn"
     assert {each["sizes"] for each in installed["icons"]} == {"192x192", "512x512"}
     assert [each["src"] for each in installed["icons"] if each.get("purpose") == "maskable"]
     assert all(served[each["src"]][0].startswith(b"\x89PNG") for each in installed["icons"])
+
+
+def test_a_grove_with_a_color_recolors_its_icons_and_the_phones_bar():
+    plain = pages.served(web_config.WebConfig(), pages.Grove())
+    blue = pages.served(web_config.WebConfig(), pages.Grove("barn", "#3a7bd5"))
+
+    assert json.loads(blue["manifest.webmanifest"][0])["theme_color"] == "#3a7bd5"
+    assert '<meta name="theme-color" content="#3a7bd5">' in blue["groups"][0].decode()
+    assert 'window.groveName = "barn"' in blue["groups"][0].decode()
+    for name in ("icon.svg", "icon-192.png", "icon-512.png", "icon-maskable.png"):
+        assert blue[name][0] != plain[name][0]
+    assert blue["badge.png"] == plain["badge.png"]
 
 
 def test_a_phone_gets_the_groups_and_a_tablet_the_grove():
@@ -45,11 +67,27 @@ def test_a_phone_gets_the_groups_and_a_tablet_the_grove():
 
 
 def test_every_page_rewrites_vault_links_before_its_own_scripts_run():
-    for page in (pages.lemon(web_config.WebConfig()), pages.vaults(web_config.WebConfig())):
+    for page in (
+        pages.lemon(web_config.WebConfig(), pages.Grove()),
+        pages.vaults(web_config.WebConfig(), pages.Grove()),
+    ):
         assert page.index("window.groveVaults =") < page.index("<script>", page.index("groveKeys"))
 
 
 def test_the_lemon_page_gets_the_scripts_it_calls_before_its_own():
-    page = pages.lemon(web_config.WebConfig())
+    page = pages.lemon(web_config.WebConfig(), pages.Grove())
 
     assert page.index("window.groveReadNews = ") < page.index("window.groveReadNews()")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node to parse the pages' scripts")
+def test_every_served_pages_scripts_parse(tmp_path):
+    served = pages.served(web_config.WebConfig(), pages.Grove())
+    for name, (content, kind) in served.items():
+        if not kind.startswith("text/html"):
+            continue
+        for at, script in enumerate(re.findall(r"<script>(.*?)</script>", content.decode(), re.S)):
+            path = tmp_path / f"{name}-{at}.js"
+            path.write_text(script)
+            checked = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
+            assert checked.returncode == 0, f"{name} script {at}: {checked.stderr}"

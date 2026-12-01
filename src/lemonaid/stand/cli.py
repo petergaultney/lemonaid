@@ -10,7 +10,7 @@ import sys
 import time
 
 from ..config import load_config
-from . import listen
+from . import icons, listen, pages
 from .pairing import cli as pairing_cli
 from .pairing import devices, gate, lan, store
 from .server import serve
@@ -71,8 +71,21 @@ def _tls(args: argparse.Namespace) -> ssl.SSLContext | None:
     return context
 
 
+def _grove(args: argparse.Namespace) -> pages.Grove:
+    """The grove's name and color, its color as `#rrggbb` (the pages read only that form)."""
+    if not args.color:
+        return pages.Grove(args.name)
+
+    try:
+        rgb = icons.hex_rgb(args.color)
+    except ValueError as error:
+        sys.exit(f"--color: {error}")
+
+    return pages.Grove(args.name, "#{:02x}{:02x}{:02x}".format(*rgb))
+
+
 def _cmd_serve(args: argparse.Namespace) -> None:
-    tls = _tls(args)
+    grove, tls = _grove(args), _tls(args)
     scheme = "https" if tls else "http"
     if args.lan:
         name = lan.local_name()
@@ -97,7 +110,7 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         served.clear()
         served.update(url=url, lan=args.lan)
     pushable = (lambda: devices.pushable(time.time())) if args.lan or args.pair else None
-    serve(load_config(), places, args.port, args.name, tls, told, EVERY_SECONDS, pushable)
+    serve(load_config(), places, args.port, grove, tls, told, EVERY_SECONDS, pushable)
 
 
 def _add_serve(subparsers: argparse._SubParsersAction) -> None:
@@ -127,7 +140,15 @@ def _add_serve(subparsers: argparse._SubParsersAction) -> None:
     serve.add_argument("--cert", default="", help="the HTTPS certificate, a PEM file")
     serve.add_argument("--key", default="", help="the certificate's private key, a PEM file")
     serve.add_argument(
-        "--name", default="lemonaid", help="what a phone calls the grove installed as an app"
+        "--name",
+        default="lemonaid",
+        help="the grove's name: what a phone calls it installed as an app, and what its pages show",
+    )
+    serve.add_argument(
+        "--color",
+        default="",
+        help="the color, such as #3a7bd5, of the grove's icons and a phone's bar above its pages,"
+        " to tell two installed groves apart (default: the lemon's own yellow)",
     )
     serve.set_defaults(func=_cmd_serve)
 

@@ -286,7 +286,16 @@ def _handler(
             cookie = gate.cookie(self.headers.get("Cookie", ""))
             device, touched = devices.find(cookie, time.time()) if cookie else (None, False)
             if device is None:
-                if self.command == "GET" and not path.startswith("api/"):
+                page = self.command == "GET" and not path.startswith("api/")
+                site, mode = (self.headers.get(f"Sec-Fetch-{h}", "") for h in ("Site", "Mode"))
+                hopped = bool(gate.cookie(self.headers.get("Cookie", ""), gate.HOPPED))
+                if page and gate.hops(site, mode, hopped):
+                    self._set_cookie = gate.hopped_cookie(let_in.secure, keep=True)
+                    self._send(200, gate.HOP, "text/html; charset=utf-8")
+                elif page:
+                    self._set_cookie = (
+                        gate.hopped_cookie(let_in.secure, keep=False) if hopped else ""
+                    )
                     self._redirect("/pair")
                 else:
                     self._send(401, b"pair this browser with `lemonaid stand pair`", "text/plain")
@@ -475,7 +484,7 @@ def serve(
     config: Config,
     places: abc.Callable[[], listen.Place | None],
     port: int,
-    app: str,
+    grove: pages.Grove,
     tls: ssl.SSLContext | None,
     told: abc.Callable[[listen.Place | None], None],
     every: float,
@@ -502,5 +511,5 @@ def serve(
     threading.Thread(
         target=functools.partial(_refresher, shared, seen, told_phones), daemon=True
     ).start()
-    served = pages.served(config.web, app)
+    served = pages.served(config.web, grove)
     listen.run(places, port, functools.partial(_handler, calls, served, seen), tls, told, every)

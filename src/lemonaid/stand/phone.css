@@ -4,7 +4,7 @@
 :root {
   --bg:#0b0e13; --surface:#151a22; --raised:#232a37; --raised-hi:#2f3747; --line:#1e2430;
   --text:#e6ebf2; --text-2:#b4bcc8; --muted:#7c8696; --faint:#545c69;
-  --accent:#f2d94e; --accent-ink:#0b0e13;  /* the title bar's: a group's color, once a page knows it */
+  --accent:var(--grove-accent, #f2d94e); --accent-ink:var(--grove-ink, #0b0e13);  /* the title bar's: a group's color once a page knows it, else the grove's (groves.js) */
   --danger:#e5534b; --ok:#5fbf6a; --link:#8ab4f8; --unread:#f2d94e;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px;
   --r-s:6px; --r-m:10px; --r-l:16px; --r-pill:999px;
@@ -22,6 +22,8 @@ body > header { flex-shrink:0; box-sizing:border-box; display:flex; align-items:
   background:var(--accent); color:var(--accent-ink); border-radius:0 0 var(--r-l) var(--r-l);
   padding:calc(6px + env(safe-area-inset-top)) var(--s4) 6px; }
 body > header h1 { flex:0 1 auto; margin:0; font:700 var(--t-m)/21px var(--sans); letter-spacing:-0.01em; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+body > header .grove-name { flex:0 0 auto; align-self:center; padding:1px 8px; border-radius:var(--r-pill); font:600 var(--t-xs)/18px var(--sans); letter-spacing:0.02em; background:color-mix(in srgb, var(--accent-ink) 14%, transparent); }
+body.grove-titled > header .grove-name { display:none; }  /* the list of groups names the grove in its title */
 body > header .sum { flex:1 1 0; font-size:var(--t-s); opacity:0.72; min-width:0; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
 body > header a { color:inherit; }
 body > header .icon { align-self:center; display:flex; margin-left:auto; padding:var(--s2); margin-block:calc(-1 * var(--s2)); margin-right:calc(-1 * var(--s2)); color:inherit; opacity:0.85; }
@@ -36,6 +38,9 @@ body > nav > * { flex:1 1 0; min-width:0; display:flex; align-items:center; just
 body > nav > a, body > nav > button { background:var(--raised); color:var(--text); text-decoration:none; border:0; }
 body > nav > a.home { flex:0 0 52px; background:none; box-shadow:inset 0 0 0 1.5px var(--raised-hi); }
 body > nav > a.home img { width:30px; height:30px; }
+/* Holding the lemonaid icon opens the grove switcher (groves.js), not the browser's image menu or a drag. */
+[data-groves] { -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+[data-groves] img { pointer-events:none; -webkit-user-drag:none; }
 body > nav > a.home.none { opacity:0.4; }
 nav .lemon { position:relative; font-size:12px; color:var(--text-2); font-weight:600; text-align:center; overflow:hidden; }
 nav .lemon::after { content:""; position:absolute; left:10px; right:10px; bottom:0; height:3px; border-radius:3px 3px 0 0; background:var(--status, transparent); }

@@ -203,6 +203,8 @@ lemonaid grove window remote http://grove-host:8770/
 
 opens the web grove another machine serves (`lemonaid stand serve`, see [stand.md](stand.md)) in a window of its own. It shows that server's own pages, as a browser does, so it always matches the server's version and look. Gardening there changes that machine's grove, and the window redraws as soon as its server says the grove changed. Opening a lemon shows its page in the same window, and going back (its `grove` link, or the prefix key twice) returns to the grove as you left it. A chat room or PR a page links to opens in your browser.
 
+Given several addresses (`lemonaid grove window remote http://work.local:8770/ http://home-server:8770/`), it keeps one window for each grove and shows one at a time. The prefix and then `g`, or the *Groves* menu, shows the next grove's window in the same place and size and hides the one you were in, so each keeps its page, its stream and its pairing cookie, and switching back redraws nothing. Closing the window you see closes them all.
+
 ## From the command line
 
 ```bash
