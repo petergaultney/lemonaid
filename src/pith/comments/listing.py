@@ -5,7 +5,7 @@ import re
 import typing as ty
 from collections import abc
 
-from . import model, threads
+from . import model, parse, threads
 
 _LINE_END: ty.Final = re.compile(r"\r\n|\r|\n")
 _EXCERPT_LINES: ty.Final = 12
@@ -31,6 +31,11 @@ def thread_line(text: str, doc: model.Document, comment_id: str) -> int | None:
     if found is None or found.anchor is None:
         return None
     return anchor_lines(line_starts(text), found.anchor)[0]
+
+
+def reply_line(text: str, kind: model.FileKind, comment_id: str) -> int | None:
+    """`thread_line` for *comment_id* in *text*, a file of *kind*."""
+    return thread_line(text, parse.parse(text, kind), comment_id)
 
 
 def render(

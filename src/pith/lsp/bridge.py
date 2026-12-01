@@ -14,7 +14,7 @@ from lsprotocol import types
 from pygls import uris
 
 from .. import location
-from ..comments import edits, operations
+from ..comments import edits, listing, model, operations
 from . import documents, editing, registry, sync
 from .documents import CommentsServer, Refused
 
@@ -78,6 +78,24 @@ async def _serve(
         writer.close()
 
 
+def _reply_line(ls: CommentsServer, path: Path, reply: str) -> int | None:
+    """The line of the anchor whose thread holds *reply*, in the buffer when one is open
+    (an unsaved reply, or an edit that moved the anchor, is only there), else on disk."""
+    kind = model.file_kind(str(path))
+    document = documents.open_by_path(ls, path)
+    if kind is None:
+        return None
+    if document is not None:
+        text = document.source
+    else:
+        try:
+            with open(path, encoding="utf-8", newline="") as file:
+                text = file.read()
+        except (OSError, UnicodeDecodeError):
+            return None
+    return listing.reply_line(text, kind, reply)
+
+
 async def _answer(ls: CommentsServer, message: dict[str, ty.Any]) -> dict[str, ty.Any]:
     match message["op"]:
         case "buffer":
@@ -106,6 +124,9 @@ async def _answer(ls: CommentsServer, message: dict[str, ty.Any]) -> dict[str, t
             return {"open": True, "state": state, "result": result}
         case "show":
             line = message.get("line")
+            reply = message.get("reply")
+            if not isinstance(line, int) and isinstance(reply, str):
+                line = _reply_line(ls, Path(message["path"]), reply)
             selection = (
                 types.Range(
                     start=types.Position(line=line - 1, character=0),

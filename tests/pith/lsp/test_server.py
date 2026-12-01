@@ -12,7 +12,7 @@ from lsprotocol import types
 from pygls import uris
 from pygls.lsp.client import LanguageClient
 
-from pith.comments import cli, operations, parse
+from pith.comments import cli, notice, operations, parse
 from pith.lsp import positions, registry
 
 _WAIT: ty.Final = 10.0
@@ -927,5 +927,32 @@ def test_a_slow_inbox_holds_up_neither_the_editor_nor_the_lemons_writing_through
         assert status == 0, err
         assert took < 4
         assert "because" in editor.texts[uri] and "because" not in code.read_text()
+
+    _drive(env, tmp_path, scenario)
+
+
+def test_editor_open_finds_an_unsaved_reply_in_the_buffer(env, tmp_path, monkeypatch) -> None:
+    saved = (
+        "# [lma:SleepRib]\n"
+        "x = 1\n"
+        "\n"
+        "# [lma:threads]\n"
+        '# {"id": "SleepRib", "author": "Caleb Gregory", "at": "2026-11-19T19:40:00Z", "body": "why?"}\n'
+    )
+    reply = '# {"id": "TinOwl", "re": "SleepRib", "author": "BraveFig (Author)", "at": "2026-11-19T19:41:00Z", "body": "because"}\n'
+    code = tmp_path / "code.py"
+    code.write_text(saved)
+    monkeypatch.setenv("PITH_STATE_DIR", env["PITH_STATE_DIR"])
+    notice.replied(code, "BraveFig (Author)", "TinOwl", "because", lemon="claude:abc")
+
+    async def scenario(editor: _Editor) -> None:
+        # unsaved: a line above the anchor, and the reply, which only the buffer has yet
+        editor.open(code, "import os\n" + saved + reply)
+
+        status, _, err = await editor.lemonaid("editor", "open", str(code), "--lemon", "claude:abc")
+
+        assert (status, err) == (0, "")
+        [shown] = editor.shown
+        assert shown.selection is not None and shown.selection.start.line == 2  # x = 1, line 3
 
     _drive(env, tmp_path, scenario)

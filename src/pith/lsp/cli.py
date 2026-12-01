@@ -17,7 +17,7 @@ import sys
 import typing as ty
 
 from .. import host, location
-from ..comments import listing, model, notice, parse
+from ..comments import listing, model, notice
 from . import registry
 
 # The nvim client: a plugin directory to put on nvim's 'runtimepath' (see `nvim/lua/pith`).
@@ -64,9 +64,17 @@ def _open(a: argparse.Namespace) -> None:
         lambda: _near(servers, host.lemon_location(lemon()) if lemon() else None),
         lambda: _near(servers, location.here()),
     ]
-    # With no line asked for, the reply the row is about: the latest unread one from the lemon.
-    line = a.line or _reply_line(target, a.lemon or notice.lemon_of(target))
-    message = {"op": "show", "path": str(target), "line": line, "focus": a.focus}
+    # With no line asked for, the reply the row is about: the latest unread one from the lemon,
+    # which an editor finds in its buffer, where an unsaved reply is too.
+    replier = a.lemon or notice.lemon_of(target)
+    reply = notice.latest_unread(target, replier) if a.line is None and replier else None
+    message = {
+        "op": "show",
+        "path": str(target),
+        "line": a.line,
+        "reply": reply,
+        "focus": a.focus,
+    }
     unreachable: list[str] = []
     for tier in tiers:
         candidates = tier()
@@ -85,21 +93,22 @@ def _open(a: argparse.Namespace) -> None:
             except host.Unavailable as error:
                 print(f"pith editor: not brought forward: {error}", file=sys.stderr)
         return
+    line = a.line or (_line_on_disk(target, reply) if reply else None)
     _open_beside(lemon(), target, line, a.focus, unreachable)
 
 
-def _reply_line(target: pathlib.Path, lemon: str) -> int | None:
-    """The line of the anchor whose thread holds *lemon*'s latest unread reply in *target*."""
-    reply = notice.latest_unread(target, lemon) if lemon else None
+def _line_on_disk(target: pathlib.Path, reply: str) -> int | None:
+    """The line of the anchor whose thread holds *reply* in the file as saved: for a new
+    editor, which has no buffer of it yet."""
     kind = model.file_kind(str(target))
-    if reply is None or kind is None:
+    if kind is None:
         return None
     try:
         with open(target, encoding="utf-8", newline="") as file:  # offsets need its line endings
             text = file.read()
     except (OSError, UnicodeDecodeError):
         return None
-    return listing.thread_line(text, parse.parse(text, kind), reply)
+    return listing.reply_line(text, kind, reply)
 
 
 def _near(servers: list[registry.Record], where: location.Location | None) -> list[registry.Record]:
