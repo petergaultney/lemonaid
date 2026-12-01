@@ -31,11 +31,13 @@ class Session(ty.NamedTuple):
     kind: str  # direct, group, cron, ...
     status: str  # running, done, failed, ...; "" before its first turn
     updated_ms: int
-    total_tokens: int
-    context_tokens: int
+    total_tokens: int  # the context its latest request used; 0 when unknown or stale
+    context_tokens: int  # its model's context window
     # Its last message from someone, or 0 for none. A heartbeat or cron turn, an archive or another
     # patch moves updated_ms only.
     interacted_ms: int = 0
+    model: str = ""
+    model_provider: str = ""
 
 
 class Unavailable(Exception):
@@ -103,9 +105,13 @@ def _session(entry: dict[str, ty.Any]) -> Session | None:
         kind=str(entry.get("kind") or ""),
         status=str(entry.get("status") or ""),
         updated_ms=int(entry.get("updatedAt") or 0),
-        total_tokens=int(entry.get("totalTokens") or 0),
+        total_tokens=int(entry.get("totalTokens") or 0)
+        if entry.get("totalTokensFresh", True)
+        else 0,
         context_tokens=int(entry.get("contextTokens") or 0),
         interacted_ms=int(entry.get("lastInteractionAt") or 0),
+        model=str(entry.get("model") or ""),
+        model_provider=str(entry.get("modelProvider") or ""),
     )
 
 

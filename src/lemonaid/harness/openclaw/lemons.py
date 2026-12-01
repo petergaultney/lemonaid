@@ -27,6 +27,14 @@ def _register_hint() -> str:
     )
 
 
+def record_readings(conn: sqlite3.Connection, found: sessions.Session) -> None:
+    channel = sessions.channel(found.key)
+    if found.model:
+        db.record_model(conn, channel, found.model_provider, found.model)
+    if found.total_tokens and found.context_tokens:
+        db.record_context(conn, channel, found.total_tokens, found.context_tokens)
+
+
 def register(
     conn: sqlite3.Connection,
     found: sessions.Session,
@@ -63,8 +71,7 @@ def register(
         },
         switch_source=front_end,
     )
-    if found.context_tokens:
-        db.record_context(conn, channel, found.total_tokens, found.context_tokens)
+    record_readings(conn, found)
     return row
 
 

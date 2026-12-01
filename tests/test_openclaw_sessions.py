@@ -26,6 +26,8 @@ def _listing(*keys: str) -> str:
                     "lastInteractionAt": 1795617500000,
                     "totalTokens": 102356,
                     "contextTokens": 258400,
+                    "model": "gpt-5.6-sol",
+                    "modelProvider": "openai",
                 }
                 for n, key in enumerate(keys)
             ],
@@ -38,8 +40,24 @@ def test_parse_keys_sessions_by_session_key():
 
     assert set(found) == {ROOM_KEY, "agent:main:cron:abc"}
     assert found[ROOM_KEY] == sessions.Session(
-        ROOM_KEY, "id-0", "garden", "group", "done", 1795617507337, 102356, 258400, 1795617500000
+        ROOM_KEY,
+        "id-0",
+        "garden",
+        "group",
+        "done",
+        1795617507337,
+        102356,
+        258400,
+        1795617500000,
+        "gpt-5.6-sol",
+        "openai",
     )
+
+
+def test_a_stale_token_count_is_unknown():
+    entry = json.loads(_listing(ROOM_KEY))["sessions"][0] | {"totalTokensFresh": False}
+
+    assert sessions._parse(json.dumps({"sessions": [entry]}))[ROOM_KEY].total_tokens == 0
 
 
 def test_a_session_without_a_last_interaction_has_had_no_message():

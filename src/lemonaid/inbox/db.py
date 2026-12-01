@@ -507,6 +507,19 @@ def record_location(
     return True
 
 
+def _set_metadata(conn: sqlite3.Connection, row_id: int, observed: dict[str, Any]) -> None:
+    """Set only *observed*'s keys, in the row's metadata as it stands at the write, so a
+    registration committed since the caller read the row keeps its own keys."""
+    paths = [part for key, value in observed.items() for part in (f"$.{key}", value)]
+    conn.execute(
+        "UPDATE notifications SET metadata = json_set(metadata"
+        + ", ?, ?" * len(observed)
+        + ") WHERE id = ?",
+        (*paths, row_id),
+    )
+    conn.commit()
+
+
 def record_model(conn: sqlite3.Connection, channel: str, provider: str, model: str) -> bool:
     """Record the latest model observed in a session transcript."""
     existing = get_by_channel(conn, channel, unread_only=False)
@@ -517,12 +530,7 @@ def record_model(conn: sqlite3.Connection, channel: str, provider: str, model: s
     if all(existing.metadata.get(k) == v for k, v in observed.items()):
         return False
 
-    conn.execute(
-        "UPDATE notifications SET metadata = ? WHERE id = ?",
-        (json.dumps({**existing.metadata, **observed}), existing.id),
-    )
-    conn.commit()
-
+    _set_metadata(conn, existing.id, observed)
     return True
 
 
@@ -568,12 +576,7 @@ def record_context(conn: sqlite3.Connection, channel: str, used: int, window: in
     if all(existing.metadata.get(k) == v for k, v in observed.items()):
         return False
 
-    conn.execute(
-        "UPDATE notifications SET metadata = ? WHERE id = ?",
-        (json.dumps({**existing.metadata, **observed}), existing.id),
-    )
-    conn.commit()
-
+    _set_metadata(conn, existing.id, observed)
     return True
 
 

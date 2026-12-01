@@ -368,6 +368,35 @@ def test_record_context_keeps_a_known_window_when_a_reading_lacks_one():
     assert updated.metadata["context_window"] == 200_000
 
 
+def test_a_model_or_context_reading_keeps_metadata_written_since_it_read_the_row(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "t.db"
+    with db.connect(path) as conn:
+        db.add(conn, channel="openclaw:x", message="m", metadata={"codex_thread": "old"})
+    read = db.get_by_channel
+    pending = [{"codex_thread": "new"}]
+
+    def read_then_reregister(conn, channel, unread_only=True):
+        found = read(conn, channel, unread_only)
+        if pending:
+            with db.connect(path) as other:
+                db.add(other, channel="openclaw:x", message="m", metadata=pending.pop())
+        return found
+
+    monkeypatch.setattr(db, "get_by_channel", read_then_reregister)
+    with db.connect(path) as conn:
+        db.record_model(conn, "openclaw:x", "openai", "gpt-5.6-sol")
+        db.record_context(conn, "openclaw:x", 1_000, 200_000)
+        metadata = read(conn, "openclaw:x", unread_only=False).metadata
+
+    assert (metadata["codex_thread"], metadata["model"], metadata["context_tokens"]) == (
+        "new",
+        "gpt-5.6-sol",
+        1_000,
+    )
+
+
 def test_update_message_leaves_a_pending_question_alone(tmp_path):
     with db.connect(tmp_path / "test.db") as conn:
         db.add(

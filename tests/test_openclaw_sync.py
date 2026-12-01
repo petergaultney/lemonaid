@@ -224,3 +224,18 @@ def test_the_sync_holds_the_write_lock_from_its_check_to_its_write(monkeypatch):
         sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
 
     assert seen == ["database is locked"]
+
+
+def test_each_sync_records_a_conversations_model_and_context_use_from_the_gateway():
+    first = _session(SIGNAL)._replace(
+        total_tokens=30_000, context_tokens=258_400, model="gpt-5.6-terra", model_provider="openai"
+    )
+    later = first._replace(total_tokens=180_000, model="gpt-5.6-sol")
+    with db.connect() as conn:
+        sync.sync(conn, [first], AGENTS, chat.NAME, {}, {SIGNAL: first})
+        sync.sync(conn, [later], AGENTS, chat.NAME, {}, {SIGNAL: later})
+        sync.sync(conn, [later], AGENTS, chat.NAME, {}, {SIGNAL: later._replace(total_tokens=0)})
+
+    metadata = _rows()[sessions.channel(SIGNAL)].metadata
+    assert (metadata["model"], metadata["model_provider"]) == ("gpt-5.6-sol", "openai")
+    assert (metadata["context_tokens"], metadata["context_window"]) == (180_000, 258_400)
