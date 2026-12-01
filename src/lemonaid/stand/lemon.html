@@ -87,6 +87,7 @@ textarea::placeholder { color:#6b7484; }
 .compose .attach { background:none; color:#aab3c2; }
 .compose .attach:hover { background:#1f2633; color:#e6ebf2; }
 .compose .send { background:var(--accent); color:var(--accent-ink); }
+.send:disabled { opacity:.45; }
 /* Attachments: images as thumbnails, other files as cards, each with a round remove in its corner. */
 #attached { display:flex; gap:10px; overflow-x:auto; padding:8px 4px 2px; scrollbar-width:thin; }
 #attached .tile { position:relative; flex:0 0 auto; height:64px; border-radius:12px; background:#1f2633; border:1px solid #2d3442; }
@@ -425,7 +426,7 @@ const refresh = async () => {
 const attached = window.groveAttach(channel, $("attached"), line => { $("said").textContent = line; });
 // Its harness's commands, offered as you type "/" (slash.js); mail would arrive as words, not a command.
 const slash = window.groveSlash($("text"), async () => shownView?.how === "mail" ? {commands: [], problem: ""} : call("commands", [channel]));
-const send = async () => {
+const post = async () => {
   if (attached.busy()) { $("said").textContent = "wait for the files to finish uploading"; return; }
 
   const text = $("text").value, files = attached.files(), ids = attached.ids();
@@ -454,6 +455,18 @@ const send = async () => {
     shownLog = null;
   }
   refresh();
+};
+let sending = false;
+const send = async () => {
+  if (sending) return;
+
+  sending = true;
+  const buttons = document.querySelectorAll("button.send");
+  for (const each of buttons) each.disabled = true;
+  try { await post(); } finally {
+    sending = false;
+    for (const each of buttons) each.disabled = false;
+  }
 };
 // Files come from the attach button, a paste into the box, or a drop on the form; none sends.
 $("attach").addEventListener("click", () => $("pick").click());
