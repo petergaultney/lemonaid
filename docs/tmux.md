@@ -1,6 +1,6 @@
 # tmux Integration
 
-Lemonaid integrates with tmux to switch directly to the session and pane where a notification originated, and to navigate back to your previous location.
+Lemonaid integrates with tmux to switch directly to the session and pane where a notification originated, and to navigate back to your previous location. It can also keep the inbox in a sidebar that follows you from window to window, and rebuild your lemons' sessions after a crash.
 
 ## Setup
 

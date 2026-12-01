@@ -1,5 +1,7 @@
 # Watching documents, PRs, repos, files and commands
 
+A watch waits for something outside a lemon to happen, then wakes the lemon. It spends no model turns while it waits. A lemon lists what it waits for in its brief, and `lemonaid watch --self` gathers all of it into one wake ([a brief's subscriptions](#a-briefs-subscriptions)). This page starts with documents. PRs, repos, review requests, mentions, notifications, files, commands, Slack and other lemons follow.
+
 `lemonaid watch doc` blocks until someone responds to a document through
 comments (Relay Comments by default: inline CriticMarkup blocks written by an Obsidian
 plugin; other formats through [document plugins](doc-plugins.md)), and

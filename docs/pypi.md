@@ -1,14 +1,14 @@
 # 🍋🥤 lemonaid
 
-Monitor progress of and switch between lemons (go on... say 'LLMs' three times fast)
-running in the terminal.
+lemonaid lets many lemons (say "LLMs" three times fast) work side by side while you stay in charge.
 
 <img width="900" alt="The lemonaid inbox as a left sidebar, a card per session, beside a Claude Code session" src="https://raw.githubusercontent.com/petergaultney/lemonaid/main/docs/images/inbox-left.png" />
 
-Hooks in Claude Code, Codex CLI, OpenCode and OpenClaw write a notification
-whenever a session stops or needs input. The `lma` inbox shows those sessions,
-what each is doing, and jumps you to its tmux pane or WezTerm tab. Archived
-sessions stay searchable and resumable.
+It works with Claude Code, Codex CLI, OpenCode and OpenClaw. You follow and talk
+to your lemons from tmux, WezTerm or cmux, or from any browser, your phone included. The `lma` inbox shows which lemons need you and jumps you to each one.
+Briefs say what each lemon is doing and whose move it is. Lemons message each
+other with `lemonaid tell`, and watches wake them when a PR, a document, a Slack
+thread or another lemon changes, without spending tokens while they wait.
 
 ## The grove
 
