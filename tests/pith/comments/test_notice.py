@@ -515,3 +515,39 @@ def test_a_new_reply_that_reuses_a_gone_reply_s_id_is_unread(tmp_path, gone_by) 
         "unread",
         "↳ 💬 a.md · 1 unread",
     )
+
+
+def test_the_latest_unread_reply_leaves_out_one_dismissed_in_the_inbox(tmp_path) -> None:
+    import os
+    import subprocess
+
+    path = tmp_path / "a.md"
+    notice.replied(path, "A (Author)", "First", "one", lemon="claude:a")
+    notice.replied(path, "A (Author)", "Second", "two", lemon="claude:a")
+    row = notice.channel(path, "claude:a")
+    subprocess.run([os.environ["PITH_LEMONAID"], "inbox", "read", "--channel", row], check=True)
+
+    latest = notice.latest_unread(path, "claude:a")
+
+    assert latest is None
+
+
+def test_the_latest_unread_reply_is_the_newest_one_from_that_lemon(tmp_path) -> None:
+    path = tmp_path / "a.md"
+    notice.replied(path, "A (Author)", "First", "one", lemon="claude:a")
+    notice.replied(path, "A (Author)", "Second", "two", lemon="claude:a")
+    notice.replied(path, "B (Author)", "Third", "three", lemon="claude:b")
+
+    assert notice.latest_unread(path, "claude:a") == "Second"
+
+
+def test_the_latest_unread_reply_shows_no_pending_rows(tmp_path, monkeypatch) -> None:
+    path = tmp_path / "a.md"
+    notice.replied(path, "A (Author)", "First", "one", lemon="claude:a")
+
+    def failing() -> None:
+        raise host.Unavailable("lemonaid inbox add: the inbox is down")
+
+    monkeypatch.setattr(notice, "show_pending", failing)
+
+    assert notice.latest_unread(path, "claude:a") == "First"

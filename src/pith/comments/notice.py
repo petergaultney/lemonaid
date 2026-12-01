@@ -65,8 +65,8 @@ def _connect() -> sqlite3.Connection:
 
 
 @contextlib.contextmanager
-def _changing() -> abc.Iterator[sqlite3.Connection]:
-    """A change, committed with its rows pending, then shown."""
+def _writing() -> abc.Iterator[sqlite3.Connection]:
+    """A change, committed whole or not at all."""
     conn = _connect()
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -78,6 +78,13 @@ def _changing() -> abc.Iterator[sqlite3.Connection]:
         conn.execute("COMMIT")
     finally:
         conn.close()
+
+
+@contextlib.contextmanager
+def _changing() -> abc.Iterator[sqlite3.Connection]:
+    """A change, committed with its rows pending, then shown."""
+    with _writing() as conn:
+        yield conn
     show_pending()
 
 
@@ -274,19 +281,22 @@ def lemon_of(path: pathlib.Path) -> str:
 
 
 def latest_unread(path: pathlib.Path, lemon: str) -> str | None:
-    """The id of *lemon*'s latest reply in *path* the person hasn't read, or None."""
+    """The id of *lemon*'s latest reply in *path* the person hasn't read, or None. A reply
+    whose inbox row the person marked read counts as read, as it does for the next change.
+    It shows no pending rows: a caller only wants a line to open at, which one failing inbox
+    update mustn't hold up."""
     if not _db_path().exists():
         return None
-    conn = sqlite3.connect(_db_path(), timeout=30)
+    resolved = str(path.resolve())
     try:
-        found = conn.execute(
-            "SELECT comment FROM unread WHERE path = ? AND lemon = ? ORDER BY at DESC LIMIT 1",
-            (str(path.resolve()), lemon),
-        ).fetchone()
-    except sqlite3.OperationalError:  # no table yet
+        with _writing() as conn:
+            _drop_if_dismissed(conn, lemon, resolved)
+            found = conn.execute(
+                "SELECT comment FROM unread WHERE path = ? AND lemon = ? ORDER BY at DESC LIMIT 1",
+                (resolved, lemon),
+            ).fetchone()
+    except sqlite3.Error:
         return None
-    finally:
-        conn.close()
     return found[0] if found else None
 
 
