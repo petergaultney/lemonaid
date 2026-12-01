@@ -320,7 +320,7 @@ marks the current session keeps its own colour. Rows carry no age, `Needs`, `Run
 
 Sessions without an attached brief look the same whether or not this is set.
 Sessions sort by brief status in both layouts either way; see
-[Session order](../README.md#session-order).
+[Session order](inbox.md#session-order).
 
 ```toml
 [tui]

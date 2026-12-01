@@ -1,6 +1,6 @@
 # Claude Code Integration
 
-Lemonaid integrates with [Claude Code](https://claude.ai/claude-code) to receive notifications when Claude finishes responding or needs permission.
+Lemonaid's hooks put each [Claude Code](https://claude.ai/claude-code) session in the inbox, and mark it when Claude finishes responding or needs permission. With a [brief](briefs.md) attached, a Claude session can also receive [messages](messages.md) and be woken by its [watches](watch.md).
 
 ## Setup
 

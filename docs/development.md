@@ -77,6 +77,34 @@ The tool environment named `lemonaid` from before the rename has to be
 removed once (`uv tool uninstall lemonaid`) before installing
 `lemonaid-inbox`, from a checkout or from PyPI.
 
+## Screenshots
+
+The README's inbox screenshots come from a demo inbox of invented sessions,
+`uv run scripts/demo-inbox.py --no-attach` (add `--top` for the strip), then
+`uv run scripts/demo-screenshot.py docs/images/inbox-left.png`.
+
+The grove screenshots come from `uv run scripts/demo-grove.py` and then
+`uv run scripts/demo-screenshot.py docs/images/grove-overview.png --columns 232 --rows 62`;
+for the zoomed block, `uv run scripts/demo-grove.py --keys 3 --columns 180 --rows 46` and the same
+command with `grove-block.png`, `--columns 180 --rows 46`.
+
+The grove window screenshot comes from `uv run --extra web scripts/demo-grove-window.py docs/images/grove-window.png`
+(macOS), which stages the same grove and has the window write out its own picture, so no
+other part of your screen is captured. The brief image in [places](places.md) is
+`uv run scripts/demo-inbox.py --no-attach --width 50 --brief` rendered at `--columns 140 --rows 38`.
+
+## Packages
+
+- **inbox**: SQLite-backed session status storage with [Textual](https://textual.textualize.io/) TUI
+- **claude**: Claude Code hook integration with transcript watching
+- **codex**: Codex CLI hook integration with session watching
+- **openclaw**: OpenClaw integration with turn-complete detection
+- **opencode**: OpenCode integration with plugin events and live activity watching
+- **brief** and **messages**: attached briefs, their popup and sidebar views, and the per-lemon file mailboxes behind `lemonaid tell`
+- **places**: per-repo hooks that create and remove directories, and the tmux sessions opened in them
+- **tmux** / **wezterm**: pane switching, the scratch pane and follow mode, session shapes
+- **cmux**: switching to a session's workspace and surface
+
 ## Nothing is specific to one person
 
 Lemonaid's code, help text, docs and defaults name no particular user.

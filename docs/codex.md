@@ -1,6 +1,6 @@
 # Codex CLI Integration
 
-Lemonaid integrates with [OpenAI Codex CLI](https://github.com/openai/codex) to receive notifications when Codex completes a turn or needs approval.
+Lemonaid puts each [OpenAI Codex CLI](https://github.com/openai/codex) session in the inbox, and marks it when Codex completes a turn or needs approval. With a [brief](briefs.md) attached, a Codex session can also receive [messages](messages.md) and be woken by its [watches](watch.md).
 
 ## Setup
 
