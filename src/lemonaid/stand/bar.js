@@ -12,10 +12,10 @@
 
   // Each unpinned lemon keeps its place while it is among them, so a lemon that newly has a message
   // takes the place of the one that has gone longest without. A pinned lemon the grove doesn't show
-  // keeps its place empty.
+  // takes no place.
   const lemons = (blocks, pins, count) => {
     const all = blocks.flatMap(b => b.trees.flatMap(t => t.lemons));
-    const pinned = pins.slice(0, count).map(channel => all.find(l => l.channel === channel) || null);
+    const pinned = pins.flatMap(channel => all.filter(l => l.channel === channel)).slice(0, count);
     const room = count - pinned.length;
     const recent = all.filter(l => !pins.includes(l.channel)).sort((x, y) => y.updated - x.updated).slice(0, room);
     const before = placed();
