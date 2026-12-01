@@ -249,6 +249,30 @@ def unread_ids(path: pathlib.Path) -> list[str]:
     return [comment for (comment,) in rows]
 
 
+def lemon_of(path: pathlib.Path) -> str:
+    """The lemon (its channel) whose latest reply in *path* the person hasn't read, else one whose
+    row for *path* the inbox shows; "" for neither."""
+    if not _db_path().exists():
+        return ""
+    resolved = str(path.resolve())
+    conn = sqlite3.connect(_db_path(), timeout=30)
+    try:
+        found = (
+            conn.execute(
+                "SELECT lemon FROM unread WHERE path = ? AND lemon != '' ORDER BY at DESC LIMIT 1",
+                (resolved,),
+            ).fetchone()
+            or conn.execute(
+                "SELECT lemon FROM shown WHERE path = ? AND lemon != '' LIMIT 1", (resolved,)
+            ).fetchone()
+        )
+    except sqlite3.OperationalError:  # no table yet
+        return ""
+    finally:
+        conn.close()
+    return found[0] if found else ""
+
+
 def seen(path: pathlib.Path, comment_ids: ty.Iterable[str]) -> None:
     """The person has read `comment_ids`, or they are gone from the file. A row stays while a
     reply that came after them is unread."""

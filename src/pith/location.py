@@ -71,25 +71,3 @@ def _wezterm_workspace(pane: str) -> str:
         return ""
     found = next((p for p in panes if p.get("pane_id") == int(pane)), None)
     return str(found.get("workspace") or "") if found else ""
-
-
-def bring_forward(where: Location, caller: Location) -> bool:
-    """Show the terminal pane *where* names in the caller's terminal: switch the caller's
-    tmux client to its session, window and pane, or activate the WezTerm pane. Only within
-    the caller's own tmux server or WezTerm instance: a command aimed at another server
-    would move a client the person isn't looking at. The caller must run in a pane too, and
-    name its server: tmux picks the client to switch from the caller's pane, so a caller
-    with none (a `run-shell` job) could move anyone's. False when there's no pane to go to,
-    it's on another server, or the terminal refused."""
-    same_instance = (where.front_end, where.instance) == (caller.front_end, caller.instance)
-    known = bool(where.pane and caller.pane and caller.instance)
-    if not (known and caller.front_end in ("tmux", "wezterm") and same_instance):
-        return False
-    if where.front_end == "tmux":
-        steps = [
-            ["tmux", "switch-client", "-t", where.pane],
-            ["tmux", "select-window", "-t", where.pane],
-            ["tmux", "select-pane", "-t", where.pane],
-        ]
-        return all(_output(step) is not None for step in steps)
-    return _output(["wezterm", "cli", "activate-pane", "--pane-id", where.pane]) is not None

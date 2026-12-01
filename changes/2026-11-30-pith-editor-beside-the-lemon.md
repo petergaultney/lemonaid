@@ -1,0 +1,3 @@
+# Minor
+
+`pith editor open` on a file outside every editor's workspace uses the editor beside the lemon that wrote in it (`--lemon`, which the inbox opener fills with the row's lemon as `{under}`) before the one in your own terminal workspace, and with neither starts `$EDITOR` (else nvim, and with a warning for any other, since only nvim has a pith client) on the file beside that lemon through `lemonaid lemon open-beside`. Enter on a reply row for a brief or a note now opens it in that editor instead of falling back to its `open_uri`. `--focus` brings the editor forward through `lemonaid go --pane`; pith no longer runs tmux or WezTerm commands itself. Update the opener to `pith editor open {path} --lemon {under} --focus`.

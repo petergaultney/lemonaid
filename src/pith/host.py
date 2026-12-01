@@ -9,6 +9,8 @@ import subprocess
 import typing as ty
 from collections import abc
 
+from . import location
+
 _TIMEOUT_SECONDS: ty.Final = 30.0
 
 
@@ -96,3 +98,37 @@ def read_row(channel: str, holding: int | None = None) -> None:
     except Unavailable as error:
         if "No notification" not in str(error):
             raise
+
+
+def lemon_location(lemon: str) -> location.Location | None:
+    """Where lemonaid recorded that *lemon* (its channel) runs, or None when it can't say."""
+    try:
+        found = json.loads(_lemonaid("lemon", "where", lemon, "--json"))
+    except (Unavailable, json.JSONDecodeError):
+        return None
+    if not isinstance(found, dict):
+        return None
+
+    def text(field: str) -> str:
+        return str(found.get(field) or "")
+
+    return location.Location(
+        text("front_end"),
+        text("instance"),
+        text("workspace"),
+        text("slot"),
+        text("pane"),
+        text("tty"),
+    )
+
+
+def open_beside(lemon: str, command: abc.Sequence[str], focus: bool) -> None:
+    """Run *command* in a new window or tab of the terminal workspace *lemon* runs in, and with
+    *focus* bring it forward in the caller's terminal, where lemonaid can."""
+    _lemonaid("lemon", "open-beside", lemon, *(["--focus"] if focus else []), "--", *command)
+
+
+def bring_forward(where: location.Location) -> None:
+    """Show the pane *where* names in the caller's terminal. lemonaid refuses one on another tmux
+    server or WezTerm instance than the caller's."""
+    _lemonaid("go", "--pane", where.pane, "--instance", where.instance)

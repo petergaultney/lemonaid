@@ -2,7 +2,9 @@
 nothing from lemonaid. Its inbox is a JSON file, `FAKE_LEMONAID_STATE`; `FAKE_SIGNATURE` and
 `FAKE_CHANNEL` are what `watch doc --signature` and `brief id --self --json` answer, with
 `FAKE_INBOX_DOWN` set every inbox command fails, and `FAKE_INBOX_SLOW` makes each one
-take that many seconds first."""
+take that many seconds first. `FAKE_LEMONS` holds what `lemon where` answers for each channel,
+as JSON; `lemon open-beside` and `go` succeed, unless `FAKE_TERMINAL_REFUSES` is set, and
+each is recorded as a line of JSON in `FAKE_LEMONAID_STATE` with `.terminal` after it."""
 
 import argparse
 import json
@@ -33,6 +35,20 @@ def main() -> int:
         signature = os.environ.get("FAKE_SIGNATURE", "")
         print(signature or "no signature: no brief")
         return 0 if signature else 2
+    if args[:2] == ["lemon", "where"]:
+        found = json.loads(os.environ.get("FAKE_LEMONS") or "{}").get(args[2])
+        if found is None:
+            print(f"lemonaid lemon where: No active lemon for {args[2]!r}", file=sys.stderr)
+            return 1
+        print(json.dumps(found))
+        return 0
+    if args[:2] == ["lemon", "open-beside"] or args[0] == "go":
+        if os.environ.get("FAKE_TERMINAL_REFUSES"):
+            print("not brought forward: you aren't in a pane of that tmux server", file=sys.stderr)
+            return 1
+        with open(os.environ["FAKE_LEMONAID_STATE"] + ".terminal", "a") as ran:
+            ran.write(json.dumps(args) + "\n")
+        return 0
     if args[0] == "inbox" and (pause := os.environ.get("FAKE_INBOX_SLOW")):
         import time
 
