@@ -106,7 +106,7 @@ function tally(b) {
   const lemons = lemonsOf(b), working = lemons.filter(l => l.working).length, unread = lemons.filter(l => l.unread).length;
   const chips = ORDER.map(s => [s, lemons.filter(l => (STATUS[l.status] ? l.status : "") === s).length])
     .filter(([, n]) => n)
-    .map(([s, n]) => s ? `<span title="${s}" style="color:${STATUS[s]};background:${STATUS[s]}2e">${n}</span>` : `<span class="idle" title="no status">○${n}</span>`);
+    .map(([s, n]) => s ? `<span title="${s}" style="color:${STATUS[s]};background:${STATUS[s]}33;box-shadow:inset 0 0 0 1.5px ${STATUS[s]}">${n}</span>` : `<span class="idle" title="no status">○${n}</span>`);
   return `<span class="chips">${working ? `<span class="busy" title="mid-turn"><i></i>${working}</span>` : ""}${chips.join("")}${unread ? `<span class="new" title="unread">${unread}</span>` : ""}</span>`;
 }
 
