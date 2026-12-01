@@ -77,7 +77,8 @@ class Arranger:
     """The arranger process, restarted with backoff whenever it fails.
 
     `error` says what went wrong last, in a few words for the status line, and
-    is "" while the arranger is answering.
+    is "" while the arranger is answering. A new process gets *startup* seconds
+    more than *timeout* for its first answer, since it starts its interpreter first.
     """
 
     def __init__(
@@ -86,6 +87,7 @@ class Arranger:
         *,
         budget: float = 0.05,
         timeout: float = 2.0,
+        startup: float = 10.0,
         resend: float = 60.0,
         clock: abc.Callable[[], float] = time.monotonic,
         answered: abc.Callable[[], None] = lambda: None,
@@ -94,6 +96,7 @@ class Arranger:
         self._answered = answered
         self._budget = budget
         self._timeout = timeout
+        self._startup = startup
         self._resend = resend
         self._clock = clock
         self._proc: subprocess.Popen[str] | None = None
@@ -105,6 +108,7 @@ class Arranger:
         self._sent_at = 0.0
         self._pending = 0
         self._pending_since = 0.0
+        self._started = False  # it has answered since it started
         self._restart_at = 0.0
         self._backoff = 1.0
         self.latest: Any = None
@@ -139,6 +143,7 @@ class Arranger:
         self._stderr = ""
         self._sent_body = ""
         self._pending = 0
+        self._started = False
         threading.Thread(target=self._read, args=(proc, proc.stdout), daemon=True).start()
         self._stderr_pump = threading.Thread(
             target=_pump, args=(proc.stderr, self._log_stderr), daemon=True
@@ -169,6 +174,7 @@ class Arranger:
             return
 
         self.error = ""
+        self._started = True
         self._backoff = 1.0
 
     def _drain(self, wait: float = 0.0) -> None:
@@ -200,12 +206,9 @@ class Arranger:
                 + (f": {self._stderr}" if self._stderr else "")
                 + (" (an arranger keeps reading its input)" if code == 0 else "")
             )
-        if (
-            self._proc is not None
-            and self._pending
-            and self._clock() - self._pending_since > self._timeout
-        ):
-            self._fail(f"no answer in {self._timeout:g}s")
+        limit = self._timeout + (0 if self._started else self._startup)
+        if self._proc is not None and self._pending and self._clock() - self._pending_since > limit:
+            self._fail(f"no answer in {limit:g}s")
         if self._proc is None and self._clock() >= self._restart_at:
             self._start()
         if self._proc is None:

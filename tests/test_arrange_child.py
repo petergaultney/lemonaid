@@ -74,11 +74,18 @@ def test_an_exit_is_reported_with_its_last_words(arrangers):
 
 
 def test_a_silent_arranger_times_out(arrangers):
-    a = arrangers(_python("import time\ntime.sleep(60)"), budget=0.0, timeout=0.2)
+    a = arrangers(_python("import time\ntime.sleep(60)"), budget=0.0, timeout=0.2, startup=0)
 
     _until(a, {"n": 1}, lambda _: bool(a.error))
 
     assert a.error == "no answer in 0.2s"
+
+
+def test_a_new_arranger_has_time_to_start_before_its_first_answer(arrangers):
+    a = arrangers(_python("import time\ntime.sleep(0.5)\n" + _COUNTER), timeout=0.2, startup=5)
+
+    assert _until(a, {"n": 1}, bool) == {"seen": 1, "n": 1}
+    assert a.error == ""
 
 
 def test_a_command_that_wont_start_is_reported(arrangers):
@@ -118,7 +125,7 @@ def test_the_command_is_split_like_a_shell_with_home_expanded(monkeypatch):
 
 def test_a_stalled_reader_never_blocks_the_tick(arrangers):
     """A snapshot bigger than the pipe holds, to a child that never reads, still times out."""
-    a = arrangers(_python("import time\ntime.sleep(60)"), budget=0.05, timeout=0.2)
+    a = arrangers(_python("import time\ntime.sleep(60)"), budget=0.05, timeout=0.2, startup=0)
     snapshot = {"n": 1, "pad": "x" * 200_000}
 
     started = time.monotonic()
