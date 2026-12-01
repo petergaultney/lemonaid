@@ -13,12 +13,12 @@ from rich.segment import Segment, Segments
 
 from ..config import load_config
 from ..lemon_watchers.common import detect_terminal_switch_source
+from ..stand import cli as web_cli
 from . import as_json, edit_cli, garden_cli, graft_cli, layout_cli
 from .draw import block_scene, canvas, scenes
 from .layout import advice, state
 from .source import block_numbers, live, standalone
 from .tui.frame import Grove
-from .web import cli as web_cli
 from .window import cli as window_cli
 
 

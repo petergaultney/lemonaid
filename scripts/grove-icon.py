@@ -7,12 +7,12 @@ crops an icon to. `lemon` is the lemon alone, filling that circle; `maskable` ad
 square behind it for launchers that crop. `tab` draws for a browser tab's 16 to 32 pixels: filling its square, with wider
 membranes and a heavier rind, and without the texture.
 
-    python scripts/grove-icon.py tab > src/lemonaid/grove/web/icon.svg
+    python scripts/grove-icon.py tab > src/lemonaid/stand/icon.svg
     python scripts/grove-icon.py detail > docs/images/lemon-grove-icon.svg
-    python scripts/grove-icon.py maskable | rsvg-convert -w 180 -h 180 -o src/lemonaid/grove/web/apple-touch-icon.png
-    python scripts/grove-icon.py lemon | rsvg-convert -w 192 -h 192 -o src/lemonaid/grove/web/icon-192.png
-    python scripts/grove-icon.py lemon | rsvg-convert -w 512 -h 512 -o src/lemonaid/grove/web/icon-512.png
-    python scripts/grove-icon.py maskable | rsvg-convert -w 512 -h 512 -o src/lemonaid/grove/web/icon-maskable.png
+    python scripts/grove-icon.py maskable | rsvg-convert -w 180 -h 180 -o src/lemonaid/stand/apple-touch-icon.png
+    python scripts/grove-icon.py lemon | rsvg-convert -w 192 -h 192 -o src/lemonaid/stand/icon-192.png
+    python scripts/grove-icon.py lemon | rsvg-convert -w 512 -h 512 -o src/lemonaid/stand/icon-512.png
+    python scripts/grove-icon.py maskable | rsvg-convert -w 512 -h 512 -o src/lemonaid/stand/icon-maskable.png
     rsvg-convert -w 1024 -h 1024 docs/images/lemon-grove-icon.svg -o docs/images/lemon-grove-icon.png
 """
 
