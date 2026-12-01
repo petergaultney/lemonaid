@@ -1,0 +1,135 @@
+"""Where `grove serve` listens, which can change while it runs: on the home network it listens
+only while the laptop is there, and moves when the laptop's address does."""
+
+import contextlib
+import http.server
+import socket
+import ssl
+import threading
+import time
+from collections import abc
+
+from ...log import get_logger
+from .pairing import gate
+
+_log = get_logger("grove.web")
+
+HANDSHAKE_SECONDS = 10.0
+
+Place = tuple[str, gate.Gate]  # the address to listen on, and what a request must pass there
+
+
+class _Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(
+        self,
+        address: tuple[str, int],
+        handler: type[http.server.BaseHTTPRequestHandler],
+        tls: ssl.SSLContext | None,
+    ) -> None:
+        super().__init__(address, handler)
+        self._tls = tls
+        self._open: set[socket.socket] = set()
+        self._open_lock = threading.Lock()
+        self._stopped = False
+
+    def hang_up(self) -> None:
+        """End every open connection, and any opened later, so none outlives the place it was
+        accepted in: a kept-alive connection or a stream would otherwise go on past the gate that
+        admitted it."""
+        with self._open_lock:
+            self._stopped = True
+            for connection in self._open:
+                with contextlib.suppress(OSError):
+                    connection.shutdown(socket.SHUT_RDWR)
+
+    def _wrapped(self, request: socket.socket) -> socket.socket | None:
+        if self._tls is None:
+            return request
+
+        try:
+            return self._tls.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
+        except OSError as error:
+            _log.info("can't start TLS: %s", error)
+            return None
+
+    def _shaken(self, connection: socket.socket, client: str) -> bool:
+        """The TLS handshake happens here, in the request's own thread, so a slow or broken one
+        doesn't hold up the next connection."""
+        if not isinstance(connection, ssl.SSLSocket):
+            return True
+
+        connection.settimeout(HANDSHAKE_SECONDS)
+        try:
+            connection.do_handshake()
+        except OSError as error:  # ssl.SSLError is one
+            _log.info("a TLS handshake from %s failed: %s", client, error)
+            return False
+
+        connection.settimeout(None)
+        return True
+
+    def finish_request(self, request: socket.socket, client_address: tuple) -> None:  # type: ignore[override]
+        connection = self._wrapped(request)
+        if connection is None:
+            return
+
+        with self._open_lock:
+            admitted = not self._stopped
+            if admitted:
+                self._open.add(connection)  # before the handshake, so hang_up ends that too
+        try:
+            if admitted and self._shaken(connection, client_address[0]):
+                super().finish_request(connection, client_address)
+        finally:
+            with self._open_lock:
+                self._open.discard(connection)
+            if connection is not request:
+                connection.close()  # socketserver closes only the socket it accepted
+
+
+def _start(
+    place: Place,
+    port: int,
+    handler_for: abc.Callable[[gate.Gate], type[http.server.BaseHTTPRequestHandler]],
+    tls: ssl.SSLContext | None,
+) -> _Server:
+    server = _Server((place[0], port), handler_for(place[1]), tls)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def _stop(server: _Server) -> None:
+    server.shutdown()
+    server.server_close()
+    server.hang_up()
+
+
+def run(
+    places: abc.Callable[[], Place | None],
+    port: int,
+    handler_for: abc.Callable[[gate.Gate], type[http.server.BaseHTTPRequestHandler]],
+    tls: ssl.SSLContext | None,
+    told: abc.Callable[[Place | None], None],
+    every: float,
+    until: abc.Callable[[], bool] = lambda: False,
+) -> None:
+    """Listen where *places* says, asking again every *every* seconds; None means nowhere for now.
+    *told* hears each change of place."""
+    running: tuple[Place, _Server] | None = None
+    try:
+        while not until():
+            place = places()
+            if running and running[0] != place:
+                _stop(running[1])
+                running = None
+                if place is None:
+                    told(None)
+            if place is not None and running is None:
+                running = (place, _start(place, port, handler_for, tls))
+                told(place)
+            time.sleep(every)
+    finally:
+        if running:
+            _stop(running[1])

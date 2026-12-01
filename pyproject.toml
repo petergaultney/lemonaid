@@ -34,6 +34,10 @@ lsp = [
     "lsprotocol>=2025.0.0",
     "pygls>=2.1",
 ]
+# The QR code `lemonaid grove pair` shows for a phone; without it, a phone types the code too.
+pair = [
+    "segno>=1.6",
+]
 # Push notifications from the web grove (`lemonaid grove serve`) to a phone that installed it.
 push = [
     "cryptography>=42",
@@ -49,7 +53,7 @@ Issues = "https://github.com/petergaultney/lemonaid/issues"
 [dependency-groups]
 dev = [
     "cryptography>=42",
-    "lemonaid-inbox[lsp]",
+    "lemonaid-inbox[lsp,pair]",
     "pre-commit",
     "pytest",
     "pytest-xdist>=3.8.0",

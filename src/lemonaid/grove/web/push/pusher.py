@@ -81,7 +81,9 @@ def _clearable(endpoints: abc.Iterable[str]) -> list[str]:
 
 
 class Pusher:
-    def __init__(self) -> None:
+    def __init__(self, allowed: abc.Callable[[], abc.Container[str]] | None = None) -> None:
+        """*allowed* names the endpoints that may be sent to now, when not all of them may."""
+        self._allowed = allowed
         self._last: dict[str, Lemon] | None = None
         self._sent: dict[str, float] = {}
         self._told: dict[str, set[str]] = {}  # each lemon's devices showing its news, by endpoint
@@ -121,6 +123,9 @@ class Pusher:
     def _send(self, due: list[events.Event], cleared: list[tuple[events.Event, set[str]]]) -> None:
         try:
             to = devices.all_devices()
+            if self._allowed is not None:
+                allowed = self._allowed()
+                to = [device for device in to if device.endpoint in allowed]
             for event in due:
                 late = self._record(event.lemon.channel, _deliver(event, to))
                 if late:
