@@ -718,7 +718,7 @@ snooze_presets = ["15m", "1h", "1d", "1w"]
 
 ### `[inbox.openers]`
 
-Commands Enter may run for a row that names a file, by name: a row with metadata `{"opener": "<name>", "path": "<file>"}` runs that command with `{path}` filled in, and falls back to its `open_uri`. Each command must use `{path}`; no shell runs it. See [inbox rows for a lemon](inbox-items.md).
+Commands Enter may run for a row that names a file, by name: a row with metadata `{"opener": "<name>", "path": "<file>"}` runs that command with `{path}` filled in, and `{under}` with the lemon the row is drawn under (empty for none), and falls back to its `open_uri`. Each command must use `{path}`; no shell runs it. See [inbox rows for a lemon](inbox-items.md).
 
 ```toml
 [inbox.openers]

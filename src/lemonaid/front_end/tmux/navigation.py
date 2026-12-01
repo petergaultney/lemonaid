@@ -478,6 +478,13 @@ def _back_location(session: str, pane_id: str) -> tuple[str, str]:
     return _pane_behind_scratch(pane_id) or (session, pane_id)
 
 
+def remember_for_back() -> None:
+    """Save where the caller is, for the 'back' command, before a switch takes it away."""
+    current_session, current_pane = get_current_location()
+    if current_session and current_pane:
+        save_back_location(*_back_location(current_session, current_pane))
+
+
 def switch_to_pane(session: str, pane_id: str, save_current: bool = True) -> bool:
     """
     Switch to a tmux session and pane.
@@ -489,11 +496,8 @@ def switch_to_pane(session: str, pane_id: str, save_current: bool = True) -> boo
         pane_id: The pane ID (e.g., '%5') - globally unique in tmux
         save_current: Whether to save current location before switching
     """
-    # Save current location before switching
     if save_current:
-        current_session, current_pane = get_current_location()
-        if current_session and current_pane:
-            save_back_location(*_back_location(current_session, current_pane))
+        remember_for_back()
 
     try:
         # Switch client to the target pane

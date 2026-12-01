@@ -13,6 +13,7 @@ from ..messages import (
 )
 from . import chat, interface, terminals, wezterm
 from .tmux import adapter
+from .wezterm import beside as wezterm_beside
 
 
 def _beside_tmux(args: argparse.Namespace, config: Config) -> tuple[dict, str]:
@@ -38,10 +39,17 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 popup=adapter.popup,
                 rename_workspace=adapter.rename_session,
                 interrupt=interrupt_tmux.interrupt,
+                run_beside=adapter.run_beside,
+                focus=adapter.focus,
             )
         case "wezterm":
             return interface.FrontEnd(
-                terminal, _beside_wezterm, autoresume_wezterm.start, autoresume_wezterm.prompt
+                terminal,
+                _beside_wezterm,
+                autoresume_wezterm.start,
+                autoresume_wezterm.prompt,
+                run_beside=wezterm_beside.run_beside,
+                focus=wezterm_beside.focus,
             )
         case "cmux":  # cmux can't type into a surface, so an idle lemon there can't be prompted
             return interface.FrontEnd(

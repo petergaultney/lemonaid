@@ -10,9 +10,9 @@ from collections import abc
 from urllib.parse import quote, unquote, urlsplit
 
 from .brief import lemon, store
-from .front_end import cmux
+from .front_end import cmux, pick
 from .front_end.cmux import adapter
-from .front_end.tmux import jump_target, navigation, server
+from .front_end.tmux import clients, jump_target, navigation, server
 from .inbox import db, ended
 from .log import get_logger
 from .restore import asked
@@ -105,34 +105,12 @@ def jump_problems(rows: abc.Iterable[db.Notification]) -> dict[str, str]:
 
 
 def _client(command: list[str], explicit: str, source_pane: str) -> str:
-    clients = _tmux(
-        command,
-        "list-clients",
-        "-f",
-        "#{==:#{client_control_mode},0}",  # lemonaid's own label client is not a terminal
-        "-F",
-        "#{client_name}|#{session_name}",
-    )
-    rows = [line.split("|", 1) for line in clients.splitlines() if "|" in line]
-    if explicit:
-        if explicit not in [row[0] for row in rows]:
-            raise LookupError(f"No attached tmux client {explicit!r}")
-
-        return explicit
-
-    if source_pane:
-        panes = _tmux(command, "list-panes", "-a", "-F", "#{pane_id}|#{session_name}")
-        sessions = {
-            parts[1]
-            for line in panes.splitlines()
-            if len(parts := line.split("|", 1)) == 2 and parts[0] == source_pane
-        }
-        rows = [row for row in rows if row[1] in sessions]
-    if len(rows) != 1:
-        choices = ", ".join(row[0] for row in rows) or "none"
-        raise LookupError(f"Expected one attached tmux client; found {choices}. Use --client NAME")
-
-    return rows[0][0]
+    try:
+        return clients.choose(lambda *args: _tmux(command, *args), explicit, source_pane)
+    except LookupError as error:
+        if explicit:
+            raise
+        raise LookupError(f"{error}. Use --client NAME") from error
 
 
 def jump_tmux(found: db.Notification, client: str) -> None:
@@ -161,8 +139,22 @@ def _jump_cmux(found: db.Notification) -> None:
         raise LookupError("cmux did not focus the lemon's surface")
 
 
+def _focus(instance: str, pane: str) -> None:
+    front_end = pick.around_caller()
+    if front_end is None or front_end.focus is None:
+        raise ValueError("--pane needs a tmux or WezTerm pane to run in")
+    if refused := front_end.focus(instance, pane):
+        raise LookupError(f"not brought forward: {refused}")
+
+
 def _cmd_go(args: argparse.Namespace) -> None:
     try:
+        if args.pane:
+            if args.target or args.link or args.client:
+                raise ValueError("--pane takes no lemon, --link or --client")
+            _focus(args.instance, args.pane)
+            return
+
         target = _target(args.target)
         if args.link:
             url = f"lemonaid://go/{quote(target, safe='')}"
@@ -199,11 +191,24 @@ def _cmd_go(args: argparse.Namespace) -> None:
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser("go", help="Jump to a lemon by Lemon-ID, channel, or link")
-    parser.add_argument("target", help="Lemon-ID, channel, or lemonaid://go/... URL")
+    parser.add_argument(
+        "target", nargs="?", default="", help="Lemon-ID, channel, or lemonaid://go/... URL"
+    )
     parser.add_argument(
         "--client", default="", help="Exact attached tmux client name (usually /dev/ttysNNN)"
     )
     parser.add_argument(
         "--link", action="store_true", help="Print an OSC 8 link instead of jumping"
+    )
+    parser.add_argument(
+        "--pane",
+        default="",
+        help="Instead of a lemon, bring this tmux or WezTerm pane forward in your own terminal",
+    )
+    parser.add_argument(
+        "--instance",
+        default="",
+        help="With --pane, the socket of the tmux server or WezTerm instance the pane is on;"
+        " it must be your own, since a pane ID means nothing on another",
     )
     parser.set_defaults(func=_cmd_go)

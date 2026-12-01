@@ -6,6 +6,7 @@ import json
 import sqlite3
 import sys
 
+import lemonaid.front_end.beside_cli
 import lemonaid.launch.cli
 import lemonaid.launch.end.cli
 import lemonaid.launch.move.cli
@@ -156,6 +157,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     lemonaid.launch.restart.cli.add_parser(lemon_subparsers)
     lemonaid.launch.end.cli.add_parser(lemon_subparsers)
     lemonaid.launch.move.cli.add_parser(lemon_subparsers)
+    lemonaid.front_end.beside_cli.add_parser(lemon_subparsers)
     lemonaid.messages.resume_cli.add_parser(lemon_subparsers)
     lemonaid.messages.archived_cli.add_parser(lemon_subparsers)
     lemonaid.lemon_facts.cli.add_parser(lemon_subparsers)

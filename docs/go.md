@@ -42,6 +42,28 @@ inbox would resume a lemon that has no surface, `lemonaid go` refuses: a stray
 click shouldn't start a session. It also refuses when several surfaces run the
 lemon, or when it can't tell which one does. `--client` is for tmux only.
 
+## A pane instead of a lemon
+
+`--pane` brings a tmux or WezTerm pane forward in your own terminal, for a tool that
+knows the pane it wants rather than a lemon, such as an editor beside one:
+
+```bash
+lemonaid go --pane %12 --instance /private/tmp/tmux-501/default
+lemonaid go --pane 41 --instance "$WEZTERM_UNIX_SOCKET"
+```
+
+`--instance` is the socket of the tmux server or WezTerm instance the pane is on, as
+`$TMUX` (before its first comma) or `$WEZTERM_UNIX_SOCKET` names it in that pane. It
+must be the one you run in: a pane ID means nothing on another instance, and a client
+you aren't looking at should not move. It fails, changing nothing, outside a pane of that
+instance.
+
+In tmux, the client that moves is the one showing your pane's session, chosen as in [Which tmux client moves](#which-tmux-client-moves);
+with none or several, it refuses. In WezTerm, lemonaid asks your window to switch to the
+pane's workspace and pane through the user variable lemonaid's WezTerm config handles
+(see [WezTerm](wezterm.md)). Success there means the request was sent: without that
+handler WezTerm ignores it, and another GUI window showing the pane is not raised.
+
 ## Future terminal support
 
 WezTerm and pluggable terminal backends are possible future extensions: links

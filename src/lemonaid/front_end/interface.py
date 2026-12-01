@@ -57,6 +57,15 @@ class Relocation:
 
 
 @dataclasses.dataclass(frozen=True)
+class Opened:
+    """A pane a front end opened for a command."""
+
+    where: str  # for people: "tmux window work:5"
+    instance: str  # the tmux server's or WezTerm GUI's socket, as `location` records it
+    pane: str  # tmux pane ID or WezTerm pane ID
+
+
+@dataclasses.dataclass(frozen=True)
 class FrontEnd:
     terminal: Terminal
     open_beside: abc.Callable[[argparse.Namespace, Config], tuple[dict, str]]
@@ -80,3 +89,13 @@ class FrontEnd:
     workspace's name isn't lemonaid's to change."""
     interrupt: abc.Callable[[db.Notification], str] | None = None
     """Stop the turn a lemon is in, as its user's stop key does; why it couldn't, or ""."""
+    run_beside: (
+        abc.Callable[[Metadata, abc.Sequence[str], Path], tuple[Opened | None, str]] | None
+    ) = None
+    """Run a command, given (a lemon's metadata, argv, directory), in a new window or tab of the
+    workspace the lemon runs in, without bringing it forward where the terminal allows; the
+    pane, or None and why not. No shell runs the command."""
+    focus: abc.Callable[[str, str], str] | None = None
+    """Bring a pane, given (instance, pane), to the front of the caller's own terminal; why it
+    couldn't, or "". Only on the caller's own instance: a pane ID means nothing on another,
+    and a client the caller isn't looking at must not move."""

@@ -1,10 +1,12 @@
 """`[inbox.openers]`: commands a row's Enter may run, by name, for rows that name a file.
 
 A row asks for one with metadata `{"opener": "<name>", "path": "<file>"}`; the command comes
-from config and the row supplies only the path, which fills `{path}` in each argument. No
-shell runs it. A missing or failed opener falls back to the row's `open_uri`, if it has one.
+from config and the row supplies only the path, which fills `{path}` in each argument, and
+the lemon it is drawn under (`under`, "" for none), which fills `{under}`. No shell runs
+it. A missing or failed opener falls back to the row's `open_uri`, if it has one.
 """
 
+import re
 import shlex
 import subprocess
 import sys
@@ -14,6 +16,7 @@ from typing import Any
 from ..log import get_logger
 
 _log = get_logger("openers")
+_PLACEHOLDER = re.compile(r"\{path\}|\{under\}")
 
 Openers = abc.Mapping[str, tuple[str, ...]]
 
@@ -42,7 +45,11 @@ def argv(openers: Openers, metadata: abc.Mapping[str, Any]) -> list[str] | None:
     if command is None or not isinstance(path, str) or not path:
         return None
 
-    return [arg.replace("{path}", path) for arg in command]
+    under = metadata.get("under")
+    under = under if isinstance(under, str) else ""
+    values = {"{path}": path, "{under}": under}
+    # in one pass, so a path that contains "{under}" stays as it is
+    return [_PLACEHOLDER.sub(lambda found: values[found[0]], arg) for arg in command]
 
 
 def run(openers: Openers, metadata: abc.Mapping[str, Any]) -> bool:
