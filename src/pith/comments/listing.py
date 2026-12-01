@@ -24,6 +24,15 @@ def anchor_lines(starts: abc.Sequence[int], anchor: model.Anchor) -> tuple[int, 
     return first, max(first, last)
 
 
+def thread_line(text: str, doc: model.Document, comment_id: str) -> int | None:
+    """The first line (1-based) of the text the thread holding *comment_id* is anchored on, or
+    None when no thread holds it or its anchor is gone."""
+    found = next((t for t in threads.threads(doc) if _holds(t.root, {comment_id})), None)
+    if found is None or found.anchor is None:
+        return None
+    return anchor_lines(line_starts(text), found.anchor)[0]
+
+
 def render(
     text: str,
     doc: model.Document,

@@ -88,3 +88,19 @@ def test_a_long_anchor_is_cut_with_a_count_of_what_is_left() -> None:
     shown = listing.render(text, parse.parse(text, "python"))
 
     assert "  ... 8 more line(s)" in shown
+
+
+def test_thread_line_is_where_the_thread_holding_a_reply_is_anchored() -> None:
+    text = _replied(
+        _commented(_CODE, 12, len(_CODE)), "Root", author="HillyHad (Author)", comment_id="Reply"
+    )
+    doc = parse.parse(text, "python")
+
+    assert [listing.thread_line(text, doc, c) for c in ("Reply", "Root", "Nobody")] == [5, 5, None]
+
+
+def test_an_orphan_thread_has_no_line() -> None:
+    text = _commented(_CODE, 12, len(_CODE))
+    orphaned = text.replace("# [lma:Root]\n", "").replace("# [/lma:Root]\n", "")
+
+    assert listing.thread_line(orphaned, parse.parse(orphaned, "python"), "Root") is None

@@ -17,7 +17,7 @@ import sys
 import typing as ty
 
 from .. import host, location
-from ..comments import notice
+from ..comments import listing, model, notice, parse
 from . import registry
 
 # The nvim client: a plugin directory to put on nvim's 'runtimepath' (see `nvim/lua/pith`).
@@ -64,7 +64,9 @@ def _open(a: argparse.Namespace) -> None:
         lambda: _near(servers, host.lemon_location(lemon()) if lemon() else None),
         lambda: _near(servers, location.here()),
     ]
-    message = {"op": "show", "path": str(target), "line": a.line, "focus": a.focus}
+    # With no line asked for, the reply the row is about: the latest unread one from the lemon.
+    line = a.line or _reply_line(target, a.lemon or notice.lemon_of(target))
+    message = {"op": "show", "path": str(target), "line": line, "focus": a.focus}
     unreachable: list[str] = []
     for tier in tiers:
         candidates = tier()
@@ -83,7 +85,21 @@ def _open(a: argparse.Namespace) -> None:
             except host.Unavailable as error:
                 print(f"pith editor: not brought forward: {error}", file=sys.stderr)
         return
-    _open_beside(lemon(), target, a.line, a.focus, unreachable)
+    _open_beside(lemon(), target, line, a.focus, unreachable)
+
+
+def _reply_line(target: pathlib.Path, lemon: str) -> int | None:
+    """The line of the anchor whose thread holds *lemon*'s latest unread reply in *target*."""
+    reply = notice.latest_unread(target, lemon) if lemon else None
+    kind = model.file_kind(str(target))
+    if reply is None or kind is None:
+        return None
+    try:
+        with open(target, encoding="utf-8", newline="") as file:  # offsets need its line endings
+            text = file.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return listing.thread_line(text, parse.parse(text, kind), reply)
 
 
 def _near(servers: list[registry.Record], where: location.Location | None) -> list[registry.Record]:
@@ -107,6 +123,12 @@ def _open_beside(
     program = shutil.which(command[0])
     if program is None:
         raise _NoEditor(f"{command[0]} isn't on PATH, so no editor can open beside {lemon}")
+    if pathlib.Path(program).name != "nvim":
+        print(
+            f"pith editor: $EDITOR is {command[0]}; only nvim has a pith client, so the file"
+            " opens without its comments",
+            file=sys.stderr,
+        )
     # absolute, since the new window runs it in the lemon's directory, not ours
     command = [str(pathlib.Path(program).absolute()), *command[1:]]
     try:
@@ -116,16 +138,8 @@ def _open_beside(
 
 
 def _editor_argv(target: pathlib.Path, line: int | None) -> list[str]:
-    """`$EDITOR` (else nvim) on *target*, at *line* in the `+<line>` form vi and emacs take.
-    Only nvim has a pith client, so any other editor opens the file without its comments."""
+    """`$EDITOR` (else nvim) on *target*, at *line* in the `+<line>` form vi and emacs take."""
     command = shlex.split(os.environ.get("EDITOR") or "") or ["nvim"]
-    program = pathlib.Path(command[0]).name
-    if program != "nvim":
-        print(
-            f"pith editor: $EDITOR is {program}; only nvim has a pith client, so the file opens"
-            " without its comments",
-            file=sys.stderr,
-        )
     return [*command, *([f"+{line}"] if line else []), str(target)]
 
 

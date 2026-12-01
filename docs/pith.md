@@ -322,7 +322,9 @@ file in a new window or tab beside the lemon, with `+<line>` before the file for
 `--line`, as vi and emacs take it. Only nvim has a pith client, so pith warns that any
 other editor opens the file without its comments. The program is found on `PATH` first,
 so a missing one fails here and the inbox falls back to the row's URI (`lemonaid lemon open-beside`; see
-[open-beside.md](open-beside.md)). Without `--focus` the cursor stays where it is; with
+[open-beside.md](open-beside.md)). Without `--line`, the file opens at the anchor of the thread
+holding that lemon's latest reply you haven't read, if there is one. Without `--focus` the
+cursor stays where it is; with
 it, lemonaid also brings the editor's pane forward (`lemonaid go --pane`), from a pane of
 the same tmux server or WezTerm instance. `notify` shows a message. When several servers
 qualify, the one in the caller's terminal workspace wins, then the newest. A terminal
