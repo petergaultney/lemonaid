@@ -3,6 +3,7 @@
 import io
 import subprocess
 import sys
+import time
 
 from lemonaid_relay_comments import cli, threads
 
@@ -36,6 +37,7 @@ def test_it_says_hello_then_answers_each_request_in_turn():
         b"lemonaid-doc-plugin 1\n"
         + _answer("Intro the claim and \n")
         + _answer(
+            f"{cli._NOTE}\n"
             f"thread {threads.key(asked)}\n"
             "last Sam\n"
             "waiting\n"
@@ -45,6 +47,7 @@ def test_it_says_hello_then_answers_each_request_in_turn():
             "text Sam:\n"
             "text is this\n"
             "text true?\n"
+            f"text reply: lemonaid relay-comments reply /doc.md {threads.key(asked)}\n"
             "span 9 18\n"
             "comment Sam\n"
             "body is this\n"
@@ -56,6 +59,7 @@ def test_it_says_hello_then_answers_each_request_in_turn():
             "text > Intro the claim and\n"
             "text Mo (Author):\n"
             "text noted\n"
+            f"text reply: lemonaid relay-comments reply /doc.md {threads.key(answered)}\n"
             "comment Mo (Author)\n"
             "body noted\n"
         )
@@ -65,11 +69,19 @@ def test_it_says_hello_then_answers_each_request_in_turn():
 def test_a_highlights_span_is_the_text_it_highlights():
     [start, end] = next(
         line.split()[1:]
-        for line in cli.answer("threads", _DOC, set()).split("\n")
+        for line in cli.answer("threads", "/doc.md", _DOC, set()).split("\n")
         if line.startswith("span ")
     )
 
     assert _DOC[int(start) : int(end)] == "the claim"
+
+
+def test_a_comment_heavy_document_is_answered_well_within_the_hosts_10_second_limit():
+    text = "".join('Line {==w==}{{author="Sam">>q<<}}\n' for _ in range(5000))
+    started = time.monotonic()
+
+    assert cli.answer("threads", "/doc.md", text, {"Mo"}).count("\nthread ") == 5000
+    assert time.monotonic() - started < 3
 
 
 def test_an_unknown_operation_is_an_error_and_the_next_request_still_answers():

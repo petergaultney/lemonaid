@@ -8,9 +8,10 @@ from ..inbox import db
 from . import attached, identity, name_words_cli, reroll, selector, store
 
 
-def _fail(args: argparse.Namespace, error: str) -> None:
+def _fail(args: argparse.Namespace, error: str, channel: str = "") -> None:
+    """With *channel*, JSON output names the lemon that was found, though it has no brief."""
     if args.json:
-        print(json.dumps({"error": error}))
+        print(json.dumps({"error": error, **({"channel": channel} if channel else {})}))
     else:
         print(error, file=sys.stderr)
 
@@ -52,7 +53,7 @@ def cmd_id(args: argparse.Namespace) -> None:
         attached.claim_pending(conn)
         path = attached.by_channel(conn, [chosen.channel]).get(chosen.channel)
         if path is None:
-            _fail(args, f"No brief attached to {chosen.channel!r}")
+            _fail(args, f"No brief attached to {chosen.channel!r}", chosen.channel)
 
         if args.name_words and (args.set or not args.reroll):
             _fail(args, "--name-words goes with --reroll, not --set")
