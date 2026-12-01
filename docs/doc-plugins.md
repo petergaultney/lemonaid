@@ -61,7 +61,7 @@ Answer with the text with this plugin's comments removed: the prose people wrote
 
 ### `threads`
 
-The request's `name` lines are the reader: every spelling of its signature and its `--legacy` names. Answer with one record per thread, each a `thread` line followed by its fields, one `<field> <value>` per line:
+The request's `name` lines are the reader: every spelling of its signature, its `--legacy` names, and the Brief-IDs of the brief it signs for (its current one and any it was rerolled from). A plugin whose comments carry an id beside a display name can match the id, so a lemon's replies stay its own after its name changes. Answer with one record per thread, each a `thread` line followed by its fields, one `<field> <value>` per line:
 
 ```text
 thread 3f2a9c1d
@@ -85,6 +85,10 @@ note Reply by appending a block after the thread's last one.
 
 lemonaid ignores lines it does not know, so a plugin may print fields a later version will read.
 
+### A plugin's own commands
+
+`lemonaid <name> <args>` runs the plugin's command with `<args>` after it, and with `LEMONAID` in its environment: the command that runs this lemonaid, shell-quoted, for host commands such as `brief id --self --json`. A plugin uses this for commands of its own, such as writing a reply. With no arguments lemonaid starts it with protocol requests on stdin, so a plugin tells the two apart by its arguments. A plugin named like one of lemonaid's own commands gets no such command.
+
 ### Failures
 
 A failed `body` call means lemonaid has no body for that snapshot: the poll reports no body edit and settles nothing, and a lemon's own-edit hook records nothing, so the edit wakes its waiter once rather than being missed. Linked brief questions and task facts fall back to the text with its comments in it.
@@ -100,7 +104,14 @@ A failed `threads` call reads as `incomplete` with no threads. lemonaid keeps ev
 
 ## Relay Comments
 
-The [Relay](https://relay.md) Obsidian plugin writes a thread as an optional `{==highlight==}` followed by blocks `{{authorId="..." author="...">>text<<}}` with nothing in between. A thread waits on the reader until its last block's `author` (else `authorId`) is one of the reader's names. Its body keeps highlighted text and removes the blocks. Its keys are the same digests waiters saved before Relay was a plugin, so an upgrade reports nothing twice. The reply format lemons follow is in the packaged `watch-doc` skill.
+The [Relay](https://relay.md) Obsidian plugin writes a thread as an optional `{==highlight==}` followed by blocks `{{authorId="..." author="...">>text<<}}` with nothing in between; blocks inside Markdown code are examples and are skipped. A thread waits on the reader until its last block's `author` (else `authorId`) is one of the reader's names, or its `authorId` is one of them. Its body keeps highlighted text and removes the blocks. Its keys are the same digests waiters saved before Relay was a plugin, so an upgrade reports nothing twice.
+
+Lemons write comments with the plugin's own commands rather than by hand, so a block is always signed by the lemon that wrote it:
+
+- `lemonaid relay-comments reply <doc> <key>` appends a block to the thread with that key, and `lemonaid relay-comments comment <doc> --on <text>` highlights text that occurs once and starts a thread on it. The comment is read from stdin; `--role` picks the signature's role.
+- The signer comes from `$LEMONAID brief id --self --json`. A lemon with a brief signs with its Brief-ID's name and the role its signature for the doc names (`watch doc --signature`), or `--role`, with the Brief-ID as `authorId`; any other name in that signature is ignored. A lemon without a brief signs with its harness's name and its channel. A caller lemonaid can't identify is refused.
+- Each thread's wake text ends with its `reply:` command, and a note ahead of new threads says to answer only that way.
+- A block whose name and id disagree with the rest of the document gets a `Warning:` line in its thread's wake: a person's name on a block Relay didn't write (Relay leaves out an `authorId` equal to `author`), a person's id under another name, or a Brief-ID under another lemon's name.
 
 ## Testing a plugin
 

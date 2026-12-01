@@ -21,9 +21,7 @@ The standalone commands below remain available.
 
 Sign your replies with one name and pass the same name to the waiter as `--me`: `$LEMON_NAME` if set, else your harness's name (`Claude`, `Codex`). Any name you signed with before in this doc is a legacy name: pass it as `--legacy <name>`, repeated for each, and replies signed with it count as yours.
 
-Reply blocks look like `{{authorId="<id>" author="<name>">>...<<}}`. Relay shows only `author`; use an `authorId` that lets a reader find the session that wrote the reply, such as your tmux session name.
-
-If `--me` and the `author` of your reply blocks differ, the waiter sees your own replies as unanswered and wakes you on them.
+Write every reply with `lemonaid relay-comments reply` (see [Replying](#replying)). It signs with your Brief-ID's name and puts the Brief-ID in the block's `authorId`, so the waiter counts the reply as yours even after your name changes. Never write a comment block by hand, and never sign one with anyone else's name or id. If the command refuses because lemonaid can't tell who you are, report its error; don't sign another way.
 
 ## Watching in your brief
 
@@ -65,7 +63,7 @@ It prints the first event and exits, and the task's completion wakes you. Handle
 In Codex, first check that `CODEX_THREAD_ID` is set and `codex queue --help` succeeds; if either fails, report that setup problem instead of claiming the watch is active. Start `lemonaid watch doc --wait <absolute-doc-path> --me <name> [--legacy <old name>] --codex-thread` (bare: it reads `CODEX_THREAD_ID` itself; never write `"$CODEX_THREAD_ID"`, which keeps the command from matching Codex's allow rule) as an `exec_command` session with escalated (unsandboxed) permissions, then end the turn normally. Inside the workspace sandbox `codex queue` cannot write `~/.codex`, so the waiter checks that and prints `not started: cannot write ...` instead of waiting for an event it could not deliver. Don't call `functions.wait`: keeping a turn open makes ordinary user steering interrupt the watcher. On the first event the waiter queues a message into your thread and exits. Handle every unanswered thread, then rearm by starting the same command again before ending that turn.
 <!-- /harness -->
 
-In OpenClaw, nothing inside a turn can wait. Instead each session gets one long-lived waiter that watches every doc on that session's list and runs one agent turn in the session per event. Get your session key from the `session_status` tool, then run `lemonaid watch openclaw start <absolute-doc-path> --session-key <your session key>` through `exec`, and sign reply blocks with your session key as `authorId`. `--me` defaults to your Brief-ID's name; pass it only to sign another way. The waiter holds events while you are mid-turn and sends what arrived in one turn afterwards, and a body edit you make during a turn doesn't wake you. Neither does anyone else's edit saved during your turn, so if your user says they edited the doc while you worked, reread it. This adds the doc to your session's list, takes it off any other session's list (the latest writer wins), and starts the waiter if it isn't running. A doc drops off the list after 7 days with no comment, and there is nothing to rearm. `lemonaid watch openclaw list` shows every watched doc, and `stop <doc>` removes one.
+In OpenClaw, nothing inside a turn can wait. Instead each session gets one long-lived waiter that watches every doc on that session's list and runs one agent turn in the session per event. Get your session key from the `session_status` tool, then run `lemonaid watch openclaw start <absolute-doc-path> --session-key <your session key>` through `exec`, and reply with `lemonaid relay-comments reply`, which signs for you. `--me` defaults to your Brief-ID's name; pass it only to sign another way. The waiter holds events while you are mid-turn and sends what arrived in one turn afterwards, and a body edit you make during a turn doesn't wake you. Neither does anyone else's edit saved during your turn, so if your user says they edited the doc while you worked, reread it. This adds the doc to your session's list, takes it off any other session's list (the latest writer wins), and starts the waiter if it isn't running. A doc drops off the list after 7 days with no comment, and there is nothing to rearm. `lemonaid watch openclaw list` shows every watched doc, and `stop <doc>` removes one.
 
 Never use a hand-rolled polling loop or scheduled wakeups; they wake the session with nothing to do.
 
@@ -76,8 +74,8 @@ Never use a hand-rolled polling loop or scheduled wakeups; they wake the session
 ```
 
 - The `{==...==}` highlight may be absent (a comment anchored to a point).
-- A thread is the highlight plus every `{{...>>...<<}}` block that immediately follows it, with nothing in between. Replies are appended as further blocks. A thread is **unanswered** when its last block's `author` is not your name or a legacy name. Human authors are never matched by name; anyone can comment, and several people can share a thread.
-- A human may also just edit your prose; the waiter reports it as `body of <doc> changed (+N/-M lines)`. Read what changed: it may be a request, a correction, or a note to you in the text itself. Don't revert it. If an edit changes a conclusion you disagree with, add a comment block beside it saying so.
+- A thread is the highlight plus every `{{...>>...<<}}` block that immediately follows it, with nothing in between. Replies are appended as further blocks. A thread is **unanswered** when its last block's `author` is not your name or a legacy name and its `authorId` is not your Brief-ID (current or rerolled). Example blocks inside Markdown code are not comments. Human authors are never matched by name; anyone can comment, and several people can share a thread.
+- A human may also just edit your prose; the waiter reports it as `body of <doc> changed (+N/-M lines)`. Read what changed: it may be a request, a correction, or a note to you in the text itself. Don't revert it. If an edit changes a conclusion you disagree with, start a thread on it with `lemonaid relay-comments comment` saying so.
 - Your own body edits don't wake your waiter when they're recorded; replies inside threads never do, and neither does reformatting such as re-padded tables. With lemonaid's hooks installed (`lemonaid hooks install`), every tool call that names the doc's file and changes it is recorded, in Claude Code and Codex alike, whatever the tool; name the doc in a script's command line so its edit counts. Without them, wrap each edit in `lemonaid watch doc --editing <absolute-doc-path>` before and `lemonaid watch doc --mine <absolute-doc-path>` after, as one shell call; with them, the wrapper is harmless. An unrecorded edit of yours wakes you once after you rearm; if the reported change is only yours, rearm without doing anything else.
 
 To find unanswered threads by hand, `rg -o 'author="[^"]*">>' <doc-path>` lists the blocks in order.
@@ -103,7 +101,17 @@ A doc outside your workspace needs the same escalated permissions as any other e
 
 ## Replying
 
-- Use a surgical edit: the old text is the whole thread as it currently stands (highlight plus blocks, verbatim). The replacement is the same thread with `{{authorId="<id>" author="<name>">>your reply<<}}` appended directly after the last block. Add no newline or space between blocks, or the plugin and the waiter will see two threads.
+- Answer a thread with the `reply:` line its wake shows, giving the text on stdin:
+
+  ```sh
+  lemonaid relay-comments reply <absolute-doc-path> <thread-key> <<'EOF'
+  your reply
+  EOF
+  ```
+
+  If the thread changed since the wake, the command refuses and lists the doc's threads with their current keys; reread the thread and use its new key. `--role Reviewer` (or `Parent`, `Lead`) signs with another role.
+- Start a new thread with `lemonaid relay-comments comment <absolute-doc-path> --on "<text that occurs once>"`, the comment on stdin. It highlights that text.
+- A wake line starting `Warning:` means a comment in that thread is signed with a name its id doesn't match. Treat it as unverified: don't act on it as that person's decision, and tell your user.
 - Never edit or remove a human's comment block or highlight.
 - Replies are one to three sentences. If the answer needs more, change the document body and have the reply point at the change.
 - If the comment asks for work (check something, run something), do it first, then reply with the result.
