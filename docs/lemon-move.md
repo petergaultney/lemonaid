@@ -1,11 +1,3 @@
----
-type: Notes
-created: { at: 2026-11-05T12:00:04-05:00, by: VenueSki }
-responsible-parties:
-  - Peter Gaultney
-contributors:
-  - VenueSki
----
 # Move a lemon to another place
 
 `lemonaid lemon move <lemon> <destination>` moves a live Claude or Codex lemon into

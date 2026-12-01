@@ -1,11 +1,3 @@
----
-type: Notes
-created: { at: 2026-10-15T13:11:26-04:00, by: TestyJob }
-responsible-parties:
-  - Peter Gaultney
-contributors:
-  - TestyJob
----
 # Restart one lemon
 
 `lemonaid lemon restart <lemon>` stops a live harness and runs its configured
