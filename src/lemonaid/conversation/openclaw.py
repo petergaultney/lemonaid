@@ -16,6 +16,7 @@ from . import entry
 _TIMEOUT_SECONDS = 30
 _PAGE = 500  # messages per `chat.history` call
 _MOST = 2000  # messages read back at most, for a session that is nearly all tool calls
+_DATED = 200  # messages read back to date a conversation
 
 
 def _at(milliseconds: object) -> str:
@@ -130,6 +131,38 @@ def final_message(session_key: str, cli: str, since: float) -> str:
         return ""
 
     return "\n".join(each.text for each in _entries(newest, "") if each.role == entry.LEMON)
+
+
+def _written(message: object) -> float:
+    """When a `chat.history` record was written, in seconds, or 0 if it doesn't say."""
+    stamp = str(message.get("timestamp") or "") if isinstance(message, dict) else ""
+    return int(stamp) / 1000 if stamp.isdigit() else 0.0
+
+
+def _talk(message: object) -> bool:
+    return isinstance(message, dict) and any(
+        each.role != entry.TOOL for each in _entries(message, "")
+    )
+
+
+def newest_message_at(session_key: str, cli: str, since: float) -> float:
+    """When the session's newest message from someone or from the lemon was written, in seconds,
+    or 0 for none after *since*. Tool calls and their results don't count, and neither does a
+    heartbeat, which leaves only those. Raises OSError when the gateway can't answer, or when
+    `_MOST` records back are all newer than *since* and none is a message."""
+    for offset in range(0, _MOST, _DATED):
+        found = gateway.call(
+            cli,
+            "chat.history",
+            {"sessionKey": session_key, "limit": _DATED, "offset": offset},
+            _TIMEOUT_SECONDS,
+        )
+        messages = found.get("messages") or []
+        newest = max((_written(each) for each in messages if _talk(each)), default=0.0)
+        if newest or not found.get("hasMore") or min(map(_written, messages), default=0) < since:
+            return newest if newest > since else 0.0
+
+    raise OSError(f"no message in {session_key}'s newest {_MOST} records")
 
 
 def read(

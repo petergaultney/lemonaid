@@ -14,9 +14,10 @@ import types
 import typing as ty
 from collections import abc
 
+from ...conversation import openclaw as conversation
 from ...inbox import db, ended
 from ...log import get_logger
-from . import archived, lemons, sessions, threads
+from . import archived, dated, lemons, sessions, threads
 
 _log = get_logger("openclaw.sync")
 
@@ -167,9 +168,10 @@ def sync(
     shelved: abc.Mapping[str, str],
     found: abc.Mapping[str, sessions.Session],
     running: abc.Mapping[str, threads.Thread] = types.MappingProxyType({}),
+    newest: dated.NewestMessage = dated.unread,
 ) -> tuple[list[str], list[str]]:
-    """*shelved* maps OpenClaw's archived sessions to its reason, and *running* each session id
-    to its Codex thread. Returns (added, archived) channels."""
+    """*shelved* maps OpenClaw's archived sessions to its reason, *running* each session id to
+    its Codex thread, and *newest* dates a conversation. Returns (added, archived) channels."""
     chats = {key: each for key, each in found.items() if not _thread(key)}  # no thread comes back
     gone, restored = archived.follow(conn, shelved, chats)
     keep = [each for each in keep if each.key not in shelved]
@@ -178,7 +180,7 @@ def sync(
         for each in keep
         if each.agent_id in by_id and _add(conn, each, by_id[each.agent_id], front_end)
     ]
-    archived.reported(conn, chats.values(), set(added))
+    dated.dated(conn, chats.values(), set(added), newest)
     threads.bind(conn, chats.values(), running)
     quiet = _archive_quiet(conn, {each.key for each in keep})
     _log.info(
@@ -198,4 +200,13 @@ def refresh(
     found, by_id, shelved = sessions.listed(cli), agents(cli), sessions.archived(cli)
     keep = conversations(found, int(time.time() * 1000), int(max_age_days * 86_400_000), chats)
     with db.connect() as conn:
-        return sync(conn, keep, by_id, front_end, shelved, found, threads.running(threads.STATE_DB))
+        return sync(
+            conn,
+            keep,
+            by_id,
+            front_end,
+            shelved,
+            found,
+            threads.running(threads.STATE_DB),
+            lambda key, since: conversation.newest_message_at(key, cli, since),
+        )
