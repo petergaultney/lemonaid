@@ -126,7 +126,7 @@ tmux source-file ~/.tmux.conf
 
 | Suggested key | What it does | The lines |
 |---|---|---|
-| `prefix Space` | Summons the [grove window](grove.md#the-grove-window-beta-macos) over your terminal on macOS, starting it if needed; elsewhere it opens the terminal grove | printed by `lemonaid grove window binding` |
+| `prefix Space` | Summons the [grove window](grove.md#the-grove-window-macos) over your terminal on macOS, starting it if needed; elsewhere it opens the terminal grove | printed by `lemonaid grove window binding` |
 | `prefix G` | Opens the terminal [grove](grove.md) in a popup | printed by `lemonaid tmux popup grove --binding G --title ' lemon grove '` |
 | `prefix l` | Shows or hides the inbox in a [scratch pane](#scratch-pane) | [Scratch pane setup](#setup-1) |
 | `prefix L` | Moves the scratch pane between the left and the top | [Moving between top and left](#moving-between-top-and-left) |

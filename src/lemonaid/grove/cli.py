@@ -94,9 +94,9 @@ def _cmd_open(_args: argparse.Namespace) -> None:
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "grove",
-        help="The grove map (beta): groups as blocks, places as trees",
+        help="The grove map: groups as blocks, places as trees",
         description="Draw the grove the inbox's grove view shows, or print its layout as JSON. "
-        "Beta: commands, JSON and layout files may change between releases. See docs/grove.md.",
+        "See docs/grove.md.",
     )
     grove_subparsers = parser.add_subparsers(dest="grove_command", required=True)
     show = grove_subparsers.add_parser("show", help="Draw the grove, or one block of it")
