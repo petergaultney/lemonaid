@@ -510,18 +510,16 @@ def test_ensure_waits_for_a_host_just_started_to_take_its_lock(monkeypatch):
     _briefed()
     _session("/tmp/unused.sock")
     _hosting_after(monkeypatch, 0.5)
-    with subprocess.Popen(["sleep", "5"]) as host:  # its interpreter is still starting
-        scout_roster.mark_starting(host.pid)
-        try:
-            assert push_scout.ensure("abcd1234", _LEMON, grace=0.1, restart_wait=5)
-        finally:
-            host.kill()
+    monkeypatch.setattr(scout_roster, "host_pid", lambda: 0)  # it has yet to take the lock
+    scout_roster.mark_starting()
+
+    assert push_scout.ensure("abcd1234", _LEMON, grace=0.1, restart_wait=5)
 
 
 def test_ensure_does_not_wait_on_a_started_host_once_it_holds_the_lock(monkeypatch):
     _briefed()
     _session("/tmp/unused.sock")
     _hosting_after(monkeypatch, 0.5)
-    scout_roster.mark_starting(os.getpid())  # this process holds the host lock
+    scout_roster.mark_starting()  # this process holds the host lock
 
     assert not push_scout.ensure("abcd1234", _LEMON, grace=0.1, restart_wait=5)

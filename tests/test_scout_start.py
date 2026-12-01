@@ -1,8 +1,5 @@
 """Where the scout host is started: detached, or in a systemd user unit of its own."""
 
-import os
-import types
-
 from lemonaid.watch import scout_start
 from lemonaid.watch.scout_start import _spawn  # conftest replaces the module's copy per test
 
@@ -24,6 +21,7 @@ def test_inside_a_systemd_unit_the_host_gets_its_own_unit(monkeypatch, tmp_path)
     assert argv[-3:] == ["lemonaid", "watch", "host"]
     assert "--setenv=OPENCLAW_GATEWAY_PORT=18789" in argv
     assert not any(arg.startswith("--setenv=INVOCATION_ID=") for arg in argv)
+    assert scout_start.scout_roster.host_coming()  # until it takes the host lock
 
 
 def test_outside_systemd_the_host_is_a_detached_process(monkeypatch, tmp_path):
@@ -34,11 +32,7 @@ def test_outside_systemd_the_host_is_a_detached_process(monkeypatch, tmp_path):
         raise AssertionError(f"ran {argv}")
 
     monkeypatch.setattr(scout_start.subprocess, "run", run)
-    monkeypatch.setattr(
-        scout_start.subprocess,
-        "Popen",
-        lambda argv, **kw: popens.append(kw) or types.SimpleNamespace(pid=os.getpid()),
-    )
+    monkeypatch.setattr(scout_start.subprocess, "Popen", lambda argv, **kw: popens.append(kw))
     monkeypatch.setattr(scout_start.scout_roster, "log_path", lambda: tmp_path / "scout.log")
 
     _spawn()
