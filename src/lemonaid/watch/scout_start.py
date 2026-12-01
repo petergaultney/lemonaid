@@ -58,12 +58,13 @@ def _spawn() -> None:
         "LEMONAID_DB": str(db.get_db_path()),
         "CLAUDE_CONFIG_DIR": str(session_socket.claude_dir()),
     }
+    scout_roster.mark_starting()
     if os.environ.get("INVOCATION_ID") and shutil.which("systemd-run"):
         subprocess.run(_in_own_unit(command, env, log), check=True, timeout=30)
         return
 
     with log.open("a") as out:
-        process = subprocess.Popen(
+        subprocess.Popen(
             command,
             env=env,
             cwd=Path.home(),
@@ -72,7 +73,6 @@ def _spawn() -> None:
             stderr=out,
             start_new_session=True,
         )
-    scout_roster.mark_starting(process.pid)
 
 
 def ensure_host() -> None:

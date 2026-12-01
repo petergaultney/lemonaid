@@ -147,10 +147,10 @@ def mark_restarting() -> None:
     _restarting_path().write_text(str(os.getpid()))
 
 
-def mark_starting(pid: int) -> None:
-    """Record that *pid* is a host just started, until it takes the host lock or exits."""
+def mark_starting() -> None:
+    """Record that a host is about to start; it clears this once it takes the host lock."""
     _starting_path().parent.mkdir(parents=True, exist_ok=True)
-    _starting_path().write_text(str(pid))
+    _starting_path().touch()
 
 
 def host_started() -> None:
@@ -158,30 +158,29 @@ def host_started() -> None:
     _starting_path().unlink(missing_ok=True)
 
 
-def _live_pid(marked: pathlib.Path) -> int:
+def _restarting() -> bool:
     try:
-        pid = int(marked.read_text())
+        pid = int(_restarting_path().read_text())
         os.kill(pid, 0)
     except (OSError, ValueError):
-        return 0
+        return False
 
-    return pid
+    return True
 
 
 def _starting() -> bool:
     """Whether a host started in the last `_START_WAIT` seconds has yet to take the host lock.
 
-    The bound covers a host that died unreaped, which still answers to its pid.
+    The bound covers a host that exited before taking it.
     """
     try:
-        if time.time() - _starting_path().stat().st_mtime > _START_WAIT:
-            return False
+        fresh = time.time() - _starting_path().stat().st_mtime <= _START_WAIT
     except OSError:
         return False
 
-    return _live_pid(_starting_path()) not in (0, host_pid())
+    return fresh and not host_pid()
 
 
 def host_coming() -> bool:
     """Whether a host is restarting, or was just started and has yet to take the host lock."""
-    return bool(_live_pid(_restarting_path())) or _starting()
+    return _restarting() or _starting()
