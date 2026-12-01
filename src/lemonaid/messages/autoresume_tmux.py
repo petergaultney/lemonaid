@@ -4,12 +4,11 @@ Every command goes to the tmux server the lemon was recorded on: pane ids are
 per server, so `%3` on the sender's server is some other pane.
 """
 
-import re
 import subprocess
 import time
 
 from ..config import BackendConfig, Config
-from ..front_end import location, screen_text, tmux
+from ..front_end import composer, location, tmux
 from ..front_end.tmux import navigation, submit
 from ..inbox import db
 from ..launch import window
@@ -18,9 +17,6 @@ from ..restore import launch
 from . import wake
 
 _SUBMIT_PAUSE_SECONDS = 1.0  # lets the composer take the typed text before Enter
-# Claude's and Codex's composer markers, once faint placeholders and suggestions are gone.
-# Claude's dialogs also use its marker.
-_EMPTY_COMPOSER = re.compile(r"\s*[\u276f\u203a]\s*")
 
 
 def _tmux(row: db.Notification, *args: str) -> subprocess.CompletedProcess[str]:
@@ -50,12 +46,14 @@ def screen(row: db.Notification) -> str | None:
     return captured.stdout if captured.returncode == 0 else None
 
 
+def press(row: db.Notification, pane: str, *keys: str) -> bool:
+    """Send *keys*, as tmux names them, to *pane* on *row*'s server; whether tmux took them."""
+    return _tmux(row, "send-keys", "-t", pane, *keys).returncode == 0
+
+
 def ready_for_input(screen: str) -> bool:
     """Whether the styled capture *screen* shows an empty composer and no dialog."""
-    return not window.dialog_in(screen) and any(
-        _EMPTY_COMPOSER.fullmatch(line)
-        for line in screen_text.visible(screen, keep_faint=False).splitlines()
-    )
+    return not window.dialog_in(screen) and composer.draft(screen) == ""
 
 
 def recreate(row: db.Notification, cwd: str) -> tuple[str, str]:
@@ -109,18 +107,27 @@ def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
     return "" if typed.returncode == 0 else f"could not type the resume into pane {pane}"
 
 
-def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
-    """Type *text* into *row*'s idle harness and submit it. Returns why not, or ""."""
+def typable(row: db.Notification) -> tuple[str, str]:
+    """(*row*'s pane, "") when that pane runs *row*'s lemon, or ("", why not)."""
     pane = _pane(row)
     if not pane:
-        return "its tmux pane could not be found"
+        return "", "its tmux pane could not be found"
 
-    # A harness on a reused tty can be another lemon, which would take the prompt as its own.
+    # A harness on a reused tty can be another lemon, which would take typing as its own.
     match owners.on_recorded_tty(row, owners.running()):
         case False:
-            return "its recorded terminal runs another lemon now, not this one"
+            return "", "its recorded terminal runs another lemon now, not this one"
         case None:
-            return "lemonaid couldn't confirm which lemon runs in its recorded terminal"
+            return "", "lemonaid couldn't confirm which lemon runs in its recorded terminal"
+
+    return pane, ""
+
+
+def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
+    """Type *text* into *row*'s idle harness and submit it. Returns why not, or ""."""
+    pane, why = typable(row)
+    if why:
+        return why
 
     if not ready_for_input(_tmux(row, "capture-pane", "-p", "-e", "-t", pane).stdout):
         return (

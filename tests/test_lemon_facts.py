@@ -26,7 +26,9 @@ def test_listed_waiters_are_the_commands_in_waiters_bullets():
 
 
 def test_the_pane_says_whether_it_shows_an_empty_prompt(monkeypatch):
-    monkeypatch.setattr(autoresume_tmux, "screen", lambda row: "output\n\u276f \n")
+    monkeypatch.setattr(
+        autoresume_tmux, "screen", lambda row: "output\n\u2500\u2500\n\u276f \n\u2500\u2500\n"
+    )
     assert facts._pane(_row(), True) == "empty prompt"
 
     monkeypatch.setattr(autoresume_tmux, "screen", lambda row: "\u276f draft\n")
