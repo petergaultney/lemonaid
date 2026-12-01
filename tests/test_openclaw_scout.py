@@ -11,7 +11,7 @@ from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.front_end import chat
 from lemonaid.harness.openclaw import run_records, sessions
-from lemonaid.inbox import db
+from lemonaid.inbox import db, no_turn
 from lemonaid.messages import cli, recipient, store, tell_delivery, waiter
 from lemonaid.watch import hosted_scout, openclaw_scout, scout_roster, wait_cli, wait_state
 
@@ -81,6 +81,23 @@ def test_an_openclaw_lemon_without_a_scout_is_deaf_not_dead():
 
     assert state.state == recipient.DEAF
     assert recipient.confirmed(row, state) == state
+
+
+def test_tell_to_a_lemon_whose_message_started_no_turn_says_why_and_how_to_recover(
+    capsys, monkeypatch
+):
+    lemon_id = _attach()
+    with db.connect() as conn:
+        no_turn.record(conn, CHANNEL, 1_796_090_000.0, "OpenClaw accepted a message at 20:53")
+    monkeypatch.setattr(openclaw_scout, "ensure", lambda channel, lemon, cwd: True)
+
+    with waiter.armed(store.mailbox_for_id(lemon_id)):
+        assert _tell(CHANNEL) == 1
+
+    err = capsys.readouterr().err
+    assert f"queued, but {lemon_id} will not read it: OpenClaw accepted a message at 20:53" in err
+    assert '"A lemon whose harness starts no turn for a message"' in err
+    assert "parked Claude lemon" not in err
 
 
 def test_ensure_registers_the_scout_with_the_host(monkeypatch):

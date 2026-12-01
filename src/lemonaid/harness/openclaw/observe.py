@@ -20,7 +20,7 @@ from ...front_end import chat
 from ...inbox import db
 from ...log import get_logger
 from ...watch import scout_roster, scout_start
-from . import failures, gateway, plugin_install, sessions, sync, turns
+from . import dropped, failures, gateway, plugin_install, sessions, sync, turns
 
 _log = get_logger("openclaw.observe")
 
@@ -30,9 +30,13 @@ _SETTLE_SECONDS = 60.0
 
 def _discover(cli: str, days: float) -> None:
     try:
-        sync.refresh(cli, days, sync.CHATS, chat.NAME)
+        found = sessions.listed(cli)
+        sync.refresh(cli, days, sync.CHATS, chat.NAME, found)
     except sessions.Unavailable as error:
         _log.warning("can't list OpenClaw sessions: %s", error)
+        return
+
+    dropped.record(found, int(time.time() * 1000), lambda key: conversation.newest_role(key, cli))
 
 
 def _settle(session_key: str, cli: str, started: float) -> None:

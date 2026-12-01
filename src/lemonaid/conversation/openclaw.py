@@ -115,6 +115,15 @@ def mark(session_key: str, cli: str) -> str:
     )
 
 
+def newest_role(session_key: str, cli: str) -> str:
+    """The role OpenClaw gives the session's newest message (`user`, `assistant`, `toolResult`),
+    or "" for none. Raises OSError when the gateway can't answer."""
+    found = gateway.call(
+        cli, "chat.history", {"sessionKey": session_key, "limit": 1}, _TIMEOUT_SECONDS
+    )
+    return str((found.get("messages") or [{}])[-1].get("role") or "")
+
+
 def final_message(session_key: str, cli: str, since: float) -> str:
     """The text of the session's newest message if it is the lemon's and was written at or after
     *since* (seconds), or "". Raises OSError when the gateway can't answer."""

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from ..brief import name_clash, status
 from ..config import Config
-from ..inbox import db
+from ..inbox import db, no_turn
 from . import recipient, revive, wake
 
 START = "start"  # its harness exited: resume it in a new window
@@ -30,6 +30,10 @@ _CLAUDE_RECOVERY = (
 _CODEX_RECOVERY = (
     "To make it read its messages, see docs/recovery.md, under "
     '"A Codex lemon whose messages Codex holds".'
+)
+_NO_TURN_RECOVERY = (
+    "To find out why and bring it back, see docs/recovery.md, under "
+    '"A lemon whose harness starts no turn for a message".'
 )
 
 
@@ -167,7 +171,11 @@ def respond(found: Recipient, state: recipient.State, config: Config) -> tuple[s
         return parked(
             found.lemon_id,
             state,
-            _CODEX_RECOVERY if found.row.channel.startswith("codex:") else _CLAUDE_RECOVERY,
+            _NO_TURN_RECOVERY
+            if no_turn.reason(found.row)
+            else _CODEX_RECOVERY
+            if found.row.channel.startswith("codex:")
+            else _CLAUDE_RECOVERY,
         ), False
 
     if state.state == recipient.MOVED:
