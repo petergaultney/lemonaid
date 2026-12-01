@@ -9,7 +9,7 @@ import sqlite3
 import time
 from collections import abc
 
-from ..brief import archive, lemon, lemon_table, status, store
+from ..brief import archive, hidden, lemon, lemon_table, status, store
 from ..inbox import db
 from ..lineage import links
 from ..log import get_logger
@@ -23,6 +23,7 @@ class _Mark:
     status: str
     needs: str
     path: str = dataclasses.field(default="", compare=False)
+    hidden: bool = dataclasses.field(default=False, compare=False)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -91,7 +92,12 @@ def _snapshot(parent: str, rows: abc.Iterable[lemon_table.Row], orphans: bool) -
             except OSError as error:
                 _log.warning("Cannot read child brief %s: %s", path, error)
                 continue
-            found[child] = _Mark(status.split(text).status, needs_text.needs(text), str(path))
+            found[child] = _Mark(
+                status.split(text).status,
+                needs_text.needs(text),
+                str(path),
+                hidden.is_hidden(text),
+            )
         problems = lemon_liveness.probe(conn, {child: mark.status for child, mark in found.items()})
         return _Seen(found, explicit, problems, origins)
 
@@ -193,6 +199,11 @@ def _describe(child: str, previous: _Mark | None, current: _Mark) -> str:
     )
     ask = (
         f"; Needs: {current.needs or '(none)'}"
+        + (
+            " [the user sees this ask in the lemonaid inbox]"
+            if current.needs and not current.hidden
+            else ""
+        )
         if current.needs or (previous and current.needs != previous.needs)
         else ""
     )

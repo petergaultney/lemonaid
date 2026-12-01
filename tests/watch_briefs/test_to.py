@@ -29,7 +29,9 @@ def test_filtered_changes_advance_state_and_needs_alone_stay_quiet(family):
         w = open_watch(family, to=targets)
         before = state
     path.write_text(path.read_text().replace("Status: running", "Status: merge") + "- merge PR\n")
-    assert poll(w) == [f"{child}: Status: running -> merge; Needs: merge PR ({path})"]
+    assert poll(w) == [
+        f"{child}: Status: running -> merge; Needs: merge PR [the user sees this ask in the lemonaid inbox] ({path})"
+    ]
     path.write_text(path.read_text().replace("merge PR", "merge both PRs"))
     assert poll(w) == []
     path.write_text(path.read_text().replace("Status: merge", "Status: done"))
