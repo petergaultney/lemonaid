@@ -31,7 +31,7 @@
     const shown = lemons(blocks, pins, Math.max(2, Math.min(7, Math.floor((innerWidth - 80) / SLOT))));
     const buttons = shown.map(l => !l ? "<span></span>"
       : `<a class="lemon${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold style="--status:${STATUS[l.status] || "transparent"}">${l.working ? '<i class="busy" title="mid-turn"></i>' : ""}${l.unread ? '<i class="badge" title="unread"></i>' : ""}<span class="label">${esc(l.emoji)}${esc(l.name)}</span></a>`);
-    const button = `<a class="home${home ? "" : " none"}" href="#" title="${esc(home)}" onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a>`;
+    const button = `<a class="home${home ? "" : " none"}" href="#" title="${esc(home)}" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a>`;
     return {html: [button, ...buttons].join(""), lemons: shown};
   };
 

@@ -114,14 +114,14 @@
     }).catch(e => say(failure(e), true));
   };
 
-  // Holding anything marked data-hold calls *held(element)* in place of the browser's own menu for
-  // it, and the tap that ends the hold doesn't follow its link. Moving the finger, as to scroll, isn't
-  // a hold.
-  window.groveHold = held => {
+  // Holding anything that matches *marked* calls *held(element)* in place of the browser's own menu
+  // for it, and the tap that ends the hold doesn't follow its link. Moving the finger, as to scroll,
+  // isn't a hold.
+  const hold = (marked, held) => {
     let timer = null, at = null, fired = false;
     const fire = el => { clearTimeout(timer); timer = null; fired = true; held(el); };
     document.addEventListener("pointerdown", e => {
-      const el = e.target.closest("[data-hold]");
+      const el = e.target.closest(marked);
       fired = false;
       if (!el) return;
       at = [e.clientX, e.clientY];
@@ -132,7 +132,7 @@
     });
     for (const end of ["pointerup", "pointercancel"]) document.addEventListener(end, () => { clearTimeout(timer); timer = null; });
     document.addEventListener("contextmenu", e => {  // Android's long press, and a right-click
-      const el = e.target.closest("[data-hold]");
+      const el = e.target.closest(marked);
       if (!el) return;
       e.preventDefault();
       if (!fired) fire(el);
@@ -144,4 +144,7 @@
       e.stopPropagation();
     }, true);
   };
+  window.groveHold = held => hold("[data-hold]", held);
+  // Holding the lemonaid icon opens the picker of groves to switch to (groves.js).
+  hold("[data-groves]", () => window.grovePick());
 })();

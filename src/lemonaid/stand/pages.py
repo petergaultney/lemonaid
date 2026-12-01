@@ -10,50 +10,70 @@ from importlib import resources
 
 from .. import web_config
 from ..grove.window import page
+from . import icons
 
-_FILES = {
-    "icon.svg": "image/svg+xml",
+_ICONS = {
     "apple-touch-icon.png": "image/png",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
     "icon-maskable.png": "image/png",  # Android's: fills the shape it crops an icon to
+}
+_FILES = {
     "badge.png": "image/png",  # a notification's small icon: Android draws only its shape, in white
     "sw.js": "text/javascript",  # the service worker: push notifications, and the pages kept offline
 }
 _MANIFEST = "manifest.webmanifest"  # what a phone installs the grove as
-_LINKS = (
-    '<link rel="icon" href="icon.svg" type="image/svg+xml">'
-    '<link rel="apple-touch-icon" href="apple-touch-icon.png">'
-    '<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0e13">'
-)
+_THEME = "#0b0e13"  # the bar a phone draws above the page, unless the grove has its own color
 
 
-def _first(scripts: str, into: str) -> str:
+@dataclasses.dataclass(frozen=True)
+class Grove:
+    """What tells this grove from another: the name an installed app and the pages show, and the
+    color of its icons and the phone's bar, or "" for the lemon's own yellow."""
+
+    name: str = "lemonaid"
+    color: str = ""
+
+
+def _links(grove: Grove) -> str:
+    return (
+        '<link rel="icon" href="icon.svg" type="image/svg+xml">'
+        '<link rel="apple-touch-icon" href="apple-touch-icon.png">'
+        '<link rel="manifest" href="manifest.webmanifest">'
+        f'<meta name="theme-color" content="{grove.color or _THEME}">'
+    )
+
+
+def _first(scripts: str, into: str, grove: Grove) -> str:
     """*into* with *scripts* run before its own, and the grove's icons and manifest."""
-    into = into.replace("</head>", f"{_LINKS}</head>", 1)
+    into = into.replace("</head>", f"{_links(grove)}</head>", 1)
     at = into.index("<script")
     return f"{into[:at]}<script>\n{scripts}</script>\n{into[at:]}"
 
 
-def _keys(keys: web_config.WebConfig) -> str:
-    """The page's own scripts' first: its notes for the log, this device's vault names, then its
-    prefix key."""
+def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
+    """The page's own scripts' first: its notes for the log, this device's vault names, the groves
+    it can switch to, then its prefix key. A grove left with the default name goes by its host in
+    the switcher, since two such groves would otherwise look alike."""
     here = resources.files(__package__)
     return (
         f"{here.joinpath('notes.js').read_text()}\n"
         f"{here.joinpath('vaults.js').read_text()}\n"
+        f"window.groveName = {json.dumps('' if grove.name == Grove.name else grove.name)};\n"
+        f"window.groveColor = {json.dumps(grove.color)};\n"
+        f"{here.joinpath('groves.js').read_text()}\n"
         f"window.groveKeys = {json.dumps(dataclasses.asdict(keys))};\n"
         f"{here.joinpath('prefix.js').read_text()}"
     )
 
 
-def grove(keys: web_config.WebConfig) -> str:
+def canvas(keys: web_config.WebConfig, grove: Grove) -> str:
     """The window's page, with the shim that turns its Python calls into requests first."""
     shim = resources.files(__package__).joinpath("shim.js").read_text()
-    return _first(f"{shim}\n{_keys(keys)}", page.html())
+    return _first(f"{shim}\n{_keys(keys, grove)}", page.html(), grove)
 
 
-def _phone(keys: web_config.WebConfig, name: str, own: tuple[str, ...] = ()) -> str:
+def _phone(keys: web_config.WebConfig, grove: Grove, name: str, own: tuple[str, ...] = ()) -> str:
     """A page made for a phone, which edits a lemon in a sheet of its own (`edit.js`) and keeps
     conversations to draw at once (`talks.js`), and runs its *own* scripts before its body's. The
     phone pages' shared look (`phone.css`) comes before the page's own styles, which refine it."""
@@ -66,46 +86,70 @@ def _phone(keys: web_config.WebConfig, name: str, own: tuple[str, ...] = ()) -> 
             "<style>", f"<style>\n{here.joinpath('phone.css').read_text()}</style>\n<style>", 1
         )
     )
-    return _first(f"{_keys(keys)}\n{scripts}", body)
+    return _first(f"{_keys(keys, grove)}\n{scripts}", body, grove)
 
 
-def lemon(keys: web_config.WebConfig) -> str:
-    return _phone(keys, "lemon.html", ("attach.js", "sent.js", "readnews.js", "slash.js"))
+def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
+    return _phone(keys, grove, "lemon.html", ("attach.js", "sent.js", "readnews.js", "slash.js"))
 
 
-def groups(keys: web_config.WebConfig) -> str:
-    return _phone(keys, "groups.html", ("bar.js",))
+def groups(keys: web_config.WebConfig, grove: Grove) -> str:
+    return _phone(keys, grove, "groups.html", ("bar.js",))
 
 
-def vaults(keys: web_config.WebConfig) -> str:
-    return _phone(keys, "vaults.html")
+def vaults(keys: web_config.WebConfig, grove: Grove) -> str:
+    return _phone(keys, grove, "vaults.html")
 
 
-def settings(keys: web_config.WebConfig) -> str:
-    return _phone(keys, "settings.html", ("bar.js",))
+def settings(keys: web_config.WebConfig, grove: Grove) -> str:
+    return _phone(keys, grove, "settings.html", ("bar.js",))
 
 
-def _manifest(app: str) -> bytes:
+def _manifest(grove: Grove) -> bytes:
     shown = json.loads(resources.files(__package__).joinpath(_MANIFEST).read_text())
-    return json.dumps({**shown, "name": app, "short_name": app}, indent=2).encode()
+    colored = {"theme_color": grove.color} if grove.color else {}
+    return json.dumps(
+        {**shown, "name": grove.name, "short_name": grove.name, **colored}, indent=2
+    ).encode()
 
 
-def served(keys: web_config.WebConfig, app: str) -> dict[str, tuple[bytes, str]]:
-    """Each page, icon and the manifest by its path, with its content type. *app* names the grove
-    installed as an app."""
+def _icons(grove: Grove) -> dict[str, tuple[bytes, str]]:
+    here = resources.files(__package__)
+    if not grove.color:
+        return {
+            name: (here.joinpath(name).read_bytes(), kind)
+            for name, kind in {"icon.svg": "image/svg+xml", **_ICONS}.items()
+        }
+
+    color = icons.hex_rgb(grove.color)
+    return {
+        "icon.svg": (
+            icons.svg(here.joinpath("icon.svg").read_text(), color).encode(),
+            "image/svg+xml",
+        ),
+        **{
+            name: (icons.png(here.joinpath(name).read_bytes(), color), kind)
+            for name, kind in _ICONS.items()
+        },
+    }
+
+
+def served(keys: web_config.WebConfig, grove: Grove) -> dict[str, tuple[bytes, str]]:
+    """Each page, icon and the manifest by its path, with its content type."""
     here, html = resources.files(__package__), "text/html; charset=utf-8"
     return {
-        "grove": (grove(keys).encode(), html),
-        "lemon": (lemon(keys).encode(), html),
-        "groups": (groups(keys).encode(), html),
-        "vaults": (vaults(keys).encode(), html),
-        "settings": (settings(keys).encode(), html),
+        "grove": (canvas(keys, grove).encode(), html),
+        "lemon": (lemon(keys, grove).encode(), html),
+        "groups": (groups(keys, grove).encode(), html),
+        "vaults": (vaults(keys, grove).encode(), html),
+        "settings": (settings(keys, grove).encode(), html),
         "pair": (
             here.joinpath("pair.html").read_bytes(),
             html,
         ),  # alone: the grove scripts call what pairing guards
+        **_icons(grove),
         **{name: (here.joinpath(name).read_bytes(), kind) for name, kind in _FILES.items()},
-        _MANIFEST: (_manifest(app), "application/manifest+json"),
+        _MANIFEST: (_manifest(grove), "application/manifest+json"),
     }
 
 

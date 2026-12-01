@@ -31,7 +31,7 @@ def _cmd_remote(args: argparse.Namespace) -> None:
             f"The grove window needs the web extra ({error.name} is missing): "
             "uv tool install 'lemonaid-inbox[web]'"
         )
-    remote.run(args.url)
+    remote.run(args.urls)
 
 
 def _cmd_send(args: argparse.Namespace) -> None:
@@ -55,9 +55,16 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
         func=_cmd_run
     )
     remote = commands.add_parser(
-        "remote", help="Show another machine's web grove (`stand serve`) in a window of its own"
+        "remote",
+        help="Show other machines' web groves (`stand serve`) in a window each, one at a time",
     )
-    remote.add_argument("url", help="The web grove's address, such as http://grove-host:8770/")
+    remote.add_argument(
+        "urls",
+        nargs="+",
+        metavar="url",
+        help="A web grove's address, such as http://grove-host:8770/; the prefix and then g, or"
+        " the Groves menu, switches between several",
+    )
     remote.set_defaults(func=_cmd_remote)
     show = commands.add_parser("show", help="Summon the window, as the tmux key does")
     show.add_argument("--client", default="", help="The tmux client tty to switch on a jump")

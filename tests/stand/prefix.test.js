@@ -1,0 +1,52 @@
+// The prefix key's grove switch (src/lemonaid/stand/prefix.js), run by `node --test` with stand-ins
+// for the browser.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const prefix = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/prefix.js"), "utf8");
+
+// The page at *pathname*, with *extra* globals; returns what pressing the prefix and then `g` did.
+async function pressG(pathname, extra) {
+  const calls = [];
+  let keydown = null;
+  const store = {getItem: () => null, setItem: () => {}};
+  const context = {
+    location: {pathname, search: ""}, localStorage: store, sessionStorage: store,
+    document: {addEventListener: (kind, handler) => { if (kind === "keydown") keydown = handler; }, referrer: ""},
+    Event: class {}, CustomEvent: class {},
+    groveKeys: {prefix: "`", home: "prefix", literal: "h", brief: "b"},
+    grovePick: () => calls.push("picker"),
+    ...extra(calls),
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(prefix, context);
+  const press = key => keydown({key, ctrlKey: false, isComposing: false, preventDefault() {}, stopImmediatePropagation() {}});
+  press("`");
+  press("g");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  return calls;
+}
+
+const native = calls => ({next_grove: async () => { calls.push("native"); return true; }});
+
+test("a lemon's page in a desktop window shows the next grove's window", async () => {
+  assert.deepEqual(await pressG("/lemon", calls => ({pywebview: {api: native(calls)}})), ["native"]);
+});
+
+test("the canvas uses the window's own calls that its shim kept", async () => {
+  const calls = await pressG("/grove", calls => ({groveNative: native(calls), pywebview: {api: {next_grove: () => calls.push("server")}}}));
+  assert.deepEqual(calls, ["native"]);
+});
+
+test("in a browser, the canvas opens the picker rather than calling the server", async () => {
+  const calls = await pressG("/grove", calls => ({groveNative: null, pywebview: {api: {next_grove: () => calls.push("server")}}}));
+  assert.deepEqual(calls, ["picker"]);
+});
+
+test("a browser's phone page opens the picker", async () => {
+  assert.deepEqual(await pressG("/groups", () => ({})), ["picker"]);
+});

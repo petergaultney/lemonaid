@@ -64,8 +64,10 @@
   // it's ready: the calls stay this page's, and the page starts once, on whichever
   // comes first.
   let started = false;
+  window.groveNative = null;
   window.addEventListener("pywebviewready", event => {
     if (window.pywebview.api !== api) native ??= window.pywebview.api;  // not this shim's own, which a browser has
+    window.groveNative = native;
     window.pywebview.api = api;
     if (started) event.stopImmediatePropagation();
     started = true;
