@@ -110,12 +110,10 @@ function tally(b) {
   return `<span class="chips">${working ? `<span class="busy" title="mid-turn"><i></i>${working}</span>` : ""}${chips.join("")}${unread ? `<span class="new" title="unread">${unread}</span>` : ""}</span>`;
 }
 
-// Most pressing first, which the list draws lowest: by its most pressing lemon, then how many are mid-turn, then how many are unread.
-const urgency = b => [Math.min(ORDER.length, ...lemonsOf(b).map(rank)), -lemonsOf(b).filter(l => l.working).length, -lemonsOf(b).filter(l => l.unread).length, b.digit];
-const before = (x, y) => { for (const [a, c] of x.map((v, i) => [v, y[i]])) if (a !== c) return a < c ? -1 : 1; return 0; };
-
+// By group number, the one the grove and the inbox give, so a group stays where the thumb remembers it. The list draws its first
+// group lowest, next to the bar.
 function groupRows() {
-  return [...DATA.blocks].sort((x, y) => before(urgency(x), urgency(y))).map(b => `<a class="row" href="#group=${encodeURIComponent(named(b))}"${b.group || b.home ? ` data-group="${esc(b.group || b.home)}" data-hold` : ""}>
+  return [...DATA.blocks].sort((x, y) => Number(x.digit) - Number(y.digit)).map(b => `<a class="row" href="#group=${encodeURIComponent(named(b))}"${b.group || b.home ? ` data-group="${esc(b.group || b.home)}" data-hold` : ""}>
     <span class="swatch" style="background:${esc(b.color)}"></span>
     <span class="main"><span class="name">${esc(named(b))}</span></span>${tally(b)}</a>`).join("");
 }
