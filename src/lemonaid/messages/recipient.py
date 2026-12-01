@@ -20,7 +20,7 @@ from ..harness.codex import channels as codex_channels
 from ..harness.codex import daemon_setup, processes, queued
 from ..harness.codex import turns as codex_turns
 from ..harness.openclaw import sessions
-from ..inbox import db, turns
+from ..inbox import db, no_turn, turns
 from ..inbox.channel import channel_id
 from ..lemon_watchers import owners
 from ..watch import scout_failures, scout_roster
@@ -180,7 +180,8 @@ def classify(
     why its push scout keeps failing (see `scout_failure`). A parked
     lemon's scout may still hold the lock for a moment, and a Codex lemon's
     scout holds it while Codex holds its messages, so both outrank *armed*.
-    *unrun* also outranks the row's turn: Codex's hooks say no turn is open.
+    *unrun* also outranks the row's turn: Codex's hooks say no turn is open. A message the
+    row records as having started no turn (`inbox.no_turn`) counts as *unrun* too.
     """
     if not channel:
         return State(NOT_STARTED, "it reads its mailbox when it starts")
@@ -194,7 +195,7 @@ def classify(
     if parked:
         return State(PARKED, session_socket.parked_reason(parked))
 
-    if unrun:
+    if unrun := unrun or no_turn.reason(row):
         return State(PARKED, unrun)
 
     if turns.mid_turn(row, now):

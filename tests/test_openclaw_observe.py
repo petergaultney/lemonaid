@@ -35,6 +35,7 @@ def _observed(monkeypatch, refresh, rounds: int, listen=None) -> list[float]:
         if len(slept) == rounds:
             raise _Stop
 
+    monkeypatch.setattr(observe.sessions, "listed", lambda cli: {})
     monkeypatch.setattr(observe.sync, "refresh", refresh)
     monkeypatch.setattr(observe.gateway, "hold", lambda on_turn: True)
     monkeypatch.setattr(observe.gateway, "listen", listen or (lambda: None))

@@ -52,6 +52,12 @@ The next `tell`, or the lemon's next Stop check, then starts a scout on the job'
 
 lemonaid types nothing into the pane for you. See [codex](codex.md#messages-codex-holds).
 
+## A lemon whose harness starts no turn for a message
+
+`lemonaid tell` and `lemonaid lemon doctor` show the lemon as `parked`, with the time of a message its harness accepted and started no turn for. The mark clears once a turn starts or ends. Its conversation shows the message unanswered.
+
+- **An OpenClaw lemon:** OpenClaw logs why a turn didn't start only at its verbose level, so start with the gateway's diagnostics, such as `openclaw gateway call diagnostics.stability` right after sending the lemon a message. One known cause is a full session that OpenClaw won't compact, such as one created by `sessions_spawn`. To move such a lemon, fork its session from just before the unanswered message (`openclaw gateway call sessions.fork`); a fork is a root session. Send the fork a message asking it to run `lemonaid openclaw register --session-key <the fork's key>`, then run `lemonaid brief attach --channel openclaw:<the fork's key> --force <brief>` and send the unanswered message again.
+
 ## Repair the database by hand
 
 Use a command where one exists. For a brief attached to the wrong lemon, see [A brief attached to the wrong thread](hq.md#a-brief-attached-to-the-wrong-thread); for a Codex session with no tty, see [Codex through the shared daemon](hq.md#codex-through-the-shared-daemon). For the rest, the database is `~/.local/share/lemonaid/lemonaid.db` (`LEMONAID_DB` replaces it). Copy it to a dated `.bak-` file first, and open it with `sqlite3 -cmd ".timeout 5000"` so a busy `lma` doesn't make the write fail.

@@ -192,10 +192,15 @@ def sync(
 
 
 def refresh(
-    cli: str, max_age_days: float, chats: abc.Set[str], front_end: str
+    cli: str,
+    max_age_days: float,
+    chats: abc.Set[str],
+    front_end: str,
+    found: abc.Mapping[str, sessions.Session] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """`sync` against what the gateway lists now. Raises `sessions.Unavailable`."""
-    found, by_id, shelved = sessions.listed(cli), agents(cli), sessions.archived(cli)
+    """`sync` against *found*, or what the gateway lists now. Raises `sessions.Unavailable`."""
+    found = sessions.listed(cli) if found is None else found
+    by_id, shelved = agents(cli), sessions.archived(cli)
     keep = conversations(found, int(time.time() * 1000), int(max_age_days * 86_400_000), chats)
     with db.connect() as conn:
         return sync(conn, keep, by_id, front_end, shelved, found, threads.running(threads.STATE_DB))
