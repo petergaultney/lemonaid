@@ -14,6 +14,7 @@ import http.server
 import json
 import select
 import socket
+import ssl
 import threading
 import time
 import urllib.parse
@@ -25,7 +26,8 @@ from ...harness.openclaw import gateway
 from ...inbox import db, pins
 from ...log import get_logger
 from ..window import api, data, edits
-from . import attachments, brief_page, changes, commands, group_edit, lemon, notes, pages
+from . import attachments, brief_page, changes, commands, group_edit, lemon, listen, notes, pages
+from .pairing import codes, devices, gate
 from .push import calls as push_calls
 from .push import pusher
 
@@ -187,12 +189,22 @@ _CALLS = frozenset(
 
 
 def _handler(
-    calls: api.Api, served: abc.Mapping[str, tuple[bytes, str]], seen: changes.Changes
+    calls: api.Api,
+    served: abc.Mapping[str, tuple[bytes, str]],
+    seen: changes.Changes,
+    let_in: gate.Gate = gate.OPEN,
 ) -> type[http.server.BaseHTTPRequestHandler]:
     """*served* is each page and icon by its path, with its content type (`pages.served`)."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"  # a page's calls share one connection, not one each
+        _set_cookie = ""  # what this request's answer gives the browser to keep
+        _device: devices.Device | None = None  # the paired device asking, when pairing is on
+
+        def _common_headers(self) -> None:
+            self.send_header("Referrer-Policy", "no-referrer")
+            if self._set_cookie:
+                self.send_header("Set-Cookie", self._set_cookie)
 
         def _send(
             self, status: int, content: bytes, kind: str, cache: str = "no-store", tag: str = ""
@@ -204,6 +216,7 @@ def _handler(
             self.send_header("Content-Length", str(len(sent)))
             self.send_header("Cache-Control", cache)
             self.send_header("Vary", "Accept-Encoding")
+            self._common_headers()
             if zipped:
                 self.send_header("Content-Encoding", "gzip")
             if tag:
@@ -214,16 +227,75 @@ def _handler(
         def _page(self, content: bytes, kind: str) -> None:
             """A page the browser keeps, and fetches again only once it has changed."""
             tag = f'"{hashlib.blake2b(content, digest_size=8).hexdigest()}"'
+            if let_in.pairing:
+                self._send(200, content, kind)  # no copy kept on a device, beyond its own pages
+                return
+
             if self.headers.get("If-None-Match") == tag:
                 self.send_response(304)
                 self.send_header("ETag", tag)
+                self._common_headers()
                 self.end_headers()
                 return
 
             self._send(200, content, kind, cache="no-cache", tag=tag)
 
+        def _redirect(self, to: str) -> None:
+            self.send_response(302)
+            self.send_header("Location", to)
+            self.send_header("Content-Length", "0")
+            self._common_headers()
+            self.end_headers()
+
+        def _admitted(self, path: str) -> bool:
+            """Whether to answer this request, having answered it with a refusal if not."""
+            self._set_cookie, self._device = "", None
+            why = gate.refusal(let_in, self.headers.get("Host", ""), self.client_address[0])
+            if why:
+                self.close_connection = True
+                self._send(403, why.encode(), "text/plain")
+                return False
+
+            if not let_in.pairing or path in gate.OPEN_PATHS:
+                return True
+
+            cookie = gate.cookie(self.headers.get("Cookie", ""))
+            device, touched = devices.find(cookie, time.time()) if cookie else (None, False)
+            if device is None:
+                if self.command == "GET" and not path.startswith("api/"):
+                    self._redirect("/pair")
+                else:
+                    self._send(401, b"pair this browser with `lemonaid grove pair`", "text/plain")
+                return False
+
+            if touched:
+                self._set_cookie = gate.set_cookie(cookie, let_in.secure, device.lasts)
+            self._device = device
+            return True
+
+        def _pair(self, sent: bytes) -> None:
+            """A browser's pairing code, which earns it a device cookie if it is the pending one."""
+            try:
+                code = json.loads(sent or b"{}").get("code", "")
+            except (ValueError, AttributeError):
+                code = ""
+            spent = codes.redeem(str(code), time.time()) if code else None
+            if spent is None:
+                _log.info("a wrong or expired pairing code from %s", self.client_address[0])
+                self._send(403, b"that code is wrong or has expired", "text/plain")
+                return
+
+            named = spent.label or gate.label(self.headers.get("User-Agent", ""))
+            cookie = devices.pair(named, time.time(), spent.lasts)
+            _log.info("paired %s from %s", named, self.client_address[0])
+            self._set_cookie = gate.set_cookie(cookie, let_in.secure, spent.lasts)
+            self._send(200, json.dumps({"paired": named}).encode(), "application/json")
+
         def do_GET(self) -> None:
             path = urllib.parse.urlsplit(self.path).path.strip("/").removesuffix("index.html")
+            if not self._admitted(path):
+                return
+
             if path == "api/changes":
                 self._stream(lambda write: changes.stream(seen, write, self._gone))
                 return
@@ -235,10 +307,7 @@ def _handler(
                 return
 
             if not path and pages.for_phone(self.headers.get("User-Agent", "")):
-                self.send_response(302)
-                self.send_header("Location", "groups")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
+                self._redirect("groups")
                 return
 
             found = served.get(path or "grove")
@@ -265,6 +334,7 @@ def _handler(
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Cache-Control", "no-store")
+                self._common_headers()
                 self.end_headers()
                 self.close_connection = True  # a stream ends only with its connection
 
@@ -297,6 +367,7 @@ def _handler(
             return same and self.headers.get_content_type() == "application/json"
 
         def do_POST(self) -> None:
+            self._set_cookie = ""
             length = int(self.headers.get("Content-Length") or 0)
             if length > _MAX_CALL_BYTES:
                 self.close_connection = True  # what it sent is left unread
@@ -304,7 +375,13 @@ def _handler(
                 return
 
             sent = self.rfile.read(length)  # even if refused: the connection carries the next call
+            if not self._admitted(urllib.parse.urlsplit(self.path).path.strip("/")):
+                return
+
             name = self.path.removeprefix("/api/")
+            if name == "pair" and let_in.pairing and self._from_the_page():
+                self._pair(sent)
+                return
             if name == "note" and self._from_the_page():
                 self._note(sent)
                 return
@@ -332,6 +409,10 @@ def _handler(
                 self._send(400, str(error).encode(), "text/plain")
                 return
 
+            if self._device and name == "push_subscribe" and result == "on":
+                devices.link_push(self._device.id, args[0]["endpoint"])
+            if self._device and name == "push_device" and result:  # turned on before pairing
+                devices.link_push(self._device.id, args[0])
             notes.call(name, time.monotonic() - began, "", self.client_address[0], args)
             self._send(200, json.dumps(result).encode(), "application/json")
 
@@ -366,30 +447,36 @@ def _refresher(shared: api.Shared, seen: changes.Changes, told: pusher.Pusher) -
         _reload(shared, seen, told)
 
 
-def serve(config: Config, host: str, port: int, app: str) -> None:
+def serve(
+    config: Config,
+    places: abc.Callable[[], listen.Place | None],
+    port: int,
+    app: str,
+    tls: ssl.SSLContext | None,
+    told: abc.Callable[[listen.Place | None], None],
+    every: float,
+    pushable: abc.Callable[[], abc.Container[str]] | None,
+) -> None:
+    """Serve the grove wherever *places* says, for as long as it runs (`listen.run`). *pushable*
+    names the push endpoints notifications may go to now, when not every subscribed one may."""
     gateway.hold()
     shared, seen = api.Shared(config), changes.Changes()
-    told = pusher.Pusher()
-    _reload(shared, seen, told)
+    told_phones = pusher.Pusher(pushable)
+    _reload(shared, seen, told_phones)
     nothing = lambda: None  # noqa: E731
     calls = _WebApi(
         shared,
         pr.Cache(pr.configured(config.brief.pr_state)).get,
         hide=nothing,
         refresh=lambda: threading.Thread(
-            target=_reload, args=(shared, seen, told), daemon=True
+            target=_reload, args=(shared, seen, told_phones), daemon=True
         ).start(),
         leave=nothing,
         stick=nothing,
         drag=nothing,
     )
-    threading.Thread(target=functools.partial(_refresher, shared, seen, told), daemon=True).start()
-    with http.server.ThreadingHTTPServer(
-        (host, port), _handler(calls, pages.served(config.web, app), seen)
-    ) as server:
-        print(
-            f"serving the grove at http://{host}:{port}/ with no login: anyone who reaches"
-            " this address controls the grove",
-            flush=True,
-        )
-        server.serve_forever()
+    threading.Thread(
+        target=functools.partial(_refresher, shared, seen, told_phones), daemon=True
+    ).start()
+    served = pages.served(config.web, app)
+    listen.run(places, port, functools.partial(_handler, calls, served, seen), tls, told, every)

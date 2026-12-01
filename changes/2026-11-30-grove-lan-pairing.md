@@ -1,0 +1,3 @@
+# Minor
+
+`lemonaid grove serve --lan` serves the web grove on the home network to paired browsers only, and only while the laptop is on the network whose router `lemonaid grove pair` recorded. `grove pair` shows a QR code for a phone (with the new `pair` extra) and a link and code for a computer, each good once for 5 minutes; a paired browser stays paired until it goes 7 days unused (`pair --lasts` sets another time), and `lemonaid grove devices` lists and revokes them. `serve --cert --key` serves HTTPS, and `serve --pair` asks for pairing on a tailnet too. The docs give the `openssl` recipe for a certificate authority that can vouch only for the grove's own names.

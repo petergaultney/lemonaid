@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Pair with the grove</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #0b0e13; color: #e6e1cf;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  main { width: min(22rem, calc(100vw - 2rem)); }
+  h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+  p { margin: 0 0 1rem; color: #b3b1ad; }
+  input {
+    width: 100%; box-sizing: border-box; padding: 0.6rem; margin-bottom: 0.75rem;
+    font: 1.4rem ui-monospace, Menlo, monospace; letter-spacing: 0.15em; text-align: center;
+    text-transform: uppercase; background: #151a21; color: inherit;
+    border: 1px solid #39404a; border-radius: 6px;
+  }
+  button {
+    width: 100%; padding: 0.6rem; font: inherit; border: 0; border-radius: 6px;
+    background: #e6b450; color: #0b0e13;
+  }
+  #said { min-height: 1.5em; margin-top: 0.75rem; color: #f07178; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pair with the grove</h1>
+  <p>Run <code>lemonaid grove pair</code> on the grove's computer, then type the code it shows.</p>
+  <form id="form">
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false"
+           placeholder="XXXX-XXXX" aria-label="Pairing code">
+    <button>Pair</button>
+  </form>
+  <div id="said" role="status"></div>
+</main>
+<script>
+  const said = document.getElementById("said");
+
+  async function pair(code) {
+    said.textContent = "";
+    const answer = await fetch("/api/pair", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    if (answer.ok) {
+      location.replace("/");
+      return;
+    }
+    said.textContent = answer.status === 403
+      ? "That code is wrong or has expired. Run lemonaid grove pair again for a new one."
+      : `The grove refused (${answer.status}).`;
+  }
+
+  document.getElementById("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    pair(document.getElementById("code").value);
+  });
+
+  // A QR code carries its code in the fragment, which a browser never sends to a server. Take it
+  // out of the address bar before using it, so a reload or the history can't use it again.
+  const fromQr = location.hash.slice(1);
+  if (fromQr) {
+    history.replaceState(null, "", location.pathname);
+    pair(decodeURIComponent(fromQr));
+  }
+</script>
+</body>
+</html>

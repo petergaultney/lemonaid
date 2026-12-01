@@ -25,7 +25,7 @@ def test_a_device_that_cant_be_sent_to_doesnt_keep_the_next_from_its_news(monkey
     assert sent == ["https://push.example/good"]
 
 
-def _pusher(monkeypatch, devices):
+def _pusher(monkeypatch, devices, allowed=None):
     """A Pusher whose sending threads wait in the returned list until the test runs them."""
     sent, waiting = [], []
 
@@ -40,7 +40,7 @@ def _pusher(monkeypatch, devices):
     monkeypatch.setattr(pusher.devices, "key", lambda: b"pem")
     monkeypatch.setattr(pusher.devices, "all_devices", lambda: list(devices))
     monkeypatch.setattr(pusher, "_said", lambda channel: "done")
-    return pusher.Pusher(), sent, waiting
+    return pusher.Pusher(allowed), sent, waiting
 
 
 def _run(waiting):
@@ -53,7 +53,9 @@ def _device(name):
 
 
 _READ = dataclasses.replace(shared.lemon("claude:ada"), updated=10.0)
-_UNREAD = dataclasses.replace(_READ, unread=True, updated=20.0)  # a report, not a hand-marked unread
+_UNREAD = dataclasses.replace(
+    _READ, unread=True, updated=20.0
+)  # a report, not a hand-marked unread
 
 
 def _grove(lemon):
@@ -102,3 +104,14 @@ def test_safari_isnt_sent_clears_as_it_revokes_a_push_that_shows_nothing(monkeyp
     _run(waiting)
 
     assert _sent(sent) == [("https://web.push.apple.com/ada", False)]
+
+
+def test_news_goes_only_to_the_devices_allowed_now(monkeypatch):
+    allowed = {"https://push.example/ada"}
+    p, sent, waiting = _pusher(monkeypatch, [_device("ada"), _device("grace")], lambda: allowed)
+
+    p.saw(_grove(_READ))
+    p.saw(_grove(_UNREAD))
+    _run(waiting)
+
+    assert _sent(sent) == [("https://push.example/ada", False)]

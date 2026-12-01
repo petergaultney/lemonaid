@@ -100,6 +100,10 @@ def served(keys: web_config.WebConfig, app: str) -> dict[str, tuple[bytes, str]]
         "groups": (groups(keys).encode(), html),
         "vaults": (vaults(keys).encode(), html),
         "settings": (settings(keys).encode(), html),
+        "pair": (
+            here.joinpath("pair.html").read_bytes(),
+            html,
+        ),  # alone: the grove scripts call what pairing guards
         **{name: (here.joinpath(name).read_bytes(), kind) for name, kind in _FILES.items()},
         _MANIFEST: (_manifest(app), "application/manifest+json"),
     }

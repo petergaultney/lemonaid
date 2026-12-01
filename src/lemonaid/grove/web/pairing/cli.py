@@ -1,0 +1,154 @@
+"""`lemonaid grove pair` and `lemonaid grove devices`: pairing a browser with `grove serve`, and
+the browsers paired."""
+
+import argparse
+import datetime
+import sys
+import time
+import urllib.parse
+
+try:
+    import segno
+except ImportError:  # the `pair` extra
+    segno = None  # type: ignore[assignment]
+
+from . import codes, devices, lan, store
+
+_DAY = 24 * 60 * 60
+SERVED_FILE = "served.json"  # where `grove serve` says it serves, for `pair`'s link
+
+
+def _home_checked(new_home: bool) -> lan.Spot:
+    """Where this machine is, having recorded this network's router as home if none is yet, or
+    refused to pair away from home."""
+    spot = lan.here()
+    if spot is None:
+        sys.exit("Can't find this network's router yet; try again in a few seconds")
+
+    home = lan.home()
+    if home and home != spot.router and not new_home:
+        sys.exit(
+            "This isn't the home network `grove pair` recorded first. If the router is new, run"
+            " `lemonaid grove pair --new-home`."
+        )
+    if home != spot.router:
+        lan.record_home(spot.router)
+        print("Recorded this network's router as home: the grove serves only here.")
+    return spot
+
+
+def _at(url: str, address: str) -> str:
+    """*url* with *address* in place of its host name."""
+    parts = urllib.parse.urlsplit(url)
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{address}{port}"
+
+
+def _cmd_pair(args: argparse.Namespace) -> None:
+    if args.lasts < 1:
+        sys.exit("--lasts takes a whole number of days, at least 1")
+
+    served = store.read(SERVED_FILE)
+    url = (args.url or served.get("url", "")).rstrip("/")
+    if not url:
+        sys.exit(
+            "Start `lemonaid grove serve --lan` (or `--pair`) first, so pairing knows its address,"
+            " or pass --url"
+        )
+    by_address, either = url, ""
+    if served.get("lan"):
+        spot = _home_checked(args.new_home)
+        if not args.url:  # many phones can't look up a .local name
+            by_address = _at(url, spot.address)
+            either = f" (or {by_address}/pair)"
+
+    issued = codes.issue(time.time(), args.label, args.lasts * _DAY)
+    until = datetime.datetime.fromtimestamp(issued.expires).strftime("%H:%M")
+    if segno is None:
+        print(
+            "No QR code without the `pair` extra (uv tool install 'lemonaid-inbox[pair]'):"
+            f" on a phone, open {by_address}/pair and type the code."
+        )
+    else:
+        segno.make(f"{by_address}/pair#{issued.long}", error="m").terminal(compact=True)
+        print("\nPhone: scan the code above.")
+    print(
+        f"Computer: open {url}/pair{either} and type"
+        f" {issued.typed}\n"
+        f"Either pairs one browser, once, until {until}; it stays paired until it goes"
+        f" {args.lasts} days unused."
+    )
+
+
+def _when(at: float) -> str:
+    return datetime.datetime.fromtimestamp(at).strftime("%Y-%m-%d %H:%M")
+
+
+def _cmd_devices(args: argparse.Namespace) -> None:
+    found = devices.listed(time.time())
+    if not found:
+        print("No paired devices.")
+        return
+
+    width = max(len(d.label) for d in found)
+    print(f"{'ID':<8}{'DEVICE':<{width + 2}}{'PAIRED':<18}{'LAST USED':<18}EXPIRES IF UNUSED")
+    for d in found:
+        print(
+            f"{d.id:<8}{d.label:<{width + 2}}{_when(d.paired):<18}{_when(d.seen):<18}"
+            f"{_when(d.expires)}"
+        )
+
+
+def _cmd_revoke(args: argparse.Namespace) -> None:
+    if not args.all and not args.ids:
+        sys.exit("Name the devices to revoke (`lemonaid grove devices` lists them), or pass --all")
+
+    gone = devices.revoke(None if args.all else set(args.ids))
+    for d in gone:
+        print(f"Revoked {d.id} ({d.label})")
+    missing = set(args.ids) - {d.id for d in gone}
+    if missing:
+        sys.exit(f"No paired device with id {', '.join(sorted(missing))}")
+    if not gone:
+        print("No paired devices.")
+
+
+def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
+    pair = grove_subparsers.add_parser(
+        "pair",
+        help="Show a one-time code that pairs a browser with `grove serve`",
+        description="Show a QR code for a phone, and a link and short code for a computer. Either"
+        " pairs one browser, once, within 5 minutes; a new code cancels the last. On the home"
+        " network (`grove serve --lan`), the first pairing records this network's router as home.",
+    )
+    pair.add_argument("--label", default="", help="the device's name (default: from its browser)")
+    pair.add_argument(
+        "--lasts",
+        type=int,
+        default=devices.LASTS_SECONDS // _DAY,
+        metavar="DAYS",
+        help="how long the device stays paired without being used (default: %(default)s)",
+    )
+    pair.add_argument(
+        "--url", default="", help="the grove's address for the link (default: where it serves)"
+    )
+    pair.add_argument(
+        "--new-home",
+        action="store_true",
+        help="record this network's router as home in place of the last one",
+    )
+    pair.set_defaults(func=_cmd_pair)
+
+    listed = grove_subparsers.add_parser(
+        "devices",
+        help="List the browsers paired with `grove serve`, or revoke them",
+        description="A paired browser stays paired until it is revoked or goes unused for as long"
+        " as `grove pair --lasts` said (7 days by default).",
+    )
+    listed.set_defaults(func=_cmd_devices)
+    revoke = listed.add_subparsers(dest="action").add_parser(
+        "revoke", help="Unpair devices by id, or every device with --all"
+    )
+    revoke.add_argument("ids", nargs="*", help="ids from `lemonaid grove devices`")
+    revoke.add_argument("--all", action="store_true", help="unpair every device")
+    revoke.set_defaults(func=_cmd_revoke)
