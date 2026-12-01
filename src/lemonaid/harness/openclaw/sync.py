@@ -2,8 +2,8 @@
 
 A row a session registered itself (`lemons.register`) is never added over or archived as
 quiet here, and each such write checks that under the database's write lock, since a session
-can register at any moment. Archiving (`archived`) and thread binding (`threads`) follow
-OpenClaw for every row, though.
+can register at any moment. Archiving (`archived`), thread binding (`threads`) and each
+session's model and context use follow OpenClaw for every row, though.
 """
 
 import json
@@ -182,6 +182,8 @@ def sync(
     ]
     dated.dated(conn, chats.values(), set(added), newest)
     threads.bind(conn, chats.values(), running)
+    for each in chats.values():
+        lemons.record_readings(conn, each)
     quiet = _archive_quiet(conn, {each.key for each in keep})
     _log.info(
         "synced OpenClaw sessions: %d added, %d restored, %d archived in OpenClaw, %d quiet",
