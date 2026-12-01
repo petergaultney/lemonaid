@@ -46,6 +46,12 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 .gut::before, .gut::after { content:""; position:absolute; left:4px; width:2px; background:var(--raised-hi); }
 .lead .gut::after { top:calc(50% + 5px); bottom:0; }
 .tree:not(.open) .lead .gut::after { display:none; }
+/* The tree holding the group's lead is drawn upside down, so the lead stays the list's lowest row: its mates sit above it, and the rail runs up from the lead. */
+.tree.ltree { display:flex; flex-direction:column-reverse; }
+.ltree .lead .gut::after { display:none; }
+.ltree.open .lead .gut::before { top:0; height:calc(50% - 4px); }
+.ltree .mate:first-child .gut::before { display:none; }
+.ltree .mate .gut::after { top:calc(50% + 4px); bottom:0; }
 .mate .gut { margin:-2px 0; }
 .mate .gut::before { top:0; height:calc(50% - 4px); }
 .mate:not(:last-child) .gut::after { top:calc(50% + 4px); bottom:0; }
@@ -154,7 +160,7 @@ function lemonRow(l, cls, gut) {
 
 // A tree-mate's row is a smaller copy of a lemon's.
 // A tree unfolds by itself while a mate is unread or mid-turn, unless it was folded or unfolded by hand.
-function treeRows(lemons, key, hand) {
+function treeRows(lemons, key, hand, isLead) {
   if (lemons.length === 1) return lemonRow(lemons[0], "", "");
   const [lead, ...mates] = lemons;
   const open = hand[key] ?? mates.some(l => l.unread || l.working);
@@ -162,17 +168,20 @@ function treeRows(lemons, key, hand) {
   const stub = `<span class="stub">${dotted.map(l => `<i class="${l.unread ? "new" : ""}" style="background:${colorOf(l)}"></i>`).join("")}${
     rest.length ? `<b class="${rest.some(l => l.unread) ? "new" : ""}">+${rest.length}</b>` : ""}</span>`;
   const label = `${open ? "fold" : "unfold"} ${mates.length} more in ${lead.name}`;
-  return `<div class="tree${open ? " open" : ""}">${lemonRow(lead, "lead", stub)}
+  return `<div class="tree${open ? " open" : ""}${isLead ? " ltree" : ""}">${lemonRow(lead, "lead", stub)}
     <div class="mates">${mates.map(l => lemonRow(l, "mate", " ")).join("")}</div>
     <button class="fold" data-fold="${esc(key)}" aria-expanded="${open}" aria-label="${esc(label)}" title="${esc(label)}"></button></div>`;
 }
 
 // Most pressing first, which the list draws lowest; a tree goes where its most pressing lemon would.
+// The tree holding the group's lead goes first of all, drawn at the very bottom, with the lead as its head
+// (the grove data lists it first).
 function lemonRows(b) {
   const hand = folds();
-  return b.trees.filter(t => t.lemons.length).map(t => [[...t.lemons].sort(byUrgency), t.key])
-    .sort(([x], [y]) => byUrgency(x[0], y[0]))
-    .map(([ls, key]) => treeRows(ls, key, hand)).join("");
+  const ordered = t => t.lead ? [t.lemons[0], ...t.lemons.slice(1).sort(byUrgency)] : [...t.lemons].sort(byUrgency);
+  return b.trees.filter(t => t.lemons.length).map(t => [ordered(t), t.key, t.lead])
+    .sort(([x, , xl], [y, , yl]) => yl - xl || byUrgency(x[0], y[0]))
+    .map(([ls, key, isLead]) => treeRows(ls, key, hand, isLead)).join("");
 }
 
 // The title bar's short count, of the group shown or the whole grove: what fits beside its name on a phone.
