@@ -4,6 +4,7 @@ A lemon in several groups stands in the first, so it has exactly one place in th
 `rooting` says which tree it stands on.
 """
 
+import dataclasses
 import time
 from collections import abc
 
@@ -122,7 +123,11 @@ def _trees(
     labels: dict[str, str] = {}
     for n in rows:
         key, labels[key], _ = roots[n.channel]
-        by_key.setdefault(key, []).append(lemons[n.channel])
+        by_key.setdefault(key, []).append(
+            dataclasses.replace(lemons[n.channel], lead=True)
+            if n.channel == lead
+            else lemons[n.channel]
+        )
     trees = [
         Tree(
             key,
