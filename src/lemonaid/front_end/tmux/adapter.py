@@ -11,7 +11,7 @@ from ...lemon_watchers import watcher
 from ...log import get_logger
 from ...restore import asked, run
 from .. import interface, tmux
-from . import command_popup, rename, restore, summon_prefix
+from . import beside, command_popup, rename, restore, summon_prefix
 
 _log = get_logger("front_end.tmux")
 
@@ -191,6 +191,16 @@ def restorer(start: bool) -> run.Terminal:
 
 def popup(command: abc.Sequence[str], title: str) -> int | None:
     return command_popup.run(command, title)
+
+
+def run_beside(
+    metadata: interface.Metadata, command: abc.Sequence[str], directory: Path
+) -> tuple[interface.Opened | None, str]:
+    return beside.run_beside(metadata, command, directory)
+
+
+def focus(instance: str, pane: str) -> str:
+    return beside.focus(instance, pane)
 
 
 def rename_session(old: str, new: str) -> str:

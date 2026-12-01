@@ -20,7 +20,7 @@ A lemon finds its own channel with `lemonaid brief id --self --json` (`channel`)
 
 Enter on a row runs, in order:
 
-1. The `[inbox.openers]` command the row's `opener` names, with `{path}` filled from the row's `path`. The command comes from your config; the row supplies only the path, and no shell runs it.
+1. The `[inbox.openers]` command the row's `opener` names, with `{path}` filled from the row's `path`, and `{under}` from its `under` (empty when it has none). The command comes from your config; the row supplies only those, and no shell runs it.
 2. The row's `open_uri`, handed to `open`.
 3. Otherwise, the session's own terminal, as for any lemon.
 

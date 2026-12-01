@@ -1,0 +1,115 @@
+"""A command opened beside a lemon on a private tmux server, and a pane brought forward."""
+
+from lemonaid.front_end import interface
+from lemonaid.front_end.tmux import beside
+from tests.go.shared_tmux import _query, _record
+
+
+def _windows(server):
+    return _query(server, "list-windows", "-t", "source", "-F", "#{window_index}|#{window_active}")
+
+
+def test_the_command_runs_in_a_new_window_right_after_the_lemons_in_the_background(
+    server, tmp_path
+):
+    lemon = _record(server, "source:0")
+    _query(server, "new-window", "-d", "-t", "source:1")
+
+    opened, error = beside.run_beside(lemon.metadata, ["sleep", "30"], tmp_path)
+
+    assert (opened, error) == (
+        interface.Opened("tmux window source:1", server[2], opened.pane),
+        "",
+    )
+    assert _query(server, "display-message", "-p", "-t", opened.pane, "#{pane_current_path}") == (
+        str(tmp_path.resolve())
+    )
+    assert _windows(server) == "0|1\n1|0\n2|0"
+
+
+def test_a_lone_argument_is_a_program_not_a_shell_line(server, tmp_path):
+    lemon = _record(server, "source:0")
+    _query(server, "set-option", "-g", "remain-on-exit", "on")
+
+    opened, _ = beside.run_beside(lemon.metadata, ["sleep 30"], tmp_path)
+
+    dead = _query(server, "display-message", "-p", "-t", opened.pane, "#{pane_dead}")
+    for _ in range(100):
+        if dead == "1":
+            break
+        dead = _query(server, "display-message", "-p", "-t", opened.pane, "#{pane_dead}")
+    assert dead == "1"
+
+
+def test_a_lemon_whose_pane_is_gone_gets_no_window(server, tmp_path):
+    _query(server, "new-window", "-d", "-t", "source:1")
+    lemon = _record(server, "source:1")
+    _query(server, "kill-window", "-t", "source:1")
+
+    opened, error = beside.run_beside(lemon.metadata, ["sleep", "30"], tmp_path)
+
+    assert opened is None
+    assert error.startswith("Can't find the lemon's tmux pane")
+    assert _windows(server) == "0|1"
+
+
+def test_focus_switches_the_callers_client_to_the_pane(server, clients, monkeypatch, tmp_path):
+    caller = _query(server, "display-message", "-p", "-t", "source:0", "#{pane_id}")
+    _query(server, "new-session", "-d", "-s", "editor")
+    pane = _query(server, "display-message", "-p", "-t", "editor:0", "#{pane_id}")
+    clients("source")
+    monkeypatch.setenv("TMUX", f"{server[2]},1,0")
+    monkeypatch.setenv("TMUX_PANE", caller)
+
+    refused = beside.focus(server[2], pane)
+
+    assert refused == ""
+    assert _query(server, "list-clients", "-F", "#{session_name}|#{pane_id}") == f"editor|{pane}"
+
+
+def test_focus_refuses_a_pane_on_another_server(server, clients, monkeypatch):
+    caller = _query(server, "display-message", "-p", "-t", "source:0", "#{pane_id}")
+    clients("source")
+    monkeypatch.setenv("TMUX", f"{server[2]},1,0")
+    monkeypatch.setenv("TMUX_PANE", caller)
+
+    refused = beside.focus("/elsewhere/tmux.sock", "%0")
+
+    assert refused == "you aren't in a pane of that tmux server"
+    assert _query(server, "list-clients", "-F", "#{pane_id}") == caller
+
+
+def test_focus_refuses_a_caller_outside_any_pane(server, monkeypatch):
+    monkeypatch.setenv("TMUX", f"{server[2]},1,0")
+    monkeypatch.delenv("TMUX_PANE", raising=False)
+
+    assert beside.focus(server[2], "%0") == "you aren't in a pane of that tmux server"
+
+
+def test_a_window_linked_into_another_session_opens_beside_the_lemon_in_its_own(
+    server, clients, tmp_path
+):
+    _query(server, "new-session", "-d", "-s", "lemon")
+    lemon = _record(server, "lemon:0")
+    _query(server, "link-window", "-s", "lemon:0", "-t", "source:1")
+    clients("source")  # tmux resolves a bare window through the session a client shows
+
+    opened, _ = beside.run_beside(lemon.metadata, ["sleep", "30"], tmp_path)
+
+    assert opened.where == "tmux window lemon:1"
+
+
+def test_focus_never_moves_a_client_showing_another_session(server, clients, monkeypatch):
+    _query(server, "new-session", "-d", "-s", "lonely")
+    caller = _query(server, "display-message", "-p", "-t", "lonely:0", "#{pane_id}")
+    shown = _query(server, "display-message", "-p", "-t", "source:0", "#{pane_id}")
+    _query(server, "new-session", "-d", "-s", "editor")
+    pane = _query(server, "display-message", "-p", "-t", "editor:0", "#{pane_id}")
+    clients("source")
+    monkeypatch.setenv("TMUX", f"{server[2]},1,0")
+    monkeypatch.setenv("TMUX_PANE", caller)
+
+    refused = beside.focus(server[2], pane)
+
+    assert refused.startswith("no single tmux client shows your pane")
+    assert _query(server, "list-clients", "-F", "#{pane_id}") == shown
