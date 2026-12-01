@@ -1,4 +1,4 @@
-"""Where `grove serve` listens, which can change while it runs: on the home network it listens
+"""Where `stand serve` listens, which can change while it runs: on the home network it listens
 only while the laptop is there, and moves when the laptop's address does."""
 
 import contextlib
@@ -12,7 +12,7 @@ from collections import abc
 from ..log import get_logger
 from .pairing import gate
 
-_log = get_logger("grove.web")
+_log = get_logger("stand")
 
 HANDSHAKE_SECONDS = 10.0
 

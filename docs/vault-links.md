@@ -32,7 +32,7 @@ vault's name, and so does a `file://` or `obsidian://open?path=` link to one. A
 link by vault name opens on any machine whose Obsidian has that vault, where a
 path opens only on the machine that wrote it. When a device names a vault
 otherwise, the web grove's `/vaults` page says so for that device (see
-[grove.md](grove.md#vault-links-on-each-device)).
+[stand.md](stand.md#vault-links-on-each-device)).
 
 ## Paths without a root
 

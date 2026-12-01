@@ -8,7 +8,7 @@ For installation and harness setup, start with the [README](../README.md).
 
 - [The inbox](inbox.md): how `lma` works, the order it lists sessions in, and what else it does
 - [The grove](grove.md): your lemons as a map, in the terminal or a macOS window
-- [The grove in a browser](grove.md#the-grove-in-a-browser): each lemon's brief on a web page, where you can type to it from any browser or a phone, and read its conversation if it runs Claude, Codex or OpenClaw
+- [Lemonaid stand](stand.md): each lemon's brief on a web page, where you can type to it from any browser or a phone, and read its conversation if it runs Claude, Codex or OpenClaw
 - [Keybindings](keybindings.md)
 - [Audit log](audit.md): who did what
 - [Jump to a lemon](go.md) from a link

@@ -1,4 +1,4 @@
-"""The pages `grove serve` sends, each with the scripts it needs run before its own.
+"""The pages `stand serve` sends, each with the scripts it needs run before its own.
 
 The grove page is the window's canvas, made for a pointer and a keyboard. A phone is sent to the
 list of groups in its place, which opens a lemon's page as the canvas does.

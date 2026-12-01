@@ -1,4 +1,4 @@
-"""The pages `grove serve` sends: each runs the web grove's scripts before its own."""
+"""The pages `stand serve` sends: each runs the web grove's scripts before its own."""
 
 import json
 

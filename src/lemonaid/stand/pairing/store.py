@@ -1,5 +1,5 @@
 """The pairing files, kept beside the inbox database (and redirected with it, `LEMONAID_DB`) and
-readable only by their owner. `grove pair` and `grove serve` are separate processes that change
+readable only by their owner. `stand pair` and `stand serve` are separate processes that change
 the same files, so each change holds a lock on the file it changes."""
 
 import contextlib

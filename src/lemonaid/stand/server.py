@@ -1,4 +1,4 @@
-"""`lemonaid grove serve`: the grove window's page, served to a browser.
+"""`lemonaid stand serve`: the grove window's page, served to a browser.
 
 The page and its calls into Python are the grove window's (`window/api.py`). What a browser on
 another machine can't use is left out: placing the window, and switching a terminal on the server.
@@ -31,7 +31,7 @@ from .pairing import codes, devices, gate
 from .push import calls as push_calls
 from .push import pusher
 
-_log = get_logger("grove.web")
+_log = get_logger("stand")
 
 REFRESH_SECONDS = 3.0
 _ZIP_ABOVE = 1024  # bytes; a smaller answer goes as it is
@@ -265,7 +265,7 @@ def _handler(
                 if self.command == "GET" and not path.startswith("api/"):
                     self._redirect("/pair")
                 else:
-                    self._send(401, b"pair this browser with `lemonaid grove pair`", "text/plain")
+                    self._send(401, b"pair this browser with `lemonaid stand pair`", "text/plain")
                 return False
 
             if touched:

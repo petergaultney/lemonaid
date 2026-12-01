@@ -1,4 +1,4 @@
-"""The `[web]` table: keys in the grove's pages in a browser (`lemonaid grove serve`).
+"""The `[web]` table: keys in the grove's pages in a browser (`lemonaid stand serve`).
 
 Keys are named as a browser's `KeyboardEvent.key` names them, or `C-` and a letter for one with
 Control, or `Space`, or `prefix` for the prefix key again.

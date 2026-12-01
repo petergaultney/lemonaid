@@ -58,7 +58,8 @@ def keep_frame(displays: str, placed: list[float], where: Path | None = None) ->
 def forget_frame(displays: str, where: Path | None = None) -> None:
     """With these displays the window goes back over the terminal."""
     _change(
-        lambda kept: kept
-        | {"frames": {d: f for d, f in kept.get("frames", {}).items() if d != displays}},
+        lambda kept: (
+            kept | {"frames": {d: f for d, f in kept.get("frames", {}).items() if d != displays}}
+        ),
         where,
     )

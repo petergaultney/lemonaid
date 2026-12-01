@@ -19,7 +19,7 @@ from pathlib import Path
 
 from ..log import get_logger
 
-_log = get_logger("grove.web.attachments")
+_log = get_logger("stand.attachments")
 
 MAX_BYTES = 20 * 1024 * 1024  # OpenClaw's own default ceiling for a chat attachment
 MAX_PER_MESSAGE = 10

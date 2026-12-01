@@ -1,4 +1,4 @@
-"""`lemonaid grove serve`: the grove in a browser, for a machine reached over a network."""
+"""`lemonaid stand`: lemonaid in a browser, for a machine reached over a network."""
 
 __lazy_modules__ = ["lemonaid.stand.server"]
 
@@ -80,7 +80,7 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         places = functools.partial(_home_place, args.port, name, tls is not None)
         told = functools.partial(_told_home, url)
         if not lan.home():
-            print("Run `lemonaid grove pair` to record this network as home and pair a browser.")
+            print("Run `lemonaid stand pair` to record this network as home and pair a browser.")
         print(f"Waiting for the home network to serve at {url}/ ...", flush=True)
     else:
         host = args.host or _tailnet_address()
@@ -100,11 +100,11 @@ def _cmd_serve(args: argparse.Namespace) -> None:
     serve(load_config(), places, args.port, args.name, tls, told, EVERY_SECONDS, pushable)
 
 
-def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
-    serve = grove_subparsers.add_parser(
+def _add_serve(subparsers: argparse._SubParsersAction) -> None:
+    serve = subparsers.add_parser(
         "serve",
-        help="Serve the grove to a browser, on this machine's tailnet address or the home network",
-        description="Serve the grove to a browser. Without --lan or --pair there is no login:"
+        help="Serve lemonaid to a browser, on this machine's tailnet address or the home network",
+        description="Serve lemonaid to a browser. Without --lan or --pair there is no login:"
         " anyone who can reach the address controls the grove, so listen only on a private"
         " network you control, such as a tailnet, or on 127.0.0.1. With --lan, it serves only"
         " paired browsers on the home network, and only while this machine is there.",
@@ -116,12 +116,12 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     where.add_argument(
         "--lan",
         action="store_true",
-        help="listen on the home network's address, for browsers paired with `grove pair`",
+        help="listen on the home network's address, for browsers paired with `stand pair`",
     )
     serve.add_argument(
         "--pair",
         action="store_true",
-        help="serve only browsers paired with `grove pair` (always on with --lan)",
+        help="serve only browsers paired with `stand pair` (always on with --lan)",
     )
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
     serve.add_argument("--cert", default="", help="the HTTPS certificate, a PEM file")
@@ -130,4 +130,15 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
         "--name", default="lemonaid", help="what a phone calls the grove installed as an app"
     )
     serve.set_defaults(func=_cmd_serve)
-    pairing_cli.add_parsers(grove_subparsers)
+
+
+def setup_parser(subparsers: argparse._SubParsersAction) -> None:
+    parser = subparsers.add_parser(
+        "stand",
+        help="Serve lemonaid to browsers on other devices, such as a phone",
+        description="Serve the grove and each lemon's page to a browser, and pair browsers with"
+        " it. See docs/stand.md.",
+    )
+    stand_subparsers = parser.add_subparsers(dest="stand_command", required=True)
+    _add_serve(stand_subparsers)
+    pairing_cli.add_parsers(stand_subparsers)
