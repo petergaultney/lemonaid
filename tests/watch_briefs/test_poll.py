@@ -45,7 +45,7 @@ def test_rearm_reports_changes_between_waiters_without_duplicates(family):
         path.read_text().replace("Status: working", "Status: merge") + "- merge the PR\n"
     )
     assert poll(open_watch(family)) == [
-        f"{child}: Status: none -> merge; Needs: merge the PR ({path})"
+        f"{child}: Status: none -> merge; Needs: merge the PR [the user sees this ask in the lemonaid inbox] ({path})"
     ]
     assert poll(open_watch(family)) == []
 
@@ -197,7 +197,10 @@ def test_pending_needs_edits_do_not_delay_delivery_or_failed_delivery_retry(
     clock[0] = 2
 
     def fail(message):
-        assert message == f"{child}: Status: none -> merge; Needs: second ask ({path})"
+        assert (
+            message
+            == f"{child}: Status: none -> merge; Needs: second ask [the user sees this ask in the lemonaid inbox] ({path})"
+        )
         raise delivery.Failed("queue failed")
 
     with pytest.raises(delivery.Failed):
@@ -209,7 +212,9 @@ def test_pending_needs_edits_do_not_delay_delivery_or_failed_delivery_retry(
     if rearm:
         assert poll(w) == []
         clock[0] = 4
-    assert poll(w) == [f"{child}: Status: none -> merge; Needs: latest ask ({path})"]
+    assert poll(w) == [
+        f"{child}: Status: none -> merge; Needs: latest ask [the user sees this ask in the lemonaid inbox] ({path})"
+    ]
     assert poll(open_watch(family)) == []
 
 
@@ -226,3 +231,15 @@ def test_an_archived_child_is_no_longer_read(family, monkeypatch):
     )
     assert poll(w) == []
     assert path not in read
+
+
+def test_needs_ask_of_a_hidden_brief_omits_the_inbox_note(family):
+    _, child, path, _ = family
+    open_watch(family)
+    path.write_text(
+        path.read_text().replace("Status: working", "Status: merge\nHidden: yes")
+        + "- merge the PR\n"
+    )
+    assert poll(open_watch(family)) == [
+        f"{child}: Status: none -> merge; Needs: merge the PR ({path})"
+    ]
