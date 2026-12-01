@@ -184,6 +184,7 @@ def test_a_grafted_lead_comes_after_its_hosts_own_so_the_tree_still_renames_its_
     grove = blocks.blocks(found, {})
     host = next(t for t in grove[0].trees if t.key == "host")
     assert host.lead and [m.channel for m in host.lemons] == ["claude:host", "claude:lead"]
+    assert [m.lead for m in host.lemons] == [False, True]
 
     arrangement, _ = arrange.arrange(grove, {"plots": {}, "trees": {}}, NOW)
     letter = arrangement.trees[("shop", "host")].letter

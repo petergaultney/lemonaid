@@ -31,6 +31,7 @@ class Lemon:
     contested: bool = False  # an open challenge disputes its Status
     prs: tuple[tuple[str, str], ...] = ()  # its PRs as the inbox shows them: number, and URL or ""
     grafted_onto: str = ""  # the lemon whose tree a graft puts it on (Lemon-ID, else channel)
+    lead: bool = False  # the lead of its group
 
 
 @dataclasses.dataclass(frozen=True)
