@@ -1,11 +1,3 @@
----
-type: Notes
-created: { at: 2026-11-24T14:54:59-05:00, by: PruneKid }
-responsible-parties:
-  - Peter Gaultney
-contributors:
-  - PruneKid
----
 # End one lemon
 
 `lemonaid lemon end <lemon>` ends one lemon without tossing the place it shares with
