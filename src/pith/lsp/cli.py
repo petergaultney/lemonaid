@@ -2,17 +2,22 @@
 the editor that started it.
 
     pith lsp
-    pith editor open <path> [--line <n>] [--focus]
+    pith editor open <path> [--line <n>] [--lemon <channel>] [--focus]
     pith editor notify <message>
     pith editor nvim-path
 """
 
 import argparse
+import functools
+import os
 import pathlib
+import shlex
+import shutil
 import sys
 import typing as ty
 
-from .. import location
+from .. import host, location
+from ..comments import notice
 from . import registry
 
 # The nvim client: a plugin directory to put on nvim's 'runtimepath' (see `nvim/lua/pith`).
@@ -25,6 +30,10 @@ _INSTALL_HINT: ty.Final = (
 
 class _NoEditor(Exception):
     pass
+
+
+class _Unreachable(_NoEditor):
+    """No editor asked answered at all, as against one that answered with a refusal."""
 
 
 def _lsp(_: argparse.Namespace) -> None:
@@ -41,24 +50,83 @@ def _open(a: argparse.Namespace) -> None:
     if a.line is not None and a.line < 1:
         raise _NoEditor("--line counts from 1")
     servers = registry.live()
-    caller = location.here()
-    # A review guide or a note lives outside every repo an editor has open, and the
-    # editor in your own terminal workspace is the one you are looking at.
-    candidates = [record for record in servers if record.covers(target)] or [
-        record for record in servers if location.near(record.location, caller)
+
+    @functools.cache
+    def lemon() -> str:
+        return a.lemon or notice.lemon_of(target) or host.own_channel()
+
+    # A review guide or a note lives outside every repo an editor has open. The lemon that
+    # wrote in it is the one it is about, so the editor beside that lemon comes next, then
+    # the one in your own terminal workspace; failing all, a new one beside the lemon. A
+    # tier whose editors don't answer passes to the next.
+    tiers: list[ty.Callable[[], list[registry.Record]]] = [
+        lambda: [record for record in servers if record.covers(target)],
+        lambda: _near(servers, host.lemon_location(lemon()) if lemon() else None),
+        lambda: _near(servers, location.here()),
     ]
-    if not candidates:
+    message = {"op": "show", "path": str(target), "line": a.line, "focus": a.focus}
+    unreachable: list[str] = []
+    for tier in tiers:
+        candidates = tier()
+        if not candidates:
+            continue
+        try:
+            server, answer = _ask(candidates, message)
+        except _Unreachable as error:
+            unreachable.append(str(error))
+            continue
+        if not answer.get("shown"):
+            raise _NoEditor(f"the editor didn't open {a.path}")
+        if a.focus and server.location.pane:  # and take you there
+            try:
+                host.bring_forward(server.location)
+            except host.Unavailable as error:
+                print(f"pith editor: not brought forward: {error}", file=sys.stderr)
+        return
+    _open_beside(lemon(), target, a.line, a.focus, unreachable)
+
+
+def _near(servers: list[registry.Record], where: location.Location | None) -> list[registry.Record]:
+    return [record for record in servers if where and location.near(record.location, where)]
+
+
+def _open_beside(
+    lemon: str, target: pathlib.Path, line: int | None, focus: bool, unreachable: list[str]
+) -> None:
+    if not lemon:
         raise _NoEditor(
-            f"no editor server has a workspace that holds {a.path}, and none runs in your"
-            " terminal workspace"
+            "; ".join(unreachable)
+            if unreachable
+            else f"no editor server has a workspace that holds {target}, none runs in your"
+            " terminal workspace, and no lemon wrote in it to open an editor beside"
         )
-    server, answer = _ask(
-        candidates, {"op": "show", "path": str(target), "line": a.line, "focus": a.focus}
-    )
-    if not answer.get("shown"):
-        raise _NoEditor(f"the editor didn't open {a.path}")
-    if a.focus:  # and take you there: the editor's tmux window or WezTerm pane
-        location.bring_forward(server.location, location.here())
+    command = _editor_argv(target, line)
+    # By its full path: a pane that can't find the program would close at once, and lemonaid
+    # would already have said it opened, so a missing editor must fail here, where the inbox
+    # can still fall back to the row's URI.
+    program = shutil.which(command[0])
+    if program is None:
+        raise _NoEditor(f"{command[0]} isn't on PATH, so no editor can open beside {lemon}")
+    # absolute, since the new window runs it in the lemon's directory, not ours
+    command = [str(pathlib.Path(program).absolute()), *command[1:]]
+    try:
+        host.open_beside(lemon, command, focus)
+    except host.Unavailable as error:
+        raise _NoEditor(f"couldn't open an editor beside {lemon}: {error}") from error
+
+
+def _editor_argv(target: pathlib.Path, line: int | None) -> list[str]:
+    """`$EDITOR` (else nvim) on *target*, at *line* in the `+<line>` form vi and emacs take.
+    Only nvim has a pith client, so any other editor opens the file without its comments."""
+    command = shlex.split(os.environ.get("EDITOR") or "") or ["nvim"]
+    program = pathlib.Path(command[0]).name
+    if program != "nvim":
+        print(
+            f"pith editor: $EDITOR is {program}; only nvim has a pith client, so the file opens"
+            " without its comments",
+            file=sys.stderr,
+        )
+    return [*command, *([f"+{line}"] if line else []), str(target)]
 
 
 def _notify(a: argparse.Namespace) -> None:
@@ -87,7 +155,7 @@ def _ask(
         if "error" in answer:
             raise _NoEditor(answer["error"])
         return server, answer
-    raise _NoEditor("; ".join(unreachable))
+    raise _Unreachable("; ".join(unreachable))
 
 
 def _run_editor(a: argparse.Namespace) -> ty.NoReturn:
@@ -115,16 +183,24 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
 
     opening = sub.add_parser(
         "open",
-        help="open a file in the editor whose workspace holds it, else in the editor in your"
-        " terminal workspace (tmux session, WezTerm workspace)",
+        help="open a file in the editor whose workspace holds it, else in the editor beside the"
+        " lemon that wrote in it, else in the one in your terminal workspace (tmux session,"
+        " WezTerm workspace), else in a new one beside that lemon ($EDITOR, else nvim)",
     )
     opening.add_argument("path", type=pathlib.Path)
     opening.add_argument("--line", type=int, help="the line to show, from 1")
     opening.add_argument(
+        "--lemon",
+        default="",
+        help="the lemon (its channel) the file is about, as an inbox opener's {under} gives it;"
+        " by default the one whose reply in it you haven't read, else the caller",
+    )
+    opening.add_argument(
         "--focus",
         action="store_true",
         help="move the cursor there, and switch your terminal to the editor's tmux window or"
-        " WezTerm pane; by default the cursor stays put",
+        " WezTerm pane, on your own tmux server or WezTerm instance; by default the cursor"
+        " stays put",
     )
     opening.set_defaults(editor_func=_open)
 

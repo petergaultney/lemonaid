@@ -36,7 +36,7 @@ command = "lemonaid-relay-comments"
 
 # Enter on a "lemon replied in your file" row opens the file in your editor
 [inbox.openers]
-editor = "pith editor open {path} --focus"
+editor = "pith editor open {path} --lemon {under} --focus"
 
 # the review-guide skill; install it with `lemonaid skills install review-guide`
 [[skills.sources]]
@@ -306,17 +306,29 @@ record beside it), through which `pith comments` writes to an unsaved buffer and
 lemon reaches your editor:
 
 ```sh
-pith editor open <path> [--line <n>] [--focus]
+pith editor open <path> [--line <n>] [--lemon <channel>] [--focus]
 pith editor notify <message>
 ```
 
 `open` asks the server whose workspace holds the path to show it with
-`window/showDocument`, or, for a file outside every workspace (a review guide, a note),
-the server in the caller's terminal workspace; without `--focus` the cursor stays where
-it is. `notify` shows a message. When several servers qualify, the one in the caller's
-terminal workspace wins, then the newest. A terminal workspace is a tmux session or a
-WezTerm workspace (`pith.location`); cmux has none, so there only the newest
-server counts. With no server, both print why and exit 1.
+`window/showDocument`. For a file outside every workspace (a review guide, a note), it
+asks the server in the terminal workspace of the lemon that wrote in the file, else the
+one in the caller's own. The lemon is `--lemon`, which the inbox opener fills with the
+row's lemon (`{under}`); else the one whose latest reply there you haven't read; else the
+caller, when a lemon runs the command. A server that doesn't answer passes the choice to
+the next one in that order. lemonaid says where that lemon runs
+(`lemonaid lemon where`). With no such server, it starts `$EDITOR` (else nvim) on the
+file in a new window or tab beside the lemon, with `+<line>` before the file for
+`--line`, as vi and emacs take it. Only nvim has a pith client, so pith warns that any
+other editor opens the file without its comments. The program is found on `PATH` first,
+so a missing one fails here and the inbox falls back to the row's URI (`lemonaid lemon open-beside`; see
+[open-beside.md](open-beside.md)). Without `--focus` the cursor stays where it is; with
+it, lemonaid also brings the editor's pane forward (`lemonaid go --pane`), from a pane of
+the same tmux server or WezTerm instance. `notify` shows a message. When several servers
+qualify, the one in the caller's terminal workspace wins, then the newest. A terminal
+workspace is a tmux session or a WezTerm workspace (`pith.location`); cmux has none, so
+there only the newest server counts. With no server and no lemon, `open` prints why and
+exits 1, and so does `notify` with no server.
 
 ## The nvim client
 
@@ -430,6 +442,10 @@ Put your preferences for guides in `~/.lemons/skills/review-guide/overlay.md`.
 - A pith process that stops between lemonaid showing a file's first row and pith
   recording the row's id can't tell, on its next try, whether the person has dismissed
   that row since, and shows it again.
+- The editor `pith editor open` starts beside a lemon is `$EDITOR`, and only nvim, with
+  the client set up, shows comments in it. An editor that doesn't take `+<line>` gets it
+  anyway. A lemon in cmux or an OpenClaw session
+  gets none, since lemonaid records no workspace to open it beside.
 - When lemonaid can't be reached, a reply row stays as it was, and pith shows it again
   with the next change to any row.
 - A watched link that is pointed at a file of another kind (`notes.md` from a Markdown

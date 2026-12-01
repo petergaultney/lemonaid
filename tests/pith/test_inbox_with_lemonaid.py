@@ -3,25 +3,9 @@ own: the contract `pith.host` relies on (the id `inbox add` prints, `inbox get -
 `inbox read --channel` on a row that was never shown)."""
 
 import json
-import stat
 import subprocess
-import sys
-
-import pytest
 
 from pith.comments import notice
-
-
-@pytest.fixture
-def real_lemonaid(tmp_path, monkeypatch):
-    database = tmp_path / "inbox.db"
-    command = tmp_path / "real-lemonaid"
-    command.write_text(
-        f'#!/bin/sh\nLEMONAID_DB={database} exec {sys.executable} -m lemonaid "$@"\n'
-    )
-    command.chmod(command.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setenv("PITH_LEMONAID", str(command))
-    return command
 
 
 def _row(command, channel: str) -> dict:
