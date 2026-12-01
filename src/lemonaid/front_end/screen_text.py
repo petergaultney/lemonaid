@@ -32,17 +32,18 @@ def _faint_after(params: str, faint: bool) -> bool:
 
 
 def visible(screen: str, keep_faint: bool = True) -> str:
-    """*screen* without its escape sequences, and without its faint text unless *keep_faint*."""
+    """*screen* without its escape sequences, and without its faint text unless *keep_faint*.
+    Line breaks stay, so both views of a screen have the same lines."""
     shown = []
     faint = False
     at = 0
     for escape in _ESCAPE.finditer(screen):
-        if keep_faint or not faint:
-            shown.append(screen[at : escape.start()])
+        text = screen[at : escape.start()]
+        shown.append(text if keep_faint or not faint else "\n" * text.count("\n"))
         if escape["final"] == "m":
             faint = _faint_after(escape["params"], faint)
         at = escape.end()
 
-    if keep_faint or not faint:
-        shown.append(screen[at:])
+    text = screen[at:]
+    shown.append(text if keep_faint or not faint else "\n" * text.count("\n"))
     return "".join(shown)

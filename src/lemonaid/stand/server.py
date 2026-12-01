@@ -26,7 +26,18 @@ from ..grove.window import api, data, edits
 from ..harness.openclaw import gateway
 from ..inbox import db, pins
 from ..log import get_logger
-from . import attachments, brief_page, changes, commands, group_edit, lemon, listen, notes, pages
+from . import (
+    attachments,
+    brief_page,
+    changes,
+    commands,
+    drafts,
+    group_edit,
+    lemon,
+    listen,
+    notes,
+    pages,
+)
 from .pairing import codes, devices, gate
 from .push import calls as push_calls
 from .push import pusher
@@ -76,6 +87,12 @@ class _WebApi(api.Api):
 
     def say(self, channel: str, text: str, attached: abc.Sequence[str] = ()) -> str:
         return lemon.say(channel, text, self._shared.config, attached)
+
+    def draft(self, channel: str) -> str:
+        return drafts.of(channel)
+
+    def clear_draft(self, channel: str) -> str:
+        return drafts.clear(channel)
 
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
@@ -150,9 +167,11 @@ _CALLS = frozenset(
     {
         "attach",
         "block_refusal",
+        "clear_draft",
         "commands",
         "data",
         "detach",
+        "draft",
         "edit",
         "edit_info",
         "group_edit",

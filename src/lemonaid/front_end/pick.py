@@ -4,7 +4,7 @@ import argparse
 
 from ..config import Config
 from ..launch import openclaw_session, where, window
-from ..messages import autoresume_cmux, autoresume_tmux, autoresume_wezterm
+from ..messages import autoresume_cmux, autoresume_tmux, autoresume_wezterm, draft_tmux
 from . import chat, interface, terminals, wezterm
 from .tmux import adapter
 
@@ -25,6 +25,8 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 _beside_tmux,
                 autoresume_tmux.start,
                 autoresume_tmux.prompt,
+                draft=draft_tmux.shown,
+                clear_draft=draft_tmux.clear,
                 restore=adapter.restorer,
                 relocation=adapter.relocation(),
                 popup=adapter.popup,

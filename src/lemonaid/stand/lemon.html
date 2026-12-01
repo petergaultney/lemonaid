@@ -77,6 +77,11 @@ form { display:flex; flex-direction:column; gap:6px; padding:var(--s2) 10px; }
 #said:empty, #how:empty { display:none; }
 #said { color:#f2c14e; font-size:12px; padding:0 6px; }
 #how { color:#7c8696; font-size:12px; padding:0 6px; }
+#draft { display:flex; align-items:flex-start; gap:8px; padding:6px 6px 6px 10px; border-left:3px solid #f2c14e; background:var(--surface); border-radius:0 var(--r-s) var(--r-s) 0; font-size:12px; }
+#draft .about { flex:1; min-width:0; color:#aab3c2; }
+#draft pre { margin:2px 0 0; padding:0; background:none; color:#e6ebf2; max-height:6em; overflow:auto; }
+#draft button { flex:0 0 auto; font:600 12px/18px var(--sans); color:var(--bg); background:#f2c14e; border:0; border-radius:var(--r-pill); padding:4px 12px; cursor:pointer; }
+#draft button:disabled { opacity:.45; }
 .compose { display:flex; align-items:flex-end; gap:6px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:22px; padding:4px; transition:border-color .15s; }
 .compose:focus-within { border-color:var(--muted); }
 form.dropping .compose { border-color:var(--accent); border-style:dashed; }
@@ -132,7 +137,7 @@ textarea::placeholder { color:#6b7484; }
 <section id="brief" tabindex="-1"></section>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="log"></div>
-<form id="say"><div id="said"></div><div id="attached" hidden></div>
+<form id="say"><div id="said"></div><div id="draft" hidden><div class="about">Typed in its terminal, not sent:<pre id="drafted"></pre></div><button type="button" id="clearDraft">clear</button></div><div id="attached" hidden></div>
 <div class="compose"><button type="button" class="attach" id="attach" title="attach files" aria-label="attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="pick" multiple hidden><textarea id="text" rows="1" placeholder="Message"></textarea><button type="submit" class="send" id="sendIt" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
 <div id="how"></div></form>
 </section>
@@ -347,6 +352,22 @@ const showView = v => {
     $("brief").innerHTML = drawBrief(v.brief);
   }
 };
+const showDraft = text => {
+  $("drafted").textContent = text;
+  $("draft").hidden = !text;
+};
+$("clearDraft").addEventListener("click", async () => {
+  $("clearDraft").disabled = true;
+  try {
+    const problem = await call("clear_draft", [channel]);
+    $("said").textContent = problem;
+    showDraft(await call("draft", [channel]));
+  } catch (error) {
+    $("said").textContent = String(error);
+  } finally {
+    $("clearDraft").disabled = false;
+  }
+});
 let working = false, lastTalk = null;  // the working row stands where the next reply will appear
 const showTalk = c => {
   if (c.error) return;
@@ -394,6 +415,7 @@ const refresh = async () => {
       window.groveTalks.keepView(channel, v);
       if (!v.error) slash.warm();
     }),
+    shownView?.how === "mail" ? null : call("draft", [channel]).then(showDraft),
     call("talk", [channel]).then(c => {
       at.talk = performance.now(); showTalk(c); at.drawn = performance.now();
       talkAt = Date.now();

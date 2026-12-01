@@ -148,7 +148,8 @@ def main(args: list[str]) -> None:
                 end_turn()
 
     threading.Thread(target=composer, daemon=True).start()
-    os.write(sys.stdout.fileno(), "\x1b[2J\x1b[H\u276f ".encode())  # Claude's empty composer
+    rule = "\u2500" * 20
+    os.write(sys.stdout.fileno(), f"\x1b[2J\x1b[H{rule}\r\n\u276f \r\n{rule}\x1b[A\x1b[3G".encode())
     while True:
         connection, _ = listener.accept()
         with connection, (evidence / f"{session_id}.received").open("ab") as received:

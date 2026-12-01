@@ -189,6 +189,9 @@ def test_prompt_refuses_a_pane_showing_a_dialog(tmux):
         ),
         pytest.param(_codex("\x1b[1m\u203a\x1b[0m half a draft"), False, id="codex-draft"),
         pytest.param(
+            _claude("\x1b[39m\u276f\xa0\n  second line of a draft"), False, id="first-line-empty"
+        ),
+        pytest.param(
             "\x1b[1mIs\x1b[0m \x1b[1mthis\x1b[0m a project you created or one you trust?\n"
             "\x1b[39m\u276f\xa0\n",
             False,
