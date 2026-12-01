@@ -9,7 +9,7 @@ import subprocess
 import time
 
 from ..config import BackendConfig, Config
-from ..front_end import location, tmux
+from ..front_end import location, screen_text, tmux
 from ..front_end.tmux import navigation, submit
 from ..inbox import db
 from ..launch import window
@@ -18,8 +18,9 @@ from ..restore import launch
 from . import wake
 
 _SUBMIT_PAUSE_SECONDS = 1.0  # lets the composer take the typed text before Enter
-# Claude's bare composer marker and Codex's empty composer placeholder. Dialogs also use the marker.
-_EMPTY_COMPOSER = re.compile(r"\s*(?:\u276f|\u203a Ask Codex to do anything)\s*")
+# Claude's and Codex's composer markers, once faint placeholders and suggestions are gone.
+# Claude's dialogs also use its marker.
+_EMPTY_COMPOSER = re.compile(r"\s*[\u276f\u203a]\s*")
 
 
 def _tmux(row: db.Notification, *args: str) -> subprocess.CompletedProcess[str]:
@@ -40,19 +41,20 @@ def _pane(row: db.Notification) -> str:
 
 
 def screen(row: db.Notification) -> str | None:
-    """What *row*'s pane shows now, or None when its pane can't be found."""
+    """What *row*'s pane shows now, styled, or None when its pane can't be found."""
     pane = _pane(row)
     if not pane:
         return None
 
-    captured = _tmux(row, "capture-pane", "-p", "-t", pane)
+    captured = _tmux(row, "capture-pane", "-p", "-e", "-t", pane)
     return captured.stdout if captured.returncode == 0 else None
 
 
 def ready_for_input(screen: str) -> bool:
-    """Whether *screen* shows an empty composer and no dialog."""
+    """Whether the styled capture *screen* shows an empty composer and no dialog."""
     return not window.dialog_in(screen) and any(
-        _EMPTY_COMPOSER.fullmatch(line) for line in screen.splitlines()
+        _EMPTY_COMPOSER.fullmatch(line)
+        for line in screen_text.visible(screen, keep_faint=False).splitlines()
     )
 
 
@@ -120,7 +122,7 @@ def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str
         case None:
             return "lemonaid couldn't confirm which lemon runs in its recorded terminal"
 
-    if not ready_for_input(_tmux(row, "capture-pane", "-p", "-t", pane).stdout):
+    if not ready_for_input(_tmux(row, "capture-pane", "-p", "-e", "-t", pane).stdout):
         return (
             f"pane {pane} doesn't show an empty prompt, so typing could answer a dialog or a draft"
         )

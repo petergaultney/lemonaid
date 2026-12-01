@@ -84,7 +84,7 @@ def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str
         case None:
             return "lemonaid couldn't confirm which lemon runs in its recorded terminal"
 
-    screen = client.run(["get-text", "--pane-id", pane], _socket(row))
+    screen = client.run(["get-text", "--escapes", "--pane-id", pane], _socket(row))
     if screen.returncode != 0 or not autoresume_tmux.ready_for_input(screen.stdout):
         return (
             f"pane {pane} doesn't show an empty prompt, so typing could answer a dialog or a draft"

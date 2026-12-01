@@ -1447,7 +1447,8 @@ watch waits until one exists, or use `--timeout <seconds>` to bound the wait.
 recipient whose harness exited (`dead`), or an idle Claude or Codex lemon with no mailbox
 waiter (`deaf`), is started on a prompt to read its mailbox, unless its brief
 says `done` or its row is archived. In tmux, an idle prompt is recognized from
-the empty composer; Codex shows this as `› Ask Codex to do anything`. A Claude
+the empty composer, ignoring the faint placeholder or suggested prompt a harness
+draws there (Codex's `› Ask Codex to do anything`). A Claude
 lemon whose conversation Claude Code moved to a background job (`parked`) is
 left alone. So is a Codex lemon whose messages Codex has held for a minute on an
 idle thread (`parked`), for example after an Esc interrupt. `tell` exits 1 when the recipient still
