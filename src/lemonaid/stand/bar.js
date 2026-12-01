@@ -2,7 +2,7 @@
 // for, the pinned ones in the inbox's order and then the ones that last had a message. The page puts
 // a <nav id="nav"> last in its body and draws into it.
 (() => {
-  const STATUS = {alert:"#e5534b", blocked:"#f2c14e", merge:"#5fbf6a", approve:"#c58af9", review:"#a8794f", running:"#39b5a8", done:"#5a8dee"};
+  const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", review:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
   const RECENT = "lemonaid-recent";  // the bar's unpinned places, by channel, on this device
   const SLOT = 88;  // a bar button's narrowest, with its gap
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
