@@ -1,3 +1,10 @@
 # Minor
 
-`pith editor open` on a file outside every editor's workspace uses the editor beside the lemon that wrote in it (`--lemon`, which the inbox opener fills with the row's lemon as `{under}`) before the one in your own terminal workspace, and with neither starts `$EDITOR` (else nvim, and with a warning for any other, since only nvim has a pith client) on the file beside that lemon through `lemonaid lemon open-beside`. Enter on a reply row for a brief or a note now opens it in that editor instead of falling back to its `open_uri`. `--focus` brings the editor forward through `lemonaid go --pane`; pith no longer runs tmux or WezTerm commands itself. Update the opener to `pith editor open {path} --lemon {under} --focus`.
+#### Added
+
+- **`pith editor open` opens a file no editor holds beside the lemon that wrote in it** ([docs/pith.md](../docs/pith.md)). For a file outside every editor's workspace, such as a brief or a review guide, it uses the editor in that lemon's terminal workspace, then the one in yours, and otherwise starts `$EDITOR` (else nvim) on the file beside the lemon through `lemonaid lemon open-beside`, so Enter on a reply row no longer falls back to the row's URI. An editor other than nvim opens with a warning, since only nvim has a pith client. Change the inbox opener to `editor = "pith editor open {path} --lemon {under} --focus"`, so Enter uses the row's own lemon.
+- **Enter on a reply row lands on the reply.** With no `--line`, `pith editor open` opens at the thread holding the lemon's latest unread reply, found in the editor's buffer, so a reply not yet saved counts.
+
+#### Changed
+
+- **`pith editor open --focus` brings the editor forward through `lemonaid go --pane`**; pith no longer runs tmux or WezTerm commands itself.
