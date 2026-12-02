@@ -4,28 +4,46 @@ its own, one shown at a time.
 Each window shows its server's own pages, as a browser does, so they are always the server's
 version: a lemon's page opens in the same window, and its `grove` link comes back. A link in a page
 is opened on this machine: a web link in the browser, an `obsidian://` link in Obsidian. Switching
-groves (the prefix and then `g`, or the Groves menu) shows the next grove's window in the place of
-the one shown, which is hidden rather than closed, so its page, its open stream and its cookie stay
-as they were.
+groves (the prefix and then `g`, the Groves menu, or the picker the logo opens) shows another
+grove's window in the place of the one shown, which is hidden rather than closed, so its page, its
+open stream and its cookie stay as they were. A window the picker took to a grove it wasn't opened
+on goes back to its own when its grove is chosen.
 """
 
 import functools
+import threading
 import urllib.parse
 from collections import abc
 
 import webview
 from webview import menu
 
-from . import links
+from . import home, links
 
 
 class _GroveApi(links.LinkApi):
-    def __init__(self, next_grove: abc.Callable[[], bool]) -> None:
-        self._next_grove = next_grove
+    def __init__(
+        self,
+        bases: abc.Sequence[str],
+        next_grove: abc.Callable[[], bool],
+        show_grove: abc.Callable[[int], None],
+    ) -> None:
+        self._bases, self._next_grove, self._show_grove = bases, next_grove, show_grove
 
     def next_grove(self) -> bool:
         """Whether there was another grove to show."""
         return self._next_grove()
+
+    def groves(self) -> list[dict]:
+        return [{"name": urllib.parse.urlsplit(base).netloc, "url": base} for base in self._bases]
+
+    def show_grove(self, url: str) -> bool:
+        """Whether *url* is a grove with a window here, which is shown."""
+        if url not in self._bases:
+            return False
+
+        self._show_grove(self._bases.index(url))
+        return True
 
 
 def _show(windows: abc.Sequence[webview.Window], shown: list[int], at: int) -> bool:
@@ -40,6 +58,16 @@ def _show(windows: abc.Sequence[webview.Window], shown: list[int], at: int) -> b
     now.hide()
     shown[0] = at
     return True
+
+
+def _show_home(
+    windows: abc.Sequence[webview.Window], bases: abc.Sequence[str], shown: list[int], at: int
+) -> None:
+    """Show the window at *at* on its own grove, which the picker may have taken it away from. The
+    page that asked may be that window's, which has to get its answer before it is replaced."""
+    if not (windows[at].get_current_url() or "").startswith(bases[at]):
+        threading.Timer(home.ANSWERED_SECONDS, windows[at].load_url, [f"{bases[at]}grove"]).start()
+    _show(windows, shown, at)
 
 
 def _close_all(windows: abc.Sequence[webview.Window], closing: list[bool]) -> None:
@@ -58,7 +86,11 @@ def run(urls: abc.Sequence[str]) -> None:
     windows: list[webview.Window] = []
     shown, closing = [0], [False]
     show = functools.partial(_show, windows, shown)
-    api = _GroveApi(lambda: show((shown[0] + 1) % len(windows)))
+    api = _GroveApi(
+        bases,
+        lambda: show((shown[0] + 1) % len(windows)),
+        functools.partial(_show_home, windows, bases, shown),
+    )
     for at, base in enumerate(bases):
         window = webview.create_window(
             f"lemon grove at {urllib.parse.urlsplit(base).hostname}",

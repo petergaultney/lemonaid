@@ -205,6 +205,12 @@ opens the web grove another machine serves (`lemonaid stand serve`, see [stand.m
 
 Given several addresses (`lemonaid grove window remote http://work.local:8770/ http://home-server:8770/`), it keeps one window for each grove and shows one at a time. The prefix and then `g`, or the *Groves* menu, shows the next grove's window in the same place and size and hides the one you were in, so each keeps its page, its stream and its pairing cookie, and switching back redraws nothing. Closing the window you see closes them all.
 
+#### Switching groves from the window
+
+The lemonaid logo at the top left of either window, this machine's own or a remote one, opens the grove picker in the whole grove and in a block, as does the `LEMON GROVE` chip beside it: the groves the window was given, then the ones added in its *groves* panel, which *Add or edit groves* in the picker opens. The panel adds a grove by name and address and edits a grove's name and color, as a phone's settings page does ([stand.md](stand.md#switching-between-groves)). Choosing a grove the window holds shows that window; choosing another opens that grove's own canvas in the window you are in, and the picker there offers the way back. A grove that serves only paired browsers shows its pairing page in the window the first time, and the window keeps the cookie after that.
+
+This machine's own window goes by the machine's name in the picker, and keeps its list of groves in `grove-window.json`, since its page keeps nothing between runs. Showing another grove there, it still hides with `Space` and is summoned by the tmux key, and the picker's entry with this machine's name brings its own grove back.
+
 ## From the command line
 
 ```bash

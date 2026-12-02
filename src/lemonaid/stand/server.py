@@ -507,6 +507,7 @@ def serve(
         leave=nothing,
         stick=nothing,
         drag=nothing,
+        home=nothing,
     )
     threading.Thread(
         target=functools.partial(_refresher, shared, seen, told_phones), daemon=True

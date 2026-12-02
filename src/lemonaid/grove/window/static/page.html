@@ -29,8 +29,17 @@ canvas { position:absolute; top:22px; left:0; touch-action:pinch-zoom; }  /* a f
 body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.selecting .bar { color:#f2d94e; }
 #dialog input { width:100%; box-sizing:border-box; font:inherit; background:#0b0e13; color:#e6ebf2; border:1px solid #3a4250; padding:3px 6px; margin-bottom:6px; user-select:text; -webkit-user-select:text; }
 #dialog .hint { color:#7c8696; margin-top:6px; }
+#logo { height:20px; vertical-align:-5px; margin-right:6px; cursor:pointer; } #top .chip { cursor:pointer; }
+#groves-panel { position:fixed; display:none; left:50%; top:40%; transform:translate(-50%,-50%); background:rgb(22 27 36); border:2px solid #f2d94e; padding:8px 12px 10px; z-index:6; font-weight:500; box-sizing:border-box; width:min(560px, calc(100vw - 24px)); }
+#groves-panel h1 { font-size:13px; margin:0 0 6px; text-align:center; color:#f2d94e; }
+#groves-panel .grove, #groves-panel form { display:flex; align-items:center; gap:6px; padding:3px 0; }
+#groves-panel .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #groves-panel .url, #groves-panel .hint { color:#7c8696; }
+#groves-panel .item { padding:1px 6px; cursor:pointer; color:#f2d94e; } #groves-panel .item:hover { background:#2d3442; }
+#groves-panel input { flex:1; min-width:0; font:inherit; background:#0b0e13; color:#e6ebf2; border:1px solid #3a4250; padding:3px 6px; user-select:text; -webkit-user-select:text; }
+#groves-panel input[type=color] { flex:0 0 36px; padding:0 2px; height:22px; }
+#groves-panel .said { color:#e5534b; min-height:1.2em; margin-top:4px; }
 </style></head><body>
-<div class="bar" id="top"><span class="chip">LEMON GROVE</span> <span id="placement"></span> <span id="sum"></span> <span id="attention"></span> <span id="msg"></span><span class="hint" id="hint"></span></div>
+<div class="bar" id="top"><img id="logo" src="icon.svg" alt="lemonaid" title="switch groves"><span class="chip" id="groves-chip" title="switch groves">LEMON GROVE</span> <span id="placement"></span> <span id="sum"></span> <span id="attention"></span> <span id="msg"></span><span class="hint" id="hint"></span></div>
 <canvas id="c"></canvas>
 <div class="bar" id="bottom"><span id="where"></span><span class="hint" id="legend"></span></div>
 <div id="card"></div>
@@ -38,6 +47,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 <div id="help"></div>
 <div id="menu"></div>
 <div id="dialog"></div>
+<div id="groves-panel"></div>
 <script src="layout.js"></script>
 <script src="keys.js"></script>
 <script>
@@ -1161,6 +1171,7 @@ function prefixTwice(e) {  // a held key's auto-repeats are not a second press
 }
 
 function onKey(e) {
+  if (window.grovesOpen && window.grovesOpen()) return;  // its fields take the keys (switcher.js)
   if (dialogOpen()) {  // its own field takes the keys (menu.js); Escape closes it from anywhere
     if (e.key === "Escape") { e.preventDefault(); closeMenus(); }
     return;
@@ -1405,4 +1416,5 @@ watchScale();
 window.addEventListener("focus", () => { typed = ""; drag = press = moving = search = dot = selecting = null; if (DATA && summoned) { goTo(null); draw(); } });  // a summon opens on the whole grove
 </script>
 <script src="menu.js"></script>
+<script src="switcher.js"></script>
 </body></html>

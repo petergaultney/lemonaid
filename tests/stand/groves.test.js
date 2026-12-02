@@ -17,7 +17,7 @@ const storage = (kept = {}) => ({
 
 // A page at *href* in a browser whose storage for that address holds *local*; *hopped* is what a
 // pairing gate's hop kept.
-function page(href, {local = {}, hopped = "", document = {readyState: "loading", addEventListener: () => {}}} = {}) {
+function page(href, {local = {}, hopped = "", document = {readyState: "loading", addEventListener: () => {}}, window = {}} = {}) {
   const url = new URL(href);
   const replaced = [];
   const context = {
@@ -28,7 +28,7 @@ function page(href, {local = {}, hopped = "", document = {readyState: "loading",
     history: {state: null, replaceState: (_, __, to) => replaced.push(to)},
     document,
     addEventListener: () => {},
-    window: {groveName: "work"},
+    window: {groveName: "work", ...window},
   };
   vm.createContext(context);
   vm.runInContext(groves, context);
@@ -167,4 +167,42 @@ test("an exact-address entry, then one made here, outranks an older learned alia
   assert.deepEqual(painted("https://work.local:8770/groups", entries(learned, exact))["--grove-accent"], "#aabbcc");
   assert.equal(painted("https://work.local:8770/groups", entries(alias, {...exact, mine: false}))["--grove-accent"], "#aabbcc");
   assert.equal(painted("https://work.local:8770/groups", entries(learned, alias))["--grove-accent"], "#445566");
+});
+
+test("a desktop window's own groves join the list, and choosing one shows it rather than navigating", async () => {
+  const shownHere = [];
+  const groveNative = {
+    groves: async () => [{name: "home-server:8770", url: "http://home-server:8770/"}, {name: "work.local:8770", url: "http://work.local:8770/"}, {name: "laptop", url: ""}],
+    show_grove: async url => shownHere.push(url),
+  };
+  const {api, context} = page("http://work.local:8770/grove", {window: {groveNative}});
+  api.add("home", "http://home-server:8770/");
+  api.add("third", "http://third:8770/");
+
+  const every = await api.every();
+
+  assert.deepEqual(Array.from(every, g => [g.name, g.url, g.windowed]), [
+    ["home", "http://home-server:8770/", true],
+    ["third", "http://third:8770/", false],
+    ["laptop", "", true],
+  ]);
+  await api.go(every[0]);
+  await api.go(every[2]);
+  assert.deepEqual(shownHere, ["http://home-server:8770/", ""]);
+  assert.equal(context.location.href, "http://work.local:8770/grove");
+  api.go(every[1]);
+  assert.ok(context.location.href.startsWith("http://third:8770/grove#groves="));
+});
+
+test("the local window's page keeps its list where it is told, and hands on no address of its own", () => {
+  let kept = null;
+  const groveStore = {get: () => kept, set: text => { kept = text; }};
+  const {api, context} = page("file:///Applications/lemonaid/", {window: {groveStore, groveSelf: "", groveName: "laptop"}});
+
+  assert.equal(api.add("home", "http://home-server:8770/"), "");
+  assert.deepEqual(Array.from(JSON.parse(kept), g => g.url), ["http://home-server:8770/"]);
+  assert.equal(api.here().name, "laptop");
+  api.open(api.list()[0]);
+  const carried = JSON.parse(decodeURIComponent(new URL(context.location.href).hash.slice("#groves=".length)));
+  assert.deepEqual(carried.map(g => g.url), ["http://home-server:8770/", ""]);
 });
