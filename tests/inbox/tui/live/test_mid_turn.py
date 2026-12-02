@@ -39,6 +39,18 @@ def test_a_claude_turn_ends_with_its_turn_duration():
     assert claude.watcher.turn_open(_newest_first(_PROMPT, _REPLY, _TURN_END)) is False
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        [{"type": "text", "text": "[Request interrupted by user]"}],
+        "[Request interrupted by user for tool use]",
+    ],
+)
+def test_a_claude_turn_stopped_with_escape_is_over(content):
+    stopped = {"type": "user", "message": {"role": "user", "content": content}}
+    assert claude.watcher.turn_open(_newest_first(_PROMPT, _REPLY, stopped)) is False
+
+
 def test_a_claude_turn_is_open_from_its_prompt():
     assert claude.watcher.turn_open(_newest_first(_TURN_END, _PROMPT)) is True
 

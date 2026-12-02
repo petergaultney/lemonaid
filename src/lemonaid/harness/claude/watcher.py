@@ -17,6 +17,7 @@ CHANNEL_PREFIX = "claude:"
 
 # Prompts a slash command or a `!` shell line writes without starting a turn.
 _NOT_A_TURN = ("<command-", "<local-command", "<bash-")
+_INTERRUPTED = "[Request interrupted by user"  # also "... for tool use]"
 
 
 def get_model(entry: dict) -> ModelInfo | None:
@@ -179,11 +180,24 @@ def final_message(recent: abc.Iterable[dict]) -> str:
     return ""
 
 
+def _interrupted(content: object) -> bool:
+    """Whether a user entry's *content* is the note Claude writes when Escape stops a turn."""
+    texts = (
+        [content]
+        if isinstance(content, str)
+        else [part.get("text", "") for part in content if isinstance(part, dict)]
+        if isinstance(content, list)
+        else []
+    )
+    return any(str(text).startswith(_INTERRUPTED) for text in texts)
+
+
 def turn_open(recent: abc.Iterable[dict]) -> bool | None:
     """Whether a turn is in progress, from entries newest first; None if they do not say.
 
-    Claude ends every turn, an interrupted one included, with a `turn_duration`
-    entry, and a wake from a background task begins one with a user entry.
+    Claude ends a turn with a `turn_duration` entry, except one Escape stops, which
+    ends with a user entry noting the interrupt. A wake from a background task
+    begins a turn with a user entry.
     """
     for entry in recent:
         entry_type = entry.get("type")
@@ -198,6 +212,9 @@ def turn_open(recent: abc.Iterable[dict]) -> bool | None:
 
         if entry_type == "user" and not entry.get("isMeta") and not entry.get("isCompactSummary"):
             content = entry.get("message", {}).get("content")
+            if _interrupted(content):
+                return False
+
             if not (isinstance(content, str) and content.lstrip().startswith(_NOT_A_TURN)):
                 return True
 
