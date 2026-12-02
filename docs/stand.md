@@ -54,12 +54,12 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.
   -addext "keyUsage=critical,keyCertSign,cRLSign" \
   -addext "nameConstraints=critical,permitted;DNS:laptop.local,permitted;IP:192.168.1.0/255.255.255.0"
 openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout grove.key -out grove.csr -subj "/CN=laptop.local"
-printf 'subjectAltName=DNS:laptop.local,IP:192.168.1.20\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature\n' > grove.ext
-openssl x509 -req -in grove.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out grove.crt -days 825 -extfile grove.ext
+printf 'basicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=DNS:laptop.local,IP:192.168.1.20\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature\n' > grove.ext
+openssl x509 -req -in grove.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out grove.crt -days 397 -extfile grove.ext
 lemonaid stand serve --lan --cert grove.crt --key grove.key
 ```
 
-Each device that opens the grove trusts `ca.crt` once. On an iPhone, AirDrop or mail it to the phone, install the profile in Settings, then turn on full trust for it under General, About, Certificate Trust Settings. On Android, install it under Security, Encryption and credentials. On a computer, add it to the system's trust store (Firefox keeps its own unless told to use the system's). The laptop itself never needs to trust it. 825 days is the longest an Apple device accepts for a server certificate; reissue `grove.crt` from the same CA when it runs out, and no device needs to trust anything again. `ca.key` is needed only for that, so it can be kept offline.
+Each device that opens the grove trusts `ca.crt` once. On an iPhone, AirDrop or mail it to the phone, install the profile in Settings, then turn on full trust for it under General, About, Certificate Trust Settings. On Android, install it under Security, Encryption and credentials. On a computer, add it to the system's trust store (Firefox keeps its own unless told to use the system's). The laptop itself never needs to trust it. Phones have refused a server certificate that lacks `CA:FALSE` and the key identifiers in `grove.ext`. Its 397 days stays inside the 398 days browsers allow public certificates; a CA you trust by hand is exempt from that limit, so this is a cautious choice rather than a requirement. Reissue `grove.crt` from the same CA when it runs out, and no device needs to trust anything again. `ca.key` is needed only for that, so it can be kept offline.
 
 #### Vault links on each device
 
