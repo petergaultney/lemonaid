@@ -331,7 +331,9 @@ runs in some other session while you watch the one going away. If any client has
 switch to, or tmux can't list the session's clients, `toss` refuses rather than risk
 detaching one. Step 7 is detached because releasing a large directory takes a while, and
 because closing the caller's own window would end the command before it could release
-anything. Output goes to `~/.local/state/lemonaid/reap.log`.
+anything. Output goes to `~/.local/state/lemonaid/reap.log`, between a `tossing` line that
+gives the start time and who asked (as `place log` names them) and a `done` line with the
+finish time.
 
 The session and windows are closed *before* the directory is released: your shell's working
 directory is inside it, and a process still holding a file there can make the removal fail. A

@@ -90,7 +90,7 @@ def test_unattended_toss_reports_why_cleanup_was_skipped(
         )
     monkeypatch.setattr(toss_cli, "load_config", lambda: cfg)
     tossed = []
-    monkeypatch.setattr(toss_cli.teardown, "toss", lambda *args: tossed.append(args))
+    monkeypatch.setattr(toss_cli.teardown, "toss", lambda *args, **kwargs: tossed.append(args))
     toss_cli.cmd_toss(
         argparse.Namespace(key="feat", yes=True, json=as_json, force=False, dry_run=False)
     )
@@ -137,7 +137,9 @@ def test_two_roots_cleanup_on_a_private_tmux_server(monkeypatch, tmp_path):
         monkeypatch.setattr(toss_cli, "load_config", lambda: cfg)
         released = []
         monkeypatch.setattr(
-            toss_cli.teardown, "toss", lambda name, places, partial: released.extend(places)
+            toss_cli.teardown,
+            "toss",
+            lambda name, places, partial, requester: released.extend(places),
         )
         toss_cli.cmd_toss(
             argparse.Namespace(key="feat", yes=True, json=True, force=False, dry_run=False)

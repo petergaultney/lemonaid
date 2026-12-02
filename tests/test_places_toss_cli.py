@@ -605,9 +605,11 @@ def test_dry_run_json_succeeds_and_reminds_that_yes_applies_it(monkeypatch, tmp_
 
 def test_a_toss_is_audited_with_its_flags_and_outcome(monkeypatch, tmp_path):
     doomed = _target("work", [_place(tmp_path, "feat")])
-    _resolves_to(monkeypatch, doomed)
+    tossed = _resolves_to(monkeypatch, doomed)
     recorded: list = []
     monkeypatch.setattr(toss_cli.audit, "record", lambda *a, **kw: recorded.append((a, kw)))
+    who = {"who": "sam", "via": "tty", "pid": 42, "tty": "ttys001"}
+    monkeypatch.setattr(toss_cli.audit.actor, "caller", lambda: who)
 
     toss_cli.cmd_toss(_args(yes=True))
 
@@ -615,6 +617,8 @@ def test_a_toss_is_audited_with_its_flags_and_outcome(monkeypatch, tmp_path):
     assert (action, outcome) == ("toss", "tearing-down")
     assert len(recorded) == 1
     assert kw["key"] == "feat" and kw["session"] == "work" and kw["flags"] == ["--yes"]
+    assert kw["who"] == who
+    assert tossed[0][1]["requester"] == "sam via=tty pid=42 tty=ttys001"
 
 
 def test_a_refused_toss_is_audited_with_its_reason(monkeypatch):
@@ -634,6 +638,7 @@ def test_a_refused_toss_is_audited_with_its_reason(monkeypatch):
                 "session": "",
                 "flags": ["--yes"],
                 "reason": "no such place",
+                "who": {},
             },
         )
     ]
