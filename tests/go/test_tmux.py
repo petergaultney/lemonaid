@@ -171,15 +171,15 @@ def test_codex_row_activation_switches_recorded_pane(server, clients, monkeypatc
 
     from textual.widgets.data_table import RowKey
 
+    from lemonaid.inbox import session_watcher
     from lemonaid.inbox.tui.app import LemonaidApp
-    from lemonaid.inbox.tui.watchers import watcher_hooks
 
     row = _record(server, "source:0")
     target = row.metadata["tmux_pane_identity"][0]
     other = _query(server, "new-window", "-P", "-F", "#{pane_id}", "-t", "source")
     clients("source")
     monkeypatch.setenv("TMUX", f"{server[2]},0,0")
-    monkeypatch.setattr(watcher_hooks, "start", lambda *args, **kwargs: None)
+    monkeypatch.setattr(session_watcher, "start", lambda *args, **kwargs: None)
     monkeypatch.setattr("lemonaid.inbox.tui.app.detect_terminal_switch_source", lambda: "tmux")
 
     async def measure():

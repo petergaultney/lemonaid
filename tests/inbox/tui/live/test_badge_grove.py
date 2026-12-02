@@ -15,17 +15,16 @@ from lemonaid.brief import store as brief_store
 from lemonaid.front_end.tmux import fast_popup
 from lemonaid.grove.source import inbox_keys
 from lemonaid.grove.tui.screen import GroveScreen
-from lemonaid.inbox import attention, db
+from lemonaid.inbox import attention, db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.tables.table import ClickToActTable
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 _ids = itertools.count(1300)
 
 
 @pytest.fixture(autouse=True)
 def _inbox(tmp_path, monkeypatch):
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
     monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.delenv("TMUX")  # the grove opens in the inbox, not in a popup
     Path(os.environ["LEMONAID_CONFIG"]).write_text("")

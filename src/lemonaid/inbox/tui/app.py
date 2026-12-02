@@ -49,7 +49,7 @@ from ...lemon_watchers import (
 )
 from ...log import get_logger
 from ...skills import refresh
-from .. import attention, db, lemon_items, sections, undo
+from .. import attention, db, lemon_items, sections, session_watcher, undo
 from . import (
     bar_click,
     bindings,
@@ -89,7 +89,7 @@ from .views.history_table import HistoryTable
 from .views.snoozed_table import SnoozedTable
 from .views.usage_screen import UsageScreen
 from .views.usage_view import UsageHeader
-from .watchers import focus, session_names, watcher_hooks
+from .watchers import focus, session_names
 
 _LOOP_STALL_SECONDS = 0.1
 _INPUT_STALL_SECONDS = 2.0
@@ -306,7 +306,7 @@ class LemonaidApp(CrashLoggedApp):
             self.query_one(BriefPane).sync(restoring=True, recorded=self._restored)
         self.set_interval(self.config.tui.refresh_interval, self._tick)
         # Transcript watchers: auto-dismiss, message updates, and exit detection
-        watcher_hooks.start(self.config, self._brief_cache, self._set_detached_channels)
+        session_watcher.start(self.config, self._brief_cache, self._set_detached_channels)
         self.call_later(self._check_claude_patch)
         self.call_later(self._refresh_skills)
         self.call_later(lambda: self._content.stretch(self.size.width))

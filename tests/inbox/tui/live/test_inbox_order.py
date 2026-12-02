@@ -11,9 +11,8 @@ from textual.widgets import DataTable
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
-from lemonaid.inbox import db, order, pins
+from lemonaid.inbox import db, order, pins, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 _ids = itertools.count(900)
 
@@ -46,7 +45,7 @@ def _brief(conn, channel: str, status: str) -> None:
 @pytest.fixture(autouse=True)
 def _keep_sessions(monkeypatch):
     """The test tmux has none of these ttys, so the watcher would archive every row."""
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 def _run(steps, size):

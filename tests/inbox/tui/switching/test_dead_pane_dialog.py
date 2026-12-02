@@ -6,10 +6,9 @@ from textual.containers import Vertical
 from textual.widgets import Label
 
 from lemonaid import config as config_mod
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.switching.resume_error import ResumeErrorScreen
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 
 def _dead_row() -> db.Notification:
@@ -26,7 +25,7 @@ def _dead_row() -> db.Notification:
 
 def _select_then_press(monkeypatch, key: str) -> tuple[type, str]:
     notification = _dead_row()
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
     monkeypatch.setattr(
         "lemonaid.inbox.tui.switching.inbox_switch.handle_notification", lambda *a, **k: False
     )
@@ -85,7 +84,7 @@ def test_missing_directory_without_tmux_destination_shows_fallback_command(monke
             {"cwd": str(tmp_path / "gone"), "session_id": "id"},
             switch_source="tmux",
         )
-    monkeypatch.setattr(watcher_hooks, "start", lambda *a, **k: None)  # it would archive the row
+    monkeypatch.setattr(session_watcher, "start", lambda *a, **k: None)  # it would archive the row
     monkeypatch.setattr(
         "lemonaid.inbox.tui.switching.inbox_switch.handle_notification", lambda *a, **k: False
     )

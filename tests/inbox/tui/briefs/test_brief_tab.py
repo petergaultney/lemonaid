@@ -5,10 +5,10 @@ import asyncio
 from textual.widgets import Input
 
 from lemonaid import config as config_mod
+from lemonaid.inbox import session_watcher
 from lemonaid.inbox.tui import app as app_mod
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.edits.screens import SnoozeScreen
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 from ..shared import lemons, until
 
@@ -38,7 +38,7 @@ def test_tab_opens_the_brief_and_goes_back_to_the_inbox(monkeypatch, tmp_path):
 
 def _briefs_opened(monkeypatch) -> list[str]:
     called: list[str] = []
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
     monkeypatch.setattr(LemonaidApp, "action_brief", lambda self: called.append("brief"))
     return called
 

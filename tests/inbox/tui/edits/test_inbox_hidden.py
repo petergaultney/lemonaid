@@ -6,10 +6,9 @@ import pytest
 from textual.widgets import DataTable
 
 from lemonaid.brief import attached, hidden, identity, store, verbs_cli
-from lemonaid.inbox import db, pins
+from lemonaid.inbox import db, pins, session_watcher
 from lemonaid.inbox.tui import app as app_mod
 from lemonaid.inbox.tui.app import LemonaidApp
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 
 def _session(name, *, status="", source="tmux", has_brief=True):
@@ -37,7 +36,7 @@ def _session(name, *, status="", source="tmux", has_brief=True):
 
 @pytest.fixture(autouse=True)
 def _keep_sessions(monkeypatch):
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 def _run(steps, size=(120, 20)):

@@ -5,13 +5,13 @@ import asyncio
 from textual.css import match
 
 from lemonaid.brief import target
+from lemonaid.inbox import session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.briefs.brief_pane import BriefPane
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 
 def test_action_checks_do_not_scan_the_brief_body(tmp_path, monkeypatch):
-    monkeypatch.setattr(watcher_hooks, "start", lambda *args: None)
+    monkeypatch.setattr(session_watcher, "start", lambda *args: None)
     path = tmp_path / "brief.md"
     path.write_text("# Task\n\n## Now\n\n" + "A paragraph.\n\n" * 300)
     found = target.Target([path], [], None, [], "Task")

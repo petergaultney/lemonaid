@@ -13,13 +13,13 @@ from textual.widgets import DataTable
 from lemonaid.brief import attached, hidden, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.config import load_config
-from lemonaid.inbox import db, pins, presence, view
+from lemonaid.inbox import db, pins, presence, session_watcher, view
 from lemonaid.inbox.arrange.cli import _snapshot
 from lemonaid.inbox.tui import app as app_mod
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.rows.brief_cards import BriefCache
 from lemonaid.inbox.tui.utils import HERE_BLOCK
-from lemonaid.inbox.tui.watchers import focus, watcher_hooks
+from lemonaid.inbox.tui.watchers import focus
 from lemonaid.lineage import links as lineage_links
 
 _ids = itertools.count(1)
@@ -89,7 +89,7 @@ def _brief(
 
 @pytest.fixture(autouse=True)
 def _keep_sessions(monkeypatch):
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 def _run(steps, size=(120, 40)):

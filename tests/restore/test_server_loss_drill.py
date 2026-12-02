@@ -14,9 +14,8 @@ from collections import abc
 from pathlib import Path
 
 from lemonaid.config import load_config
-from lemonaid.inbox import db, ended
+from lemonaid.inbox import db, ended, session_watcher
 from lemonaid.inbox.tui.rows import brief_cards
-from lemonaid.inbox.tui.watchers import watcher_hooks
 from lemonaid.launch.restart import state
 from lemonaid.lemon_watchers import watcher
 from lemonaid.restore import auto, inbox_report
@@ -39,7 +38,7 @@ from .tmux_world import (
 @contextlib.contextmanager
 def _inbox() -> abc.Iterator[None]:
     """The inbox's watcher, running until the block ends."""
-    watcher_hooks.start(load_config(), brief_cards.BriefCache(), lambda channels: None)
+    session_watcher.start(load_config(), brief_cards.BriefCache(), lambda channels: None)
     try:
         yield
     finally:

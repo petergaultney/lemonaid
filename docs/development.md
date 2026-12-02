@@ -148,8 +148,8 @@ The subpackages, each named for what it owns:
   tables, the fold, the arranger and where the cursor follows. A refresh reads the database
   (`inbox_frame.py`), asks the arranger (`inbox_arrange.py`), orders rows and group headers
   (`inbox_entries.py`) and draws them (`inbox_main_table.py`, `inbox_draw.py`).
-- `watchers/`: background work the app polls: tmux focus (`focus.py`), session titles
-  (`session_names.py`), and the transcript watcher's database callbacks (`watcher_hooks.py`).
+- `watchers/`: background work the app polls: tmux focus (`focus.py`) and session titles
+  (`session_names.py`).
 - `rows/`: one session's row: its cells (`row_cells.py`, `inbox_rows.py`, `row_parts.py`),
   its card (`cards.py`), the cached brief details both draw from (`brief_cards.py`,
   `brief_rows.py`), and bringing a table in line with its rows (`table_rows.py`).

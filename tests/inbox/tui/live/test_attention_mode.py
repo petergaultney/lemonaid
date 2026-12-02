@@ -14,10 +14,9 @@ from textual.widgets import Static
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
 from lemonaid.grove.source import inbox_keys
-from lemonaid.inbox import attention, db, order
+from lemonaid.inbox import attention, db, order, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.live import attention_summary, group_headers
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 _ids = itertools.count(900)
 _RULE = order.attention_rule(["alert", "blocked", "merge", "approve", "running"])
@@ -50,7 +49,7 @@ def _brief(conn, channel: str, status: str) -> None:
 @pytest.fixture(autouse=True)
 def _keep_sessions(monkeypatch):
     """The test tmux has none of these ttys, so the watcher would archive every row."""
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 @pytest.fixture(autouse=True)

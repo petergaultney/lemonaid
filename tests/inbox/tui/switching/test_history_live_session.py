@@ -9,11 +9,10 @@ wants returning to the inbox and switching to, not resuming.
 import asyncio
 import itertools
 
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.error_screen import ErrorScreen
 from lemonaid.inbox.tui.switching.resume_error import ResumeErrorScreen
-from lemonaid.inbox.tui.watchers import watcher_hooks
 from lemonaid.lemon_watchers import watcher
 
 _ttys = itertools.count(900)
@@ -48,7 +47,7 @@ def _run(steps, size=(120, 20), monkeypatch=None):
     tty has no pane - which is every row here, since the ttys are invented.
     """
     if monkeypatch is not None:
-        monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+        monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
     async def run():
         app = LemonaidApp()

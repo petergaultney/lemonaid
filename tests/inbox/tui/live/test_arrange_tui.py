@@ -10,11 +10,10 @@ from pathlib import Path
 import pytest
 from textual.widgets import Static
 
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.live import changes
 from lemonaid.inbox.tui.live.inbox_list import InboxList
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 _REVERSE = """
 from lemonaid.inbox.arrange import answer
@@ -28,7 +27,7 @@ def arrange(snapshot):
 @pytest.fixture(autouse=True)
 def _keep_sessions(monkeypatch):
     """The test tmux has none of these ttys, so the watcher would archive every row."""
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 def _sessions(*names: str) -> list[int]:
