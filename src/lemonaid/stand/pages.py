@@ -51,6 +51,11 @@ def _first(scripts: str, into: str, grove: Grove) -> str:
     return f"{into[:at]}<script>\n{scripts}</script>\n{into[at:]}"
 
 
+def _page_keys(keys: web_config.WebConfig) -> dict[str, str]:
+    """The `[web]` keys, without its lemon pages' CDNs, which only the server uses."""
+    return {k: v for k, v in dataclasses.asdict(keys).items() if isinstance(v, str)}
+
+
 def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
     """The page's own scripts' first: its notes for the log, this device's vault names, how its links open, the groves
     it can switch to, then its prefix key. A grove left with the default name goes by its host in
@@ -63,7 +68,7 @@ def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
         f"window.groveName = {page.script_json('' if grove.name == Grove.name else grove.name)};\n"
         f"window.groveColor = {page.script_json(grove.color)};\n"
         f"{here.joinpath('groves.js').read_text()}\n"
-        f"window.groveKeys = {page.script_json(dataclasses.asdict(keys))};\n"
+        f"window.groveKeys = {page.script_json(_page_keys(keys))};\n"
         f"{here.joinpath('prefix.js').read_text()}"
     )
 
@@ -91,7 +96,12 @@ def _phone(keys: web_config.WebConfig, grove: Grove, name: str, own: tuple[str, 
 
 
 def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
-    return _phone(keys, grove, "lemon.html", ("attach.js", "sent.js", "readnews.js", "slash.js"))
+    return _phone(
+        keys,
+        grove,
+        "lemon.html",
+        ("attach.js", "sent.js", "readnews.js", "slash.js", "lemon_pages.js"),
+    )
 
 
 def groups(keys: web_config.WebConfig, grove: Grove) -> str:

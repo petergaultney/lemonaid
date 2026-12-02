@@ -28,6 +28,7 @@ from ..grove.window import api, data, edits
 from ..harness.openclaw import gateway
 from ..inbox import db, pins
 from ..log import get_logger
+from ..pages import sandbox, wake
 from . import (
     attachments,
     brief_page,
@@ -119,6 +120,9 @@ class _WebApi(api.Api):
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
 
+    def page_seen(self, token: str, changed: str) -> str:
+        return lemon.page_seen(str(token), str(changed))
+
     def attach(self, name: str, mime: str, content: str) -> dict | str:
         return attachments.save(name, mime, content)
 
@@ -208,6 +212,7 @@ _CALLS = frozenset(
         "look",
         "name_grove",
         "named",
+        "page_seen",
         "pins",
         "plant",
         "push_device",
@@ -237,8 +242,12 @@ def _handler(
     served: abc.Mapping[str, tuple[bytes, str]],
     seen: changes.Changes,
     let_in: gate.Gate = gate.OPEN,
+    page_policy: str = sandbox.policy(()),
+    page_saved: abc.Callable[[str, str, str], None] = lambda owner, name, key: None,
 ) -> type[http.server.BaseHTTPRequestHandler]:
-    """*served* is each page and icon by its path, with its content type (`pages.served`)."""
+    """*served* is each page and icon by its path, with its content type (`pages.served`).
+    *page_policy* is the CSP a lemon's page runs under, and *page_saved* hears what a page saved
+    with `notify` (`sandbox`)."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"  # a page's calls share one connection, not one each
@@ -284,6 +293,19 @@ def _handler(
 
             self._send(200, content, kind, cache="no-cache", tag=tag)
 
+        def _lemon_page(self, answer: sandbox.Answer) -> None:
+            self.send_response(answer.status)
+            self.send_header("Content-Type", answer.kind)
+            self.send_header("Content-Length", str(len(answer.content)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", page_policy)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in answer.headers.items():
+                self.send_header(name, value)
+            self._common_headers()
+            self.end_headers()
+            self.wfile.write(answer.content)
+
         def _redirect(self, to: str) -> None:
             self.send_response(302)
             self.send_header("Location", to)
@@ -300,8 +322,8 @@ def _handler(
                 self._send(403, why.encode(), "text/plain")
                 return False
 
-            if not let_in.pairing or path in gate.OPEN_PATHS:
-                return True
+            if not let_in.pairing or path in gate.OPEN_PATHS or path.startswith(sandbox.PREFIX):
+                return True  # a lemon's page comes without the cookie; its token admits it
 
             cookie = gate.cookie(self.headers.get("Cookie", ""))
             device, touched = devices.find(cookie, time.time()) if cookie else (None, False)
@@ -347,6 +369,10 @@ def _handler(
         def do_GET(self) -> None:
             path = urllib.parse.urlsplit(self.path).path.strip("/").removesuffix("index.html")
             if not self._admitted(path):
+                return
+
+            if path.startswith(sandbox.PREFIX):
+                self._lemon_page(sandbox.get(path.removeprefix(sandbox.PREFIX)))
                 return
 
             if path == "api/changes":
@@ -431,6 +457,13 @@ def _handler(
             if not self._admitted(urllib.parse.urlsplit(self.path).path.strip("/")):
                 return
 
+            asked = urllib.parse.urlsplit(self.path)
+            if asked.path.strip("/").startswith(sandbox.PREFIX):
+                origin, kind = self.headers.get("Origin", ""), self.headers.get_content_type()
+                where = asked.path.strip("/").removeprefix(sandbox.PREFIX)
+                self._lemon_page(sandbox.post(where, asked.query, origin, kind, sent, page_saved))
+                return
+
             name = self.path.removeprefix("/api/")
             if name == "pair" and let_in.pairing and self._from_the_page():
                 self._pair(sent)
@@ -471,6 +504,19 @@ def _handler(
                 devices.link_push(self._device.id, args[0])
             notes.call(name, time.monotonic() - began, "", self.client_address[0], args)
             self._send(200, json.dumps(result).encode(), "application/json")
+
+        def do_OPTIONS(self) -> None:
+            """A browser's preflight, which only a lemon page's store answers yes to."""
+            path = urllib.parse.urlsplit(self.path).path.strip("/")
+            if not self._admitted(path):
+                return
+
+            if not path.startswith(sandbox.PREFIX):
+                self._send(405, b"not allowed", "text/plain")
+                return
+
+            where = path.removeprefix(sandbox.PREFIX)
+            self._lemon_page(sandbox.preflight(where, self.headers.get("Origin", "")))
 
         def _note(self, sent: bytes) -> None:
             try:
@@ -551,4 +597,12 @@ def serve(
     threading.Thread(
         target=functools.partial(_refresher, shared, seen, told_phones, served), daemon=True
     ).start()
-    listen.run(places, port, functools.partial(_handler, calls, served, seen), tls, told, every)
+    handler_for = functools.partial(
+        _handler,
+        calls,
+        served,
+        seen,
+        page_policy=sandbox.policy(config.web.page_cdns),
+        page_saved=wake.waker(),
+    )
+    listen.run(places, port, handler_for, tls, told, every)

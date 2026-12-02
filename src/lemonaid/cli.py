@@ -30,6 +30,7 @@ import lemonaid.lemon_keys.cli
 import lemonaid.lineage.cli
 import lemonaid.messages.cli
 import lemonaid.messages.mailbox_command
+import lemonaid.pages.cli
 import lemonaid.places.cli
 import lemonaid.po_box.cli
 import lemonaid.restore.cli
@@ -172,6 +173,7 @@ def main() -> None:
     lemonaid.groups.cli.setup_parser(subparsers)
     lemonaid.grove.cli.setup_parser(subparsers)
     lemonaid.stand.cli.setup_parser(subparsers)
+    lemonaid.pages.cli.setup_parser(subparsers)
     lemonaid.lemon_keys.cli.setup_parser(subparsers)
     lemonaid.home.cli.setup_parser(subparsers)
     lemonaid.watch.notifications_cli.setup_parser(subparsers)

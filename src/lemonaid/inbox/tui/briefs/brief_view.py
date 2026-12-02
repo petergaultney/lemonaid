@@ -29,7 +29,7 @@ from ....config import KeybindingsConfig, PlaceRoot
 from ....log import get_logger
 from ... import db, turns
 from .. import scroll_position, utils
-from . import brief_detail, brief_questions, brief_tables
+from . import brief_detail, brief_pages, brief_questions, brief_tables
 
 _log = get_logger("tui.brief_view")
 _OPENER = ["open"] if sys.platform == "darwin" else ["xdg-open"]
@@ -405,6 +405,7 @@ class BriefView(scroll_position.StableScroll):
             *sections,
             Rule(),
             Static(brief_detail.files(shown), classes="brief-files"),
+            *([_Markdown(pages)] if (pages := brief_pages.markdown(shown)) else []),
             *(
                 [Static(brief_questions.hint(self._keys), classes="brief-question-keys")]
                 if self._selected
@@ -490,9 +491,14 @@ class BriefView(scroll_position.StableScroll):
         with db.connect(timeout=db.UI_TIMEOUT_SECONDS) as conn:
             self._lemons = identity.known(conn)
 
-        # A collapsed summary leaves only its title in the Markdown, so its text is part of what changed.
+        # A collapsed summary leaves only its title in the Markdown, so its text is part of what changed;
+        # so are the pages, which live outside the brief.
         rendered = "\0".join(
-            [render.to_markdown(shown, now, expanded=True), *(s.summary for s in shown.sections)]
+            [
+                render.to_markdown(shown, now, expanded=True),
+                *(s.summary for s in shown.sections),
+                brief_pages.markdown(shown),
+            ]
         )
         if rendered == self._rendered_markdown:
             for card in self.query(_Card):
