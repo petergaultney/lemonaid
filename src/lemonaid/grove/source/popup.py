@@ -4,7 +4,7 @@ import functools
 import subprocess
 from collections import abc
 
-from ... import go
+from ... import go, grove_name
 from ...config import load_config
 from ...inbox import db, watcher_service
 from ...inbox.tui.views.usage_screen import UsageScreen
@@ -58,6 +58,7 @@ def run(
         pulse_seconds=config.tui.grove_pulse_seconds,
         flips=flip.configured(config),
         select_key=config.tui.grove_select_key,
+        named=grove_name.current,
         zoom_to=take_zoom,
         start_held=True,
         overlays={

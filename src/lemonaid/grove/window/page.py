@@ -1,9 +1,15 @@
 """The grove window's page, as one HTML string with its scripts inlined."""
 
+import json
 import re
 from importlib import resources
 
 _INCLUDE = re.compile(r'<script src="([\w.-]+\.js)"></script>')
+
+
+def script_json(value: object) -> str:
+    """*value* as JSON that can't end the inline script it sits in."""
+    return json.dumps(value).replace("<", "\\u003c")
 
 
 def html() -> str:

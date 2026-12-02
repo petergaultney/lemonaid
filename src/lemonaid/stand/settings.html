@@ -122,7 +122,7 @@ $("test").addEventListener("click", async () => {
 start().catch(error => say(String(error.message || error), true));
 
 // The groves this browser switches between (groves.js): tap one to switch, or Edit to rename or
-// recolor it, this one included. Holding the lemonaid icon on any page opens the same switch.
+// recolor it, this one included, whose edit its server keeps for every device. Holding the lemonaid icon on any page opens the same switch.
 let editing = "";  // the address of the grove whose row shows its edit form, or ""
 const drawGroves = () => {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -142,10 +142,10 @@ $("groves").addEventListener("click", e => {
   else if (form && e.target.closest("[data-remove]")) { window.groveGroves.remove(form.dataset.url); editing = ""; drawGroves(); }
   else if (form && e.target.closest("[data-cancel]")) { editing = ""; drawGroves(); }
 });
-$("groves").addEventListener("submit", e => {
+$("groves").addEventListener("submit", async e => {
   e.preventDefault();
   const form = e.target;
-  const problem = window.groveGroves.edit(form.dataset.url, form.elements.name.value, form.elements.color.value);
+  const problem = await window.groveGroves.edit(form.dataset.url, form.elements.name.value, form.elements.color.value);
   $("grove-said").textContent = problem;
   if (!problem) { editing = ""; drawGroves(); }
 });

@@ -6,10 +6,9 @@ doesn't outlive a run: its list of groves is kept with the window's settings ins
 """
 
 import base64
-import json
-import socket
 from importlib import resources
 
+from ... import grove_name
 from . import page, settings
 
 _KEPT = "groves"  # the page's list of groves, as the text groves.js keeps
@@ -18,22 +17,19 @@ _KEPT = "groves"  # the page's list of groves, as the text groves.js keeps
 ANSWERED_SECONDS = 0.2
 
 
-def _script_json(value: object) -> str:
-    """*value* as JSON that can't end the inline script it sits in."""
-    return json.dumps(value).replace("<", "\\u003c")
+def name(grove: grove_name.GroveName) -> str:
+    return grove.name or grove_name.host()
 
 
-def name() -> str:
-    return socket.gethostname().split(".")[0] or "this machine"
-
-
-def html(kept: str) -> str:
+def html(kept: str, grove: grove_name.GroveName) -> str:
     stand = resources.files("lemonaid").joinpath("stand")
     icon = base64.b64encode(stand.joinpath("icon.svg").read_bytes()).decode()
     switcher = (
-        f"window.groveName = {_script_json(name())};\n"
+        f"window.groveName = {page.script_json(grove.name)};\n"
+        f"window.groveColor = {page.script_json(grove.color)};\n"
+        f"window.groveHost = {page.script_json(grove_name.host())};\n"
         'window.groveSelf = "";\n'
-        f"window.groveStore = (() => {{ let kept = {_script_json(kept or None)};\n"
+        f"window.groveStore = (() => {{ let kept = {page.script_json(kept or None)};\n"
         f"  return {{get: () => kept, set: text => {{ kept = text; window.pywebview.api.keep({{{_KEPT}: text}}); }}}};\n"
         "})();\n"
         f"{stand.joinpath('groves.js').read_text()}"
@@ -45,4 +41,4 @@ def html(kept: str) -> str:
 
 def load() -> str:
     kept = settings.load().get(_KEPT, "")
-    return html(kept if isinstance(kept, str) else "")
+    return html(kept if isinstance(kept, str) else "", grove_name.current())

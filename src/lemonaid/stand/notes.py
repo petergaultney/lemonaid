@@ -14,7 +14,7 @@ from pathlib import Path
 
 _MAX_BYTES = 2_000_000
 _ASKED_OFTEN = frozenset(
-    {"data", "lemon", "talk", "block_refusal", "search"}
+    {"data", "lemon", "talk", "block_refusal", "search", "named"}
 )  # every few seconds, or each step of a drag or keystroke of a search: noted only when slow or failing
 _SLOW_SECONDS = 1.0
 _KEPT_ARGS = frozenset({"keep"})  # the page's saved views: small, and what a stuck view comes from

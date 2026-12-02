@@ -17,7 +17,7 @@ from textual.widget import Widget
 from textual.widgets import ContentSwitcher, DataTable, Footer, Input, Static
 from textual.widgets.data_table import RowKey
 
-from ... import brief, keys, messages
+from ... import brief, grove_name, keys, messages
 from ...config import load_config
 from ...front_end import pick
 from ...front_end.tmux import (
@@ -92,6 +92,7 @@ _LOOP_STALL_SECONDS = 0.1
 _INPUT_STALL_SECONDS = 2.0
 _KEY_HINT_SECONDS = 10  # how long the footer's key hints stay up before yielding the row
 _SIZE_POLL_SECONDS = 0.25
+_GROVE_NAME_SECONDS = 5  # how soon a name or color given elsewhere reaches the header
 _SIZE_SETTLING_SECONDS = 3.0  # how long after a resize the size is sampled every poll
 _SIZE_IDLE_SECONDS = 2.0  # how often otherwise, so a one-step resize has a baseline to differ from
 
@@ -255,6 +256,12 @@ class LemonaidApp(CrashLoggedApp):
     def _show_usage(self, current: dict) -> None:
         usage_view.show(self.query_one(UsageHeader), current, self.config.usage)
 
+    def _refresh_grove_name(self) -> None:
+        def load() -> None:
+            self.call_from_thread(self.query_one(UsageHeader).show_grove, grove_name.current())
+
+        self.run_worker(load, thread=True, group="grove-name", exclusive=True)
+
     def on_mount(self) -> None:
         self._loop_watchdog.start()
         self._input_watchdog.start()
@@ -284,6 +291,8 @@ class LemonaidApp(CrashLoggedApp):
             self.run_worker(grove_window.warm, thread=True, group="grove-window")
         self._refresh_usage()
         self.set_interval(self.config.usage.poll_seconds, self._refresh_usage)
+        self._refresh_grove_name()
+        self.set_interval(_GROVE_NAME_SECONDS, self._refresh_grove_name)
         utils.use_light_theme(not self.current_theme.dark)
         self._update_active_row_background()
         # Apply transparent styles if configured

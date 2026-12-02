@@ -4,13 +4,16 @@ __lazy_modules__ = ["lemonaid.stand.server"]
 
 import argparse
 import functools
+import sqlite3
 import ssl
 import subprocess
 import sys
 import time
 
+from .. import grove_name
 from ..config import load_config
-from . import icons, listen, pages
+from ..inbox import db
+from . import icons, listen
 from .pairing import cli as pairing_cli
 from .pairing import devices, gate, lan, store
 from .server import serve
@@ -71,21 +74,40 @@ def _tls(args: argparse.Namespace) -> ssl.SSLContext | None:
     return context
 
 
-def _grove(args: argparse.Namespace) -> pages.Grove:
-    """The grove's name and color, its color as `#rrggbb` (the pages read only that form)."""
+def _given(args: argparse.Namespace) -> grove_name.GroveName:
+    """The name and color the flags give, the color as `#rrggbb` (the pages read only that form)."""
     if not args.color:
-        return pages.Grove(args.name)
+        return grove_name.GroveName(args.name.strip())
 
     try:
         rgb = icons.hex_rgb(args.color)
     except ValueError as error:
         sys.exit(f"--color: {error}")
 
-    return pages.Grove(args.name, "#{:02x}{:02x}{:02x}".format(*rgb))
+    return grove_name.GroveName(args.name.strip(), "#{:02x}{:02x}{:02x}".format(*rgb))
+
+
+def _name_once(conn: sqlite3.Connection, given: grove_name.GroveName) -> None:
+    """Gives the grove the flags' name and color if it has neither yet; a grove already named keeps
+    what it was given from its pages, its window or an earlier `serve`."""
+    if given == grove_name.UNNAMED:
+        return
+
+    named = grove_name.read(conn)
+    if named == grove_name.UNNAMED:
+        grove_name.save(conn, given.name, given.color)
+    elif named != given:
+        print(
+            f"The grove is already named {named.name or '(no name)'} {named.color}; --name and"
+            " --color only name a grove that has neither. Change it from the grove's pages."
+        )
 
 
 def _cmd_serve(args: argparse.Namespace) -> None:
-    grove, tls = _grove(args), _tls(args)
+    config = load_config()
+    with db.connect() as conn:
+        _name_once(conn, _given(args))
+    tls = _tls(args)
     scheme = "https" if tls else "http"
     if args.lan:
         name = lan.local_name()
@@ -110,7 +132,7 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         served.clear()
         served.update(url=url, lan=args.lan)
     pushable = (lambda: devices.pushable(time.time())) if args.lan or args.pair else None
-    serve(load_config(), places, args.port, grove, tls, told, EVERY_SECONDS, pushable)
+    serve(config, places, args.port, tls, told, EVERY_SECONDS, pushable)
 
 
 def _add_serve(subparsers: argparse._SubParsersAction) -> None:
@@ -141,14 +163,16 @@ def _add_serve(subparsers: argparse._SubParsersAction) -> None:
     serve.add_argument("--key", default="", help="the certificate's private key, a PEM file")
     serve.add_argument(
         "--name",
-        default="lemonaid",
-        help="the grove's name: what a phone calls it installed as an app, and what its pages show",
+        default="",
+        help="the grove's name: what a phone calls it installed as an app, and what every view of"
+        " it shows; given only to a grove that has no name or color yet (default: lemonaid)",
     )
     serve.add_argument(
         "--color",
         default="",
         help="the color, such as #3a7bd5, of the grove's icons and a phone's bar above its pages,"
-        " to tell two installed groves apart (default: the lemon's own yellow)",
+        " to tell two installed groves apart; given only to a grove that has no name or color yet"
+        " (default: the lemon's own yellow)",
     )
     serve.set_defaults(func=_cmd_serve)
 

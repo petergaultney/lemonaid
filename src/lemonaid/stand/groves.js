@@ -12,6 +12,7 @@
   const KEY = "lemonaid-groves";  // [{name, url, color, mine}], url the grove's base address, ending in "/"; mine when added or edited here
   const HOP = "lemonaid-hop-hash";  // the fragment a pairing gate's hop kept (pairing/gate.py)
   const PREFIX = "#groves=";
+  const ASK_SECONDS = 10;  // how often a served page asks for the grove's name and color
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
   // A grove's base address from what someone typed: "work.local:8770" or a page's whole address.
@@ -45,16 +46,26 @@
   const self = () => ("groveSelf" in window ? window.groveSelf : base(location.href));
   // A grove is the same over `http` and `https`, so an entry made under one still names it under the other.
   const same = (a, b) => a.replace(/^https?:/i, "") === b.replace(/^https?:/i, "");
-  // This grove as this browser names it, else as its server does (`stand serve --name` and
-  // `--color`, given only when set), else by its host.
+  // Whether this page is on the grove's own machine: the window's, or a browser's over loopback.
+  const local = () => !self() || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  // This grove as a browser elsewhere named it for itself, else as its server does (the name and
+  // color its creator gave it, `grove_name.py`), else as another grove taught this browser, else
+  // by its host.
+  const mine = () => clean(read()).filter(g => same(g.url, self()));
   const own = () => {
-    const entries = clean(read()).filter(g => same(g.url, self()));
-    return entries.find(g => g.url === self()) || entries.find(g => g.mine) || entries[0]
-      || {name: window.groveName || location.hostname, url: self(), color: window.groveColor || ""};
+    const entries = mine(), kept = entries.find(g => g.url === self()) || entries.find(g => g.mine) || entries[0];
+    const served = {name: window.groveName || window.groveHost || location.hostname, url: self(), color: window.groveColor || ""};
+    if (kept?.mine && !local()) return kept;
+    if (window.groveName || window.groveColor) return served;
+
+    return kept || served;
   };
   const others = () => clean(read()).filter(g => !same(g.url, self()));
   const here = () => shown(own());
   const list = () => others().map(shown);
+  // Whether a page's title names the grove: once someone named or colored it, here or on its
+  // server, or the browser knows another grove to tell it from.
+  const titled = () => Boolean(window.groveName || window.groveColor || mine().length || others().length);
   const merge = given => {
     const own = clean(read());
     const taught = new Map(clean(given).map(g => [g.url, {...g, mine: false}]));
@@ -75,8 +86,40 @@
     if (list().some(g => g.url === url)) return "That grove is listed already; edit it above";
     return named(name, url, color);
   };
-  const edit = (url, name, color) => named(name, url, color);
   const remove = url => write(clean(read()).filter(g => g.url !== url || same(url, self())));
+  const repainting = change => (...args) => { const said = change(...args); paint(); return said; };
+
+  // The desktop window's own Python, which shim.js keeps as `groveNative` on the canvas.
+  const native = () => ("groveNative" in window ? window.groveNative : window.pywebview && window.pywebview.api);
+  // A call to the machine that serves this page: the window's own Python for its local page, which
+  // has no address, else the page's server. A desktop window showing a remote grove has the local
+  // Python as `native()` too, which would save there instead.
+  const call = async (name, args) => {
+    if (!self()) return native()[name](...args);
+    const r = await fetch(`api/${name}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(args)});
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  };
+  // A page on the grove's own machine names the grove for every view of it, and drops what this
+  // browser kept for it before. A page from elsewhere names it for this browser only, as it names
+  // any other grove.
+  const rename = async (name, color) => {
+    if (!name.trim()) return "Give it a name";
+    if (!local()) return named(name, self(), color);
+
+    let said;
+    try { said = await call("name_grove", [name.trim(), color || ""]); } catch (error) { said = String(error.message || error); }
+    if (said) return said;
+    write(clean(read()).filter(g => !same(g.url, self())));
+    window.groveName = name.trim();
+    window.groveColor = color || "";
+    return "";
+  };
+  const edit = async (url, name, color) => {
+    const said = same(url, self()) ? await rename(name, color) : named(name, url, color);
+    paint();
+    return said;
+  };
 
   // The other grove's list of groups on a phone, its canvas from the canvas (whose switcher.js sets
   // `groveSettings`). The list carries only colors someone chose, since a default color comes from
@@ -91,8 +134,6 @@
     try { merge(JSON.parse(decodeURIComponent(hash.slice(PREFIX.length)))); } catch {}
     return true;
   };
-  // The desktop window's own Python, which shim.js keeps as `groveNative` on the canvas.
-  const native = () => ("groveNative" in window ? window.groveNative : window.pywebview && window.pywebview.api);
   // Every grove to switch to: this browser's list, then the ones the window shows itself that it
   // lacks, each marked `windowed` when the window shows it.
   const every = async () => {
@@ -156,29 +197,61 @@
     const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "#0b0e13" : "#f4f6fa";
   };
-  // Which grove a page is in, once the browser knows more than one: its name in the phone pages'
-  // title bar and the canvas's tab, and the bar in the grove's own color, the one settings shows
-  // beside it, chosen or not.
+  // Which grove a page is in, once it is `titled`: its name in the phone pages' title bar, the
+  // canvas's tab and the chip at the canvas's top left, in the grove's own color, the one settings
+  // shows beside it, chosen or not. The phone pages' bar takes that color even untitled.
   // A group's color, on a page that has one, still takes the bar (phone.css's `--accent`).
-  const paint = () => {
-    const me = here();
+  function paint() {
+    const me = here(), on = titled();
     const root = document.documentElement.style;
     root.setProperty("--grove-accent", me.color);
     root.setProperty("--grove-ink", ink(me.color));
     document.querySelector?.('meta[name="theme-color"]')?.setAttribute("content", me.color);  // the phone's own bar above the page
+    const chip = document.getElementById?.("groves-chip");
+    if (chip) {
+      chip.textContent = on ? me.name : "LEMON GROVE";
+      chip.style.background = on ? me.color : "";
+      chip.style.color = on ? ink(me.color) : "";
+    }
     if (location.pathname.endsWith("/grove")) { document.title = me.name; return; }
 
     const bar = document.querySelector("body > header");
-    if (!bar || !list().length || bar.querySelector(".grove-name")) return;
+    if (!bar) return;
 
-    const name = document.createElement("span");
-    name.className = "grove-name";
+    let name = bar.querySelector(".grove-name");
+    if (!on) { name?.remove(); return; }
+
+    if (!name) {
+      name = document.createElement("span");
+      name.className = "grove-name";
+      const home = bar.querySelector("a.home");
+      bar.insertBefore(name, home ? home.nextSibling : bar.firstChild);
+    }
     name.textContent = me.name;
-    const home = bar.querySelector("a.home");
-    bar.insertBefore(name, home ? home.nextSibling : bar.firstChild);
-  };
+  }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", paint); else paint();
 
-  window.groveGroves = {here, list, every, add, edit, remove, open, go, merge, dot};
+  // The name and color the server sends with the grove's data (`named`), so a page shows a change
+  // made from another view without loading again.
+  const heard = given => {
+    if (!given || (given.name === (window.groveName || "") && given.color === (window.groveColor || ""))) return;
+    window.groveName = given.name || "";
+    window.groveColor = given.color || "";
+    paint();
+  };
+
+  // A served page asks now and then too, so a page that never fetches the grove's data, such as a
+  // lemon's or settings, repaints as well. The window's own page hears it with its data.
+  const ask = async () => {
+    if (!self() || document.hidden) return;
+    try {
+      const r = await fetch("api/named", {method: "POST", headers: {"Content-Type": "application/json"}, body: "[]"});
+      if (r.ok) heard(await r.json());
+    } catch {}
+  };
+  if (typeof setInterval === "function") setInterval(ask, ASK_SECONDS * 1000);
+  document.addEventListener?.("visibilitychange", ask);
+
+  window.groveGroves = {here, list, titled, every, add: repainting(add), edit, remove: repainting(remove), open, go, merge, dot, heard};
   window.grovePick = pick;
 })();

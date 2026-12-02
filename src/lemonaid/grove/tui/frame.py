@@ -7,6 +7,7 @@ from collections import Counter, abc
 
 from rich.text import Text
 
+from ... import grove_name
 from ...inbox import badges
 from ..draw import (
     bars,
@@ -170,6 +171,7 @@ def render(
     card_shown: bool = True,
     flashed: tuple[str, ...] = (),
     refused: refusal.Refusal | None = None,
+    named: grove_name.GroveName = grove_name.UNNAMED,
 ) -> canvas.Canvas:
     """The grove's picture for *where*. With *lists*, a zoomed block's lemon lists stay where they
     were drawn last time while they cover no more than they did then. *big_trees* lets a zoomed
@@ -177,7 +179,8 @@ def render(
     *select_key* is the key that leaves select mode, for its prompt; *card_shown* draws the
     chosen lemon's card in it. *flashed* is the click target, as (digit, letter), of a tree to
     flash because it couldn't move. *refused* is a drag that couldn't drop where it is: it is
-    drawn red there, and the prompt's note with it.
+    drawn red there, and the prompt's note with it. *named* is the grove's name and color, for
+    its title row.
     """
     picture = canvas.blank(width, height)
     if not scene_parts.fits(picture):
@@ -240,6 +243,7 @@ def render(
         + ("arrows pan · ⇧1-8 compass · " if panning else "")
         + "? keys · space closes",
         attention(grove),
+        named,
     )
     bars.prompt(picture, *_Prompt(*_prompt(where, grove, select_key, refused is not None)))
     if flashed:

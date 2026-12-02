@@ -1,12 +1,13 @@
 """The title row above the grove and the prompt row below it."""
 
 from rich import color as rich_color
+from rich.cells import cell_len
 from rich.console import Console
 from rich.text import Text
 
-from ... import config, status_registry
+from ... import config, grove_name, status_registry
 from . import colors
-from .canvas import BACKGROUND, Canvas, Cell, fill, mix, put, text
+from .canvas import BACKGROUND, Canvas, Cell, fill, mix, put, text, wide
 
 _CONSOLE = Console(color_system="truecolor")
 
@@ -47,13 +48,46 @@ def _chips(canvas: Canvas, x: int, attention: Text, limit: int) -> None:
             column += 1
 
 
-def title(canvas: Canvas, summary: str, keys: str, attention: Text) -> None:
-    """The keys give way first, losing entries from the left, then the *attention* bar if it can't
-    sit beside the *summary*."""
+_NAME_CELLS = 30  # the most of a grove's name the title row gives it
+
+
+def _name(canvas: Canvas, name: str, fg: str, bg: str) -> int:
+    """` name ` from column 1, cut at `_NAME_CELLS` terminal cells; the column after it. A combining
+    mark joins the character before it."""
+    put(canvas, 1, 0, " ", fg, bg, bold=True)
+    col, last = 2, -1
+    for char in name:
+        width = cell_len(char)
+        if width == 0:
+            if 0 <= last < canvas.width:
+                canvas.rows[0][last].char += char
+        elif col - 2 + width > _NAME_CELLS:
+            break
+        else:
+            if width == 2:
+                wide(canvas, col, 0, char, fg, bg)
+            else:
+                put(canvas, col, 0, char, fg, bg, bold=True)
+            last, col = col, col + width
+    put(canvas, col, 0, " ", fg, bg, bold=True)
+    return col + 1
+
+
+def title(
+    canvas: Canvas,
+    summary: str,
+    keys: str,
+    attention: Text,
+    grove: grove_name.GroveName = grove_name.UNNAMED,
+) -> None:
+    """The title row opens with the *grove*'s name in its color, else LEMON GROVE in lemon. The keys
+    give way first, losing entries from the left, then the *attention* bar if it can't sit beside
+    the *summary*."""
     fill(canvas, 0, 0, canvas.width, 1, colors.BAR)
-    text(canvas, 1, 0, " LEMON GROVE ", "#0b0e13", colors.LEMON, bold=True)
-    text(canvas, 15, 0, summary, "#aab3c2", colors.BAR)
-    bar_at = 15 + len(summary) + 2
+    color = grove.color or colors.LEMON
+    summary_at = _name(canvas, grove.name or "LEMON GROVE", grove_name.ink(color), color) + 1
+    text(canvas, summary_at, 0, summary, "#aab3c2", colors.BAR)
+    bar_at = summary_at + len(summary) + 2
     bar_end = bar_at + attention.cell_len
     if bar_end <= canvas.width - 1:
         _chips(canvas, bar_at, attention, canvas.width - 1)
