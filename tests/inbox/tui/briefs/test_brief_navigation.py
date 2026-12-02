@@ -267,8 +267,16 @@ def test_detached_briefs_are_reachable_in_both_directions(monkeypatch, tmp_path)
 def test_clicking_a_detached_row_attempts_resume(monkeypatch, tmp_path):
     rows, _ = lemons(monkeypatch, tmp_path, 2)
     switched = []
+    activated = []
     monkeypatch.setattr(
         LemonaidApp, "_switch_to_notification", lambda self, row: switched.append(row.id) or True
+    )
+    activate = LemonaidApp._activate_row
+    monkeypatch.setattr(
+        LemonaidApp,
+        "_activate_row",
+        lambda self, table_id, key: activated.append((table_id, key and key.value))
+        or activate(self, table_id, key),
     )
 
     async def check():
@@ -280,7 +288,12 @@ def test_clicking_a_detached_row_attempts_resume(monkeypatch, tmp_path):
             key = table.coordinate_to_cell_key(table.cursor_coordinate)[0]
             table.post_message(ClickToActTable.SelectedRowClicked(table, key))
             await pilot.pause()
-            assert switched == [rows[1].id]
+            assert switched == [rows[1].id], (
+                f"clicked {key.value!r}; activated {activated}; "
+                f"rows {[k.value for k in table.rows]}; "
+                f"input-active={app.has_class('-input-active')} "
+                f"double={app._double_activate()} mode={app._mode!r}"
+            )
             await pilot.press("enter")
             assert switched == [rows[1].id, rows[1].id]
 
