@@ -32,7 +32,8 @@ import pytest
 
 from lemonaid import log
 from lemonaid.harness.claude import session_socket
-from lemonaid.inbox import db
+from lemonaid.inbox import db, watcher_service
+from lemonaid.watch import scout_roster, scout_start
 
 _STAND_IN = Path(__file__).parent / "stand_in"
 IDS = {
@@ -204,6 +205,8 @@ def world(tmp_path, monkeypatch) -> abc.Iterator[World]:
     monkeypatch.setattr(session_socket, "claude_dir", lambda: home / ".claude")
     monkeypatch.delenv("TMUX", raising=False)
     monkeypatch.delenv("TMUX_PANE", raising=False)
+    monkeypatch.delenv(scout_start.NO_HOST)  # restored lemons' push scouts need a real host
+    monkeypatch.setenv(watcher_service.OFF, "1")  # the tests run the watcher when they mean to
 
     assert lemonaid("claude", "hooks").returncode == 0
     settings = home / ".claude" / "settings.json"
@@ -223,6 +226,9 @@ def world(tmp_path, monkeypatch) -> abc.Iterator[World]:
         for found in evidence.glob("*-*.json"):
             with contextlib.suppress(ProcessLookupError, ValueError, OSError):
                 os.kill(json.loads(found.read_text())["pid"], signal.SIGKILL)
+        if host := scout_roster.host_pid():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(host, signal.SIGTERM)  # it would outlive the test
         shutil.rmtree(short, ignore_errors=True)
 
 

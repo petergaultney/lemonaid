@@ -25,6 +25,7 @@ import lemonaid.home.cli
 import lemonaid.home.redirects
 import lemonaid.hooks.cli
 import lemonaid.inbox.cli
+import lemonaid.inbox.watcher_service
 import lemonaid.lemon_keys.cli
 import lemonaid.lineage.cli
 import lemonaid.messages.cli
@@ -199,6 +200,7 @@ def main() -> None:
             lemonaid.tasks.inspection.service.service,
             lemonaid.harness.codex.service.service,
             lemonaid.brief.sweep_service.service,
+            lemonaid.inbox.watcher_service.service,
         ),
     )
     lemonaid.front_end.wezterm.cli.setup_parser(subparsers)

@@ -1072,21 +1072,22 @@ def start_unified_watcher(
     _watcher_thread.start()
 
 
-def stop_unified_watcher(timeout: float = 2.0) -> None:
-    """Stop and join the process-wide watcher thread, if one is running."""
+def stop_unified_watcher(timeout: float = 2.0) -> bool:
+    """Stop and join the process-wide watcher thread; False while it is still running."""
     global _watcher_stop, _watcher_thread
 
     thread = _watcher_thread
     if thread is None:
-        return
+        return True
 
     if _watcher_stop is not None:
         _watcher_stop.set()
     thread.join(timeout)
     if thread.is_alive():
         _log.warning("watcher did not stop within %.1fs", timeout)
-        return
+        return False
 
     _watcher_thread = None
     _watcher_stop = None
     _log.info("watcher stopped")
+    return True

@@ -10,7 +10,7 @@ from collections import abc
 
 from ... import go, handlers
 from ...config import Config
-from ...inbox import db, ended
+from ...inbox import db, ended, watcher_service
 from ...lemon_watchers.common import detect_terminal_switch_source
 from .. import as_json
 from ..draw import bars, tree_stats
@@ -23,6 +23,7 @@ from . import roads
 
 
 def load(config: Config) -> Grove:
+    watcher_service.ensure()
     source = detect_terminal_switch_source()
     return live.preview(config, None if source == "unknown" else source)
 

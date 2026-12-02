@@ -6,7 +6,7 @@ from collections import abc
 
 from ... import go
 from ...config import load_config
-from ...inbox import db
+from ...inbox import db, watcher_service
 from ...inbox.tui.views.usage_screen import UsageScreen
 from ...lemon_watchers.common import detect_terminal_switch_source
 from ..layout import view
@@ -46,7 +46,7 @@ def run(
     """
     config = load_config()
     GroveApp(
-        lambda: live.fresh(config, _switch_source()),
+        watcher_service.ensuring(lambda: live.fresh(config, _switch_source())),
         refresh_every=3.0,
         edit=functools.partial(edits.ask, config=config, rename_session=rename_session),
         choose=lambda channel: _choose(channel, opener()),

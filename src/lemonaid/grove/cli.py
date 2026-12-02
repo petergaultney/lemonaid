@@ -12,6 +12,7 @@ from rich.console import Console
 from rich.segment import Segment, Segments
 
 from ..config import load_config
+from ..inbox import watcher_service
 from ..lemon_watchers.common import detect_terminal_switch_source
 from . import as_json, edit_cli, garden_cli, graft_cli, layout_cli
 from .draw import block_scene, canvas, scenes
@@ -22,6 +23,7 @@ from .window import cli as window_cli
 
 
 def _grove(save: bool, where: Path | None) -> Grove:
+    watcher_service.ensure()
     config = load_config()
     source = detect_terminal_switch_source()
     switch_source = None if source == "unknown" else source

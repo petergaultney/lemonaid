@@ -5,7 +5,7 @@ import sys
 
 from ... import handlers
 from ...config import Config
-from ...inbox import db
+from ...inbox import db, watcher_service
 from ..layout import view
 from ..tui import flip
 from ..tui.app import GroveApp
@@ -15,7 +15,7 @@ from . import edits, live
 def run(config: Config, switch_source: str | None) -> None:
     # A fresh read takes a quarter second or so; the inbox's grove reuses its frame instead.
     channel = GroveApp(
-        functools.partial(live.fresh, config, switch_source),
+        watcher_service.ensuring(functools.partial(live.fresh, config, switch_source)),
         refresh_every=5.0,
         edit=functools.partial(edits.ask, config=config),
         pan=view.load,

@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import time
 import uuid
-from types import SimpleNamespace
 
 import pytest
 
@@ -323,9 +322,7 @@ def _watcher_tick(monkeypatch, locations, protected_status=""):
             "by_channel",
             lambda conn, channels: {channel: channel for channel in channels},
         )
-        protected = session_watcher.protected_brief_channels(
-            {channel: SimpleNamespace(status=protected_status) for channel in _active_channels()}
-        )
+        protected = session_watcher.protected_brief_channels(lambda path: protected_status)
     monkeypatch.setattr(watcher, "is_process_running_on_tty", lambda tty, name: True)
     with db.connect() as conn:
         rows = db.get_active(conn)
