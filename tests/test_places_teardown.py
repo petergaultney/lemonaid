@@ -4,6 +4,7 @@ The caller is usually standing inside the directory being destroyed, and the
 removal is slow, so the order is: check, switch away, then do the work detached.
 """
 
+import re
 import shutil
 import subprocess
 import time
@@ -261,7 +262,7 @@ def test_reaper_disappears_with_global_remain_on_exit_on(monkeypatch, tmp_path):
     monkeypatch.setattr(teardown, "reap_log_path", lambda: tmp_path / "reap.log")
     try:
         assert tmux("set-option", "-g", "remain-on-exit", "on").returncode == 0
-        assert teardown._spawn_reaper("doomed", [], tmp_path) is None
+        assert teardown._spawn_reaper("doomed", [], tmp_path, requester="sam via=tty") is None
 
         deadline = time.monotonic() + 3
         while tmux("has-session", "-t", "_lma_reap_doomed").returncode == 0:
@@ -269,7 +270,11 @@ def test_reaper_disappears_with_global_remain_on_exit_on(monkeypatch, tmp_path):
             time.sleep(0.05)
 
         assert tmux("has-session", "-t", "doomed").returncode != 0
-        assert "--- done doomed ---" in (tmp_path / "reap.log").read_text()
+        stamp = r"--- \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}"
+        assert re.fullmatch(
+            f"{stamp} tossing doomed for sam via=tty ---\n{stamp} done doomed ---\n",
+            (tmp_path / "reap.log").read_text(),
+        )
     finally:
         tmux("kill-server")
 
@@ -300,7 +305,7 @@ def test_reaper_does_not_kill_a_prefix_named_session(monkeypatch, tmp_path):
             time.sleep(0.05)
 
         assert tmux("has-session", "-t", "=doomed-sibling").returncode == 0
-        assert "--- done doomed ---" in (tmp_path / "reap.log").read_text()
+        assert " done doomed ---" in (tmp_path / "reap.log").read_text()
     finally:
         tmux("kill-server")
 
@@ -490,7 +495,7 @@ def test_partial_windows_close_before_the_reaper_releases(monkeypatch, tmp_path)
     assert teardown.toss("", [_place(tmp_path)], partial) is None
 
     assert asked["closed"] == ["@4", "@7"]
-    session, places, _cwd, window = asked["reaper"]
+    session, places, _cwd, window, _requester = asked["reaper"]
     assert session == ""
     assert [p.key for p in places] == ["k"]
     assert window == ""

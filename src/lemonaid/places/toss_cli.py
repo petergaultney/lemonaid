@@ -119,7 +119,11 @@ def _flags(args: argparse.Namespace) -> list[str]:
 
 
 def _audit(
-    args: argparse.Namespace, doomed: target.TossTarget | None, outcome: str, reason: str = ""
+    args: argparse.Namespace,
+    doomed: target.TossTarget | None,
+    outcome: str,
+    reason: str = "",
+    who: audit.Caller = {},  # noqa: B006 - read only
 ) -> None:
     audit.record(
         "toss",
@@ -129,6 +133,7 @@ def _audit(
         session=doomed.session if doomed else "",
         flags=_flags(args),
         reason=reason,
+        who=who,
     )
 
 
@@ -195,8 +200,11 @@ def cmd_toss(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     # Recorded before teardown starts: a toss run from inside its own target is killed by it.
-    _audit(args, doomed, "tearing-down")
-    error = teardown.toss(doomed.session, doomed.places, doomed.partial)
+    who = audit.caller()
+    _audit(args, doomed, "tearing-down", who=who)
+    error = teardown.toss(
+        doomed.session, doomed.places, doomed.partial, requester=audit.requester(who)
+    )
     if error:
         _audit(args, doomed, "failed", error)
 

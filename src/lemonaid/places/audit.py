@@ -12,6 +12,28 @@ from ..log import get_logger
 _log = get_logger("places.audit")
 
 
+Caller = abc.Mapping[str, str | int]
+
+
+def caller() -> Caller:
+    """`actor.caller`, or an unknown actor when the evidence can't be read."""
+    try:
+        return actor.caller()
+    except (OSError, ValueError, UnicodeError) as e:
+        _log.warning("could not name the caller for the place audit log: %s", e)
+        return {"who": "unknown", "via": ""}
+
+
+def requester(who: Caller) -> str:
+    """*who* in one line, for logs that name who asked for something."""
+    return " ".join(
+        [
+            str(who.get("who") or "unknown"),
+            *(f"{field}={who[field]}" for field in ("via", "pid", "tty") if who.get(field)),
+        ]
+    )
+
+
 def record(
     action: str,
     outcome: str,
@@ -20,13 +42,12 @@ def record(
     session: str = "",
     flags: abc.Sequence[str] = (),
     reason: str = "",
+    who: Caller = {},  # noqa: B006 - read only
 ) -> None:
-    """Append one event; a failure to write is logged and never stops the action itself."""
-    try:
-        caller = actor.caller()
-    except (OSError, ValueError, UnicodeError) as e:
-        _log.warning("could not name the caller for the place audit log: %s", e)
-        caller = {"who": "unknown", "via": ""}
+    """Append one event; a failure to write is logged and never stops the action itself.
+
+    *who* is the caller already named for this action; empty names it here.
+    """
     journal.append(
         events.PLACES,
         {
@@ -38,7 +59,7 @@ def record(
             "session": session,
             "flags": list(flags),
             "reason": reason,
-            **caller,
+            **(who or caller()),
         },
     )
 

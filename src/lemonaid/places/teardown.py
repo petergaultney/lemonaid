@@ -19,6 +19,7 @@ from . import escape, hooks, inbox_cleanup, ownership, windows
 _log = get_logger("places.teardown")
 
 _REAP_TIMEOUT_SECONDS = 1800  # a large working copy can take a while to remove
+_STAMP = '"--- $(date +%Y-%m-%dT%H:%M:%S%z)"'  # expanded by the reaper's shell, when it runs
 
 
 def reap_log_path() -> Path:
@@ -55,6 +56,7 @@ def _spawn_reaper(
     places: abc.Sequence[ownership.Place],
     cwd: Path,
     window: str = "",
+    requester: str = "",
 ) -> str | None:
     """Kill *session* if there is one and release *places*, outliving this process.
 
@@ -66,14 +68,16 @@ def _spawn_reaper(
     own rather than with a session: killing it ends the caller, so it too is
     left to the reaper.
 
-    The reaper has no terminal anyone will look at, so it appends to a log.
+    The reaper has no terminal anyone will look at, so it appends to a log, stamping
+    when it starts and finishes and naming *requester*, who asked for the toss.
     """
     log = shlex.quote(str(reap_log_path()))
     what = session or ", ".join(place.key for place in places)
     reaper = _reaper_session_name(what)
+    asked = f"tossing {what}" + (f" for {requester}" if requester else "")
     script = "; ".join(
         [
-            f"echo {shlex.quote(f'--- tossing {what} ---')} >> {log}",
+            f"echo {_STAMP}{shlex.quote(f' {asked} ---')} >> {log}",
             *(
                 [f"tmux kill-session -t {shlex.quote('=' + session)} >> {log} 2>&1"]
                 if session
@@ -81,7 +85,7 @@ def _spawn_reaper(
             ),
             *([f"tmux kill-window -t {shlex.quote(window)} >> {log} 2>&1"] if window else []),
             *_release_commands(places, log),
-            f"echo {shlex.quote(f'--- done {what} ---')} >> {log}",
+            f"echo {_STAMP}{shlex.quote(f' done {what} ---')} >> {log}",
             f"tmux kill-session -t {shlex.quote('=' + reaper)}",
         ]
     )
@@ -133,8 +137,9 @@ def toss(
     session: str,
     places: abc.Sequence[ownership.Place],
     partial: windows.Planned = {},  # noqa: B006 - read only
+    requester: str = "",
 ) -> str | None:
-    """Kill *session*, close the *partial* windows, and release *places*.
+    """Kill *session*, close the *partial* windows, and release *places* for *requester*.
 
     Clients are moved out of harm's way first: out of *session*, and off each
     closing window onto another in its own session. The caller has checked the
@@ -160,7 +165,9 @@ def toss(
     if partial and (failed := windows.close(w for w in partial if w != own)):
         return f"Could not close {', '.join(failed)}; the directory was not released."
 
-    error = _spawn_reaper(session, places, _reaper_cwd(places), own if own in partial else "")
+    error = _spawn_reaper(
+        session, places, _reaper_cwd(places), own if own in partial else "", requester
+    )
     if error:
         return error
 
