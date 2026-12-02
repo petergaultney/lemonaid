@@ -14,8 +14,7 @@ import pytest
 
 from lemonaid.brief import archive, attached
 from lemonaid.config import PlaceRoot
-from lemonaid.inbox import db
-from lemonaid.inbox.tui.watchers import watcher_hooks
+from lemonaid.inbox import db, session_watcher
 from lemonaid.lemon_watchers import watcher
 from lemonaid.places import ownership, teardown
 
@@ -324,7 +323,7 @@ def _watcher_tick(monkeypatch, locations, protected_status=""):
             "by_channel",
             lambda conn, channels: {channel: channel for channel in channels},
         )
-        protected = watcher_hooks.protected_brief_channels(
+        protected = session_watcher.protected_brief_channels(
             {channel: SimpleNamespace(status=protected_status) for channel in _active_channels()}
         )
     monkeypatch.setattr(watcher, "is_process_running_on_tty", lambda tty, name: True)

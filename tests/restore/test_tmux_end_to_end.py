@@ -12,9 +12,8 @@ from collections import abc
 
 from lemonaid.brief import attached, identity
 from lemonaid.config import load_config
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.rows import brief_cards
-from lemonaid.inbox.tui.watchers import watcher_hooks
 from lemonaid.lemon_watchers import watcher
 from lemonaid.messages import recipient
 from lemonaid.watch import scout_roster, wait_state
@@ -169,7 +168,7 @@ def test_the_watcher_archives_the_row_whose_tty_another_lemon_now_runs(world):
     restore_all(world)
     _on_b_tty(world)
 
-    watcher_hooks.start(load_config(), brief_cards.BriefCache(), lambda channels: None)
+    session_watcher.start(load_config(), brief_cards.BriefCache(), lambda channels: None)
     try:
         wait("the watcher to archive OLD", lambda: (row := inbox_row("OLD")) and row.is_archived)
         time.sleep(3)  # another pass, in case it archives B next

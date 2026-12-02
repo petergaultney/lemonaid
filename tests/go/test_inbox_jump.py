@@ -5,11 +5,10 @@ import asyncio
 import pytest
 
 from lemonaid.front_end.tmux import navigation
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui import app as app_mod
 from lemonaid.inbox.tui.tables.table import ClickToActTable
 from lemonaid.inbox.tui.utils import HERE_BLOCK
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 from .shared import run
 from .shared_tmux import _query, _record
@@ -52,7 +51,7 @@ def test_selecting_sender_after_external_jump_returns_to_it(server, clients, mon
     clients("source")
     monkeypatch.setenv("TMUX", f"{server[2]},0,0")
     monkeypatch.setenv("TMUX_PANE", scratch)
-    monkeypatch.setattr(watcher_hooks, "start_unified_watcher", lambda *args, **kwargs: None)
+    monkeypatch.setattr(session_watcher, "start_unified_watcher", lambda *args, **kwargs: None)
     monkeypatch.setattr(app_mod, "is_follow_enabled", lambda: True)
     monkeypatch.setattr(app_mod, "current_position", lambda _: "top")
 

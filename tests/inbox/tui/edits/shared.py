@@ -8,9 +8,8 @@ import pytest
 
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 _ids = itertools.count(900)
 
@@ -40,7 +39,7 @@ def session(conn, name: str, status: str, *, unread: bool = False) -> str:
 @pytest.fixture(autouse=True)
 def keep_sessions(monkeypatch):
     """The test tmux has none of these ttys, so the watcher would archive every row."""
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 def run(steps, size=(120, 40)):

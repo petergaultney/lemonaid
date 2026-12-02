@@ -5,7 +5,7 @@ import time
 
 from rich.text import Span, Text
 
-from lemonaid.inbox import db, pins
+from lemonaid.inbox import db, pins, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.rows import cards
 from lemonaid.inbox.tui.utils import (
@@ -15,7 +15,6 @@ from lemonaid.inbox.tui.utils import (
     backend_cell,
     styled_cell,
 )
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 
 def _session(conn, channel: str, name: str = ""):
@@ -290,7 +289,7 @@ def test_an_unpinned_card_keeps_a_bare_label():
 def test_the_keys_are_bound(monkeypatch):
     """`p` and the shift arrows reach their actions."""
     called: list[str] = []
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
     monkeypatch.setattr(LemonaidApp, "action_pin", lambda self: called.append("pin"))
     monkeypatch.setattr(LemonaidApp, "action_move_pin_up", lambda self: called.append("up"))
     monkeypatch.setattr(LemonaidApp, "action_move_pin_down", lambda self: called.append("down"))
@@ -318,7 +317,7 @@ def test_an_unbound_move_key_is_not_registered(monkeypatch):
     monkeypatch.setattr(app_mod, "load_config", lambda: cfg)
 
     called: list[str] = []
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
     monkeypatch.setattr(LemonaidApp, "action_move_pin_up", lambda self: called.append("up"))
 
     async def run():

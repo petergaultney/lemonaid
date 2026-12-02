@@ -10,8 +10,7 @@ from pathlib import Path
 import pytest
 
 from lemonaid.front_end import tmux
-from lemonaid.inbox import db, ended
-from lemonaid.inbox.tui.watchers import watcher_hooks
+from lemonaid.inbox import db, ended, session_watcher
 from lemonaid.restore import cli, loss
 
 _SOCKET = "/tmp/recorded/default"
@@ -154,7 +153,7 @@ def test_the_watcher_marks_a_row_lost_rather_than_archive_it_between_loss_checks
     _row("claude:a", tmux_socket=_SOCKET, tmux_session_order=[5, 100, 1])
     monkeypatch.setattr(tmux.server, "started", lambda socket: server)
 
-    watcher_hooks.archive_channel("claude:a", "pane-gone tty=/dev/claude:a")
+    session_watcher.archive_channel("claude:a", "pane-gone tty=/dev/claude:a")
 
     assert _causes()["claude:a"] == expected
 
@@ -164,10 +163,10 @@ def test_a_lemon_that_ended_itself_before_its_server_went_is_audited_as_archived
     monkeypatch.setattr(tmux.server, "started", lambda socket: tmux.server.GONE)
     recorded: list[str] = []
     monkeypatch.setattr(
-        watcher_hooks.events, "record", lambda kind, *args, **kwargs: recorded.append(kind)
+        session_watcher.events, "record", lambda kind, *args, **kwargs: recorded.append(kind)
     )
 
-    watcher_hooks.archive_channel("claude:a", "pane-gone tty=/dev/claude:a")
+    session_watcher.archive_channel("claude:a", "pane-gone tty=/dev/claude:a")
 
     assert _causes()["claude:a"] == ("archived", ended.REPLACED)
     assert recorded == ["inbox-archive"]

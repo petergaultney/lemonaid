@@ -16,13 +16,12 @@ import pytest
 from lemonaid.brief import attached, render, target
 from lemonaid.brief import store as brief_store
 from lemonaid.harness import claude
-from lemonaid.inbox import db, turns
+from lemonaid.inbox import db, session_watcher, turns
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.briefs import brief_questions, brief_view
 from lemonaid.inbox.tui.live import inbox_frame
 from lemonaid.inbox.tui.live.inbox_list import InboxList
 from lemonaid.inbox.tui.rows import brief_cards
-from lemonaid.inbox.tui.watchers import watcher_hooks
 from lemonaid.lemon_watchers import watcher
 
 
@@ -161,7 +160,7 @@ def test_the_watch_loop_records_a_turn_and_its_end(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _keep_sessions(monkeypatch):
     """The test tmux has none of these ttys, so the watcher would archive every row."""
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
 
 def _session(conn, name: str, status: str, created_at: float) -> str:

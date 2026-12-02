@@ -7,10 +7,9 @@ import time
 
 import pytest
 
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.live import changes, inbox_frame, inbox_list
-from lemonaid.inbox.tui.watchers import watcher_hooks
 from lemonaid.watch import kqueue_waits
 
 
@@ -98,7 +97,7 @@ def _count_draws(monkeypatch) -> list[float]:
 
 def test_a_refresh_that_reads_what_is_drawn_draws_nothing_until_something_changes(monkeypatch):
     _add_shown("worker")
-    monkeypatch.setattr(watcher_hooks, "start", lambda *args: None)  # nothing else redraws
+    monkeypatch.setattr(session_watcher, "start", lambda *args: None)  # nothing else redraws
     monkeypatch.setattr(LemonaidApp, "_check_claude_patch", lambda self: None)
     drawn = _count_draws(monkeypatch)
 
@@ -141,7 +140,7 @@ def test_an_unchanged_frame_is_still_drawn_now_and_then_for_its_ages(monkeypatch
 
 def test_a_resize_draws_at_the_new_width_though_nothing_else_changed(monkeypatch):
     _add("worker")
-    monkeypatch.setattr(watcher_hooks, "start", lambda *args: None)  # nothing else redraws
+    monkeypatch.setattr(session_watcher, "start", lambda *args: None)  # nothing else redraws
     monkeypatch.setattr(LemonaidApp, "_check_claude_patch", lambda self: None)
     widths: list[int] = []
     draw = inbox_list.InboxList.draw

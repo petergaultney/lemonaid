@@ -7,16 +7,15 @@ from pathlib import Path
 import pytest
 
 from lemonaid.grove.tui.screen import GroveScreen
-from lemonaid.inbox import attention
+from lemonaid.inbox import attention, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 from .test_badge_grove import _grouped
 
 
 @pytest.fixture(autouse=True)
 def _inbox(tmp_path, monkeypatch):
-    monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+    monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
     monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.delenv("TMUX")  # the grove opens in the inbox, not in a popup
 

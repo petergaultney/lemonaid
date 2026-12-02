@@ -5,8 +5,7 @@ import threading
 from pathlib import Path
 
 from lemonaid.brief import sidebar, target
-from lemonaid.inbox import db
-from lemonaid.inbox.tui.watchers import watcher_hooks
+from lemonaid.inbox import db, session_watcher
 
 
 def lemons(monkeypatch, tmp_path: Path, count: int) -> tuple[list[db.Notification], dict]:
@@ -59,7 +58,7 @@ def lemons(monkeypatch, tmp_path: Path, count: int) -> tuple[list[db.Notificatio
     monkeypatch.setenv("TMUX_PANE", "%9")
     # The watcher reports detached channels on its own poll, which would race the
     # ones a test sets by hand.
-    monkeypatch.setattr(watcher_hooks, "start", lambda *args: None)
+    monkeypatch.setattr(session_watcher, "start", lambda *args: None)
     monkeypatch.setattr("lemonaid.inbox.tui.app.is_follow_enabled", lambda: True)
     monkeypatch.setattr("lemonaid.inbox.tui.app.current_position", lambda _: "left")
     monkeypatch.setattr("lemonaid.inbox.tui.app.brief.attached.for_rows", lambda *args: {})

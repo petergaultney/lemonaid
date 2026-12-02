@@ -10,10 +10,9 @@ import asyncio
 import itertools
 
 from lemonaid.grove.source import inbox_keys
-from lemonaid.inbox import db
+from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.utils import jump_gutter
-from lemonaid.inbox.tui.watchers import watcher_hooks
 
 _ids = itertools.count(700)
 
@@ -35,7 +34,7 @@ def _active(name: str) -> int:
 
 def _run(steps, size=(120, 40), monkeypatch=None):
     if monkeypatch is not None:
-        monkeypatch.setattr(watcher_hooks, "archive_channel", lambda channel, why: None)
+        monkeypatch.setattr(session_watcher, "archive_channel", lambda channel, why: None)
 
     async def run():
         app = LemonaidApp()
