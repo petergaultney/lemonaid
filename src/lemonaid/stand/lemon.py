@@ -152,6 +152,7 @@ def view(
         "color": color if grouped else "",
         "ink": colors.ink_on(color) if color and grouped else "",
         "working": turns.mid_turn(row, time.time()),
+        "stop": bool(found and found.interrupt),
         "brief": brief,
         "how": how,
         "how_text": _HOW.get(how, f"Types into its {how} terminal as you."),

@@ -24,13 +24,17 @@ nav.tabs > * { flex:0 0 auto; padding:0 var(--s4); }
 nav.tabs .home { flex:0 0 52px; padding:0; background:none; box-shadow:inset 0 0 0 1.5px var(--raised-hi); }
 nav.tabs .home img { width:30px; height:30px; }
 /* brief and chat as one segmented control, the shown one lifted. */
-nav.tabs button[data-tab] { position:relative; flex:0 0 76px; padding:0; background:var(--raised); color:var(--muted); font-weight:600; }
+nav.tabs button[data-tab] { position:relative; flex:0 1 76px; padding:0; background:var(--raised); color:var(--muted); font-weight:600; }
 nav.tabs button[data-tab=brief] { border-radius:var(--r-m) 0 0 var(--r-m); margin-right:calc(-1 * var(--s2)); }
 nav.tabs button[data-tab=chat] { border-radius:0 var(--r-m) var(--r-m) 0; }
 nav.tabs button.on { color:var(--text); background:var(--raised-hi); box-shadow:inset 0 -3px 0 var(--accent); }
 nav.tabs button[data-tab=brief]::before { content:""; width:8px; height:8px; margin-right:6px; border-radius:50%; background:var(--status, transparent); }  /* the brief's status, where the brief is */
 nav.tabs .send { margin-left:auto; flex:0 0 auto; padding:0 22px; background:var(--accent); color:var(--accent-ink); }  /* pressed most: bottom right */
 body.brief-tab nav.tabs .send { visibility:hidden; }
+/* While a turn runs, a square stop beside send, both slimmer, so the bar still fits a narrow phone. */
+nav.tabs .stop { flex:0 0 44px; padding:0; margin-left:auto; display:flex; align-items:center; justify-content:center; background:var(--danger); color:#fff; }
+nav.tabs .stop svg { width:18px; height:18px; }
+nav.tabs .stop:not([hidden]) + .send { margin-left:0; padding:0 14px; }
 main { flex:1; display:flex; min-height:0; }
 header, form, nav.tabs { flex-shrink:0; }
 #brief { flex:0 0 var(--brief, 42%); overflow:auto; padding:8px 14px; outline:none; }
@@ -92,6 +96,8 @@ textarea::placeholder { color:#6b7484; }
 .compose .attach { background:none; color:#aab3c2; }
 .compose .attach:hover { background:#1f2633; color:#e6ebf2; }
 .compose .send { background:var(--accent); color:var(--accent-ink); }
+.compose .stop { background:var(--danger); color:#fff; }
+.stop.armed { box-shadow:0 0 0 3px #fff; }  /* a second tap stops the turn */
 .send:disabled { opacity:.45; }
 /* Attachments: images as thumbnails, other files as cards, each with a round remove in its corner. */
 #attached { display:flex; gap:10px; overflow-x:auto; padding:8px 4px 2px; scrollbar-width:thin; }
@@ -124,7 +130,7 @@ textarea::placeholder { color:#6b7484; }
   body { position:fixed; inset:0; font-size:15px; }  /* only the brief and chat scroll, never the bars off the screen */
   header .home { display:none; }
   header { flex-wrap:wrap; row-gap:2px; }
-  .compose .send { display:none; }  /* the bottom bar's send stands in for it */
+  .compose .send, .compose .stop { display:none; }  /* the bottom bar's stand in for them */
   .compose button { width:38px; height:38px; }
   textarea { font-size:16px; }  /* below 16px, a phone zooms the page into the box */
   #brief { flex:1; }
@@ -138,11 +144,11 @@ textarea::placeholder { color:#6b7484; }
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="log"></div>
 <form id="say"><div id="said"></div><div id="draft" hidden><div class="about">Typed in its terminal, not sent:<pre id="drafted"></pre></div><button type="button" id="clearDraft">clear</button></div><div id="attached" hidden></div>
-<div class="compose"><button type="button" class="attach" id="attach" title="attach files" aria-label="attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="pick" multiple hidden><textarea id="text" rows="1" placeholder="Message"></textarea><button type="submit" class="send" id="sendIt" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+<div class="compose"><button type="button" class="attach" id="attach" title="attach files" aria-label="attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="pick" multiple hidden><textarea id="text" rows="1" placeholder="Message"></textarea><button type="button" class="stop" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button type="submit" class="send" id="sendIt" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
 <div id="how"></div></form>
 </section>
 </main>
-<nav class="tabs"><a class="home" href="./" onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="send" type="submit" form="say">send</button></nav>
+<nav class="tabs"><a class="home" href="./" onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="send" type="submit" form="say">send</button></nav>
 <script>
 const channel = new URLSearchParams(location.search).get("channel") || "";
 // The page's own elements, found once before any rendered content can carry the same ids.
@@ -345,6 +351,7 @@ const showView = v => {
   $("text").placeholder = `Message ${v.name}`;
   $("attach").hidden = v.attach === false;
   $("dot").hidden = !v.working;
+  showStop(Boolean(v.working && v.stop));
   if (Boolean(v.working) !== working) { working = Boolean(v.working); if (lastTalk) showTalk(lastTalk); }
   const brief = JSON.stringify(v.brief);
   if (brief !== shownBrief) {
@@ -368,6 +375,40 @@ $("clearDraft").addEventListener("click", async () => {
     $("clearDraft").disabled = false;
   }
 });
+// Stopping a turn takes two taps, so a stray one never stops it: the first arms the stop buttons
+// for a few seconds, and a second tap counts only once the first is plainly over, never a double tap.
+const STOPPED = "stopped", ARMED = "tap stop again to interrupt its turn";
+const stops = () => document.querySelectorAll("button.stop");
+let armed = null, armedAt = 0;
+const disarm = () => {
+  clearTimeout(armed);
+  armed = null;
+  for (const each of stops()) each.classList.remove("armed");
+  if ($("said").textContent === ARMED) $("said").textContent = "";
+};
+const showStop = shown => {
+  for (const each of stops()) each.hidden = !shown;
+  if (!shown && armed) disarm();
+  if (!shown && $("said").textContent === STOPPED) $("said").textContent = "";
+};
+const stopTurn = async () => {
+  if (armed && Date.now() - armedAt < 400) return;
+
+  if (!armed) {
+    for (const each of stops()) each.classList.add("armed");
+    armed = setTimeout(disarm, 4000);
+    armedAt = Date.now();
+    $("said").textContent = ARMED;
+    return;
+  }
+
+  disarm();
+  $("said").textContent = "stopping...";
+  try { $("said").textContent = await call("stop", [channel]) || STOPPED; }
+  catch (error) { $("said").textContent = String(error); }
+  refresh();
+};
+for (const each of stops()) each.addEventListener("click", stopTurn);
 let working = false, lastTalk = null;  // the working row stands where the next reply will appear
 const showTalk = c => {
   if (c.error) return;

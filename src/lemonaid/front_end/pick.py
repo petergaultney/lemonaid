@@ -4,7 +4,13 @@ import argparse
 
 from ..config import Config
 from ..launch import openclaw_session, where, window
-from ..messages import autoresume_cmux, autoresume_tmux, autoresume_wezterm, draft_tmux
+from ..messages import (
+    autoresume_cmux,
+    autoresume_tmux,
+    autoresume_wezterm,
+    draft_tmux,
+    interrupt_tmux,
+)
 from . import chat, interface, terminals, wezterm
 from .tmux import adapter
 
@@ -31,6 +37,7 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 relocation=adapter.relocation(),
                 popup=adapter.popup,
                 rename_workspace=adapter.rename_session,
+                interrupt=interrupt_tmux.interrupt,
             )
         case "wezterm":
             return interface.FrontEnd(
@@ -47,6 +54,7 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 None,
                 chat.prompt,
                 previews=False,
+                interrupt=chat.interrupt,
             )
         case _:
             return None
