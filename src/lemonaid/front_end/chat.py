@@ -46,6 +46,23 @@ def prompt(row: db.Notification, config: Config, text: str) -> str:
     return send(key, text) if key else f"{row.channel} is not an OpenClaw session"
 
 
+def interrupt(row: db.Notification) -> str:
+    """Abort the session's running turn with `chat.abort`, as OpenClaw's chat clients' stop
+    does. Returns why not, or ""."""
+    key = sessions.session_key(row.channel)
+    if not key:
+        return f"{row.channel} is not an OpenClaw session"
+
+    try:
+        aborted = gateway.call(
+            sessions.cli(), "chat.abort", {"sessionKey": key}, _SEND_TIMEOUT_SECONDS
+        )
+    except OSError as error:
+        return f"chat.abort failed: {error}"
+
+    return "" if aborted.get("aborted") or aborted.get("runIds") else "no turn was running"
+
+
 def terminal() -> interface.Terminal:
     return interface.Terminal(
         name=NAME,

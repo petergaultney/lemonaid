@@ -37,6 +37,7 @@ from . import (
     listen,
     notes,
     pages,
+    stops,
 )
 from .pairing import codes, devices, gate
 from .push import calls as push_calls
@@ -93,6 +94,9 @@ class _WebApi(api.Api):
 
     def clear_draft(self, channel: str) -> str:
         return drafts.clear(channel)
+
+    def stop(self, channel: str) -> str:
+        return stops.stop(channel)
 
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
@@ -197,6 +201,7 @@ _CALLS = frozenset(
         "say",
         "search",
         "settings",
+        "stop",
         "stump_drop",
         "stump_refusal",
         "switch",

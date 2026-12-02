@@ -78,3 +78,5 @@ class FrontEnd:
     rename_workspace: abc.Callable[[str, str], str] | None = None
     """Rename a workspace, given (old, new) names; why it couldn't, or "". None where a
     workspace's name isn't lemonaid's to change."""
+    interrupt: abc.Callable[[db.Notification], str] | None = None
+    """Stop the turn a lemon is in, as its user's stop key does; why it couldn't, or ""."""

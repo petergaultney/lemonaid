@@ -15,7 +15,7 @@ from lemonaid.grove import model
 from lemonaid.harness.openclaw import turns
 from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
-from lemonaid.stand import attachments, lemon
+from lemonaid.stand import attachments, lemon, stops
 
 CHANNEL = "claude:abc"
 
@@ -309,3 +309,40 @@ def test_the_page_is_told_when_its_lemon_is_marked_read_or_unread(worker):
     lemon.set_read(CHANNEL, True)
 
     assert len({before, unread, lemon.mark(CHANNEL)}) == 2
+
+
+def test_a_lemon_whose_front_end_can_interrupt_gets_a_stop_button(worker):
+    assert lemon.view(CHANNEL, Config(), pr.no_state)["stop"] is True
+
+
+def test_stop_interrupts_through_the_front_end(worker, monkeypatch):
+    stopped = []
+    found = pick.named("tmux")
+    assert found is not None
+    monkeypatch.setattr(
+        stops.pick,
+        "named",
+        lambda name: interface.FrontEnd(
+            found.terminal,
+            found.open_beside,
+            None,
+            None,
+            interrupt=lambda row: stopped.append(row.channel) or "",
+        ),
+    )
+
+    assert stops.stop(CHANNEL) == ""
+    assert stopped == [CHANNEL]
+
+
+def test_stop_says_why_where_the_front_end_cant_interrupt(worker, monkeypatch):
+    found = pick.named("tmux")
+    assert found is not None
+    monkeypatch.setattr(
+        stops.pick,
+        "named",
+        lambda name: interface.FrontEnd(found.terminal, found.open_beside, None, None),
+    )
+
+    assert stops.stop(CHANNEL) == "lemonaid can't stop a turn in this lemon's terminal"
+    assert stops.stop("claude:gone") == "No live lemon on claude:gone"
