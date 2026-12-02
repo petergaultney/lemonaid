@@ -1,0 +1,101 @@
+// The chips that swap a lemon's brief for one of its pages (src/lemonaid/stand/lemon_pages.js), run by `node --test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/lemon_pages.js"), "utf8");
+
+const element = () => {
+  const classes = new Set(), heard = {};
+  return {
+    hidden: false, attributes: {}, children: [], dataset: {},
+    classList: {toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: name => classes.has(name)},
+    addEventListener: (kind, run) => { heard[kind] = run; },
+    click: () => heard.click(),
+    getAttribute(name) { return this.attributes[name] ?? null; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
+    replaceChildren(...children) { this.children = children; },
+  };
+};
+
+const page = (search = "") => {
+  const observed = [];
+  const context = {
+    location: {search}, URLSearchParams,
+    localStorage: {kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; }},
+    document: {createElement: element},
+    ResizeObserver: class { constructor(run) { observed.push(run); } observe() {} },
+  };
+  context.window = context;
+  vm.runInNewContext(script, context);
+  const pane = {...element(), clientWidth: 400}, chips = element(), frame = element(), tab = element(), told = [];
+  const pages = context.grovePages("claude:abc", pane, chips, frame, tab, (token, changed) => told.push(`${token}:${changed}`));
+  return {pages, pane, chips, frame, tab, told, context, resized: () => observed.forEach(run => run())};
+};
+
+const listed = [{name: "cost", title: "Cost by week", token: "t1", changed: "5", new: true}, {name: "form", title: "Form", token: "t2", changed: "7", new: true}];
+
+test("without pages there are no chips and the brief stays", () => {
+  const {pages, chips, pane, frame} = page();
+  pages.show([]);
+
+  assert.equal(chips.hidden, true);
+  assert.equal(pane.classList.contains("paged"), false);
+  assert.equal(frame.hidden, true);
+});
+
+test("a chip shows its page in the brief's place, and the brief chip goes back", () => {
+  const {pages, chips, pane, frame, context} = page();
+  pages.show(listed);
+  assert.deepEqual(chips.children.map(c => c.textContent), ["brief", "cost", "form"]);
+
+  chips.children[2].click();
+  assert.equal(frame.getAttribute("src"), "p/t2/?v=7");
+  assert.equal(pane.classList.contains("paged"), true);
+  assert.equal(context.localStorage.kept["lemonaid-page:claude:abc"], "form");
+
+  chips.children[0].click();
+  assert.equal(pane.classList.contains("paged"), false);
+  assert.equal(frame.hidden, true);
+});
+
+test("the address picks a page, a replaced page loads again, and a hidden pane waits to load it", () => {
+  const {pages, pane, frame, resized} = page("?page=cost");
+  pane.clientWidth = 0;
+  pages.show(listed);
+  assert.equal(frame.getAttribute("src"), null);
+
+  pane.clientWidth = 400;
+  resized();
+  assert.equal(frame.getAttribute("src"), "p/t1/?v=5");
+
+  pages.show([{...listed[0], changed: "6"}, listed[1]]);
+  assert.equal(frame.getAttribute("src"), "p/t1/?v=6");
+});
+
+test("a page no device has opened is marked new until this one opens it, which tells the stand", () => {
+  const {pages, chips, tab, pane, told} = page("?page=cost");
+  pane.clientWidth = 0;
+  pages.show(listed);
+  assert.equal(tab.getAttribute("data-pages"), "2");
+  assert.equal(tab.classList.contains("fresh"), true);
+  assert.deepEqual(chips.children.slice(0, 3).map(c => c.classList.contains("new")), [false, true, true]);
+  assert.deepEqual(told, []);
+
+  pane.clientWidth = 400;
+  chips.children[1].click();
+  assert.deepEqual(told, ["t1:5"]);
+  assert.deepEqual(chips.children.slice(0, 3).map(c => c.classList.contains("new")), [false, false, true]);
+
+  pages.show([{...listed[0], new: false}, {...listed[1], new: false}]);  // opened on another device
+  assert.equal(tab.classList.contains("fresh"), false);
+
+  pages.show([{...listed[0], changed: "6", new: true}, {...listed[1], new: false}]);
+  assert.equal(tab.classList.contains("fresh"), false);  // shown at once: the frame has it open
+  assert.deepEqual(told, ["t1:5", "t1:6"]);
+  pages.show([]);
+  assert.equal(tab.getAttribute("data-pages"), null);
+});

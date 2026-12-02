@@ -15,6 +15,7 @@ from lemonaid.grove import model
 from lemonaid.harness.openclaw import turns
 from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
+from lemonaid.pages import state, store
 from lemonaid.stand import attachments, lemon, stops
 
 CHANNEL = "claude:abc"
@@ -61,6 +62,43 @@ def test_the_page_shows_and_is_told_when_its_lemon_is_mid_turn(worker):
 
     assert lemon.view(CHANNEL, Config(), pr.no_state)["working"] is True
     assert lemon.mark(CHANNEL) != before
+
+
+def test_the_page_lists_its_briefs_pages_and_is_told_when_one_is_replaced(worker, tmp_path):
+    source = tmp_path / "chart.html"
+    source.write_text("<title>Cost by week</title>")
+    assert lemon.view(CHANNEL, Config(), pr.no_state)["pages"] == []
+    before = lemon.mark(CHANNEL)
+
+    page, _ = store.add("worker", "cost", source)
+
+    assert lemon.view(CHANNEL, Config(), pr.no_state)["pages"] == [
+        {
+            "name": "cost",
+            "title": "Cost by week",
+            "token": state.token("worker", "cost"),
+            "changed": str(page.changed),
+            "new": True,
+        }
+    ]
+    assert lemon.mark(CHANNEL) != before
+
+
+def test_a_page_opened_on_any_device_is_no_longer_new_until_it_is_replaced(worker, tmp_path):
+    source = tmp_path / "chart.html"
+    source.write_text("<title>Cost by week</title>")
+    page, _ = store.add("worker", "cost", source)
+    before = lemon.mark(CHANNEL)
+
+    assert lemon.page_seen(state.token("worker", "cost"), str(page.changed)) == ""
+
+    assert lemon.view(CHANNEL, Config(), pr.no_state)["pages"][0]["new"] is False
+    assert lemon.mark(CHANNEL) != before
+    assert lemon.page_seen("not-a-token", "1") == "no such page"
+
+    source.write_text("<title>Cost by week, again</title>")
+    store.add("worker", "cost", source)
+    assert lemon.view(CHANNEL, Config(), pr.no_state)["pages"][0]["new"] is True
 
 
 def test_talk_reads_the_conversation(worker):

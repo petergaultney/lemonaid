@@ -16,7 +16,7 @@ Finished sessions stay searchable, and you can resume them later. An [audit log]
 
 <img width="900" alt="The grove in its native window on macOS: four blocks of trees around a packhouse, each tree tagged with its session and a status color" src="docs/images/grove-window.png" />
 
-[`lemonaid stand serve`](docs/stand.md) puts the grove on a web page as well. Each lemon gets a page there with its brief and a box to type to it and attach files, and Claude, Codex and OpenClaw lemons show their conversation there too.
+[`lemonaid stand serve`](docs/stand.md) puts the grove on a web page as well. Each lemon gets a page there with its brief and a box to type to it and attach files, and Claude, Codex and OpenClaw lemons show their conversation there too. A lemon can also build you [pages](docs/pages.md): web apps, such as an interactive chart, a dashboard, a tool, or a form that answers the lemon, shown where its brief is.
 
 On a phone, the page installs as an app, with push notifications when a lemon needs you.
 

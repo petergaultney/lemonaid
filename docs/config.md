@@ -996,7 +996,7 @@ Read by `lemonaid-claude-statusline` on each render.
 
 ## `[web]`
 
-Keys in the grove's pages in a browser (`lemonaid stand serve`), and nowhere else.
+Keys in the grove's pages in a browser (`lemonaid stand serve`), and the CDNs a lemon's page may use.
 
 ```toml
 [web]
@@ -1004,9 +1004,12 @@ prefix = "`"      # pressed first
 home = "prefix"   # after the prefix: back to the grove (the prefix again)
 literal = "h"     # after the prefix: type the prefix itself
 brief = "b"       # after the prefix: focus a lemon's brief
+page_cdns = ["https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://unpkg.com"]
 ```
 
 A key is named as the browser names it (`` ` ``, `h`, `Enter`), or `C-` and a letter with Control, or `Space`, or `prefix` for the prefix again. Any other key after the prefix is dropped.
+
+`page_cdns` lists where a lemon's page ([pages.md](pages.md)) may load scripts, styles and fonts from, each an `https://` origin; the default is the three above, and `[]` allows only the page's own files.
 
 ## `[usage]`
 

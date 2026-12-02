@@ -28,6 +28,9 @@ nav.tabs button[data-tab] { position:relative; flex:0 1 76px; padding:0; backgro
 nav.tabs button[data-tab=brief] { border-radius:var(--r-m) 0 0 var(--r-m); margin-right:calc(-1 * var(--s2)); }
 nav.tabs button[data-tab=chat] { border-radius:0 var(--r-m) var(--r-m) 0; }
 nav.tabs button.on { color:var(--text); background:var(--raised-hi); box-shadow:inset 0 -3px 0 var(--accent); }
+nav.tabs button[data-pages] { flex-basis:100px; }
+nav.tabs button[data-pages]::after { content:attr(data-pages); margin-left:5px; padding:0 5px; border-radius:var(--r-pill); font:700 11px/16px var(--sans); color:var(--accent); box-shadow:inset 0 0 0 1.5px var(--accent); }  /* how many pages the brief holds */
+nav.tabs button.fresh::after { color:var(--accent-ink); background:var(--accent); }  /* one it hasn't shown yet */
 nav.tabs button[data-tab=brief]::before { content:""; width:8px; height:8px; margin-right:6px; border-radius:50%; background:var(--status, transparent); }  /* the brief's status, where the brief is */
 nav.tabs .send { margin-left:auto; flex:0 0 auto; padding:0 22px; background:var(--accent); color:var(--accent-ink); }  /* pressed most: bottom right */
 body.brief-tab nav.tabs .send { visibility:hidden; }
@@ -39,6 +42,20 @@ main { flex:1; display:flex; min-height:0; }
 header, form, nav.tabs { flex-shrink:0; }
 #brief { flex:0 0 var(--brief, 42%); overflow:auto; padding:8px 14px; outline:none; }
 #brief:focus { box-shadow:inset 2px 0 0 var(--accent); }
+/* A lemon's pages (lemon_pages.js): chips above the brief, and the chosen page in its place. */
+#pagechips { position:sticky; top:-8px; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:-8px -14px 8px; padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+#pagechips[hidden] { display:none; }
+#pagechips button { font:600 12px/18px var(--sans); color:var(--muted); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#pagechips button.on { color:var(--accent-ink); background:var(--accent); }
+#pagechips button.page { position:relative; display:inline-flex; align-items:center; gap:5px; color:var(--text); box-shadow:inset 0 0 0 1.5px var(--accent); }
+#pagechips button.page::before { content:""; width:12px; height:12px; background:currentColor; -webkit-mask:var(--chart) center/contain no-repeat; mask:var(--chart) center/contain no-repeat; }
+#pagechips button.page.on { box-shadow:none; }
+#pagechips button.new::after { content:""; position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--bg); }
+:root { --chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1' y='6' width='2.5' height='5' rx='.5'/%3E%3Crect x='4.75' y='3' width='2.5' height='8' rx='.5'/%3E%3Crect x='8.5' y='1' width='2.5' height='10' rx='.5'/%3E%3C/svg%3E"); }
+#pagechips .alone { margin-left:auto; font-size:12px; color:var(--muted); }
+#brief.paged { display:flex; flex-direction:column; overflow:hidden; }
+#brief.paged #briefbody { display:none; }
+#pageframe { flex:1; min-height:0; width:100%; border:0; border-radius:var(--r-s); background:#fff; }
 #divider { flex:0 0 6px; cursor:col-resize; background:var(--surface); box-shadow:inset 1px 0 0 var(--line), inset -1px 0 0 var(--line); touch-action:none; }
 #divider:hover, #divider.dragging { background:var(--accent); }
 #chat { flex:1; display:flex; flex-direction:column; min-width:0; }
@@ -140,7 +157,7 @@ textarea::placeholder { color:#6b7484; }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveHome()" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"></section>
+<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></section>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="log"></div>
 <form id="say"><div id="said"></div><div id="draft" hidden><div class="about">Typed in its terminal, not sent:<pre id="drafted"></pre></div><button type="button" id="clearDraft">clear</button></div><div id="attached" hidden></div>
@@ -330,6 +347,8 @@ document.addEventListener("mouseover", event => {
   tip.style.display = tip.textContent ? "block" : "none";
 });
 let shownView = null;
+const lemonPages = window.grovePages(channel, $("brief"), $("pagechips"), $("pageframe"), document.querySelector(".tabs button[data-tab=brief]"),
+  (token, changed) => call("page_seen", [token, changed]).catch(() => {}));
 $("edit").addEventListener("click", () => window.groveEdit(
   {channel, name: shownView.name, pinned: shownView.pinned, unread: shownView.unread},
   done => done.gone ? window.groveHome() : refresh(),
@@ -357,8 +376,9 @@ const showView = v => {
   const brief = JSON.stringify(v.brief);
   if (brief !== shownBrief) {
     shownBrief = brief;
-    $("brief").innerHTML = drawBrief(v.brief);
+    $("briefbody").innerHTML = drawBrief(v.brief);
   }
+  lemonPages.show(v.pages);
 };
 const showDraft = text => {
   $("drafted").textContent = text;

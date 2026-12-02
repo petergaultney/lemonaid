@@ -20,6 +20,7 @@ from ..grove.draw import colors
 from ..harness.openclaw import failures, gateway, sessions
 from ..inbox import db, pins, turns
 from ..messages import tell_delivery
+from ..pages import state, store
 from . import attachments, brief_page
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
@@ -105,6 +106,34 @@ def _brief(
     return str(path), brief_page.drawn(shown, now, config.brief.vaults, width), own
 
 
+def _pages(brief: str) -> list[dict]:
+    """The pages of the brief at *brief*, newest first, as the lemon page shows them."""
+    if not brief:
+        return []
+
+    owner = Path(brief).stem
+    return [
+        {
+            "name": p.name,
+            "title": p.title,
+            "token": state.token(owner, p.name),
+            "changed": str(p.changed),
+            "new": store.seen(owner, p.name) != str(p.changed),
+        }
+        for p in store.of(owner)
+    ]
+
+
+def page_seen(token: str, changed: str) -> str:
+    """Mark version *changed* of the page at *token* opened, so no device shows it as new."""
+    page = state.by_token(token)
+    if not page:
+        return "no such page"
+
+    store.see(page.owner, page.name, changed)
+    return ""
+
+
 def group_color(blocks: abc.Iterable[model.Block], channel: str) -> str:
     """The color of the block the grove draws lemon *channel* in, or "" for the block of lemons in
     no group. A home block holds lemons in no group too, so `view` also checks membership."""
@@ -154,6 +183,7 @@ def view(
         "working": turns.mid_turn(row, time.time()),
         "stop": bool(found and found.interrupt),
         "brief": brief,
+        "pages": _pages(path),
         "how": how,
         "how_text": _HOW.get(how, f"Types into its {how} terminal as you."),
         "attach": name != chat.NAME or gateway.held(),  # an OpenClaw lemon's files need a held one
@@ -177,7 +207,14 @@ def mark(channel: str) -> str:
         written = brief.stat().st_mtime_ns if brief else 0
     except OSError:
         written = 0
-    return f"{talked}|{written}|{turns.mid_turn(row, time.time())}|{row.is_unread}"
+    shown = (
+        ",".join(
+            f"{p.name}:{p.changed}:{store.seen(p.owner, p.name)}" for p in store.of(brief.stem)
+        )
+        if brief
+        else ""
+    )
+    return f"{talked}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}"
 
 
 _read: dict[str, tuple[str, list[conversation.entry.Entry]]] = {}  # by channel, with its mark
