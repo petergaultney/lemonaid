@@ -7,6 +7,7 @@ itself, which can switch the terminal as the window does. Each page hears when t
 over its own open stream (`changes.py`), where the window has Python push it.
 """
 
+import dataclasses
 import functools
 import gzip
 import hashlib
@@ -20,6 +21,7 @@ import time
 import urllib.parse
 from collections import abc
 
+from .. import grove_name
 from ..brief import pr
 from ..config import Config
 from ..grove.window import api, data, edits
@@ -51,13 +53,29 @@ _LOOPBACK = frozenset({"127.0.0.1", "::1"})
 _MAX_CALL_BYTES = attachments.MAX_BYTES * 4 // 3 + 64 * 1024  # an attachment, as base64 in JSON
 
 
+def _grove(named: grove_name.GroveName) -> pages.Grove:
+    return pages.Grove(named.name or pages.Grove.name, named.color)
+
+
 class _WebApi(api.Api):
     def __init__(
-        self, shared: api.Shared, prs: pr.Lookup, **window: abc.Callable[[], None]
+        self,
+        shared: api.Shared,
+        prs: pr.Lookup,
+        served: dict[str, tuple[bytes, str]],
+        **window: abc.Callable[[], None],
     ) -> None:
-        """*prs* answers a PR's state without waiting; *window* is the window `Api`'s callbacks."""
+        """*prs* answers a PR's state without waiting; *served* is each page by its path, made
+        again when the grove is renamed; *window* is the window `Api`'s callbacks."""
         super().__init__(shared, **window)
         self._prs = prs
+        self._served = served
+
+    def name_grove(self, name: str, color: str) -> str:
+        problem = super().name_grove(name, color)
+        if not problem:
+            self._served.update(pages.served(self._shared.config.web, _grove(self._shared.named)))
+        return problem
 
     def look(self) -> dict:
         return {
@@ -188,6 +206,8 @@ _CALLS = frozenset(
         "lemon_read",
         "log",
         "look",
+        "name_grove",
+        "named",
         "pins",
         "plant",
         "push_device",
@@ -432,6 +452,9 @@ def _handler(
                     403, b"only a browser on this machine can switch its terminal", "text/plain"
                 )
                 return
+            if name == "name_grove" and self._client() not in _LOOPBACK:
+                self._send(403, b"only a browser on this machine can name the grove", "text/plain")
+                return
 
             began = time.monotonic()
             try:
@@ -465,26 +488,40 @@ def _handler(
     return Handler
 
 
-def _reload(shared: api.Shared, seen: changes.Changes, told: pusher.Pusher) -> None:
+def _reload(
+    shared: api.Shared,
+    seen: changes.Changes,
+    told: pusher.Pusher,
+    served: dict[str, tuple[bytes, str]],
+) -> None:
+    """Loads the grove, and makes the pages again once the grove's name or color changed."""
     try:
         shared.grove = data.load(shared.config)
-        seen.saw(data.shown(shared.grove))
+        named = grove_name.current()
+        if named != shared.named:
+            shared.named = named
+            served.update(pages.served(shared.config.web, _grove(named)))
+        seen.saw(data.shown(shared.grove) | {"named": dataclasses.asdict(named)})
         told.saw(shared.grove)
     except Exception:  # a refresh thread's top: log it and keep the last grove
         _log.exception("can't load the grove")
 
 
-def _refresher(shared: api.Shared, seen: changes.Changes, told: pusher.Pusher) -> None:
+def _refresher(
+    shared: api.Shared,
+    seen: changes.Changes,
+    told: pusher.Pusher,
+    served: dict[str, tuple[bytes, str]],
+) -> None:
     while True:
         time.sleep(REFRESH_SECONDS)
-        _reload(shared, seen, told)
+        _reload(shared, seen, told, served)
 
 
 def serve(
     config: Config,
     places: abc.Callable[[], listen.Place | None],
     port: int,
-    grove: pages.Grove,
     tls: ssl.SSLContext | None,
     told: abc.Callable[[listen.Place | None], None],
     every: float,
@@ -495,14 +532,16 @@ def serve(
     gateway.hold()
     shared, seen = api.Shared(config), changes.Changes()
     told_phones = pusher.Pusher(pushable)
-    _reload(shared, seen, told_phones)
+    served = pages.served(config.web, _grove(shared.named))
+    _reload(shared, seen, told_phones, served)
     nothing = lambda: None  # noqa: E731
     calls = _WebApi(
         shared,
         pr.Cache(pr.configured(config.brief.pr_state)).get,
+        served,
         hide=nothing,
         refresh=lambda: threading.Thread(
-            target=_reload, args=(shared, seen, told_phones), daemon=True
+            target=_reload, args=(shared, seen, told_phones, served), daemon=True
         ).start(),
         leave=nothing,
         stick=nothing,
@@ -510,7 +549,6 @@ def serve(
         home=nothing,
     )
     threading.Thread(
-        target=functools.partial(_refresher, shared, seen, told_phones), daemon=True
+        target=functools.partial(_refresher, shared, seen, told_phones, served), daemon=True
     ).start()
-    served = pages.served(config.web, grove)
     listen.run(places, port, functools.partial(_handler, calls, served, seen), tls, told, every)

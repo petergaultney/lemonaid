@@ -13,6 +13,7 @@ import time
 import webview
 from PyObjCTools import AppHelper
 
+from ... import grove_name
 from ...config import Config
 from ...log import get_logger
 from . import api, control, data, home, native, position
@@ -24,6 +25,7 @@ REFRESH_SECONDS = 3.0
 def _refresh(window: webview.Window, shared: api.Shared) -> None:
     try:
         shared.grove = data.load(shared.config)
+        shared.named = grove_name.current()
     except Exception:  # a refresh thread's top: log it and keep the last grove
         _log.exception("can't load the grove")
         return

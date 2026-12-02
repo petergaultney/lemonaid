@@ -52,7 +52,8 @@ A brief with no status shows its lemon's own state instead ([brief status](brief
 - dimmed while it is `idle`
 - red `deaf` or `dead` when a message to it would not be read
 
-The inbox's title turns teal while it has keyboard focus, and in the top strip
+A grove given a name or color ([naming the grove](grove.md#naming-the-grove)) has
+its name, in that color, before the inbox's title. The inbox's title turns teal while it has keyboard focus, and in the top strip
 the column header turns the unread marker's colour while something is waiting
 for you. `prefix+l` toggles focus between the inbox and your work; `q` parks it
 until you want it back.

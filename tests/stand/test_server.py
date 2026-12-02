@@ -7,11 +7,13 @@ import http.server
 import json
 import threading
 import time
+import types
 import urllib.error
 import urllib.request
 
 import pytest
 
+from lemonaid import grove_name
 from lemonaid.brief import pr
 from lemonaid.config import BriefConfig, Config, load_config
 from lemonaid.front_end import chat
@@ -19,7 +21,7 @@ from lemonaid.grove.layout import state
 from lemonaid.grove.source import blocks, live
 from lemonaid.grove.window import api, data
 from lemonaid.inbox import db
-from lemonaid.stand import changes, notes, server
+from lemonaid.stand import changes, notes, pages, server
 from tests.grove import shared
 
 ROOM_KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
@@ -39,6 +41,9 @@ class _Calls:
         return None
 
     def block_refusal(self, digit, sides, dx, dy):
+        return ""
+
+    def name_grove(self, name, color):
         return ""
 
 
@@ -179,7 +184,7 @@ def test_a_jump_opens_the_lemons_page():
             switch_source=chat.NAME,
         )
     window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, **window)
+    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     assert calls.jump(f"openclaw:{ROOM_KEY}") == {"lemon": f"openclaw:{ROOM_KEY}"}
     assert calls.jump("claude:missing") == "No live lemon on claude:missing"
@@ -307,10 +312,11 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
     live.fresh(load_config(), None)
     refreshed: list[int] = []
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "home"), lambda: None)
-    loading = server._WebApi(api.Shared(Config()), pr.no_state, refresh=lambda: None, **window)
+    loading = server._WebApi(api.Shared(Config()), pr.no_state, {}, refresh=lambda: None, **window)
     calls = server._WebApi(
         api.Shared(Config(), grove=data.load(load_config())),
         pr.no_state,
+        {},
         refresh=lambda: refreshed.append(1),
         **window,
     )
@@ -336,7 +342,7 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
 def test_a_page_asks_which_vaults_the_servers_links_open(tmp_path):
     config = Config(brief=BriefConfig(vaults=(tmp_path / "trove", tmp_path / "work")))
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(config), pr.no_state, **window)
+    calls = server._WebApi(api.Shared(config), pr.no_state, {}, **window)
 
     assert calls.vaults() == ["trove", "work"]
     assert "vaults" in server._CALLS
@@ -344,7 +350,7 @@ def test_a_page_asks_which_vaults_the_servers_links_open(tmp_path):
 
 def test_a_page_attaches_and_removes_files():
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, **window)
+    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     saved = calls.attach("a.txt", "text/plain", "aGk=")
     assert isinstance(saved, dict) and saved["size"] == 2
@@ -375,7 +381,7 @@ def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
         db.add(conn, "claude:ada", "done with the fix", "ada", {})
         drawn = db.get_by_channel(conn, "claude:ada").created_at
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, **window)
+    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     calls.read("claude:ada", drawn - 1)  # it reported again after the page drew
     with db.connect() as conn:
@@ -385,3 +391,50 @@ def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
     calls.read("claude:nobody", drawn)
     with db.connect() as conn:
         assert db.get_by_channel(conn, "claude:ada", unread_only=False).is_read
+
+
+def test_renaming_the_grove_saves_it_and_serves_its_pages_anew():
+    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
+    served = pages.served(Config().web, pages.Grove())
+    calls = server._WebApi(api.Shared(Config()), pr.no_state, served, **window)
+
+    assert calls.name_grove("Ada's grove", "#2e7d5b") == ""
+    assert grove_name.current() == grove_name.GroveName("Ada's grove", "#2e7d5b")
+    assert b'"name": "Ada\'s grove"' in served["manifest.webmanifest"][0]
+    assert calls.data() is None or calls.data()["named"]["name"] == "Ada's grove"
+    assert calls.name_grove("Ada", "blue") == "'blue' is not a color like #2e7d5b"
+    assert "name_grove" in server._CALLS
+
+
+def test_a_name_given_from_another_view_reaches_the_pages_with_the_next_load(monkeypatch):
+    served = pages.served(Config().web, pages.Grove())
+    shared, seen = api.Shared(Config()), changes.Changes()
+    monkeypatch.setattr(server.data, "load", lambda _config: None)
+    monkeypatch.setattr(server.data, "shown", lambda _grove: {})
+    with db.connect() as conn:
+        grove_name.save(conn, "Ada's grove", "#2e7d5b")
+
+    server._reload(shared, seen, types.SimpleNamespace(saw=lambda _grove: None), served)
+
+    assert shared.named == grove_name.GroveName("Ada's grove", "#2e7d5b")
+    assert b'"name": "Ada\'s grove"' in served["manifest.webmanifest"][0]
+
+
+def test_only_a_browser_on_this_machine_may_name_the_grove(served, monkeypatch):
+    assert _post(served + "/api/name_grove", ["Ada", ""]) == (200, "")
+    proxied = {"X-Forwarded-For": "100.64.0.2"}  # `tailscale serve` connects from loopback
+    assert _post(served + "/api/name_grove", ["Ada", ""], proxied)[0] == 403
+    monkeypatch.setattr(server, "_LOOPBACK", frozenset())
+    assert _post(served + "/api/name_grove", ["Ada", ""])[0] == 403
+
+
+def test_a_saved_name_that_looks_like_markup_cannot_end_a_pages_script():
+    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
+    served = pages.served(Config().web, pages.Grove())
+    calls = server._WebApi(api.Shared(Config()), pr.no_state, served, **window)
+
+    assert calls.name_grove("</script><script>globalThis.injected=1</script>", "") == ""
+    assert b"\\u003c/script>\\u003cscript>globalThis.injected=1" in served["grove"][0]
+    for path, (body, kind) in served.items():
+        if kind.startswith("text/html"):
+            assert b"</script><script>globalThis" not in body, path

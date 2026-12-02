@@ -4,9 +4,11 @@ import dataclasses
 from collections import abc
 from typing import Any
 
+from ... import grove_name
 from ...config import Config
 from ...front_end import pick
 from ...front_end.tmux import adapter
+from ...inbox import db
 from ...log import get_logger
 from ..tui.frame import Grove
 from . import data, edits, home, links, settings, usage
@@ -20,6 +22,7 @@ class Shared:
 
     config: Config
     grove: Grove | None = None
+    named: grove_name.GroveName = grove_name.UNNAMED  # as the last refresh read it
     client: str = ""  # the tmux client tty the window was last summoned over
     terminal: Any = None  # the app that was frontmost then, which gets the focus back
     displays: str = ""  # the displays connected when the window was last placed (`native.displays`)
@@ -50,7 +53,12 @@ class Api:
         self._leave, self._stick, self._drag, self._home = leave, stick, drag, home
 
     def data(self) -> dict | None:
-        return data.shown(self._shared.grove) if self._shared.grove else None
+        """The grove as the page draws it, with its own name and color, so a page shows one given
+        elsewhere without loading again."""
+        if not self._shared.grove:
+            return None
+
+        return data.shown(self._shared.grove) | {"named": dataclasses.asdict(self._shared.named)}
 
     def jump(self, channel: str) -> str:
         problem = data.jump(channel, self._shared.client, self._shared.config)
@@ -131,7 +139,22 @@ class Api:
     def groves(self) -> list[dict]:
         """The grove the window shows itself, which has no address: the way back to it from
         another grove's pages (`stand/groves.js`)."""
-        return [{"name": home.name(), "url": ""}]
+        return [{"name": home.name(self._shared.named), "url": ""}]
+
+    def named(self) -> dict:
+        """This grove's name and color as the last refresh read them, for a page to repaint by."""
+        return dataclasses.asdict(self._shared.named)
+
+    def name_grove(self, name: str, color: str) -> str:
+        """Gives this grove the name and color every view of it shows by default; "" once saved,
+        else why not."""
+        try:
+            with db.connect() as conn:
+                self._shared.named = grove_name.save(conn, str(name), str(color))
+        except ValueError as error:
+            return str(error)
+
+        return ""
 
     def show_grove(self, url: str) -> bool:
         if url:

@@ -3,7 +3,7 @@
 import functools
 import sys
 
-from ... import handlers
+from ... import grove_name, handlers
 from ...config import Config
 from ...inbox import db, watcher_service
 from ..layout import view
@@ -25,6 +25,7 @@ def run(config: Config, switch_source: str | None) -> None:
         pulse_seconds=config.tui.grove_pulse_seconds,
         flips=flip.configured(config),
         select_key=config.tui.grove_select_key,
+        named=grove_name.current,
     ).run()
     if not channel:
         return

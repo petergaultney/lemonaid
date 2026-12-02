@@ -3,6 +3,7 @@
 import functools
 from collections import abc
 
+from ... import grove_name
 from ...config import Config
 from ...inbox.tui.live import inbox_frame
 from ...inbox.tui.views.usage_screen import UsageScreen
@@ -34,6 +35,7 @@ def for_inbox(
         pulse_seconds=config.tui.grove_pulse_seconds,
         flips=flip.configured(config),
         select_key=config.tui.grove_select_key,
+        named=grove_name.current,
         grove=grove or live.from_inbox(latest_frame, config, cards=False)(),
         block=block,
         overlays={

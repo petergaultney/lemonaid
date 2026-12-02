@@ -1,8 +1,9 @@
 import os
 from pathlib import Path
 
+from lemonaid import grove_name
 from lemonaid.config import load_config
-from lemonaid.grove.window import api, data, home
+from lemonaid.grove.window import api, data
 
 
 def _api(grove=None):
@@ -103,7 +104,17 @@ def test_the_summon_key_goes_back_to_the_terminal_and_q_hides():
 def test_the_window_offers_its_own_grove_to_come_back_to_from_another_groves_pages():
     page_api, calls = _api()
 
-    assert page_api.groves() == [{"name": home.name(), "url": ""}]
+    assert page_api.groves() == [{"name": grove_name.host(), "url": ""}]
     assert not page_api.show_grove("http://home-server:8770/")
     assert page_api.show_grove("")
     assert calls == ["home"]
+
+
+def test_naming_the_grove_saves_it_for_every_view_and_offers_it_by_that_name():
+    page_api, _ = _api()
+
+    assert page_api.name_grove("desk", "#2E7D5B") == ""
+    assert grove_name.current() == grove_name.GroveName("desk", "#2e7d5b")
+    assert page_api.groves() == [{"name": "desk", "url": ""}]
+    assert page_api.named() == {"name": "desk", "color": "#2e7d5b"}
+    assert "not a color" in page_api.name_grove("desk", "blue")

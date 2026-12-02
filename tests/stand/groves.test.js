@@ -17,22 +17,23 @@ const storage = (kept = {}) => ({
 
 // A page at *href* in a browser whose storage for that address holds *local*; *hopped* is what a
 // pairing gate's hop kept.
-function page(href, {local = {}, hopped = "", document = {readyState: "loading", addEventListener: () => {}}, window = {}} = {}) {
+function page(href, {local = {}, hopped = "", fetch = undefined, document = {readyState: "loading", addEventListener: () => {}, querySelector: () => null, documentElement: {style: {setProperty: () => {}}}}, window = {}} = {}) {
   const url = new URL(href);
-  const replaced = [];
+  const replaced = [], intervals = [];
   const context = {
-    URL, JSON, Set, Number, String, Array, encodeURIComponent, decodeURIComponent,
+    URL, JSON, Set, Number, String, Array, encodeURIComponent, decodeURIComponent, fetch,
+    setInterval: run => intervals.push(run),
     location: {href, host: url.host, hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash},
     localStorage: storage(local),
     sessionStorage: storage(hopped ? {"lemonaid-hop-hash": hopped} : {}),
     history: {state: null, replaceState: (_, __, to) => replaced.push(to)},
     document,
     addEventListener: () => {},
-    window: {groveName: "work", ...window},
+    window: {groveName: "", ...window},
   };
   vm.createContext(context);
   vm.runInContext(groves, context);
-  return {api: context.window.groveGroves, context, replaced};
+  return {api: context.window.groveGroves, context, replaced, intervals};
 }
 
 const listed = api => Array.from(api.list(), g => `${g.name} ${g.url}`);
@@ -48,7 +49,7 @@ test("a grove is added by name and address, and removed", () => {
 });
 
 test("a switch carries the list and the grove it came from in the fragment", () => {
-  const {api, context} = page("http://work.local:8770/groups");
+  const {api, context} = page("http://work.local:8770/groups", {window: {groveName: "work"}});
   api.add("home", "http://home-server:8770/");
   api.add("third", "http://third:8770/");
 
@@ -89,7 +90,7 @@ test("the canvas switches to the other grove's canvas", () => {
   assert.ok(context.location.href.startsWith("http://home-server:8770/grove#groves="));
 });
 
-test("a later switch updates what an earlier one taught, but never what was added or edited here", () => {
+test("a later switch updates what an earlier one taught, but never what was added here", () => {
   const carried = [{name: "home", url: "http://home-server:8770/", color: "#3a7bd5"}, {name: "work", url: "http://work.local:8770/"}];
   const href = `http://home-server:8770/groups#groves=${encodeURIComponent(JSON.stringify(carried))}`;
 
@@ -100,21 +101,18 @@ test("a later switch updates what an earlier one taught, but never what was adde
   api.merge([{name: "personal", url: "http://home-server:8770/", color: "#aabbcc"}, {name: "office", url: "http://work.local:8770/"}]);
   assert.deepEqual([api.here().name, api.here().color], ["personal", "#aabbcc"]);
   assert.deepEqual(listed(api), ["office http://work.local:8770/"]);
-  assert.equal(api.edit("http://home-server:8770/", "the server", "#00ff00"), "");
-  api.merge([{name: "home again", url: "http://home-server:8770/"}]);
-  assert.equal(api.here().name, "the server");
   api.add("third", "http://third:8770/");
   api.merge([{name: "renamed elsewhere", url: "http://third:8770/"}]);
   assert.ok(listed(api).includes("third http://third:8770/"));
 });
 
-test("a grove's name and color can be edited, and an unnamed grove goes by its host", () => {
+test("a grove's name and color can be edited, and an unnamed grove goes by its host", async () => {
   const {api, context} = page("http://work.local:8770/settings");
   context.window.groveName = "";
   api.add("home", "http://home-server:8770/");
 
   assert.equal(api.here().name, "work.local");
-  assert.equal(api.edit("http://home-server:8770/", "server", "#112233"), "");
+  assert.equal(await api.edit("http://home-server:8770/", "server", "#112233"), "");
   assert.deepEqual(listed(api), ["server http://home-server:8770/"]);
   assert.equal(api.list()[0].color, "#112233");
   assert.notEqual(api.here().color, api.list()[0].color);
@@ -205,4 +203,118 @@ test("the local window's page keeps its list where it is told, and hands on no a
   api.open(api.list()[0]);
   const carried = JSON.parse(decodeURIComponent(new URL(context.location.href).hash.slice("#groves=".length)));
   assert.deepEqual(carried.map(g => g.url), ["http://home-server:8770/", ""]);
+});
+
+// A server that answers `name_grove` with *said*, recording each call.
+function server(said = "") {
+  const calls = [];
+  const fetch = async (url, {body}) => { calls.push([url, JSON.parse(body)]); return {ok: true, json: async () => said}; };
+  return {calls, fetch};
+}
+
+// A page whose title bar (`body > header`) and canvas chip record what groves.js puts in them.
+function titled(href, {local = {}, window = {}, fetch = undefined} = {}) {
+  const chip = {textContent: "LEMON GROVE", style: {}};
+  const bar = {
+    spans: [],
+    querySelector(selector) { return selector === ".grove-name" ? this.spans[0] || null : null; },
+    insertBefore(span) { span.remove = () => { this.spans = []; }; this.spans.push(span); },
+  };
+  const document = {
+    readyState: "complete", addEventListener: () => {},
+    querySelector: selector => (selector === "body > header" ? bar : null),
+    getElementById: id => (id === "groves-chip" ? chip : null),
+    createElement: () => ({}),
+    documentElement: {style: {setProperty: () => {}}},
+  };
+  const {api, intervals} = page(href, {local, document, fetch, window: {groveName: "", ...window}});
+  return {api, chip, intervals, name: () => bar.spans[0]?.textContent ?? null};
+}
+
+test("a grove named by its server shows its name and color though the browser knows no other", () => {
+  const {chip, name} = titled("http://work.local:8770/groups", {window: {groveName: "work", groveColor: "#2e7d5b"}});
+
+  assert.equal(name(), "work");
+  assert.deepEqual([chip.textContent, chip.style.background, chip.style.color], ["work", "#2e7d5b", "#f4f6fa"]);
+});
+
+test("a grove nobody named, alone in the browser, keeps the plain title", () => {
+  const {chip, name} = titled("http://work.local:8770/groups");
+
+  assert.equal(name(), null);
+  assert.deepEqual([chip.textContent, chip.style.background], ["LEMON GROVE", ""]);
+});
+
+test("an edit on the grove's own machine is saved on its server, replacing what the browser kept, and shows at once", async () => {
+  const {calls, fetch} = server();
+  const native = [];
+  const groveNative = {name_grove: async (...args) => { native.push(args); return ""; }};
+  const local = {"lemonaid-groves": JSON.stringify([{name: "old", url: "http://127.0.0.1:8771/", color: "#112233", mine: true}])};
+  const {api, chip, name} = titled("http://127.0.0.1:8771/settings", {local, fetch, window: {groveNative}});
+
+  assert.equal(await api.edit("http://127.0.0.1:8771/", " desk ", "#f2f2f2"), "");
+  assert.deepEqual(calls, [["api/name_grove", ["desk", "#f2f2f2"]]]);
+  assert.deepEqual(native, []);  // a desktop window showing a served page saves on that server
+  api.merge([{name: "learned elsewhere", url: "http://127.0.0.1:8771/"}]);
+  assert.equal(api.here().name, "desk");
+  assert.equal(name(), "desk");
+  assert.deepEqual([chip.textContent, chip.style.color], ["desk", "#0b0e13"]);
+});
+
+test("an edit from another machine names the grove for that browser only, over its server's name", async () => {
+  const {calls, fetch} = server();
+  const {api, chip} = titled("http://work.local:8770/settings", {fetch, window: {groveName: "work", groveColor: "#2e7d5b"}});
+
+  assert.equal(await api.edit("http://work.local:8770/", "my work", "#112233"), "");
+  assert.deepEqual(calls, []);
+  assert.deepEqual([api.here().name, chip.textContent, chip.style.background], ["my work", "my work", "#112233"]);
+});
+
+test("a name given from another view repaints the page with the grove's data", () => {
+  const {api, chip} = titled("http://work.local:8770/grove");
+
+  api.heard({name: "home-server", color: "#2e7d5b"});
+  assert.deepEqual([chip.textContent, chip.style.background], ["home-server", "#2e7d5b"]);
+  api.heard({name: "", color: ""});
+  assert.equal(chip.textContent, "LEMON GROVE");
+});
+
+test("an open lemon page asks for the grove's name and repaints, under a browser's own name for it", async () => {
+  const {calls, fetch} = server({name: "home-server", color: "#2e7d5b"});
+  const {chip, intervals, name} = titled("http://work.local:8770/lemon", {fetch});
+
+  await intervals[0]();
+  assert.deepEqual(calls, [["api/named", []]]);
+  assert.deepEqual([name(), chip.textContent, chip.style.background], ["home-server", "home-server", "#2e7d5b"]);
+
+  const local = {"lemonaid-groves": JSON.stringify([{name: "mine", url: "http://work.local:8770/", color: "#112233", mine: true}])};
+  const overridden = titled("http://work.local:8770/lemon", {local, fetch});
+  await overridden.intervals[0]();
+  assert.equal(overridden.name(), "mine");
+});
+
+test("the local window's page goes by its host until the grove is named", () => {
+  const local = {groveSelf: "", groveHost: "laptop", groveStore: {get: () => null, set: () => {}}};
+  assert.equal(titled("file:///Applications/lemonaid/", {window: local}).chip.textContent, "LEMON GROVE");
+  const {api, chip} = titled("file:///Applications/lemonaid/", {window: {...local, groveColor: "#2e7d5b"}});
+  assert.equal(api.here().name, "laptop");
+  assert.equal(chip.textContent, "laptop");
+});
+
+test("a refused save says why and keeps the title", async () => {
+  const {api, chip} = titled("http://127.0.0.1:8771/settings", {fetch: server("'blue' is not a color").fetch});
+
+  assert.equal(await api.edit("http://127.0.0.1:8771/", "desk", "#f2f2f2"), "'blue' is not a color");
+  assert.equal(chip.textContent, "LEMON GROVE");
+});
+
+test("the window's own page saves through the window's Python", async () => {
+  const saved = [];
+  const groveNative = {name_grove: async (...args) => { saved.push(args); return ""; }};
+  const groveStore = {get: () => null, set: () => {}};
+  const {api, chip} = titled("file:///Applications/lemonaid/", {window: {groveSelf: "", groveNative, groveStore}});
+
+  assert.equal(await api.edit("", "laptop", "#2e7d5b"), "");
+  assert.deepEqual(saved, [["laptop", "#2e7d5b"]]);
+  assert.equal(chip.textContent, "laptop");
 });

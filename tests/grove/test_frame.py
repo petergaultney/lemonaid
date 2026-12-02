@@ -1,8 +1,11 @@
 import dataclasses
 import re
 
+import pytest
+from rich.cells import cell_len
 from rich.text import Text
 
+from lemonaid import grove_name
 from lemonaid.grove.draw import block_scene, canvas, colors
 from lemonaid.grove.layout import arrange
 from lemonaid.grove.tui.frame import Grove, clamp_pan, render
@@ -167,3 +170,25 @@ def test_a_status_chip_keeps_its_place_when_another_status_reaches_two_digits():
 def test_the_attention_bar_draws_for_lemons_without_a_badged_status_and_for_none():
     assert badges.fixed({"": 3}).plain.endswith("○3")
     assert badges.fixed({}).plain.strip() == ""
+
+
+def test_the_title_row_names_the_grove_in_its_color_and_the_summary_follows():
+    plain = render(GROVE, Where(), 160, 48, 0.5)
+    named = render(
+        GROVE, Where(), 160, 48, 0.5, named=grove_name.GroveName("home-server", "#2e7d5b")
+    )
+
+    assert canvas.plain_lines(plain)[0].startswith("  LEMON GROVE  3 lemons")
+    assert canvas.plain_lines(named)[0].startswith("  home-server  3 lemons")
+    assert (named.rows[0][2].fg, named.rows[0][2].bg) == ("#f4f6fa", "#2e7d5b")
+    assert plain.rows[0][2].bg == colors.LEMON
+
+
+@pytest.mark.parametrize("name", ["東京", "🍋" * 30, "cafe\u0301", "東" * 40])
+def test_a_wide_or_combining_name_keeps_the_title_row_its_width(name):
+    picture = render(GROVE, Where(), 80, 48, 0.5, named=grove_name.GroveName(name))
+    row = picture.rows[0]
+
+    assert sum(cell_len(cell.char) for cell in row) == 80
+    shown = "".join(cell.char for cell in row)
+    assert shown.startswith(f"  {name[:15] if cell_len(name) > 30 else name}  3 lemons")

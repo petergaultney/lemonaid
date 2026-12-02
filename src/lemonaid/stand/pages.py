@@ -59,10 +59,10 @@ def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
     return (
         f"{here.joinpath('notes.js').read_text()}\n"
         f"{here.joinpath('vaults.js').read_text()}\n"
-        f"window.groveName = {json.dumps('' if grove.name == Grove.name else grove.name)};\n"
-        f"window.groveColor = {json.dumps(grove.color)};\n"
+        f"window.groveName = {page.script_json('' if grove.name == Grove.name else grove.name)};\n"
+        f"window.groveColor = {page.script_json(grove.color)};\n"
         f"{here.joinpath('groves.js').read_text()}\n"
-        f"window.groveKeys = {json.dumps(dataclasses.asdict(keys))};\n"
+        f"window.groveKeys = {page.script_json(dataclasses.asdict(keys))};\n"
         f"{here.joinpath('prefix.js').read_text()}"
     )
 

@@ -4,7 +4,9 @@ import argparse
 
 import pytest
 
+from lemonaid import grove_name
 from lemonaid.grove import cli as grove_cli
+from lemonaid.inbox import db
 from lemonaid.stand import cli
 
 
@@ -27,8 +29,18 @@ def test_grove_no_longer_serves():
         _parsed("grove", "serve")
 
 
-def test_a_groves_color_is_served_as_six_hex_digits():
-    assert cli._grove(_parsed("stand", "serve", "--color", "#FfF")).color == "#ffffff"
-    assert cli._grove(_parsed("stand", "serve")).color == ""
+def test_a_groves_color_is_given_as_six_hex_digits():
+    assert cli._given(_parsed("stand", "serve", "--color", "#FfF")).color == "#ffffff"
+    assert cli._given(_parsed("stand", "serve")) == grove_name.UNNAMED
     with pytest.raises(SystemExit):
-        cli._grove(_parsed("stand", "serve", "--color", "blue"))
+        cli._given(_parsed("stand", "serve", "--color", "blue"))
+
+
+def test_the_flags_name_only_a_grove_that_has_no_name_or_color_yet(capsys):
+    with db.connect() as conn:
+        cli._name_once(conn, grove_name.GroveName("home-server", "#2e7d5b"))
+        assert grove_name.read(conn) == grove_name.GroveName("home-server", "#2e7d5b")
+
+        cli._name_once(conn, grove_name.GroveName("desk", ""))
+        assert grove_name.read(conn).name == "home-server"
+        assert "already named home-server" in capsys.readouterr().out

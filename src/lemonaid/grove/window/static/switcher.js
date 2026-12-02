@@ -1,4 +1,4 @@
-// The lemonaid logo and the LEMON GROVE chip at the top left of the canvas, which open the grove picker (stand/groves.js), and
+// The lemonaid logo and the chip naming the grove at the top left of the canvas, which open the grove picker (stand/groves.js), and
 // the panel the picker opens for adding and editing groves, the canvas's own settings for them. The
 // page's keys stay out of the panel while it is open (`grovesOpen`); Escape closes it.
 (() => {
@@ -12,7 +12,7 @@
     const me = here(), others = (await every()).filter(g => /^https?:/.test(g.url));
     const row = (g, mine) => editing === g.url
       ? `<form class="grove edit" data-url="${esc(g.url)}"><input name="name" value="${esc(g.name)}" spellcheck="false" aria-label="name"><input name="color" type="color" value="${esc(g.color)}" aria-label="color"><span class="item" data-save>save</span>${mine ? "" : '<span class="item" data-remove>remove</span>'}<span class="item" data-cancel>cancel</span></form>`
-      : `<div class="grove">${dot(g)}<span class="name">${mine ? "this grove: " : ""}<b>${esc(g.name)}</b> <span class="url">${esc(g.url)}</span></span>${mine ? "" : `<span class="item" data-go="${esc(g.url)}">switch</span>`}${g.url ? `<span class="item" data-edit="${esc(g.url)}">edit</span>` : ""}</div>`;
+      : `<div class="grove">${dot(g)}<span class="name">${mine ? "this grove: " : ""}<b>${esc(g.name)}</b> <span class="url">${esc(g.url)}</span></span>${mine ? "" : `<span class="item" data-go="${esc(g.url)}">switch</span>`}${g.url || mine ? `<span class="item" data-edit="${esc(g.url)}">edit</span>` : ""}</div>`;
     panel.innerHTML = `<h1>groves</h1>${[row(me, true), ...others.map(g => row(g, false))].join("")}`
       + '<form class="add"><input name="name" placeholder="name, such as home-server" spellcheck="false"><input name="url" placeholder="address, such as http://home-server:8770/" spellcheck="false"><span class="item" data-add>add</span></form>'
       + `<div class="said">${esc(said)}</div><div class="hint">The logo or the prefix and then g switches; esc closes.</div>`;
@@ -24,8 +24,8 @@
   window.grovesOpen = () => panel.style.display === "block";
   window.groveSettings = open;
 
-  const saveEdit = form => {
-    said = window.groveGroves.edit(form.dataset.url, form.elements.name.value, form.elements.color.value);
+  const saveEdit = async form => {
+    said = await window.groveGroves.edit(form.dataset.url, form.elements.name.value, form.elements.color.value);
     if (!said) editing = null;
     draw();
   };

@@ -11,6 +11,7 @@ from textual.app import App, ComposeResult
 from textual.screen import ModalScreen, Screen
 from textual.timer import Timer
 
+from ... import grove_name
 from ..draw import canvas, refusal
 from ..layout import edit, state
 from . import (
@@ -73,6 +74,7 @@ class GroveScreen(ModalScreen[str]):
         block: str = "",
         pulse_seconds: float = pulse.PERIOD,
         overlays: abc.Mapping[str, Overlay] = {},
+        named: abc.Callable[[], grove_name.GroveName] = lambda: grove_name.UNNAMED,
     ) -> None:
         """*edit* asks for and makes an edit chosen with Alt and a key, then says what happened;
         without it, nothing is edited.
@@ -84,7 +86,8 @@ class GroveScreen(ModalScreen[str]):
         shown first, in place of loading one here. *select_key* enters and leaves select mode.
         It opens zoomed into the block numbered *block*, if there is one. A working lemon's pulse
         takes *pulse_seconds*. Each of *overlays* is a key that opens its screen over the grove,
-        unless the key is being typed into a search or a lemon's place.
+        unless the key is being typed into a search or a lemon's place. *named* reads the grove's
+        name and color for its title row, with each load.
         """
         super().__init__()
         self._load = load
@@ -118,6 +121,8 @@ class GroveScreen(ModalScreen[str]):
         self._flip_back: Timer | None = None
         self._select_key = select_key
         self._overlays = overlays
+        self._read_name = named
+        self._named = named()
         # A tree moved by arrow keys: the grove it moves from and how far, saved once they stop
         self._moving: tuple[Grove, garden.Drag] | None = None
         self._moved_save: Timer | None = None
@@ -170,6 +175,7 @@ class GroveScreen(ModalScreen[str]):
             drag is None,
             self._flashed,
             self._refused if drag else None,
+            self._named,
         )
 
     def _show(self) -> None:
@@ -226,12 +232,15 @@ class GroveScreen(ModalScreen[str]):
 
     def _fetch(self) -> None:
         try:
-            grove = self._load()
+            grove, named = self._load(), self._read_name()
         finally:
             self.app.call_from_thread(setattr, self, "_loading", False)
-        self.app.call_from_thread(self._apply, grove)
+        self.app.call_from_thread(self._apply, grove, named)
 
-    def _apply(self, grove: Grove) -> None:
+    def _apply(self, grove: Grove, named: grove_name.GroveName) -> None:
+        if named != self._named:
+            self._named = named
+            self._redraw()
         if grove != self._grove and self._drag is None and self._moving is None:
             self._where = choice.reconcile(
                 keys.reconcile(self._where, self._grove.blocks, grove.blocks),
