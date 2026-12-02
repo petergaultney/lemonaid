@@ -1,7 +1,14 @@
 """Where the scout host is started: detached, or in a systemd user unit of its own."""
 
+import pytest
+
 from lemonaid.watch import scout_start
 from lemonaid.watch.scout_start import _spawn  # conftest replaces the module's copy per test
+
+
+@pytest.fixture(autouse=True)
+def _hosts_allowed(monkeypatch):
+    monkeypatch.delenv(scout_start.NO_HOST)
 
 
 def test_inside_a_systemd_unit_the_host_gets_its_own_unit(monkeypatch, tmp_path):

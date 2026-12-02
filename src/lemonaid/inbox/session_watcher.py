@@ -5,6 +5,7 @@ import sqlite3
 import time
 import typing as ty
 from collections import abc
+from pathlib import Path
 
 import lemonaid.harness.openclaw.watcher  # noqa: F401  (sets openclaw.watcher)
 
@@ -21,7 +22,6 @@ from ..lemon_watchers import ModelInfo, start_unified_watcher, tty_processes, wa
 from ..restore import auto, front_ends, loss, readiness
 from ..watch import codex_waiter
 from . import db, ended, teardown_evidence
-from .tui.rows import brief_cards
 
 _ActiveRow = tuple[str, str, str, float, bool, str | None, str, str | None]
 _SessionOrder = tuple[int, int, int]  # tmux.navigation.SessionOrder, without importing tmux
@@ -125,7 +125,7 @@ def recorded_tmux_pane_ids() -> dict[str, str]:
         }
 
 
-def protected_brief_channels(brief_cache: brief_cards.BriefCache) -> set[str]:
+def protected_brief_channels(brief_status_of: abc.Callable[[Path], str]) -> set[str]:
     """Channels whose attached brief is waiting for a person to act."""
     with db.connect() as conn:
         channels = [
@@ -137,8 +137,7 @@ def protected_brief_channels(brief_cache: brief_cards.BriefCache) -> set[str]:
     return {
         channel
         for channel, path in paths.items()
-        if (card := brief_cache.get(path)) is not None
-        and card.status in status_registry.yours(config.brief_statuses())
+        if brief_status_of(path) in status_registry.yours(config.brief_statuses())
     }
 
 
@@ -275,7 +274,7 @@ def archive_channel(channel: str, why: str) -> None:
 
 def start(
     config: Config,
-    brief_cache: brief_cards.BriefCache,
+    brief_status_of: abc.Callable[[Path], str],
     detached_channels: abc.Callable[[set[str]], None],
 ) -> None:
     last_repair: float | None = None
@@ -348,7 +347,7 @@ def start(
         auto_read_patterns=config.inbox.auto_read,
         mark_read_after_turn=mark_channel_read_after_turn,
         record_turn=record_channel_turn,
-        protected_channels=functools.partial(protected_brief_channels, brief_cache),
+        protected_channels=functools.partial(protected_brief_channels, brief_status_of),
         detached_channels=detached_channels,
         tty_processes=lambda fresh: harness_ttys.by_tty(fresh, time.time()),
         claude_sessions=live_sessions.by_tty,

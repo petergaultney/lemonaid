@@ -26,6 +26,9 @@ _LEMON_VARIABLES = frozenset(
 )
 
 
+NO_HOST = "LEMONAID_NO_SCOUT_HOST"  # set, a process never starts a host: for a test's subprocesses
+
+
 _UNIT_OWN = frozenset({"INVOCATION_ID", "JOURNAL_STREAM", "SYSTEMD_EXEC_PID"})  # systemd sets these
 
 
@@ -50,6 +53,9 @@ def _in_own_unit(command: list[str], env: dict[str, str], log: Path) -> list[str
 
 
 def _spawn() -> None:
+    if os.environ.get(NO_HOST):
+        return
+
     log = scout_roster.log_path()
     log.parent.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, "-m", "lemonaid", "watch", "host"]

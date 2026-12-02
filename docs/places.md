@@ -285,10 +285,10 @@ released. Pressing Enter declines the toss; type `y` or `yes` to confirm.
 
 ### Which inbox rows are archived
 
-`toss` closes terminals and releases directories. The inbox watcher archives terminal
+`toss` closes terminals and releases directories. The session watcher archives terminal
 rows after their panes or harness processes exit. A lemon in a surviving pane keeps
 its row and pin even if its last recorded cwd is inside the released place. The
-watcher must be running for terminal rows to leave the inbox.
+watcher runs in the scout host, which any view of lemons starts (see [inbox.md](inbox.md)).
 
 After teardown starts successfully, toss records which terminal rows it intended to
 close. The watcher honors this evidence once their panes or harnesses exit, even if

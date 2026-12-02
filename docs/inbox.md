@@ -10,11 +10,11 @@ The inbox is fed by **hooks** in each harness that fire when a lemon needs atten
 
 1. You add hooks to Claude Code, Codex CLI, OpenCode and/or OpenClaw (see [Integrations](../README.md#-integrations))
 2. When a session stops or needs input, the hook writes a notification to a local SQLite database
-3. `lma` displays active notifications, watches transcripts for live activity, and auto-archives sessions when they end
+3. `lma` displays active notifications; the session watcher watches transcripts for live activity and auto-archives sessions when they end
 4. When you select an active session, you are taken directly to that pane/tab in `tmux`, WezTerm or cmux
 5. Over time, archived sessions accumulate into a searchable **session history** — press `h` to browse past sessions across all projects and resume them
 
-`lma` doesn't need to be running for notifications to arrive (hooks write directly to the DB), but it does need to run for live activity updates and automatic archiving.
+Hooks write notifications straight to the database, so none of the views needs to run for them to arrive. The session watcher, which records live activity and archives sessions that end, runs as a service of the scout host (`lemonaid watch host`), one per lemonaid home. Every view that shows lemons (`lma`, the grove, the stand, `grove show`) starts the host if none runs, and once its watcher runs the host stays up.
 
 ## An inbox that stays in view
 

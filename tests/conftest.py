@@ -60,6 +60,7 @@ _NO_KEYCHAIN.mkdir(exist_ok=True)
 (_NO_KEYCHAIN / "security").chmod(0o755)
 os.environ["PATH"] = f"{_NO_KEYCHAIN}{os.pathsep}{os.environ['PATH']}"
 os.environ[codex_app_server.NO_APP_SERVER] = "1"  # also for lemonaid run as a subprocess
+os.environ[scout_start.NO_HOST] = "1"  # a host would outlive the test, running its watcher
 
 
 @pytest.fixture(autouse=True)

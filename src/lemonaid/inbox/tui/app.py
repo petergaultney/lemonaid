@@ -43,13 +43,10 @@ from ...grove.source import inbox_keys, inbox_screen
 from ...grove.tui import jump_bar
 from ...harness.claude import patch_status
 from ...harness.claude.patcher import find_binary
-from ...lemon_watchers import (
-    detect_terminal_switch_source,
-    stop_unified_watcher,
-)
+from ...lemon_watchers import detect_terminal_switch_source
 from ...log import get_logger
 from ...skills import refresh
-from .. import attention, db, lemon_items, sections, session_watcher, undo
+from .. import attention, db, lemon_items, sections, undo, watcher_service
 from . import (
     bar_click,
     bindings,
@@ -305,8 +302,6 @@ class LemonaidApp(CrashLoggedApp):
         if self._scratch_mode:
             self.query_one(BriefPane).sync(restoring=True, recorded=self._restored)
         self.set_interval(self.config.tui.refresh_interval, self._tick)
-        # Transcript watchers: auto-dismiss, message updates, and exit detection
-        session_watcher.start(self.config, self._brief_cache, self._set_detached_channels)
         self.call_later(self._check_claude_patch)
         self.call_later(self._refresh_skills)
         self.call_later(lambda: self._content.stretch(self.size.width))
@@ -316,8 +311,6 @@ class LemonaidApp(CrashLoggedApp):
         self._hint_timer = self.set_timer(_KEY_HINT_SECONDS, lambda: self._show_keys(False))
 
     def on_unmount(self) -> None:
-        """Stop the DB-mutating watcher before this app's resources disappear."""
-        stop_unified_watcher()
         self._loop_watchdog.stop()
         self._input_watchdog.stop()
         if self._changes is not None:
@@ -563,6 +556,8 @@ class LemonaidApp(CrashLoggedApp):
         pane = os.environ.get("TMUX_PANE") if self._scratch_mode else None
 
         def load() -> tuple[tuple[float, bool | None], inbox_frame.Frame | None]:
+            watcher_service.ensure()
+            self._set_detached_channels(watcher_service.detached())
             self._wake_expired_snoozes()
             keys = _asked(self._attention.has_keys, pane) if pane else (0.0, None)
             asked = dataclasses.replace(request, focused=self._attention.ttys())
