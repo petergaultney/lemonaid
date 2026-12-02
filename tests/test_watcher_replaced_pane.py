@@ -51,3 +51,30 @@ def test_live_row_is_kept_when_only_the_cached_listing_shows_the_old_pane():
 
 def test_nothing_is_archived_on_a_stale_cached_pane_when_tmux_cannot_confirm():
     assert _archive("%2731", cached_pane="%2730", fresh=None) == []
+
+
+def _archive_moved(pane_ids: dict[str, str], live_pane: str, server_start: int) -> list[str]:
+    archived: list[str] = []
+    moved_to = (200, server_start, 9)
+    watcher._archive_stale_sessions(
+        [_row("codex:moved")],
+        lambda channel, why: archived.append(channel),
+        {},
+        {None: {_TTY: navigation.PaneLocation("stand/other", "1", moved_to, live_pane)}},
+        session_orders={"codex:moved": _ORDER},
+        tty_processes=_LIVE,
+        pane_ids=pane_ids,
+    )
+    return archived
+
+
+def test_a_pane_moved_to_another_session_keeps_its_row():
+    assert _archive_moved({"codex:moved": "%2730"}, "%2730", server_start=50) == []
+
+
+def test_another_pane_in_a_newer_session_on_the_tty_still_archives_the_row():
+    assert _archive_moved({"codex:moved": "%2730"}, "%2999", server_start=50) == ["codex:moved"]
+
+
+def test_a_row_with_no_recorded_pane_id_is_archived_when_its_session_changes():
+    assert _archive_moved({}, "%2730", server_start=50) == ["codex:moved"]

@@ -364,6 +364,26 @@ def _pane_replaced(
     )
 
 
+def _session_changed(
+    location: tmux.navigation.PaneLocation,
+    recorded_order: tmux.navigation.SessionOrder | None,
+    recorded_pane: str | None,
+) -> bool:
+    """Whether the tty's session differs from the recorded one, unless it is the same pane.
+
+    A pane id is never reused within a server, so the recorded pane still holding the tty
+    means its window moved to another session rather than that a new session took the tty.
+    """
+    if not (recorded_order and location.session_order and recorded_order != location.session_order):
+        return False
+
+    return not (
+        recorded_pane
+        and recorded_pane == location.pane_id
+        and recorded_order[1] == location.session_order[1]
+    )
+
+
 def _replaced(
     panes: dict[str, tmux.navigation.PaneLocation],
     tty: str,
@@ -374,9 +394,7 @@ def _replaced(
     location = panes.get(tty)
     return (
         location is None
-        or bool(
-            recorded_order and location.session_order and recorded_order != location.session_order
-        )
+        or _session_changed(location, recorded_order, recorded_pane)
         or _pane_replaced(location, recorded_order, recorded_pane)
     )
 
@@ -513,7 +531,7 @@ def _archive_stale_sessions(
                 recorded_order = session_orders.get(channel)
                 current_order = getattr(location, "session_order", None)
                 current_session_orders[channel] = current_order
-                if recorded_order and current_order and recorded_order != current_order:
+                if _session_changed(location, recorded_order, pane_ids.get(channel)):
                     archive(
                         item,
                         "pane-gone",
