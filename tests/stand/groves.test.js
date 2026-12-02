@@ -131,3 +131,40 @@ test("a grove's chosen color takes the title bar, with ink that reads on it", ()
   assert.deepEqual(set, {"--grove-accent": "#112233", "--grove-ink": "#f4f6fa"});
   assert.equal(context.document.title, undefined);
 });
+
+function painted(href, local) {
+  const set = {};
+  page(href, {local, document: {
+    readyState: "complete", addEventListener: () => {}, querySelector: () => null,
+    documentElement: {style: {setProperty: (k, v) => { set[k] = v; }}},
+  }});
+  return set;
+}
+
+test("a grove nobody colored has its title bar in the color settings shows", () => {
+  const set = painted("https://work.local:8770/groups", {});
+
+  assert.match(set["--grove-accent"], /^#[0-9a-f]{6}$/);
+  assert.equal(set["--grove-accent"], page("https://work.local:8770/groups").api.here().color);
+});
+
+test("an entry made under http colors the same grove served over https", () => {
+  const local = {"lemonaid-groves": JSON.stringify([{name: "work", url: "http://work.local:8770/", color: "#3a7bd5", mine: true}])};
+  const set = painted("https://work.local:8770/groups", local);
+  const {api} = page("https://work.local:8770/groups", {local});
+
+  assert.equal(set["--grove-accent"], "#3a7bd5");
+  assert.deepEqual(listed(api), []);
+  assert.equal(api.add("again", "http://work.local:8770/"), "That's this grove; edit it above");
+});
+
+test("an exact-address entry, then one made here, outranks an older learned alias", () => {
+  const entries = (...e) => ({"lemonaid-groves": JSON.stringify(e)});
+  const learned = {name: "learned", url: "http://work.local:8770/", color: "#112233", mine: false};
+  const exact = {name: "chosen here", url: "https://work.local:8770/", color: "#aabbcc", mine: true};
+  const alias = {name: "edited alias", url: "http://work.local:8770/", color: "#445566", mine: true};
+
+  assert.deepEqual(painted("https://work.local:8770/groups", entries(learned, exact))["--grove-accent"], "#aabbcc");
+  assert.equal(painted("https://work.local:8770/groups", entries(alias, {...exact, mine: false}))["--grove-accent"], "#aabbcc");
+  assert.equal(painted("https://work.local:8770/groups", entries(learned, alias))["--grove-accent"], "#445566");
+});

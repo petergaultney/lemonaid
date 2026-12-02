@@ -38,11 +38,16 @@
   const shown = g => ({...g, color: g.color || hued(g.url)});
 
   const self = () => base(location.href);
+  // A grove is the same over `http` and `https`, so an entry made under one still names it under the other.
+  const same = (a, b) => a.replace(/^https?:/i, "") === b.replace(/^https?:/i, "");
   // This grove as this browser names it, else as its server does (`stand serve --name` and
   // `--color`, given only when set), else by its host.
-  const own = () => clean(read()).find(g => g.url === self())
-    || {name: window.groveName || location.hostname, url: self(), color: window.groveColor || ""};
-  const others = () => clean(read()).filter(g => g.url !== self());
+  const own = () => {
+    const entries = clean(read()).filter(g => same(g.url, self()));
+    return entries.find(g => g.url === self()) || entries.find(g => g.mine) || entries[0]
+      || {name: window.groveName || location.hostname, url: self(), color: window.groveColor || ""};
+  };
+  const others = () => clean(read()).filter(g => !same(g.url, self()));
   const here = () => shown(own());
   const list = () => others().map(shown);
   const merge = given => {
@@ -61,12 +66,12 @@
   };
   const add = (name, typed, color = "") => {
     const url = base(typed);
-    if (url && url === self()) return "That's this grove; edit it above";
+    if (url && same(url, self())) return "That's this grove; edit it above";
     if (list().some(g => g.url === url)) return "That grove is listed already; edit it above";
     return named(name, url, color);
   };
   const edit = (url, name, color) => named(name, url, color);
-  const remove = url => write(clean(read()).filter(g => g.url !== url || url === self()));
+  const remove = url => write(clean(read()).filter(g => g.url !== url || same(url, self())));
 
   // The other grove's list of groups on a phone, its canvas from the canvas. The list carries only
   // colors someone chose, since a default color comes from the address alike on every grove.
@@ -126,16 +131,15 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "#0b0e13" : "#f4f6fa";
   };
   // Which grove a page is in, once the browser knows more than one: its name in the phone pages'
-  // title bar and the canvas's tab, and the bar in the grove's own color, when someone chose one.
+  // title bar and the canvas's tab, and the bar in the grove's own color, the one settings shows
+  // beside it, chosen or not.
   // A group's color, on a page that has one, still takes the bar (phone.css's `--accent`).
   const paint = () => {
-    const me = here(), chosen = own().color;
+    const me = here();
     const root = document.documentElement.style;
-    if (chosen) {
-      root.setProperty("--grove-accent", chosen);
-      root.setProperty("--grove-ink", ink(chosen));
-      document.querySelector?.('meta[name="theme-color"]')?.setAttribute("content", chosen);  // the phone's own bar above the page
-    }
+    root.setProperty("--grove-accent", me.color);
+    root.setProperty("--grove-ink", ink(me.color));
+    document.querySelector?.('meta[name="theme-color"]')?.setAttribute("content", me.color);  // the phone's own bar above the page
     if (location.pathname.endsWith("/grove")) { document.title = me.name; return; }
 
     const bar = document.querySelector("body > header");
