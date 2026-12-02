@@ -9,7 +9,7 @@ from ...front_end import pick
 from ...front_end.tmux import adapter
 from ...log import get_logger
 from ..tui.frame import Grove
-from . import data, edits, links, settings, usage
+from . import data, edits, home, links, settings, usage
 
 _log = get_logger("grove.window")
 
@@ -33,7 +33,8 @@ class Shared:
 class Api:
     """pywebview exposes an object's methods to the page; *hide* hides the window, *leave* goes back
     to the terminal, hiding the window only over it, *stick* puts the window back over the terminal,
-    *drag* moves it with the pointer, and *refresh* starts a reload of the grove without waiting for it."""
+    *drag* moves it with the pointer, *refresh* starts a reload of the grove without waiting for it,
+    and *home* shows this machine's grove again after another grove's pages."""
 
     def __init__(
         self,
@@ -43,9 +44,10 @@ class Api:
         leave: abc.Callable[[], None],
         stick: abc.Callable[[], None],
         drag: abc.Callable[[], None],
+        home: abc.Callable[[], None],
     ) -> None:
         self._shared, self._hide, self._refresh = shared, hide, refresh
-        self._leave, self._stick, self._drag = leave, stick, drag
+        self._leave, self._stick, self._drag, self._home = leave, stick, drag, home
 
     def data(self) -> dict | None:
         return data.shown(self._shared.grove) if self._shared.grove else None
@@ -125,6 +127,18 @@ class Api:
 
     def open_link(self, url: str) -> None:
         links.open_link(url)
+
+    def groves(self) -> list[dict]:
+        """The grove the window shows itself, which has no address: the way back to it from
+        another grove's pages (`stand/groves.js`)."""
+        return [{"name": home.name(), "url": ""}]
+
+    def show_grove(self, url: str) -> bool:
+        if url:
+            return False
+
+        self._home()
+        return True
 
     def look(self) -> dict:
         """What the config says about how the page looks."""

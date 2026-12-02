@@ -5,7 +5,9 @@
 // reaches a server. The grove it opens adds every grove it has no entry for, the one it came from
 // included, and itself too, so a name and color given to a grove anywhere reach that grove's own
 // pages. A later switch updates what an earlier one taught, but never what was added or edited here.
-// Removing a grove removes it here only.
+// Removing a grove removes it here only. A desktop grove window also offers the groves it shows
+// itself (`groves` on its Python side): `grove window remote`'s other windows, or the window's own
+// grove once it shows another's pages; the picker shows those as they are rather than navigating.
 (() => {
   const KEY = "lemonaid-groves";  // [{name, url, color, mine}], url the grove's base address, ending in "/"; mine when added or edited here
   const HOP = "lemonaid-hop-hash";  // the fragment a pairing gate's hop kept (pairing/gate.py)
@@ -24,12 +26,14 @@
     const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (0.6 - 0.32 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
     return `#${[0, 8, 4].map(n => f(n).toString(16).padStart(2, "0")).join("")}`;
   };
+  // The local grove window's page keeps nothing between runs, so it puts Python's store here.
+  const store = window.groveStore || {get: () => localStorage.getItem(KEY), set: text => localStorage.setItem(KEY, text)};
   const read = () => {
     let found = [];
-    try { found = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+    try { found = JSON.parse(store.get()) || []; } catch {}
     return Array.isArray(found) ? found : [];
   };
-  const write = groves => { try { localStorage.setItem(KEY, JSON.stringify(groves)); } catch {} };
+  const write = groves => { try { store.set(JSON.stringify(groves)); } catch {} };
   // Read leniently: another grove's page, of another version, made what a fragment carries.
   const clean = given => (Array.isArray(given) ? given : [])
     .filter(g => g && typeof g.name === "string" && typeof g.url === "string")
@@ -37,7 +41,8 @@
     .filter(g => g.name && g.url);
   const shown = g => ({...g, color: g.color || hued(g.url)});
 
-  const self = () => base(location.href);
+  // "" for the local grove window's own page, which has no address another grove could open.
+  const self = () => ("groveSelf" in window ? window.groveSelf : base(location.href));
   // A grove is the same over `http` and `https`, so an entry made under one still names it under the other.
   const same = (a, b) => a.replace(/^https?:/i, "") === b.replace(/^https?:/i, "");
   // This grove as this browser names it, else as its server does (`stand serve --name` and
@@ -73,10 +78,11 @@
   const edit = (url, name, color) => named(name, url, color);
   const remove = url => write(clean(read()).filter(g => g.url !== url || same(url, self())));
 
-  // The other grove's list of groups on a phone, its canvas from the canvas. The list carries only
-  // colors someone chose, since a default color comes from the address alike on every grove.
+  // The other grove's list of groups on a phone, its canvas from the canvas (whose switcher.js sets
+  // `groveSettings`). The list carries only colors someone chose, since a default color comes from
+  // the address alike on every grove.
   const open = grove => {
-    const page = location.pathname.endsWith("/grove") ? "grove" : "groups";
+    const page = location.pathname.endsWith("/grove") || window.groveSettings ? "grove" : "groups";
     location.href = `${grove.url}${page}${PREFIX}${encodeURIComponent(JSON.stringify([...others(), own()].map(({name, url, color}) => ({name, url, color}))))}`;
   };
 
@@ -85,6 +91,23 @@
     try { merge(JSON.parse(decodeURIComponent(hash.slice(PREFIX.length)))); } catch {}
     return true;
   };
+  // The desktop window's own Python, which shim.js keeps as `groveNative` on the canvas.
+  const native = () => ("groveNative" in window ? window.groveNative : window.pywebview && window.pywebview.api);
+  // Every grove to switch to: this browser's list, then the ones the window shows itself that it
+  // lacks, each marked `windowed` when the window shows it.
+  const every = async () => {
+    const api = native();
+    let shows = [];
+    try { shows = api && api.groves ? await api.groves() : []; } catch {}
+    const theirs = (Array.isArray(shows) ? shows : []).filter(g => g && typeof g.url === "string" && !same(g.url, self()));
+    const urls = new Set(theirs.map(g => g.url)), kept = list();
+    return [
+      ...kept.map(g => ({...g, windowed: urls.has(g.url)})),
+      ...theirs.filter(g => !kept.some(k => k.url === g.url)).map(g => shown({name: String(g.name || g.url || "this machine"), url: g.url, color: "", windowed: true})),
+    ];
+  };
+  const go = grove => (grove.windowed ? native().show_grove(grove.url) : open(grove));
+
   let hopped = "";
   try { hopped = sessionStorage.getItem(HOP) || ""; sessionStorage.removeItem(HOP); } catch {}
   take(hopped);
@@ -95,31 +118,34 @@
   // The picker: this grove, then each other one to switch to, by tap or by its number.
   let sheet = null;
   const close = () => { if (sheet) { sheet.remove(); sheet = null; } };
-  const pick = () => {
+  let choices = [];
+  const pick = async () => {
     close();
-    const others = list(), me = here();
+    choices = await every();
+    const me = here();
     sheet = document.createElement("div");
     sheet.id = "groves";
-    sheet.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.45);display:flex;align-items:flex-end;justify-content:center;font:16px system-ui,sans-serif";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.45);display:flex;justify-content:center;font:16px system-ui,sans-serif;align-items:" + (matchMedia("(pointer: fine)").matches ? "center" : "flex-end");
     const row = "display:block;width:100%;box-sizing:border-box;min-height:52px;padding:12px 16px;margin-top:6px;border:0;border-radius:10px;text-align:left;font:inherit;color:inherit;text-decoration:none";
-    const rows = others.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${i < 9 ? `<small style="float:right;opacity:0.5">${i + 1}</small>` : ""}</button>`);
-    sheet.innerHTML = `<div style="width:min(480px,100%);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;background:var(--surface,#161b24);color:var(--text,#e6e9ef)">`
+    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${i < 9 ? `<small style="float:right;opacity:0.5">${i + 1}</small>` : ""}</button>`);
+    sheet.innerHTML = `<div style="width:min(480px,100%);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:14px;background:var(--surface,#161b24);color:var(--text,#e6e9ef)">`
       + `<div style="opacity:0.75;padding:0 4px 4px">${dot(me)}In <b>${esc(me.name)}</b>. Switch to:</div>`
       + (rows.length ? rows.join("") : `<div style="margin-top:10px;padding:0 4px">No other groves yet.</div>`)
-      + `<a href="settings" style="${row};background:transparent;opacity:0.8">Add or edit groves in settings</a>`
+      + (window.groveSettings ? `<button data-settings style="${row};background:transparent;opacity:0.8">Add or edit groves</button>` : `<a href="settings" style="${row};background:transparent;opacity:0.8">Add or edit groves in settings</a>`)
       + `<button data-close style="${row};background:transparent;text-align:center">Cancel</button></div>`;
     sheet.addEventListener("click", e => {
       const chosen = e.target.closest("[data-at]");
-      if (chosen) return open(others[Number(chosen.dataset.at)]);
+      if (chosen) { close(); return go(choices[Number(chosen.dataset.at)]); }
+      if (e.target.closest("[data-settings]")) { close(); return window.groveSettings(); }
       if (e.target === sheet || e.target.closest("[data-close]")) close();
     });
     document.body.appendChild(sheet);
   };
   document.addEventListener("keydown", e => {
     if (!sheet) return;
-    const at = Number(e.key) - 1, others = list();
+    const at = Number(e.key) - 1;
     if (e.key === "Escape") close();
-    else if (at >= 0 && at < others.length) open(others[at]);
+    else if (at >= 0 && at < choices.length) { close(); go(choices[at]); }
     else return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -153,6 +179,6 @@
   };
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", paint); else paint();
 
-  window.groveGroves = {here, list, add, edit, remove, open, merge, dot};
+  window.groveGroves = {here, list, every, add, edit, remove, open, go, merge, dot};
   window.grovePick = pick;
 })();

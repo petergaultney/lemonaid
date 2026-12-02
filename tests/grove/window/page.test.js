@@ -49,7 +49,7 @@ test("an answer to text since changed is dropped", async () => {
 
 test("Escape closes a dialog that has no field to take it", () => {
   const closed = [];
-  const context = {dialogOpen: () => true, closeMenus: () => closed.push(true)};
+  const context = {dialogOpen: () => true, closeMenus: () => closed.push(true), window: {}};
   vm.createContext(context);
   vm.runInContext(source("onKey"), context);
 

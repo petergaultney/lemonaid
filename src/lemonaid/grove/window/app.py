@@ -15,7 +15,7 @@ from PyObjCTools import AppHelper
 
 from ...config import Config
 from ...log import get_logger
-from . import api, control, data, native, page, position
+from . import api, control, data, home, native, position
 
 _log = get_logger("grove.window")
 REFRESH_SECONDS = 3.0
@@ -28,7 +28,8 @@ def _refresh(window: webview.Window, shared: api.Shared) -> None:
         _log.exception("can't load the grove")
         return
 
-    window.run_js("window.groveData && window.groveData()")
+    # Another grove's pages, which the switcher showed here, ask their own server (shim.js).
+    window.run_js('window.groveData && !("groveNative" in window) && window.groveData()')
 
 
 def _refresher(window: webview.Window, shared: api.Shared) -> None:
@@ -65,10 +66,13 @@ def run(config: Config) -> None:
         leave=lambda: position.leave(window_ref[0], shared),
         stick=lambda: position.stick(window_ref[0], shared),
         drag=lambda: position.drag(window_ref[0]),
+        home=lambda: threading.Timer(
+            home.ANSWERED_SECONDS, window_ref[0].load_html, [home.load()]
+        ).start(),
     )
     window = webview.create_window(
         "lemon grove",
-        html=page.html(),
+        html=home.load(),
         js_api=page_api,
         frameless=True,
         easy_drag=False,

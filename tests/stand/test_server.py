@@ -178,7 +178,7 @@ def test_a_jump_opens_the_lemons_page():
             metadata={"session_key": ROOM_KEY},
             switch_source=chat.NAME,
         )
-    window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag"), lambda: None)
+    window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag", "home"), lambda: None)
     calls = server._WebApi(api.Shared(Config()), pr.no_state, **window)
 
     assert calls.jump(f"openclaw:{ROOM_KEY}") == {"lemon": f"openclaw:{ROOM_KEY}"}
@@ -306,7 +306,7 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
     )
     live.fresh(load_config(), None)
     refreshed: list[int] = []
-    window = dict.fromkeys(("hide", "leave", "stick", "drag"), lambda: None)
+    window = dict.fromkeys(("hide", "leave", "stick", "drag", "home"), lambda: None)
     loading = server._WebApi(api.Shared(Config()), pr.no_state, refresh=lambda: None, **window)
     calls = server._WebApi(
         api.Shared(Config(), grove=data.load(load_config())),
@@ -335,7 +335,7 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
 
 def test_a_page_asks_which_vaults_the_servers_links_open(tmp_path):
     config = Config(brief=BriefConfig(vaults=(tmp_path / "trove", tmp_path / "work")))
-    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh"), lambda: None)
+    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
     calls = server._WebApi(api.Shared(config), pr.no_state, **window)
 
     assert calls.vaults() == ["trove", "work"]
@@ -343,7 +343,7 @@ def test_a_page_asks_which_vaults_the_servers_links_open(tmp_path):
 
 
 def test_a_page_attaches_and_removes_files():
-    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh"), lambda: None)
+    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
     calls = server._WebApi(api.Shared(Config()), pr.no_state, **window)
 
     saved = calls.attach("a.txt", "text/plain", "aGk=")
@@ -374,7 +374,7 @@ def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
     with db.connect() as conn:
         db.add(conn, "claude:ada", "done with the fix", "ada", {})
         drawn = db.get_by_channel(conn, "claude:ada").created_at
-    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh"), lambda: None)
+    window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
     calls = server._WebApi(api.Shared(Config()), pr.no_state, **window)
 
     calls.read("claude:ada", drawn - 1)  # it reported again after the page drew

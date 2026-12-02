@@ -1,12 +1,13 @@
 """`grove window remote` with several groves: one window each, the next shown in the last's place."""
 
 import dataclasses
+import time
 
 import pytest
 
 pytest.importorskip("webview")
 
-from lemonaid.grove.window import remote  # noqa: E402
+from lemonaid.grove.window import home, remote  # noqa: E402
 
 
 @dataclasses.dataclass
@@ -17,6 +18,15 @@ class _Window:
     height: int = 800
     hidden: bool = False
     destroyed: int = 0
+    url: str = ""
+    loaded: list[str] = dataclasses.field(default_factory=list)
+
+    def get_current_url(self) -> str:
+        return self.url
+
+    def load_url(self, url: str) -> None:
+        self.loaded.append(url)
+        self.url = url
 
     def move(self, x: int, y: int) -> None:
         self.x, self.y = x, y
@@ -53,3 +63,29 @@ def test_closing_one_grove_closes_them_all_once():
     remote._close_all(windows, closing)
 
     assert [w.destroyed for w in windows] == [1, 1]
+
+
+def test_the_picker_shows_a_grove_with_a_window_here_in_its_own_window():
+    bases = ["http://work.local:8770/", "http://home-server:8770/"]
+    asked: list[int] = []
+    grove_api = remote._GroveApi(bases, lambda: False, asked.append)
+
+    assert [g["name"] for g in grove_api.groves()] == ["work.local:8770", "home-server:8770"]
+    assert grove_api.show_grove("http://home-server:8770/")
+    assert not grove_api.show_grove("http://third:8770/")
+    assert asked == [1]
+
+
+def test_a_window_the_picker_took_elsewhere_goes_back_to_its_own_grove():
+    bases = ["http://work.local:8770/", "http://home-server:8770/"]
+    first = _Window(url="http://third:8770/grove")
+    second = _Window(hidden=True, url="http://home-server:8770/grove")
+    shown = [0]
+
+    remote._show_home([first, second], bases, shown, 0)
+    remote._show_home([first, second], bases, shown, 1)
+    time.sleep(home.ANSWERED_SECONDS * 2)
+
+    assert first.loaded == ["http://work.local:8770/grove"]
+    assert second.loaded == []
+    assert shown == [1]

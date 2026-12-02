@@ -110,3 +110,15 @@ test("in a pywebview window the page keeps the shim's calls and starts once", as
   assert.equal(starts, 1);
   assert.deepEqual(asked, ["api/search"]);
 });
+
+test("leaving the grove goes to the window's own Python when it has a way, and back to the last lemon otherwise", async () => {
+  for (const [native, expected] of [[{to_terminal: async () => "hidden"}, ["hidden", 0]], [{open_link: () => {}}, [undefined, 1]]]) {
+    const {api, window, shown} = browser();
+    let back = 0;
+    window.groveBack = () => { back += 1; };
+    window.pywebview = {api: native};  // what pywebview puts there in a desktop window
+    shown.pywebviewready({stopImmediatePropagation: () => {}});
+
+    assert.deepEqual([await api.to_terminal(), back], expected);
+  }
+});

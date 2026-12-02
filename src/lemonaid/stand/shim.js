@@ -53,10 +53,13 @@
       if (r && r.lemon) { window.groveLeaving = true; location.href = `lemon?channel=${encodeURIComponent(r.lemon)}`; return ""; }
       return r;
     },
-    // Leaving the grove (Backspace or Escape at the whole grove, Space, q) goes back to the last lemon.
-    dismiss: async () => window.groveBack && window.groveBack(),
-    to_terminal: async () => window.groveBack && window.groveBack(),
-    drag: async () => {}, stick: async () => {},
+    // Leaving the grove (Backspace or Escape at the whole grove, Space, q) goes back to the last lemon,
+    // unless the local grove window shows this page (the grove switcher brought it there), whose
+    // own Python hides it and places it as on its own grove.
+    ...Object.fromEntries(["dismiss", "to_terminal", "drag", "stick"].map(name => [name, async () => {
+      if (native && native[name]) return native[name]();
+      if (name === "dismiss" || name === "to_terminal") return window.groveBack && window.groveBack();
+    }])),
   };
   const api = new Proxy({}, {get: (_, name) => here[name] || ((...args) => call(name, args))});
   window.pywebview = {api};

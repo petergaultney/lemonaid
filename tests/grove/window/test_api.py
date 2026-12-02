@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from lemonaid.config import load_config
-from lemonaid.grove.window import api, data
+from lemonaid.grove.window import api, data, home
 
 
 def _api(grove=None):
@@ -15,6 +15,7 @@ def _api(grove=None):
         leave=lambda: calls.append("leave"),
         stick=lambda: calls.append("stick"),
         drag=lambda: calls.append("drag"),
+        home=lambda: calls.append("home"),
     ), calls
 
 
@@ -97,3 +98,12 @@ def test_the_summon_key_goes_back_to_the_terminal_and_q_hides():
     page_api.to_terminal()
     page_api.dismiss()
     assert calls == ["leave", "hide"]
+
+
+def test_the_window_offers_its_own_grove_to_come_back_to_from_another_groves_pages():
+    page_api, calls = _api()
+
+    assert page_api.groves() == [{"name": home.name(), "url": ""}]
+    assert not page_api.show_grove("http://home-server:8770/")
+    assert page_api.show_grove("")
+    assert calls == ["home"]
