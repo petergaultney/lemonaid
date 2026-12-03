@@ -109,3 +109,103 @@ test("a usage reply that comes after the box was dismissed leaves it closed", as
   assert.equal(box.style.display, "none", "a refresh's answer reopened a dismissed box");
   assert.equal(page.timers, timers, "a refresh's answer restarted the timer after dismissal");
 });
+
+function letting(saved = "") {
+  const calls = [];
+  const answer = name => (...args) => { calls.push([name, ...args]); return Promise.resolve(saved); };
+  const page = {
+    calls, notes: [], drag: null, moving: null, setTimeout: () => {},
+    note: (text, bad) => page.notes.push([text, bad]), draw: () => {}, drawDrag: () => {},
+    window: {pywebview: {api: {plant: answer("plant"), stump_drop: answer("stump_drop"), reframe: answer("reframe")}}},
+  };
+  vm.createContext(page);
+  vm.runInContext(source("dropDragged"), page);
+  return page;
+}
+const dragged = problem => ({b: {digit: "1"}, t: {key: "ant", letter: "a", spot: [3, 3]}, x: 9, y: 3, problem});
+
+test("a tree let go before its spot is answered is still saved there", () => {
+  const page = letting();
+
+  vm.runInContext("dropDragged(d, null)", Object.assign(page, {d: dragged(null)}));
+
+  assert.deepEqual(page.calls, [["plant", "1", "ant", 9, 3]]);
+  assert.equal(page.drag.landing, true, "the tree went back to its old spot while the save ran");
+});
+
+test("a tree let go on a refused spot isn't saved", () => {
+  const page = letting();
+
+  vm.runInContext("dropDragged(d, null)", Object.assign(page, {d: dragged("on tree 1b")}));
+
+  assert.deepEqual(page.calls, []);
+  assert.deepEqual(page.notes, [["not moved: on tree 1b", true]]);
+});
+
+test("a block let go before its move is answered is still saved there", () => {
+  const page = letting();
+  const m = {b: {digit: "2"}, sides: [], dx: 4, dy: -1, problem: null};
+
+  vm.runInContext("dropDragged(null, m)", Object.assign(page, {m}));
+
+  assert.deepEqual(page.calls, [["reframe", "2", [], 4, -1]]);
+});
+
+function checking() {
+  const asks = [];
+  const page = {drag: null, moving: null, window: {pywebview: {api: {}}}};
+  vm.createContext(page);
+  vm.runInContext(`var checking = false, checkTimer = null, CHECK_PAUSE_MS = 80;\n${source("checkSoon")}\n${source("checkSpot")}`, page);
+  const spot = name => {
+    const said = [];
+    return {name, said, problem: null, heard: problem => said.push(problem),
+      ask: () => new Promise((resolve, reject) => asks.push({name, resolve, reject}))};
+  };
+  return {page, asks, spot};
+}
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+test("a drag asks about one spot at a time, then about wherever it has got to", async () => {
+  const {page, asks, spot} = checking();
+  const first = spot("first"), second = spot("second"), third = spot("third");
+
+  page.drag = first; vm.runInContext("checkSpot()", page);
+  page.drag = second; vm.runInContext("checkSpot()", page);
+  page.drag = third; vm.runInContext("checkSpot()", page);
+  assert.deepEqual(asks.map(a => a.name), ["first"], "a spot was asked about before the last was answered");
+
+  asks[0].resolve("");
+  await settled();
+
+  assert.deepEqual(asks.map(a => a.name), ["first", "third"]);
+  assert.deepEqual(first.said, [], "an answer for a spot the drag left was shown");
+  asks[1].resolve("on tree 1b");
+  await settled();
+  assert.equal(third.problem, "on tree 1b");
+  assert.deepEqual(third.said, ["on tree 1b"]);
+});
+
+test("a question that fails isn't asked again for the same spot", async () => {
+  const {page, asks, spot} = checking();
+  page.drag = spot("here");
+
+  vm.runInContext("checkSpot()", page);
+  asks[0].reject(new Error("refusal: HTTP 500"));
+  await settled();
+
+  assert.equal(asks.length, 1);
+  assert.equal(page.drag.problem, null);
+});
+
+test("a drag asks about a spot only once it has held it for a moment", () => {
+  const {page, asks, spot} = checking();
+  const timers = [];
+  Object.assign(page, {setTimeout: (run, ms) => timers.push({run, ms}) - 1, clearTimeout: id => { if (timers[id]) timers[id].run = null; }});
+
+  for (const name of ["first", "second", "third"]) { page.drag = spot(name); vm.runInContext("checkSoon()", page); }
+
+  assert.deepEqual(asks, [], "a spot was asked about while the drag was still moving");
+  assert.deepEqual(timers.filter(t => t.run).map(t => t.ms), [80]);
+  timers.find(t => t.run).run();
+  assert.deepEqual(asks.map(a => a.name), ["third"]);
+});
