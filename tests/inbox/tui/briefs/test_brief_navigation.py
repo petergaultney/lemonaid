@@ -9,7 +9,7 @@ from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.briefs.brief_view import BriefView
 from lemonaid.inbox.tui.tables.table import ClickToActTable
 
-from ..shared import lemons, until
+from ..shared import detach, lemons, until
 
 
 def test_the_brief_is_drawn_before_the_main_pane_switches(monkeypatch, tmp_path):
@@ -244,7 +244,7 @@ def test_detached_briefs_are_reachable_in_both_directions(monkeypatch, tmp_path)
     async def check():
         app = LemonaidApp(scratch_mode=True)
         async with app.run_test(size=(50, 30)) as pilot:
-            app._set_detached_channels({rows[1].channel})
+            detach(app, {rows[1].channel})
             app.action_brief()
             await pilot.press("down")
             await pilot.pause()
@@ -282,7 +282,7 @@ def test_clicking_a_detached_row_attempts_resume(monkeypatch, tmp_path):
     async def check():
         app = LemonaidApp(scratch_mode=True)
         async with app.run_test(size=(50, 30)) as pilot:
-            app._set_detached_channels({rows[1].channel})
+            detach(app, {rows[1].channel})
             table = app.query_one("#main_table", ClickToActTable)
             table.move_cursor(row=1)
             key = table.coordinate_to_cell_key(table.cursor_coordinate)[0]
@@ -310,7 +310,7 @@ def test_enter_resumes_the_detached_row_whose_brief_has_focus(monkeypatch, tmp_p
     async def check():
         app = LemonaidApp(scratch_mode=True)
         async with app.run_test(size=(50, 30)) as pilot:
-            app._set_detached_channels({rows[1].channel})
+            detach(app, {rows[1].channel})
             app.action_brief()
             await pilot.press("down")
             assert app.focused is app.query_one(BriefView)
