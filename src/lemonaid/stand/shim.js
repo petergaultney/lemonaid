@@ -30,7 +30,7 @@
   };
   // The grove page asks for these one after another as it starts. Asking for them all with the first
   // saves the round trips between, which a distant browser waits on before it sees the grove.
-  const STARTUP = ["look", "settings", "data"], early = {};
+  const STARTUP = ["look", "data"], early = {};
   const call = (name, args) => {
     if (name === "data" && !changes) listen();
     if (name === STARTUP[0] && !(name in early)) for (const each of STARTUP) early[each] = post(each, []);
@@ -69,11 +69,13 @@
   let started = false;
   window.groveNative = null;
   window.addEventListener("pywebviewready", event => {
+    const had = native;
     if (window.pywebview.api !== api) native ??= window.pywebview.api;  // not this shim's own, which a browser has
     window.groveNative = native;
     window.pywebview.api = api;
     if (started) event.stopImmediatePropagation();
     started = true;
+    if (native && !had) window.dispatchEvent(new Event("grovenative"));  // for a page that started without it
   }, true);
   document.addEventListener("DOMContentLoaded", () => { if (!started) window.dispatchEvent(new Event("pywebviewready")); });
 })();

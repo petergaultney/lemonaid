@@ -203,7 +203,6 @@ _CALLS = frozenset(
         "group_edit",
         "group_edit_info",
         "jump",
-        "keep",
         "lemon",
         "lemon_edit",
         "lemon_edit_info",
@@ -225,7 +224,6 @@ _CALLS = frozenset(
         "refusal",
         "say",
         "search",
-        "settings",
         "stop",
         "stump_drop",
         "stump_refusal",
@@ -502,7 +500,7 @@ def _handler(
                 devices.link_push(self._device.id, args[0]["endpoint"])
             if self._device and name == "push_device" and result:  # turned on before pairing
                 devices.link_push(self._device.id, args[0])
-            notes.call(name, time.monotonic() - began, "", self.client_address[0], args)
+            notes.call(name, time.monotonic() - began, "", self.client_address[0])
             self._send(200, json.dumps(result).encode(), "application/json")
 
         def do_OPTIONS(self) -> None:

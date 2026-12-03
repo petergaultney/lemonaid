@@ -52,7 +52,6 @@ test("the stream of changes waits for the page's own first call for the grove", 
 
   ready.DOMContentLoaded();
   await api.look();
-  await api.settings();
   assert.equal(streams.length, 0, "a stream open before the page measured its window fetched the grove too soon");
 
   await api.data();
@@ -66,14 +65,13 @@ test("the grove page's first call asks for everything it starts with at once", a
   const {api, asked} = browser();
 
   const look = api.look();
-  assert.deepEqual(asked, ["api/look", "api/settings", "api/data"]);
+  assert.deepEqual(asked, ["api/look", "api/data"]);
   await look;
-  await api.settings();
   await api.data();
-  assert.equal(asked.length, 3);
+  assert.equal(asked.length, 2);
 
   await api.data();
-  assert.deepEqual(asked.slice(3), ["api/data"]);
+  assert.deepEqual(asked.slice(2), ["api/data"]);
 });
 
 test("in a pywebview window the page keeps the shim's calls and starts once", async () => {
@@ -109,6 +107,19 @@ test("in a pywebview window the page keeps the shim's calls and starts once", as
 
   assert.equal(starts, 1);
   assert.deepEqual(asked, ["api/search"]);
+});
+
+test("a window's own Python that arrives after the page started is announced", async () => {
+  const {api, window, shown, ready} = browser();
+  const heard = [];
+  window.dispatchEvent = event => heard.push(event.type);
+
+  ready.DOMContentLoaded();  // the page starts first, on the shim's own calls
+  window.pywebview = {api: {zoom: () => {}}};
+  shown.pywebviewready({stopImmediatePropagation: () => {}});
+
+  assert.deepEqual(heard, ["pywebviewready", "grovenative"]);
+  assert.ok(window.groveNative.zoom);
 });
 
 test("leaving the grove goes to the window's own Python when it has a way, and back to the last lemon otherwise", async () => {

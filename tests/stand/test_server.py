@@ -37,9 +37,6 @@ class _Calls:
     def switch(self, channel):
         return f"switched to {channel}"
 
-    def keep(self, settings):
-        return None
-
     def block_refusal(self, digit, sides, dx, dy):
         return ""
 
@@ -290,14 +287,18 @@ def test_a_pages_notes_go_to_the_log(served):
     )
 
 
-def test_the_log_keeps_saved_views_and_leaves_out_routine_polls(served):
+def test_the_log_leaves_out_routine_polls(served):
     _post(served + "/api/data", [])
     _post(served + "/api/block_refusal", ["2", [], 1, 0])
-    _post(served + "/api/keep", [{"views": {"412x915": {"grove": {"k": 4.9}}}}])
+    _post(served + "/api/name_grove", ["north", "green"])
 
-    assert [(n["call"], n["args"]) for n in _noted()] == [
-        ("keep", [{"views": {"412x915": {"grove": {"k": 4.9}}}}])
-    ]
+    assert [n["call"] for n in _noted()] == ["name_grove"]
+
+
+def test_a_browsers_zoom_is_not_the_servers_to_keep(served):
+    assert _post(served + "/api/keep", [{"views": {}}])[0] == 404
+    assert _post(served + "/api/settings", [])[0] == 404
+    assert _post(served + "/api/keep_zoom", ["", {}])[0] == 404
 
 
 def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):

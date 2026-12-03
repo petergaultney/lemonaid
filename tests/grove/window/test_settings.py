@@ -43,3 +43,16 @@ def test_a_display_set_forgotten_goes_back_over_the_terminal_and_the_rest_stay(t
     settings.forget_frame("desk", where)
     assert settings.frame("desk", where) is None
     assert settings.frame("laptop", where) == [0, 0, 800, 600]
+
+
+def test_each_groves_zoom_is_kept_apart_and_beside_what_the_file_already_holds(tmp_path):
+    where = tmp_path / "grove-window.json"
+    settings.update({"views": {"old": {}}, "groves": "x"}, where)
+
+    settings.keep_zoom("", {"views": {"1720x920": {}}}, where)
+    settings.keep_zoom("http://a:1", {"views": {"412x915": {}}}, where)
+
+    assert settings.zoom("", where) == {"views": {"1720x920": {}}}
+    assert settings.zoom("http://a:1", where) == {"views": {"412x915": {}}}
+    assert settings.zoom("http://b:2", where) == {}
+    assert settings.load(where)["groves"] == "x"

@@ -194,8 +194,11 @@ class Api:
             self._refresh()
         return problem
 
-    def settings(self) -> dict:
-        return settings.load()
+    def zoom(self, grove: str) -> dict:
+        return settings.zoom(grove)
+
+    def keep_zoom(self, grove: str, kept: dict) -> None:
+        settings.keep_zoom(grove, kept)
 
     def keep(self, kept: dict) -> None:
         settings.update(kept)

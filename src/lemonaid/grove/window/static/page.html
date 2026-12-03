@@ -107,10 +107,10 @@ const PULSE_SECONDS = 4.5, PULSE_DEPTH = 0.45, MIN_TEXT = 0.62, MAX_TEXT = 1;  /
 let moving = null;  // a block being moved, or its sides dragged, in the grove view: {b, sides, dx, dy, aim, problem}
 const shift = b => moving && moving.b.digit === b.digit && !moving.sides.length ? [moving.dx, moving.dy] : [0, 0];
 const phase = () => (1 - Math.cos(2 * Math.PI * Date.now() / 1000 / PULSE_SECONDS)) / 2;
-// Label size against the map's text, per view; "-" and "+" (or "=", unshifted) change it, kept by window/settings.py.
-let labelScales = {grove: 0.85, block: 0.95};
-
-const labelScale = () => labelScales[zoomed ? "block" : "grove"];
+// Label size against the map's text, per view and screen size; "-" and "+" (or "=", unshifted) change it.
+const DEFAULT_SCALES = {grove: 0.85, block: 0.95};
+let labelScales = {};  // {each screen size: {grove, block}}, kept with the views
+const labelScale = () => (labelScales[sizeKey()] ?? DEFAULT_SCALES)[zoomed ? "block" : "grove"];
 let shown = false;  // the app says when the window is up; nothing animates while it is hidden
 let summonPrefix = "", prefixAt = null;  // tmux's prefix, when it is one character, and when it was last pressed
 let flipped = false, flipKey = ";", flipHold = true;  // the lists' other page, and the key that shows it
@@ -176,16 +176,55 @@ const screen = () => ({W: W(), H: H(), CW, RH, YS});
 // and restarts; a view with none opens at its own fit.
 let views = {}, savingViews = 0;
 const viewKey = d => d ? `block:${DATA.blocks.find(b => b.digit === d)?.group || "packhouse"}` : "grove";
-// Python keeps them (window/settings.py), a moment after the last change.
-function keepSettings() { clearTimeout(savingViews); savingViews = setTimeout(() => window.pywebview.api.keep({views, labelScales}), 300); }
-// Kept per window size, since the window takes the size of the terminal it covers: a laptop's screen and
+// Kept by whoever is looking, a moment after the last change, and never by the grove's server: a
+// browser keeps them in its own storage, which is its own per grove, and a grove window on this
+// machine has Python keep them (window/settings.py), for its own grove and each remote one it shows.
+// Which one is known only once the page is up (the window's own object arrives then): groveNative is
+// absent in this machine's own window, null in a browser, and the window's object in another grove's pages.
+// A remote window's object can come after the page has started, so *store* is what the views were
+// loaded from, and where they go back; "grovenative" (shim.js) says the window's own has arrived.
+let store = null;
+function zoomStore() {
+  const key = "lemonaid-grove-zoom", own = !("groveNative" in window), native = own ? window.pywebview.api : window.groveNative, grove = own ? "" : location.origin;
+  if (native) return {native: true, load: async () => await native.zoom(grove), save: kept => native.keep_zoom(grove, kept)};
+
+  return {
+    native: false,
+    load: async () => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } },
+    save: kept => { try { localStorage.setItem(key, JSON.stringify(kept)); } catch { /* storage full or off: the views just aren't kept */ } },
+  };
+}
+async function loadZoom() {
+  const next = zoomStore(), kept = await next.load(), bySize = o => Object.fromEntries(Object.entries(o || {}).filter(([size]) => /^\d+x\d+$/.test(size)));  // by screen size
+  views = bySize(kept.views);
+  labelScales = bySize(kept.labelScales);
+  store = next;  // saves go to it only once its views are the ones held
+}
+async function adoptNative() {
+  if (!store || store.native) return;
+
+  await loadZoom();
+  if (DATA) { layouts = {}; goTo(zoomed); draw(); }
+}
+window.addEventListener("grovenative", adoptNative);
+function keepSettings() { clearTimeout(savingViews); savingViews = setTimeout(() => store?.save({views, labelScales}), 300); }
+// Kept per screen size, since the window takes the size of the terminal it covers: a laptop's screen and
 // a monitor's each keep their own views.
-const sizeKey = () => `${Math.round(W() / 20) * 20}x${Math.round(H() / 20) * 20}`;
+// A screen within 10% of one already kept, both ways, is that screen: its views and text size are used and updated,
+// the closest such screen's when there are several; otherwise this size gets a key of its own.
+const sizeKey = () => {
+  const w = W(), h = H(), off = (a, b) => Math.abs(a - b) / b;
+  const [near] = [...new Set([...Object.keys(views), ...Object.keys(labelScales)])].map(key => {
+    const [kw, kh] = key.split("x").map(Number);
+    return {key, d: Math.max(off(w, kw), off(h, kh))};
+  }).filter(k => k.d <= 0.1).sort((a, b) => a.d - b.d);
+  return near ? near.key : `${Math.round(w / 20) * 20}x${Math.round(h / 20) * 20}`;
+};
 function keepView() { (views[sizeKey()] ??= {})[viewKey(zoomed)] = {x: view.x, y: view.y, k: view.k, W: W(), H: H()}; keepSettings(); }
 // The view kept at this size, else the one kept at the nearest size, carried to this one.
 function keptView(d) {
   const key = viewKey(d), here = views[sizeKey()]?.[key];
-  if (here) return here;
+  if (here && (!here.W || (Math.abs(here.W - W()) < 1 && Math.abs(here.H - H()) < 1))) return here;
 
   const near = Object.values(views).map(size => size[key]).filter(v => v && v.W && v.H).sort((a, b) =>
     Math.abs(a.W - W()) + Math.abs(a.H - H()) - Math.abs(b.W - W()) - Math.abs(b.H - H()))[0];
@@ -1197,8 +1236,8 @@ function onKey(e) {
   if (e.key === "/") { openSearch(); return draw(); }
   if (e.key === "?") return showHelp();
   if (e.key === "-" || e.key === "+" || e.key === "=") {
-    const k = zoomed ? "block" : "grove";
-    labelScales[k] = Math.max(0.5, Math.min(1.3, labelScales[k] + (e.key === "-" ? -0.06 : 0.06)));
+    const k = zoomed ? "block" : "grove", here = labelScales[sizeKey()] ??= {...DEFAULT_SCALES};
+    here[k] = Math.max(0.5, Math.min(1.3, here[k] + (e.key === "-" ? -0.06 : 0.06)));
     keepSettings();
     layouts = {}; return draw();
   }
@@ -1397,9 +1436,7 @@ window.addEventListener("pywebviewready", async () => {
   document.documentElement.style.setProperty("--opacity", look.opacity);
   summoned = look.summoned ?? summoned;
   flipKey = look.flipKey ?? flipKey; flipHold = look.flipHold ?? flipHold; usageKey = look.usageKey ?? usageKey; summonPrefix = look.summonPrefix ?? summonPrefix;
-  const kept = await window.pywebview.api.settings();
-  views = Object.fromEntries(Object.entries(kept.views || {}).filter(([size]) => /^\d+x\d+$/.test(size)));  // by window size
-  Object.assign(labelScales, kept.labelScales || {});
+  await loadZoom();
   measure(); window.groveData(); setTimeout(window.groveData, 3000);
 });
 // Redrawn once a resize rests: each redraw clears the canvas and a full frame takes a while on a big
