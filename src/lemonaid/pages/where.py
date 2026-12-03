@@ -17,10 +17,11 @@ _asked: dict[str, tuple[float, bool]] = {}  # by stand URL: when it was asked, a
 _lock = threading.Lock()
 
 
-def stand() -> str:
-    """Where `stand serve` last said it serves, or ""."""
+def _served() -> list[str]:
+    """Where `stand serve` last said it serves, on this machine's loopback first: a link there
+    needs no certificate."""
     found = lemonaid.stand.pairing.store.read(lemonaid.stand.pairing.cli.SERVED_FILE)
-    return str(found.get("url", "")).rstrip("/")
+    return [str(u).rstrip("/") for u in (found.get("local"), found.get("url")) if u]
 
 
 def _answers(url: str) -> bool:
@@ -55,6 +56,10 @@ def alone(url: str, page: store.Page) -> str:
     return f"{url}/p/{state.token(page.owner, page.name)}/"
 
 
+def stand() -> str:
+    return next((url for url in _served() if _answering(url)), "")
+
+
 def link(page: store.Page) -> str:
     url = stand()
-    return alone(url, page) if url and _answering(url) else (page.path / store.INDEX).as_uri()
+    return alone(url, page) if url else (page.path / store.INDEX).as_uri()

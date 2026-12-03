@@ -15,22 +15,23 @@ from lemonaid.pages import store, where
 from ..shared import lemons, until
 
 
-def _shown(*paths):
-    return types.SimpleNamespace(sections=[types.SimpleNamespace(path=p) for p in paths])
+def _section(path):
+    return types.SimpleNamespace(path=path)
 
 
-def test_each_page_of_the_shown_briefs_is_a_link_and_none_draws_nothing(tmp_path, monkeypatch):
+def test_each_page_of_a_brief_is_a_link_and_none_draws_nothing(tmp_path, monkeypatch):
     source = tmp_path / "page.html"
     source.write_text("<p/>")
     store.add("brief-a", "cost", source)
     store.add("brief-b", "form", source)
     monkeypatch.setattr(where, "stand", lambda: "")
 
-    drawn = brief_pages.markdown(_shown(Path("/b/brief-a.md"), None, Path("/b/brief-b.md")))
-
-    assert drawn.startswith("Pages: [cost](file://")
-    assert "brief-b/form/index.html)" in drawn
-    assert brief_pages.markdown(_shown(Path("/b/brief-c.md"))) == ""
+    assert brief_pages.markdown(_section(Path("/b/brief-a.md"))).startswith(
+        "**Pages:** [cost](file://"
+    )
+    assert "brief-b/form/index.html)" in brief_pages.markdown(_section(Path("/b/brief-b.md")))
+    assert brief_pages.markdown(_section(None)) == ""
+    assert brief_pages.markdown(_section(Path("/b/brief-c.md"))) == ""
 
 
 def test_an_open_brief_view_shows_a_page_added_or_removed_with_the_brief_unchanged(

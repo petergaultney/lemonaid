@@ -19,6 +19,7 @@ from .pairing import devices, gate, lan, store
 from .server import serve
 
 DEFAULT_PORT = 8770
+_LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 EVERY_SECONDS = 5.0  # how often the home-network server checks where the laptop is
 
 
@@ -129,8 +130,10 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         places, told = (lambda: place), functools.partial(_told_tailnet, url)
 
     with store.changing(pairing_cli.SERVED_FILE) as served:
-        served.clear()
-        served.update(url=url, lan=args.lan)
+        if not args.lan and host in _LOOPBACK:  # for this machine's terminal links, not pairing
+            served.update(local=url)
+        else:
+            served.update(url=url, lan=args.lan)
     pushable = (lambda: devices.pushable(time.time())) if args.lan or args.pair else None
     serve(config, places, args.port, tls, told, EVERY_SECONDS, pushable)
 
