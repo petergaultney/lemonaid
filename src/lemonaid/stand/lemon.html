@@ -310,17 +310,10 @@ const briefColumns = () => {
   return each > 0 && inner > 0 ? Math.floor(inner / each) : 80;
 };
 // Its edits (edit.js); archived, it is gone from the grove, so the page goes back to it.
-// A pywebview window (`grove window remote`) neither shows where a link points nor hands a custom scheme
-// to the system, so there its links go through the window's own `open_link`, with the target shown in a tip.
+// A pywebview window (`grove window remote`) doesn't show where a link points, so there it's shown in a tip
+// (links.js sends the click itself to the window's `open_link`).
 const nativeOpen = () => window.pywebview && window.pywebview.api && window.pywebview.api.open_link;
 const linkAt = event => event.target.closest && event.target.closest("#brief a[href], #log a[href]");
-document.addEventListener("click", event => {
-  const link = linkAt(event), open = nativeOpen();
-  if (!link || !open || event.defaultPrevented || !/^(?:https?|mailto|obsidian):/i.test(link.href)) return;
-
-  event.preventDefault();
-  open(link.href);
-});
 const tip = document.createElement("div");
 tip.id = "linktip";
 document.body.appendChild(tip);
