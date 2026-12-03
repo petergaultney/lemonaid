@@ -7,6 +7,7 @@ from collections import abc
 from . import frontmatter, layout
 
 PROMOTED = ("next", "prs", "docs", "done")
+_MUST_FOLLOW = {"prs": ("docs",)}  # a new heading goes above any of these already present
 _HEADING = re.compile(r"(?P<marks>#{1,6})\s+(?P<name>.+?)\s*#*\s*")
 _FENCE = re.compile(r" {0,3}(?P<marks>`{3,}|~{3,})")
 
@@ -144,19 +145,23 @@ def insert(
     if level not in range(2, 7):
         raise ValueError("Heading level must be between 2 and 6")
     headings = scan(text)
+    container = None
     if level > 2:
         container = find(text, parent)
         if container is None or container.level >= level:
             raise ValueError(f"A level {level} heading needs an existing parent above that level")
-        at = next(
-            (
-                h.start
-                for h in headings
-                if container.start < h.start < container.end and h.level < level
-            ),
-            container.end,
-        )
-    else:
+    inside = [h for h in headings if container is None or container.start < h.start < container.end]
+    at = next(
+        (
+            h.start
+            for h in inside
+            if h.level == level and h.name.lower() in _MUST_FOLLOW.get(name.strip().lower(), ())
+        ),
+        None,
+    )
+    if at is None and container is not None:
+        at = next((h.start for h in inside if h.level < level), container.end)
+    elif at is None:
         at = next(
             (
                 h.start
@@ -178,7 +183,20 @@ def insert(
 
 
 def projected(text: str) -> str:
-    """A read-only legacy-shaped view for the brief renderer."""
+    """A read-only legacy-shaped view for the brief renderer, with PRs before Docs."""
+    shaped = _promoted(text)
+    now = next((h for h in scan(shaped) if h.level == 2 and h.name.lower() == "now"), None)
+    if now is None:
+        return shaped
+
+    parsed = layout.parse("\n".join(body(shaped, now)))
+    swapped = layout.prs_first(parsed)
+    return (
+        shaped if swapped == parsed else replace(shaped, now, layout.render(swapped).splitlines())
+    )
+
+
+def _promoted(text: str) -> str:
     headings = [h for h in scan(text) if h.level == 2 and h.name.lower() in PROMOTED]
     if not headings:
         return text

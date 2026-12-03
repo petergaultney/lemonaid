@@ -15,7 +15,11 @@ def layout(text: str) -> str:
         return text
     source = text.splitlines()
     metadata = sections.metadata_indices(text)
-    blocks = [line for h in old for line in [f"## {h.name}", *sections.body(text, h), ""]]
+    blocks = [
+        line
+        for h in sorted(old, key=lambda h: sections.PROMOTED.index(h.name.lower()))
+        for line in [f"## {h.name}", *sections.body(text, h), ""]
+    ]
     for h in reversed(old):
         source[h.start : h.end] = [
             text.splitlines()[i] for i in range(h.start, h.end) if i in metadata
