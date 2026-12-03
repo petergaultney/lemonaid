@@ -44,3 +44,8 @@ def test_the_flags_name_only_a_grove_that_has_no_name_or_color_yet(capsys):
         cli._name_once(conn, grove_name.GroveName("desk", ""))
         assert grove_name.read(conn).name == "home-server"
         assert "already named home-server" in capsys.readouterr().out
+
+
+def test_the_home_network_is_served_only_over_https():
+    with pytest.raises(SystemExit, match="--cert"):
+        cli._cmd_serve(_parsed("stand", "serve", "--lan"))

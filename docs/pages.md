@@ -58,6 +58,8 @@ A lemon with pages gets a row of chips at the top of its brief pane: `brief`, th
 
 The stand serves each page at `/p/<token>/`, where the token is a keyed hash of the brief and page name. A page runs sandboxed, with no origin of its own, in the frame and when opened alone: it can't call the stand's API, read its cookie or its stored drafts, or move the page around it. Its own requests come without the pairing cookie, so `/p/` doesn't ask for one; the token stands in for it, and anyone who can reach the stand and has a page's link can open it and save to it. The network rules (the tailnet, or the home network's address and names) apply as everywhere else.
 
+The sandbox keeps a page from the grove, not the page's own data from the page's code. A page's scripts, including those it loads from the CDNs it may use, see everything typed into it and saved by it, and can send it to those CDNs' hosts. Keep secrets out of page forms unless the page loads nothing from outside its folder.
+
 ## In the terminal
 
 The brief view, in the inbox and in the `prefix b` popup, lists a brief's pages under its files, each a link. `lemonaid page open <name> --self` opens one in the browser. Either one goes through a stand that answers on this machine (where `stand serve` last said it serves), so the page can save, or else opens the file itself. `page open --print` only prints where.

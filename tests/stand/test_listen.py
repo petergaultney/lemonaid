@@ -91,6 +91,25 @@ def test_it_listens_only_while_there_is_a_place_and_says_so():
     assert told == [("127.0.0.1", gate.OPEN), None]
 
 
+def test_a_connection_past_the_limit_is_closed_until_one_ends(monkeypatch):
+    monkeypatch.setattr(listen, "CONNECTIONS", 1)
+    port = _free_port()
+    told, seen, stop, thread = _running(lambda: ("127.0.0.1", gate.OPEN), port)
+    try:
+        assert seen.wait(2)
+        slow = socket.create_connection(("127.0.0.1", port))
+        slow.sendall(b"GET / HTTP/1.1\r\n")  # and never the rest
+        time.sleep(0.1)
+        assert not _answers(port)
+
+        slow.close()
+        time.sleep(0.1)
+        assert _answers(port)
+    finally:
+        stop.set()
+        thread.join(2)
+
+
 def _certificate(tmp_path):
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "grove test")])

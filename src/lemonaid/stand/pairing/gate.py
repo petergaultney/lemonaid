@@ -9,6 +9,7 @@ wouldn't carry it either.
 import dataclasses
 import http.cookies
 import ipaddress
+import urllib.parse
 
 COOKIE = "grove_device"
 OPEN_PATHS = frozenset({"pair", "api/pair"})  # what an unpaired browser may ask for
@@ -16,7 +17,7 @@ OPEN_PATHS = frozenset({"pair", "api/pair"})  # what an unpaired browser may ask
 
 @dataclasses.dataclass(frozen=True)
 class Gate:
-    hosts: frozenset[str] = frozenset()  # `Host` values answered, lowercase; none means any
+    hosts: frozenset[str] = frozenset()  # names answered in `Host`, at any port; none means any
     network: ipaddress.IPv4Network | None = None  # the peers answered; None means any
     pairing: bool = False  # whether a browser must be paired
     secure: bool = False  # whether the server speaks HTTPS, so the cookie may say `Secure`
@@ -25,9 +26,17 @@ class Gate:
 OPEN = Gate()
 
 
+def _name(host: str) -> str:
+    """The name in a `Host` header, without its port."""
+    try:
+        return urllib.parse.urlsplit(f"//{host}").hostname or ""
+    except ValueError:
+        return ""
+
+
 def refusal(gate: Gate, host: str, peer: str) -> str:
     """Why a request to *host* from *peer* isn't answered at all, or ""."""
-    if gate.hosts and host.lower() not in gate.hosts:
+    if gate.hosts and _name(host) not in gate.hosts:
         return "not a name this grove is served at"
 
     if gate.network is not None:

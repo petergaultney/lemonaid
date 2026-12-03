@@ -42,7 +42,7 @@ def _serving(let_in_for):
 def lan_gate():
     def at(port: int) -> gate.Gate:
         return gate.Gate(
-            frozenset({f"127.0.0.1:{port}", f"grove-host.local:{port}"}),
+            frozenset({"127.0.0.1", "grove-host.local"}),
             ipaddress.IPv4Network("127.0.0.0/8"),
             pairing=True,
         )
@@ -161,6 +161,18 @@ def test_a_page_on_a_name_rebound_to_this_address_is_refused(lan_gate):
     assert _ask(lan_gate, "GET", "/pair", headers=rebound)[0].status == 403
     local = {"Host": f"GROVE-HOST.local:{lan_gate}", "Cookie": cookie}
     assert _ask(lan_gate, "GET", "/", headers=local)[0].status == 200
+
+
+def test_an_unpaired_call_is_refused_before_its_body_is_read(lan_gate):
+    connection = http.client.HTTPConnection("127.0.0.1", lan_gate, timeout=5)
+    connection.putrequest("POST", "/api/data")
+    connection.putheader("Content-Type", "application/json")
+    connection.putheader("Content-Length", "100000")
+    connection.endheaders()  # and no body: answering waits for none
+    response = connection.getresponse()
+
+    assert (response.status, response.getheader("Connection")) == (401, "close")
+    connection.close()
 
 
 def test_a_browser_outside_the_subnet_is_refused():

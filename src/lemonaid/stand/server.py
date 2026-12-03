@@ -51,6 +51,7 @@ _log = get_logger("stand")
 REFRESH_SECONDS = 3.0
 _ZIP_ABOVE = 1024  # bytes; a smaller answer goes as it is
 _LOOPBACK = frozenset({"127.0.0.1", "::1"})
+_QUIET_SECONDS = 60.0
 _MAX_CALL_BYTES = attachments.MAX_BYTES * 4 // 3 + 64 * 1024  # an attachment, as base64 in JSON
 
 
@@ -251,6 +252,7 @@ def _handler(
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"  # a page's calls share one connection, not one each
+        timeout = _QUIET_SECONDS  # a connection that sends nothing for this long is closed
         _set_cookie = ""  # what this request's answer gives the browser to keep
         _device: devices.Device | None = None  # the paired device asking, when pairing is on
 
@@ -269,6 +271,8 @@ def _handler(
             self.send_header("Content-Length", str(len(sent)))
             self.send_header("Cache-Control", cache)
             self.send_header("Vary", "Accept-Encoding")
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self._common_headers()
             if zipped:
                 self.send_header("Content-Encoding", "gzip")
@@ -340,6 +344,7 @@ def _handler(
                     )
                     self._redirect("/pair")
                 else:
+                    self.close_connection = True  # a call's body is left unread
                     self._send(401, b"pair this browser with `lemonaid stand pair`", "text/plain")
                 return False
 
@@ -397,10 +402,12 @@ def _handler(
 
         def _client(self) -> str:
             """The browser's address, also behind a proxy on this machine, such as `tailscale
-            serve`, which connects from here and names the browser in X-Forwarded-For."""
+            serve`, which connects from here and names the browser in X-Forwarded-For. `tailscale
+            serve` replaces the header; a proxy that appends to it adds the last entry, and the
+            browser may have sent the ones before it."""
             peer = self.client_address[0]
             here = peer.startswith("127.") or peer in ("::1", self.server.server_address[0])
-            forwarded = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            forwarded = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
             return forwarded if here and forwarded else peer
 
         def _stream(self, run: abc.Callable[[abc.Callable[[bytes], None]], None]) -> None:
@@ -453,9 +460,10 @@ def _handler(
                 self._send(413, b"too large", "text/plain")
                 return
 
-            sent = self.rfile.read(length)  # even if refused: the connection carries the next call
             if not self._admitted(urllib.parse.urlsplit(self.path).path.strip("/")):
-                return
+                return  # unread, so the connection closes
+
+            sent = self.rfile.read(length)
 
             asked = urllib.parse.urlsplit(self.path)
             if asked.path.strip("/").startswith(sandbox.PREFIX):
@@ -480,7 +488,7 @@ def _handler(
                 self._send(403, b"only the grove page may call this", "text/plain")
                 return
 
-            if name == "switch" and self.client_address[0] not in _LOOPBACK:
+            if name == "switch" and self._client() not in _LOOPBACK:
                 self._send(
                     403, b"only a browser on this machine can switch its terminal", "text/plain"
                 )

@@ -15,6 +15,7 @@ from .pairing import gate
 _log = get_logger("stand")
 
 HANDSHAKE_SECONDS = 10.0
+CONNECTIONS = 64  # served at once; more are closed unanswered, so slow ones can't take every thread
 
 Place = tuple[str, gate.Gate]  # the address to listen on, and what a request must pass there
 
@@ -33,6 +34,21 @@ class _Server(http.server.ThreadingHTTPServer):
         self._open: set[socket.socket] = set()
         self._open_lock = threading.Lock()
         self._stopped = False
+        self._slots = threading.BoundedSemaphore(CONNECTIONS)
+
+    def process_request(self, request: socket.socket, client_address: tuple) -> None:  # type: ignore[override]
+        if not self._slots.acquire(blocking=False):
+            _log.info("%d connections open; closed one from %s", CONNECTIONS, client_address[0])
+            self.shutdown_request(request)
+            return
+
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request: socket.socket, client_address: tuple) -> None:  # type: ignore[override]
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
     def hang_up(self) -> None:
         """End every open connection, and any opened later, so none outlives the place it was

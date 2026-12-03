@@ -4,23 +4,24 @@
 // (api/) pass by it: a page keeps its own last good answer (talks.js) and draws that.
 // Cache names belong to the whole origin, so each grove's are its own by scope, and a new version
 // removes only that grove's older caches.
-const OURS = `lemonaid-pages ${self.registration.scope} `, PAGES = `${OURS}1`;
+const OURS = `lemonaid-pages ${self.registration.scope} `, PAGES = `${OURS}2`;
 const OWN = ["groups", "lemon", "vaults", "settings", "manifest.webmanifest", "icon.svg", "icon-192.png", "apple-touch-icon.png"];
-const LIBRARIES = [
-  "https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js",
-];
+// Each with the hash lemon.html's tag gives it, so a copy the CDN changed is refused, here as there.
+const LIBRARIES = {
+  "https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js": "sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==",
+  "https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js": "sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==",
+};
 const own = url => new URL(url, self.registration.scope);
 const keep = async (key, request) => {
   const r = await fetch(request);
-  if (r.ok || r.type === "opaque") await (await caches.open(PAGES)).put(key, r.clone());
+  if (r.ok) await (await caches.open(PAGES)).put(key, r.clone());
   return r;
 };
 self.addEventListener("install", e => e.waitUntil((async () => {
   // One missing piece shouldn't stop the worker that shows notifications from installing.
   await Promise.allSettled([
     ...OWN.map(path => keep(own(path).href, own(path).href)),
-    ...LIBRARIES.map(url => keep(url, new Request(url, {mode: "no-cors"}))),
+    ...Object.entries(LIBRARIES).map(([url, integrity]) => keep(url, new Request(url, {mode: "cors", integrity}))),
   ]);
   await self.skipWaiting();
 })()));
@@ -35,8 +36,9 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
 
   const url = new URL(e.request.url);
-  if (LIBRARIES.includes(url.href)) {  // versioned, so a kept copy is current
-    e.respondWith(caches.open(PAGES).then(c => c.match(url.href, {ignoreVary: true})).then(kept => kept || keep(url.href, e.request)));
+  if (url.href in LIBRARIES) {  // versioned, so a kept copy is current
+    const asked = new Request(url.href, {mode: "cors", integrity: LIBRARIES[url.href]});
+    e.respondWith(caches.open(PAGES).then(c => c.match(url.href, {ignoreVary: true})).then(kept => kept || keep(url.href, asked)));
     return;
   }
   if (url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return;

@@ -6,14 +6,13 @@ import argparse
 import functools
 import sqlite3
 import ssl
-import subprocess
 import sys
 import time
 
 from .. import grove_name
 from ..config import load_config
 from ..inbox import db
-from . import icons, listen
+from . import icons, listen, tailnet
 from .pairing import cli as pairing_cli
 from .pairing import devices, gate, lan, store
 from .server import serve
@@ -22,26 +21,14 @@ DEFAULT_PORT = 8770
 EVERY_SECONDS = 5.0  # how often the home-network server checks where the laptop is
 
 
-def _tailnet_address() -> str:
-    """This machine's Tailscale IPv4 address, or "" when Tailscale can't say."""
-    try:
-        cp = subprocess.run(
-            ["tailscale", "ip", "-4"], capture_output=True, text=True, timeout=10, check=False
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
-
-    return cp.stdout.split()[0] if cp.returncode == 0 and cp.stdout.split() else ""
-
-
-def _home_place(port: int, name: str, secure: bool) -> listen.Place | None:
+def _home_place(name: str, secure: bool) -> listen.Place | None:
     """This machine's address on the home network, while it is there."""
     spot = lan.here()
     home = lan.home()
     if spot is None or not home or spot.router != home:
         return None
 
-    hosts = frozenset({f"{spot.address}:{port}", f"{name.lower()}:{port}"})
+    hosts = frozenset({spot.address, name.lower()})
     return spot.address, gate.Gate(hosts, spot.network, pairing=True, secure=secure)
 
 
@@ -109,23 +96,29 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         _name_once(conn, _given(args))
     tls = _tls(args)
     scheme = "https" if tls else "http"
+    if args.lan and not tls:
+        sys.exit(
+            "--lan needs --cert and --key: over plain HTTP anyone on the network could copy a paired"
+            " browser's cookie. docs/stand.md says how to make a certificate."
+        )
     if args.lan:
         name = lan.local_name()
         url = f"{scheme}://{name}:{args.port}"
-        places = functools.partial(_home_place, args.port, name, tls is not None)
+        places = functools.partial(_home_place, name, tls is not None)
         told = functools.partial(_told_home, url)
         if not lan.home():
             print("Run `lemonaid stand pair` to record this network as home and pair a browser.")
         print(f"Waiting for the home network to serve at {url}/ ...", flush=True)
     else:
-        host = args.host or _tailnet_address()
+        host = args.host or tailnet.address()
         if not host:
             sys.exit(
                 "No Tailscale address found; pass --host to choose where to listen, or --lan for"
                 " the home network"
             )
         url = f"{scheme}://{host}:{args.port}"
-        place = (host, gate.Gate(pairing=args.pair, secure=tls is not None))
+        hosts = tailnet.names(host, frozenset(args.also_host))
+        place = (host, gate.Gate(hosts, pairing=args.pair, secure=tls is not None))
         places, told = (lambda: place), functools.partial(_told_tailnet, url)
 
     with store.changing(pairing_cli.SERVED_FILE) as served:
@@ -159,6 +152,14 @@ def _add_serve(subparsers: argparse._SubParsersAction) -> None:
         help="serve only browsers paired with `stand pair` (always on with --lan)",
     )
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument(
+        "--also-host",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="another name browsers reach this server by, besides its address and MagicDNS name;"
+        " a request naming any other is refused (repeatable)",
+    )
     serve.add_argument("--cert", default="", help="the HTTPS certificate, a PEM file")
     serve.add_argument("--key", default="", help="the certificate's private key, a PEM file")
     serve.add_argument(
