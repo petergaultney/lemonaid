@@ -69,3 +69,21 @@ def test_read_keeps_the_newest(tmp_path):
 
 def test_a_missing_transcript_reads_as_empty(tmp_path):
     assert claude.read(tmp_path / "gone.jsonl", 10) == []
+
+
+def test_a_compaction_summary_is_its_own_kind_of_entry(tmp_path):
+    transcript = tmp_path / "s.jsonl"
+    _write(
+        transcript,
+        {"type": "system", "subtype": "compact_boundary", "content": "Conversation compacted"},
+        {
+            "type": "user",
+            "timestamp": "t1",
+            "isCompactSummary": True,
+            "message": {"content": "This session is being continued..."},
+        },
+    )
+
+    assert claude.read(transcript, 10) == [
+        entry.Entry(entry.COMPACTED, "This session is being continued...", "t1"),
+    ]
