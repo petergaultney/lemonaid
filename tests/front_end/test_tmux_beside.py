@@ -1,5 +1,7 @@
 """A command opened beside a lemon on a private tmux server, and a pane brought forward."""
 
+import time
+
 from lemonaid.front_end import interface
 from lemonaid.front_end.tmux import beside
 from tests.go.shared_tmux import _query, _record
@@ -15,16 +17,21 @@ def test_the_command_runs_in_a_new_window_right_after_the_lemons_in_the_backgrou
     lemon = _record(server, "source:0")
     _query(server, "new-window", "-d", "-t", "source:1")
 
-    opened, error = beside.run_beside(lemon.metadata, ["sleep", "30"], tmp_path)
+    ran_in = tmp_path / "ran-in"
+    command = ["sh", "-c", 'pwd -P > "$1"; exec sleep 30', "sh", str(ran_in)]  # says where it ran
+
+    opened, error = beside.run_beside(lemon.metadata, command, tmp_path)
 
     assert (opened, error) == (
         interface.Opened("tmux window source:1", server[2], opened.pane),
         "",
     )
-    assert _query(server, "display-message", "-p", "-t", opened.pane, "#{pane_current_path}") == (
-        str(tmp_path.resolve())
-    )
     assert _windows(server) == "0|1\n1|0\n2|0"
+    for _ in range(100):
+        if ran_in.exists() and ran_in.read_text():
+            break
+        time.sleep(0.02)
+    assert ran_in.read_text().strip() == str(tmp_path.resolve())
 
 
 def test_a_lone_argument_is_a_program_not_a_shell_line(server, tmp_path):

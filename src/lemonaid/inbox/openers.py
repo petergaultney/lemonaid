@@ -59,7 +59,12 @@ def run(openers: Openers, metadata: abc.Mapping[str, Any]) -> bool:
 
     _log.info("opening with %s", found)
     try:
-        return subprocess.run(found, check=False, capture_output=True).returncode == 0
+        done = subprocess.run(found, check=False, capture_output=True)  # bytes: decoded only to log
     except OSError as e:
         _log.warning("opener %s failed: %s", found[0], e)
         return False
+
+    if done.returncode != 0:  # the row falls back to its URI; say why the opener didn't do
+        said = (done.stderr or b"").decode(errors="replace").strip()[-500:]
+        _log.warning("opener %s exited %d: %s", found[0], done.returncode, said)
+    return done.returncode == 0

@@ -1,4 +1,7 @@
+import shlex
 import subprocess
+
+import pytest
 
 from lemonaid import handlers
 from lemonaid.config import Config, InboxConfig
@@ -73,3 +76,29 @@ def test_a_failed_or_unknown_opener_falls_back_to_the_rows_uri(monkeypatch):
 def test_an_opener_without_a_path_placeholder_is_ignored(capsys):
     assert openers.parse({"editor": "my-editor", "ok": "x {path}"}) == {"ok": ("x", "{path}")}
     assert "must be a command that uses {path}" in capsys.readouterr().err
+
+
+def test_a_failed_opener_s_error_is_logged(monkeypatch, caplog):
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda argv, **kw: subprocess.CompletedProcess(argv, 1, b"", b"pith editor: no editor\n"),
+    )
+    config = _config(editor="my-editor {path}")
+
+    with caplog.at_level("WARNING"):
+        handlers.handle_notification({"opener": "editor", "path": "/notes/a.md"}, config)
+
+    assert "opener my-editor exited 1: pith editor: no editor" in caplog.text
+
+
+@pytest.mark.parametrize("status", [0, 1], ids=["opened", "failed"])
+def test_an_opener_s_output_that_isn_t_text_changes_nothing(tmp_path, status):
+    opener = tmp_path / "opener"
+    opener.write_text(f"#!/bin/sh\nprintf '\\377\\376' >&2\nexit {status}\n")
+    opener.chmod(0o755)
+    config = _config(editor=f"{shlex.quote(str(opener))} {{path}}")
+
+    opened = openers.run(config.inbox.openers, {"opener": "editor", "path": "/notes/a.md"})
+
+    assert opened is (status == 0)
