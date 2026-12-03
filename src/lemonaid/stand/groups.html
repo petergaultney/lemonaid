@@ -69,11 +69,18 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 .mate .line:first-child { height:16px; }
 .mate :is(.sub, .meta, .age) { font-size:var(--t-xs); line-height:14px; }
 .mate .sub .id { font-size:10.5px; }
+#find { flex:0 0 auto; display:flex; padding:var(--s2) var(--s3) 0; }
+#find[hidden] { display:none; }
+#find input { flex:1; min-width:0; font:inherit; font-size:16px; padding:10px var(--s3); background:var(--surface); color:var(--text); border:1px solid var(--raised-hi); border-radius:var(--r-m); outline:none; }
+#find input:focus { border-color:var(--accent); }
+#list.stale { pointer-events:none; opacity:0.5; }
+.nomatch { color:var(--muted); padding:var(--s4); }
 .fold { position:absolute; left:0; top:0; width:40px; height:52px; padding:0; border:0; background:none; cursor:pointer; }
 .tree.open .fold { height:100%; }
 </style>
 </head><body>
-<header><h1 id="title"></h1><span class="sum" id="sum"></span><a class="icon" href="settings" title="settings" aria-label="settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.4" stroke-width="3" stroke-dasharray="3.3 3.3"/><circle cx="12" cy="12" r="5.2" stroke-width="2.2"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></a></header>
+<header><h1 id="title"></h1><span class="sum" id="sum"></span><button class="icon" id="search" type="button" title="search lemons" aria-label="search lemons" style="margin-left:auto;background:none;border:0"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg></button><a class="icon" style="margin-left:0" href="settings" title="settings" aria-label="settings"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.4" stroke-width="3" stroke-dasharray="3.3 3.3"/><circle cx="12" cy="12" r="5.2" stroke-width="2.2"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></a></header>
+<form id="find" hidden><input id="q" type="search" placeholder="search Brief-IDs, sessions and names" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></form>
 <main id="list"></main>
 <nav id="nav"></nav>
 <script>
@@ -187,6 +194,50 @@ function counts(lemons) {
   return [`${lemons.length} lemons`, working ? `${working} mid-turn` : "", unread ? `${unread} unread` : ""].filter(Boolean).join(" \u00b7 ");
 }
 
+// FOUND is the channels a search matched (best first, which the list draws lowest), or null while
+// no search is open.
+let FOUND = null;
+function findRows() {
+  const all = new Map(DATA.blocks.flatMap(lemonsOf).map(l => [l.channel, l]));
+  const rows = FOUND.map(c => all.get(c)).filter(Boolean).map(l => lemonRow(l, "", ""));
+  return rows.length ? rows.join("") : `<div class="nomatch">${document.getElementById("q").value.trim() ? "no lemon matches" : "type to search Brief-IDs, sessions and names"}</div>`;
+}
+const searching = window.groveFind.create(async text => {
+  const r = await fetch("api/search", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify([text])});
+  if (!r.ok) throw new Error(`search: HTTP ${r.status}`);
+  return (await r.json()).map(m => m.channel);
+}, () => {
+  if (FOUND === null) return;
+
+  FOUND = searching.found();
+  document.getElementById("list").classList.toggle("stale", searching.waiting());
+  draw();
+});
+function closeFind() {
+  FOUND = null;
+  searching.close();
+  const q = document.getElementById("q");
+  q.value = "";
+  q.blur();
+  document.getElementById("find").hidden = true;
+  document.getElementById("list").classList.remove("stale");
+  draw();
+}
+document.getElementById("search").onclick = () => {
+  if (FOUND !== null) return closeFind();
+  FOUND = [];
+  document.getElementById("find").hidden = false;
+  document.getElementById("q").focus();
+  draw();
+};
+document.getElementById("q").addEventListener("input", e => searching.type(e.target.value));
+document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Escape") closeFind(); });
+document.getElementById("find").addEventListener("submit", async e => {
+  e.preventDefault();
+  const channel = await searching.best();
+  [...document.querySelectorAll("#list [data-channel]")].find(row => row.dataset.channel === channel)?.click();
+});
+
 function draw() {
   if (!DATA) return;
   const b = opened();
@@ -198,7 +249,7 @@ function draw() {
     try { last = localStorage.getItem("lemonaid-last-lemon"); } catch {}
     ({html: nav, lemons: inBar} = window.groveBar.draw(DATA.blocks, PINS, b ? "the groups" : last ? "the last lemon" : ""));
   }
-  const body = DATA.error ? `<div class="problem">${esc(DATA.error)}</div>` : b ? lemonRows(b) : groupRows();
+  const body = DATA.error ? `<div class="problem">${esc(DATA.error)}</div>` : FOUND !== null ? findRows() : b ? lemonRows(b) : groupRows();
   const summary = offline ? window.groveTalks.offline(keptAt) : DATA.error ? "" : counts(b ? lemonsOf(b) : DATA.blocks.flatMap(lemonsOf));
   const page = [title, summary, nav, body, b ? b.color : ""].join("\u0000");
   if (page === drawn) return;
