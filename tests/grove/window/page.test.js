@@ -377,3 +377,62 @@ test("a first prefix press just after startup, or a held key's repeat, is not a 
   assert.deepEqual(prefixPresses([[500]]), [false]);
   assert.deepEqual(prefixPresses([[1000], [1500, true]]), [false, false]);
 });
+
+function zooming(native) {
+  const saved = [], storage = {};
+  const context = {
+    window: {pywebview: {api: native}, groveNative: null}, location: {origin: "http://grove:1"},
+    localStorage: {getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = v; }},
+    views: {}, labelScales: {}, savingViews: 0, DATA: {}, zoomed: null, layouts: {}, store: null, setTimeout: f => f(), clearTimeout: () => {},
+    goTo: () => {}, draw: () => {},
+  };
+  vm.createContext(context);
+  vm.runInContext(`${source("zoomStore")}\nasync ${source("loadZoom")}\nasync ${source("adoptNative")}\n${source("keepSettings")}`, context);
+  return {context, storage, saved};
+}
+
+test("a remote window whose own Python arrives after the page loaded takes up what Python kept, before saving anything", async () => {
+  const kept = {views: {"1720x920": {grove: {x: 1, y: 2, k: 9}}}, labelScales: {"1720x920": {grove: 1, block: 1}}};
+  const written = [];
+  const {context} = zooming(null);
+
+  await vm.runInContext("loadZoom()", context);  // the page started on the shim's calls, so on browser storage
+  assert.deepEqual(JSON.parse(JSON.stringify(context.views)), {});
+
+  context.window.groveNative = {zoom: async () => kept, keep_zoom: (grove, now) => written.push([grove, now])};
+  await vm.runInContext("adoptNative()", context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.views)), kept.views);
+
+  vm.runInContext("labelScales['1720x920'].grove = 1.2; keepSettings()", context);
+  assert.equal(written.length, 1);
+  assert.equal(written[0][0], "http://grove:1");
+  assert.deepEqual(JSON.parse(JSON.stringify(written[0][1].views)), kept.views, "what Python kept came back with the save");
+});
+
+test("a save that fires while the window's own Python is still being read goes to the storage the views came from", async () => {
+  const written = [];
+  let answer;
+  const {context, storage} = zooming(null);
+
+  await vm.runInContext("loadZoom()", context);
+  context.window.groveNative = {zoom: () => new Promise(resolve => { answer = resolve; }), keep_zoom: (grove, now) => written.push(now)};
+  const adopting = vm.runInContext("adoptNative()", context);
+  vm.runInContext("keepSettings()", context);  // a save pending or an edit made while the read is out
+  assert.deepEqual(written, [], "browser-loaded views reached the window's file before its own were read");
+  assert.ok(storage["lemonaid-grove-zoom"]);
+
+  answer({views: {"1720x920": {}}});
+  await adopting;
+  vm.runInContext("keepSettings()", context);
+  assert.equal(written.length, 1);
+});
+
+test("a browser keeps its views in its own storage and never reaches for the window's", async () => {
+  const {context, storage} = zooming(undefined);
+  delete context.window.pywebview;
+  context.window.pywebview = {};
+
+  await vm.runInContext("loadZoom()", context);
+  vm.runInContext("views['500x480'] = {grove: {x: 0, y: 0, k: 3}}; keepSettings(); adoptNative()", context);
+  assert.deepEqual(JSON.parse(storage["lemonaid-grove-zoom"]).views, {"500x480": {grove: {x: 0, y: 0, k: 3}}});
+});

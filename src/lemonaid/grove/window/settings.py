@@ -1,5 +1,6 @@
-"""What the grove window remembers between runs: each view's pan and zoom, the label sizes, and
-where it was left with each set of displays, when that was away from the terminal.
+"""What the grove window remembers between runs: each grove's views (pan, zoom and label sizes, as
+the page keeps them for this screen) and where the window was left with each set of displays, when
+that was away from the terminal.
 
 Kept by Python in lemonaid's state directory, since the page's own storage doesn't outlive a run.
 The page and the window's frame are saved from different threads, so each save merges into what's
@@ -44,6 +45,15 @@ def _change(changed: abc.Callable[[dict], dict], where: Path | None) -> None:
 def update(changes: dict, where: Path | None = None) -> None:
     """Replace the top-level keys in *changes*, keeping the rest."""
     _change(lambda kept: kept | changes, where)
+
+
+def zoom(grove: str, where: Path | None = None) -> dict:
+    """What the page kept for *grove*, one of the groves this window shows, on this machine."""
+    return load(where).get("zoom", {}).get(grove, {})
+
+
+def keep_zoom(grove: str, kept: dict, where: Path | None = None) -> None:
+    _change(lambda saved: saved | {"zoom": saved.get("zoom", {}) | {grove: kept}}, where)
 
 
 def frame(displays: str, where: Path | None = None) -> list[float] | None:

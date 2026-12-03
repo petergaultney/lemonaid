@@ -65,12 +65,14 @@ def test_a_block_move_reloads_the_grove_only_when_it_was_saved(monkeypatch):
     assert calls == ["refresh"]
 
 
-def test_what_the_page_keeps_comes_back_on_its_next_load():
+def test_the_zoom_the_page_keeps_comes_back_on_its_next_load_for_that_grove_alone():
     page_api, _calls = _api()
+    kept = {"views": {"1720x920": {"grove": {"x": 1, "y": 2, "k": 9}}}}
 
-    assert page_api.settings() == {}
-    page_api.keep({"views": {"grove": {"x": 1, "y": 2, "k": 9}}})
-    assert page_api.settings() == {"views": {"grove": {"x": 1, "y": 2, "k": 9}}}
+    assert page_api.zoom("http://a:1") == {}
+    page_api.keep_zoom("http://a:1", kept)
+    assert page_api.zoom("http://a:1") == kept
+    assert page_api.zoom("") == {}
 
 
 def test_the_page_is_solid_unless_the_config_lets_the_terminal_show_through():
