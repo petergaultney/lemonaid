@@ -1262,15 +1262,37 @@ function aimed(p, sides, dx, dy) {
 function moveTo(e) {
   const {b, sides} = press.block, [wx, wy] = worldAt(e), dx = Math.round(wx - press.at[0]), dy = Math.round(wy - press.at[1]);
   if (moving && moving.dx === dx && moving.dy === dy) return;
-  moving = {b, sides, dx, dy, aim: aimed(b.plot, sides, dx, dy), problem: null};
-  const name = b.open ? "open ground" : `block ${b.digit}`, asked = moving, what = sides.length ? `${sides.join(" and ")} of ${name}` : name;
-  window.pywebview.api.block_refusal(b.digit, sides, dx, dy).then(problem => {
-    if (moving !== asked) return;
-    moving.problem = problem;
-    note(problem ? `can't put the ${what} there: ${problem}` : `drop the ${what} ${dx},${dy} from where it was`, !!problem);
-    draw();
-  });
+  const name = b.open ? "open ground" : `block ${b.digit}`, what = sides.length ? `${sides.join(" and ")} of ${name}` : name;
+  moving = {
+    b, sides, dx, dy, aim: aimed(b.plot, sides, dx, dy), problem: null,
+    ask: api => api.block_refusal(b.digit, sides, dx, dy),
+    heard: problem => { note(problem ? `can't put the ${what} there: ${problem}` : `drop the ${what} ${dx},${dy} from where it was`, !!problem); draw(); },
+  };
+  checkSoon();
   draw();
+}
+// Asks Python whether the tree or block being dragged may stand where it is now, once the drag has held
+// a spot for CHECK_PAUSE_MS, and one question at a time. A drag passes a grove unit every few
+// milliseconds, and a question for each piled up in the server until each took seconds; when one is
+// answered, the next is about wherever the drag has got to by then.
+const CHECK_PAUSE_MS = 80;
+let checking = false, checkTimer = null;
+function checkSoon() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(() => { checkTimer = null; checkSpot(); }, CHECK_PAUSE_MS);
+}
+function checkSpot() {
+  const asked = drag || moving;
+  if (checking || !asked || asked.landing || asked.problem !== null) return;
+  checking = true;
+  asked.ask(window.pywebview.api).then(problem => {
+    if (drag !== asked && moving !== asked) return;
+    asked.problem = problem;
+    asked.heard(problem);
+  }, () => {}).finally(() => {
+    checking = false;
+    if (checkTimer === null && (drag || moving) !== asked) checkSpot();  // a failed question isn't asked again for the same spot
+  });
 }
 
 cv.addEventListener("pointerdown", e => {
@@ -1314,28 +1336,26 @@ function dragTo(e) {
   if (!first && drag.x === x && drag.y === y) { drag.fx = fx; drag.fy = fy; return drawDrag(); }
 
   const clears = !!st && !inside(b.plot, b.plot.x + x, b.plot.y + y), what = t ? `${b.digit}${t.letter}` : `bare tree${st.label ? " " + st.label : ""}`;
-  drag = {b, t, st, x, y, fx, fy, problem: null, clears};
-  const asked = drag, api = window.pywebview.api;
-  (st ? api.stump_refusal(b.digit, st.key, x - spot[0], y - spot[1]) : api.refusal(b.digit, t.key, x, y)).then(problem => {
-    if (drag !== asked) return;
-    drag.problem = problem;
-    note(problem ? `can't drop here: ${problem}` : clears ? `release to clear the ${what} · esc puts it back` : `drop ${what} at ${x},${y}`, !!problem);
-    drawDrag();
-  });
+  drag = {
+    b, t, st, x, y, fx, fy, problem: null, clears,
+    ask: api => st ? api.stump_refusal(b.digit, st.key, x - spot[0], y - spot[1]) : api.refusal(b.digit, t.key, x, y),
+    heard: problem => { note(problem ? `can't drop here: ${problem}` : clears ? `release to clear the ${what} · esc puts it back` : `drop ${what} at ${x},${y}`, !!problem); drawDrag(); },
+  };
+  checkSoon();
   first ? draw() : drawDrag();  // the first move draws the frame without the tree, for the rest to draw over
 }
-cv.addEventListener("pointerup", e => {
-  if (e.button !== 0 || !DATA) return;
-  // A drop that may stand stays drawn where it was dropped ("landing") until the grove's data shows it
-  // there (`landed`), so it never shows at its old place while Python saves it; a refused save puts it back.
-  const p = press, d = drag, m = moving; press = drag = moving = null;
+// Letting go of a dragged tree, bare tree (*d*) or block (*m*). A drop that may stand stays drawn where it
+// was dropped ("landing") until the grove's data shows it there (`landed`), so it never shows at its old
+// place while Python saves it; a refused save puts it back. A drop whose spot hasn't been answered yet
+// (`problem` still null) is sent too: each save checks the spot again and says why it refuses.
+function dropDragged(d, m) {
   const settle = (problem, landing) => {
     note(problem ? `not moved: ${problem}` : "", !!problem);
     const giveUp = () => { if (drag === landing || moving === landing) { drag = moving = null; draw(); } };
     problem ? giveUp() : setTimeout(giveUp, 6000);  // the refresh a save starts shows it long before this
   };
   if (m) {
-    if (m.problem === "" && (m.dx || m.dy)) {
+    if (!m.problem && (m.dx || m.dy)) {
       note(`moving ${m.b.digit}…`);
       moving = {...m, landing: true};
       const landing = moving;
@@ -1343,17 +1363,21 @@ cv.addEventListener("pointerup", e => {
     } else note(m.problem ? `not moved: ${m.problem}` : "", !!m.problem);
     return draw();
   }
-  if (d) {
-    const spot = (d.t || d.st).spot;
-    if (d.problem === "" && (d.x !== spot[0] || d.y !== spot[1])) {
-      drag = {...d, fx: d.x, fy: d.y, landing: true};
-      const landing = drag;
-      if (d.st) { note(d.clears ? "clearing the bare tree…" : "moving the bare tree…"); window.pywebview.api.stump_drop(d.b.digit, d.st.key, d.x - spot[0], d.y - spot[1]).then(problem => settle(problem, landing)); }
-      else { note(`moving ${d.b.digit}${d.t.letter}…`); window.pywebview.api.plant(d.b.digit, d.t.key, d.x, d.y).then(problem => settle(problem, landing)); }
-      return drawDrag();
-    } else note(d.problem ? `not moved: ${d.problem}` : "", !!d.problem);
-    return draw();
+  const spot = (d.t || d.st).spot;
+  if (!d.problem && (d.x !== spot[0] || d.y !== spot[1])) {
+    drag = {...d, fx: d.x, fy: d.y, landing: true};
+    const landing = drag;
+    if (d.st) { note(d.clears ? "clearing the bare tree…" : "moving the bare tree…"); window.pywebview.api.stump_drop(d.b.digit, d.st.key, d.x - spot[0], d.y - spot[1]).then(problem => settle(problem, landing)); }
+    else { note(`moving ${d.b.digit}${d.t.letter}…`); window.pywebview.api.plant(d.b.digit, d.t.key, d.x, d.y).then(problem => settle(problem, landing)); }
+    return drawDrag();
   }
+  note(d.problem ? `not moved: ${d.problem}` : "", !!d.problem);
+  return draw();
+}
+cv.addEventListener("pointerup", e => {
+  if (e.button !== 0 || !DATA) return;
+  const p = press, d = drag, m = moving; press = drag = moving = null;
+  if (d || m) return dropDragged(d, m);
   if (!p || p.moved) return;
   const r = cv.getBoundingClientRect(), h = hitAt(e.clientX - r.left, e.clientY - r.top);
   if (h && h.url) return window.pywebview.api.open_link(h.url);  // a PR's number, on a list's other page
