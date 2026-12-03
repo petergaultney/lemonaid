@@ -153,7 +153,8 @@ test("a block let go before its move is answered is still saved there", () => {
 
 function checking() {
   const asks = [];
-  const page = {drag: null, moving: null, window: {pywebview: {api: {}}}};
+  const noted = [];
+  const page = {drag: null, moving: null, noted, window: {pywebview: {api: {}}, groveNote: (what, detail) => noted.push([what, detail.message])}};
   vm.createContext(page);
   vm.runInContext(`var checking = false, checkTimer = null, CHECK_PAUSE_MS = 80;\n${source("checkSoon")}\n${source("checkSpot")}`, page);
   const spot = name => {
@@ -185,7 +186,7 @@ test("a drag asks about one spot at a time, then about wherever it has got to", 
   assert.deepEqual(third.said, ["on tree 1b"]);
 });
 
-test("a question that fails isn't asked again for the same spot", async () => {
+test("a question that fails is noted, and isn't asked again for the same spot", async () => {
   const {page, asks, spot} = checking();
   page.drag = spot("here");
 
@@ -195,6 +196,7 @@ test("a question that fails isn't asked again for the same spot", async () => {
 
   assert.equal(asks.length, 1);
   assert.equal(page.drag.problem, null);
+  assert.deepEqual(page.noted, [["problem", "spot check: Error: refusal: HTTP 500"]]);
 });
 
 test("a drag asks about a spot only once it has held it for a moment", () => {
