@@ -45,4 +45,3 @@ recorded. `instance` is the tmux server's or WezTerm GUI's socket, `workspace` t
 session or WezTerm workspace, `slot` the tmux window index, and `pane` the tmux or
 WezTerm pane ID. A field lemonaid has no value for is empty. The workspace is the one the
 lemon's last notification recorded, so a tmux session renamed since shows its old name.
-
