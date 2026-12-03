@@ -316,12 +316,15 @@ whether the call names a lemon.
 - With `--lemon`, as the inbox opener does with the row's lemon (`{under}`), the file opens
   beside that lemon: in the editor in its terminal workspace, which lemonaid reports
   (`lemonaid lemon where`), else in a new one there. Editors elsewhere aren't tried, even
-  one whose workspace holds the file, since it may be in any terminal workspace.
-- Without it, `open` asks the server whose workspace holds the path; for a file outside
-  every workspace (a review guide, a note), the server in the terminal workspace of the
-  lemon whose latest reply there you haven't read, else the one in the caller's own; and
-  failing those, a new editor beside that lemon, or beside the caller when a lemon runs
-  the command. With no server and no lemon, it prints why and exits 1.
+  one whose workspace holds the file, since it may be in any terminal workspace. When
+  lemonaid can't open an editor beside the lemon, `open` exits 1, and the inbox falls back
+  to the row's URI.
+- Without it, or with an empty `--lemon` (a row drawn under no lemon), `open` asks in turn,
+  passing to the next when none answers: the servers whose workspace holds the path; the
+  one in the terminal workspace of the lemon whose latest reply there you haven't read;
+  the one in the caller's own; and failing all, a new editor beside that lemon, or beside
+  the caller when a lemon runs the command. With no server answering and no lemon, it
+  prints why and exits 1.
 
 A server that doesn't answer passes the choice to the next. A new editor is `$EDITOR`
 (else nvim), started with `+<line>` before the file, as vi and emacs take it, in a new
@@ -333,10 +336,13 @@ so a missing one fails here and the inbox falls back to the row's URI.
 Without `--line`, the file opens at the anchor of the thread holding that lemon's latest
 reply you haven't read, if there is one. Without `--focus` the cursor stays where it is;
 with it, lemonaid also brings the editor's pane forward (`lemonaid go --pane`), from a
-pane of the same tmux server or WezTerm instance. When several servers qualify, the one
-in the caller's terminal workspace wins, then the newest. A terminal workspace is a tmux
-session or a WezTerm workspace (`pith.location`); cmux has none, so there only the newest
-server counts. `notify` shows a message, and with no server prints why and exits 1.
+pane of the same tmux server or WezTerm instance. When several servers qualify for a step,
+the one that already has the file open wins, then one whose workspace holds it, then the
+one in the caller's terminal workspace, then the newest; an editor that doesn't say
+quickly whether it has the file open goes last. A terminal workspace is a tmux session or
+a WezTerm workspace (`pith.location`); cmux has none, so there the caller's terminal
+workspace doesn't count. `notify` shows a message, and with no server prints why and exits
+1.
 
 ## The nvim client
 
