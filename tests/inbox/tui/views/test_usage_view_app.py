@@ -1,12 +1,14 @@
 """`U` opens the usage view over the inbox; the header shows the overall pace."""
 
 import asyncio
+import threading
 import time
 
 from textual.widgets import DataTable
 from textual.widgets._header import HeaderTitle
 
 from lemonaid import config as config_mod
+from lemonaid import grove_name
 from lemonaid.inbox.tui import app as app_mod
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.views import usage_view
@@ -72,5 +74,43 @@ def test_backspace_closes_the_usage_modal(monkeypatch):
 
             await pilot.press("backspace")
             await until(pilot, lambda: not isinstance(app.screen, UsageScreen))
+
+    asyncio.run(check())
+
+
+def test_the_grove_name_refresh_reads_the_screen_only_on_the_app_thread(monkeypatch):
+    monkeypatch.setattr(grove_name, "current", lambda: grove_name.GroveName("Ada", "#336699"))
+    queried_from = []
+    for name in ("query", "query_one"):
+        real = getattr(LemonaidApp, name)
+        monkeypatch.setattr(
+            LemonaidApp,
+            name,
+            lambda self, *args, real=real: queried_from.append(threading.current_thread())
+            or real(self, *args),
+        )
+
+    async def check() -> None:
+        app = LemonaidApp()
+        async with app.run_test(size=(120, 30)) as pilot:
+            app._refresh_grove_name()
+            await until(pilot, lambda: "Ada" in str(app.query_one(HeaderTitle).render()))
+            assert set(queried_from) == {threading.main_thread()}  # never the worker's
+
+    asyncio.run(check())
+
+
+def test_a_header_without_its_title_skips_the_redraw(monkeypatch):
+    _half_used(monkeypatch)
+
+    async def check() -> None:
+        app = LemonaidApp()
+        async with app.run_test(size=(120, 30)) as pilot:
+            header = app.query_one(usage_view.UsageHeader)
+            await header.query_one(HeaderTitle).remove()
+            header.show_grove(grove_name.GroveName("Ada", "#336699"))
+            app._show_usage(usage_view.read_samples())
+            await pilot.pause()
+            assert app.is_running
 
     asyncio.run(check())

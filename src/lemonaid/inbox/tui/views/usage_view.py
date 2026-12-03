@@ -62,10 +62,13 @@ class UsageHeader(Header):
     def format_title(self) -> Content:
         return Content.assemble(self._grove, super().format_title(), self._usage)
 
+    def _redraw(self) -> None:
+        for title in self.query(HeaderTitle):  # none while the header composes or is torn down
+            title.update(self.format_title())
+
     def show_grove(self, grove: grove_name.GroveName) -> None:
         self._grove = _grove_chip(grove)
-        if self.is_mounted:
-            self.query_one(HeaderTitle).update(self.format_title())
+        self._redraw()
 
     def show_usage(self, figure: overall.Overall | None, config: settings.UsageConfig) -> None:
         self._usage = (
@@ -73,8 +76,7 @@ class UsageHeader(Header):
             if figure is None
             else Content.assemble("  ", (f"usage {figure.pace:.2f}x", _rgb(figure.pace, config)))
         )
-        if self.is_mounted:
-            self.query_one(HeaderTitle).update(self.format_title())
+        self._redraw()
 
 
 def setup_table(usage_table: DataTable) -> None:
