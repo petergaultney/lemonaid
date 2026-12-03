@@ -10,6 +10,7 @@ a session whose place is already gone still resolves rather than becoming
 untossable.
 """
 
+import fnmatch
 import subprocess
 import typing as ty
 from collections import abc
@@ -17,6 +18,7 @@ from pathlib import Path
 
 from ..config import Config, PlaceRoot
 from ..front_end import tmux
+from ..front_end.tmux import follow
 from ..log import get_logger
 from . import hooks
 
@@ -45,9 +47,9 @@ class Pane(ty.NamedTuple):
 def pane_snapshot() -> list[Pane] | None:
     """Every live pane that is somebody's work.
 
-    lemonaid's own scratch panes and follow-mode placeholders are left out: they
-    sit beside a lemon rather than being work of their own, so nothing should be
-    decided from where they are.
+    lemonaid's own scratch panes, follow-mode placeholders and hidden sessions
+    (popups, the grove window) are left out: they sit beside a lemon rather than
+    being work of their own, so nothing should be decided from where they are.
     """
     try:
         result = tmux.run(
@@ -70,7 +72,7 @@ def pane_snapshot() -> list[Pane] | None:
         session, window, pane, path, scratch, start_command = line.split("\t", 5)
         if scratch == "1" or "LEMONAID_PLACEHOLDER" in start_command:
             continue
-        if session:
+        if session and not fnmatch.fnmatchcase(session, follow.INTERNAL_SESSION_GLOB):
             found.append(Pane(session, window, pane, Path(path) if path else None))
 
     return found
