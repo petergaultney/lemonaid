@@ -118,6 +118,18 @@ def ordered(now: Now) -> Now:
     return dataclasses.replace(now, sections=tuple(section for _, section in kept))
 
 
+def prs_first(now: Now) -> Now:
+    """*now* with its PRs sections before its Docs sections, each keeping the slots the pair held."""
+    pair = (ORDER.index("prs"), ORDER.index("docs"))
+    slots = [i for i, s in enumerate(now.sections) if rank(s.heading) in pair]
+    moved = sorted((now.sections[i] for i in slots), key=lambda s: rank(s.heading))
+    sections = list(now.sections)
+    for i, section in zip(slots, moved, strict=True):
+        sections[i] = section
+
+    return dataclasses.replace(now, sections=tuple(sections))
+
+
 def render(now: Now) -> str:
     blocks = [
         *(["\n".join(now.lead)] if now.lead else []),
