@@ -10,6 +10,8 @@ from lemonaid.inbox import db, session_watcher
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.switching.resume_error import ResumeErrorScreen
 
+from ..shared import detach
+
 
 def _dead_row() -> db.Notification:
     with db.connect() as conn:
@@ -92,7 +94,7 @@ def test_missing_directory_without_tmux_destination_shows_fallback_command(monke
     async def run():
         app = LemonaidApp()
         async with app.run_test(size=(50, 30)) as pilot:
-            app._set_detached_channels({row.channel})
+            detach(app, {row.channel})
             await pilot.pause()
             await pilot.press("enter")
             await pilot.pause()
