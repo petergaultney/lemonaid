@@ -32,6 +32,16 @@ def _entries(record: dict) -> abc.Iterator[entry.Entry]:
                 yield entry.Entry(entry.TOOL, _tool(block), at)
         return
 
+    if record.get("isCompactSummary"):
+        text = "\n".join(
+            block.get("text", "")
+            for block in _blocks(message.get("content"))
+            if block.get("type") == "text"
+        ).strip()
+        if text:
+            yield entry.Entry(entry.COMPACTED, text, at)
+        return
+
     origin = record.get("origin") or {}
     kind = origin.get("kind") if isinstance(origin, dict) else None
     if record.get("type") != "user" or (

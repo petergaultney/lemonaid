@@ -53,6 +53,10 @@ header, form, nav.tabs { flex-shrink:0; }
 .entry.failed .who { color:#e5534b; }
 .entry.failed .body { box-shadow:inset 3px 0 0 var(--danger); border-radius:var(--r-s); padding:4px 10px 4px 13px; color:#f19990; }
 .entry.other .body { box-shadow:inset 3px 0 0 var(--raised-hi); border-radius:var(--r-s); padding:4px 10px 4px 13px; color:var(--text-2); }
+.entry.compacted summary { cursor:pointer; color:var(--muted); font-size:var(--t-xs); }
+.entry.compacted .body { margin-top:4px; box-shadow:inset 3px 0 0 var(--raised-hi); border-radius:var(--r-s); padding:4px 10px 4px 13px; color:var(--text-2); }
+.fold.shut { max-height:12em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 70%, transparent); mask-image:linear-gradient(#000 70%, transparent); }
+.fold-toggle { display:block; margin:2px 0 0 13px; padding:2px 0; background:none; border:0; color:var(--link); font:inherit; font-size:var(--t-xs); cursor:pointer; }
 .entry.tool { color:var(--muted); font-size:11px; font-family:var(--mono); margin:0 0 4px; }
 .entry.tool summary { cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .entry.tool .tools div { white-space:pre-wrap; margin:2px 0 2px 12px; }
@@ -252,8 +256,22 @@ const sentFiles = files => !files || !files.length ? "" : `<div class="sent-file
     ? `<img src="${thumb}" alt="${escape(f.name)}" title="${escape(f.name)}">`
     : `<span class="card"><b>${escape(kindOf(f.name))}</b>${escape(f.name)}</span>`;
 }).join("")}</div>`;
-const render = e => `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}</div>`
-  + `<div class="body">${e.text.trim() ? rich(e.text) : ""}${sentFiles((e.files || []).map(([name, size]) => ({name, size})))}</div></div>`;
+const LONG_CHARS = 1500, LONG_LINES = 20;
+const isLong = text => text.length > LONG_CHARS || text.split("\n").length > LONG_LINES;
+const renderCompacted = e => {
+  const key = toolKey(e);
+  return `<details class="entry compacted" data-key="${escape(key)}"${opened.has(key) ? " open" : ""}>`
+    + `<summary>conversation compacted ${time(e.at)}</summary><div class="body">${rich(e.text)}</div></details>`;
+};
+const render = e => {
+  if (e.role === "compacted") return renderCompacted(e);
+  const key = toolKey(e), long = e.role !== "failed" && isLong(e.text), more = opened.has(key);
+  const body = `${e.text.trim() ? rich(e.text) : ""}${sentFiles((e.files || []).map(([name, size]) => ({name, size})))}`;
+  return `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}</div>`
+    + (long ? `<div class="body"><div class="fold${more ? "" : " shut"}">${body}</div></div>`
+      + `<button class="fold-toggle" data-key="${escape(key)}">${more ? "show less" : "show more"}</button>` : `<div class="body">${body}</div>`)
+    + "</div>";
+};
 
 // What you sent stays shown, dimmed, until the conversation records it. Kept in this browser,
 // so a reload doesn't lose it.
@@ -272,6 +290,13 @@ $("log").addEventListener("toggle", ev => {
   const key = ev.target.dataset && ev.target.dataset.key;
   if (key) ev.target.open ? opened.add(key) : opened.delete(key);
 }, true);
+$("log").addEventListener("click", ev => {
+  const button = ev.target.closest && ev.target.closest(".fold-toggle");
+  if (!button) return;
+  const shut = button.previousElementSibling.querySelector(".fold").classList.toggle("shut");
+  button.textContent = shut ? "show more" : "show less";
+  shut ? opened.delete(button.dataset.key) : opened.add(button.dataset.key);
+});
 let shownBrief = null, shownLog = null, busy = false;
 // The brief as the inbox's brief pane draws it: the server's drawn card, children and files
 // (sanitized HTML), and the worker's Markdown between them.
