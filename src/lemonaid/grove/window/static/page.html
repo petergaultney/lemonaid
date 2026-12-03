@@ -1271,10 +1271,9 @@ function moveTo(e) {
   checkSoon();
   draw();
 }
-// Asks Python whether the tree or block being dragged may stand where it is now, once the drag has held
-// a spot for CHECK_PAUSE_MS, and one question at a time. A drag passes a grove unit every few
-// milliseconds, and a question for each piled up in the server until each took seconds; when one is
-// answered, the next is about wherever the drag has got to by then.
+// Asks whether the dragged tree or block may stand where it is, once it has held a spot for
+// CHECK_PAUSE_MS, with one question in flight. An answer counts only while the drag is still on that
+// spot; the next question is about wherever it has moved to.
 const CHECK_PAUSE_MS = 80;
 let checking = false, checkTimer = null;
 function checkSoon() {
@@ -1289,7 +1288,7 @@ function checkSpot() {
     if (drag !== asked && moving !== asked) return;
     asked.problem = problem;
     asked.heard(problem);
-  }, () => {}).finally(() => {
+  }, error => window.groveNote && window.groveNote("problem", {message: `spot check: ${error}`})).finally(() => {
     checking = false;
     if (checkTimer === null && (drag || moving) !== asked) checkSpot();  // a failed question isn't asked again for the same spot
   });
@@ -1344,10 +1343,9 @@ function dragTo(e) {
   checkSoon();
   first ? draw() : drawDrag();  // the first move draws the frame without the tree, for the rest to draw over
 }
-// Letting go of a dragged tree, bare tree (*d*) or block (*m*). A drop that may stand stays drawn where it
-// was dropped ("landing") until the grove's data shows it there (`landed`), so it never shows at its old
-// place while Python saves it; a refused save puts it back. A drop whose spot hasn't been answered yet
-// (`problem` still null) is sent too: each save checks the spot again and says why it refuses.
+// Letting go of a dragged tree, bare tree (*d*) or block (*m*). A drop stays drawn where it was let go
+// ("landing") until the grove's data shows it there (`landed`) or its save refuses it. A drop whose spot
+// is still unanswered (`problem` null) is sent anyway, since every save checks the spot again.
 function dropDragged(d, m) {
   const settle = (problem, landing) => {
     note(problem ? `not moved: ${problem}` : "", !!problem);
