@@ -4,6 +4,8 @@ import ssl
 import urllib.error
 import urllib.request
 
+import lemonaid.stand.pairing.cli
+import lemonaid.stand.pairing.store
 from lemonaid.pages import state, store, where
 
 
@@ -39,3 +41,15 @@ def test_a_stand_with_a_private_certificate_answers(monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", nobody)
     assert not where._answers("https://grove.local:8770")
+
+
+def test_a_stand_on_loopback_comes_first_while_it_answers(monkeypatch):
+    with lemonaid.stand.pairing.store.changing(lemonaid.stand.pairing.cli.SERVED_FILE) as served:
+        served.update(url="https://grove-host.local:8770", lan=True, local="http://127.0.0.1:8771")
+    up = {"https://grove-host.local:8770", "http://127.0.0.1:8771"}
+    monkeypatch.setattr(where, "_answers", lambda url: url in up)
+
+    assert where.stand() == "http://127.0.0.1:8771"
+    up.remove("http://127.0.0.1:8771")
+    where._asked.clear()
+    assert where.stand() == "https://grove-host.local:8770"

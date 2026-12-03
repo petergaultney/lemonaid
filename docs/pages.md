@@ -60,4 +60,4 @@ The stand serves each page at `/p/<token>/`, where the token is a keyed hash of 
 
 ## In the terminal
 
-The brief view, in the inbox and in the `prefix b` popup, lists a brief's pages under its files, each a link. `lemonaid page open <name> --self` opens one in the browser. Either one goes through a stand that answers on this machine (where `stand serve` last said it serves), so the page can save, or else opens the file itself. `page open --print` only prints where.
+The brief view, in the inbox and in the `prefix b` popup, lists a brief's pages right under its title, each a link. `lemonaid page open <name> --self` opens one in the browser. Either one goes through a stand that answers on this machine, so the page can save, or else opens the file itself. A stand on `127.0.0.1` comes first, since its link needs no certificate; otherwise it is where the last other `stand serve` serves, and a stand with a certificate from your own CA opens without a warning only once this machine trusts that CA. `page open --print` only prints where.

@@ -365,6 +365,7 @@ class BriefView(scroll_position.StableScroll):
             for widget in (
                 *([Rule()] if i else []),
                 _Card(section, shown.in_session, now, unread, self._neutral_timing),
+                *self._pages_widget(section),
                 *(
                     [
                         Collapsible(
@@ -405,7 +406,6 @@ class BriefView(scroll_position.StableScroll):
             *sections,
             Rule(),
             Static(brief_detail.files(shown), classes="brief-files"),
-            *([_Markdown(pages)] if (pages := brief_pages.markdown(shown)) else []),
             *(
                 [Static(brief_questions.hint(self._keys), classes="brief-question-keys")]
                 if self._selected
@@ -416,6 +416,10 @@ class BriefView(scroll_position.StableScroll):
     def _needs_markdown(self, section: render.Section) -> str:
         selected = self._selected[1] if self._selected and self._selected[0] == section.path else ""
         return links.linkify(render.needs(section, True, selected), self._vaults, self._lemons)
+
+    def _pages_widget(self, section: render.Section) -> list[_Markdown]:
+        pages = brief_pages.markdown(section)
+        return [_Markdown(pages)] if pages else []
 
     def _needs_widget(self, section: render.Section) -> _Markdown:
         widget = _Markdown(
@@ -497,7 +501,7 @@ class BriefView(scroll_position.StableScroll):
             [
                 render.to_markdown(shown, now, expanded=True),
                 *(s.summary for s in shown.sections),
-                brief_pages.markdown(shown),
+                *(brief_pages.markdown(s) for s in shown.sections),
             ]
         )
         if rendered == self._rendered_markdown:
