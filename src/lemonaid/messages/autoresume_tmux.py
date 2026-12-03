@@ -123,6 +123,15 @@ def typable(row: db.Notification) -> tuple[str, str]:
     return pane, ""
 
 
+def submit_key(row: db.Notification, config: Config, text: str) -> str:
+    """The key that submits *text* typed into *row*'s composer."""
+    # Codex's slash-command popup ignores Cmd+Enter, so a command is submitted with plain Enter.
+    if row.channel.startswith("codex:") and text.startswith("/"):
+        return "Enter"
+
+    return config.backends.get(row.channel.partition(":")[0], BackendConfig()).submit_key
+
+
 def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
     """Type *text* into *row*'s idle harness and submit it. Returns why not, or ""."""
     pane, why = typable(row)
@@ -138,8 +147,7 @@ def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str
         return f"could not type into pane {pane}"
 
     time.sleep(_SUBMIT_PAUSE_SECONDS)
-    backend = config.backends.get(row.channel.partition(":")[0], BackendConfig())
-    key = submit.key_args(backend.submit_key)
+    key = submit.key_args(submit_key(row, config, text))
     return (
         ""
         if _tmux(row, "send-keys", "-t", pane, *key).returncode == 0

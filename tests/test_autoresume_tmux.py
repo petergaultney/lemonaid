@@ -1,12 +1,14 @@
 """Bringing a lemon back goes to the tmux server it was recorded on, and never types into a dialog."""
 
+import dataclasses
 import subprocess
 import types
 
 import pytest
 
 from lemonaid import messages_config
-from lemonaid.config import Config
+from lemonaid.config import BackendConfig, Config
+from lemonaid.front_end.tmux import submit
 from lemonaid.inbox import db
 from lemonaid.messages import autoresume_tmux, wake
 
@@ -100,6 +102,30 @@ def test_prompt_types_and_submits_in_the_recorded_pane_on_its_server(tmux):
     )
     assert sent[0][6:] == ["-l", wake.PROMPT]
     assert sent[1][6:] == ["Enter"]
+
+
+@pytest.mark.parametrize(
+    ("channel", "text", "key"),
+    [
+        pytest.param("codex:abc12345", "/daybreak", "Enter", id="codex-slash"),
+        pytest.param("codex:abc12345", "hello", "C-Enter", id="codex-plain"),
+        pytest.param("claude:abc12345", "/cost", "C-Enter", id="claude-slash"),
+    ],
+)
+def test_prompt_submits_a_codex_slash_command_with_enter(tmux, channel, text, key):
+    config = Config(
+        backends={
+            "codex": BackendConfig(submit_key="C-Enter"),
+            "claude": BackendConfig(submit_key="C-Enter"),
+        }
+    )
+    row = dataclasses.replace(_row(tty="/dev/ttys5", session_id="abc12345"), channel=channel)
+    tmux.running = {"abc12345": {"/dev/ttys5"}}
+
+    assert autoresume_tmux.prompt(row, config, text) == ""
+
+    sent = [call for call in tmux.calls if call[3] == "send-keys"]
+    assert sent[1][6:] == submit.key_args(key)
 
 
 @pytest.mark.parametrize(

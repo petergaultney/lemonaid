@@ -1,5 +1,6 @@
 """Bringing a lemon back goes to the WezTerm instance and workspace it was recorded in."""
 
+import dataclasses
 import json
 import subprocess
 import types
@@ -101,6 +102,18 @@ def test_prompt_types_and_submits_in_the_pane_on_its_recorded_tty(wezterm, key, 
         ["send-text", "--no-paste", "--pane-id", "9", wake.PROMPT],
         ["send-text", "--no-paste", "--pane-id", "9", sent],
     ]
+
+
+def test_prompt_submits_a_codex_slash_command_with_enter(wezterm):
+    wezterm.panes = [{"pane_id": 9, "window_id": 1, "workspace": "w", "tty_name": "/dev/ttys5"}]
+    config = Config(backends={"codex": BackendConfig(submit_key="C-Enter")})
+    row = dataclasses.replace(_row(tty="/dev/ttys5"), channel="codex:abc12345")
+    wezterm.running = {"abc12345": {"/dev/ttys5"}}
+
+    assert autoresume_wezterm.prompt(row, config, "/daybreak") == ""
+
+    sent_text = [call for call in wezterm.calls if call[0] == "send-text"]
+    assert sent_text[1] == ["send-text", "--no-paste", "--pane-id", "9", "\r"]
 
 
 def test_prompt_refuses_a_pane_showing_a_dialog(wezterm):
