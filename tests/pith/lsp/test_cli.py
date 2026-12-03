@@ -434,3 +434,97 @@ def test_a_named_lemon_s_file_opens_only_beside_that_lemon(monkeypatch, shown, t
 
     assert shown == []
     assert terminal_commands()[0][:3] == ["lemon", "open-beside", "claude:abc"]
+
+
+def test_the_editor_that_already_has_the_file_open_comes_before_a_newer_one(
+    monkeypatch, tmp_path
+) -> None:
+    note = tmp_path / "notes" / "guide.md"
+    for pid, started in ((os.getpid(), 1.0), (os.getppid(), 2.0)):  # the parent's is newer
+        registry.write(
+            registry.Record(
+                pid=pid,
+                socket="/nowhere.sock",
+                roots=(),
+                location=location.Location("tmux", _SERVER, "work", pane=f"%{pid}"),
+                started=started,
+            )
+        )
+    lemons = {"claude:abc": {"front_end": "tmux", "instance": _SERVER, "workspace": "work"}}
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+    shown_by: list[int] = []
+
+    def request(record, message, timeout=None):
+        if message["op"] == "buffer":
+            return {"open": record.pid == os.getpid()}
+        shown_by.append(record.pid)
+        return {"shown": True}
+
+    monkeypatch.setattr(cli.registry, "request", request)
+    monkeypatch.setattr(cli.location, "here", lambda: location.Location("tmux", _SERVER, "lma"))
+
+    _editor_open(str(note), "--lemon", "claude:abc")
+
+    assert shown_by == [os.getpid()]
+
+
+def test_a_stalled_editor_isn_t_asked_once_another_has_the_file_open(monkeypatch, tmp_path) -> None:
+    note = tmp_path / "notes" / "guide.md"
+    healthy, stalled = os.getppid(), os.getpid()
+    for pid, started in ((stalled, 1.0), (healthy, 2.0)):  # the healthy one is newer
+        registry.write(
+            registry.Record(
+                pid=pid,
+                socket="/nowhere.sock",
+                roots=(),
+                location=location.Location("tmux", _SERVER, "work", pane=f"%{pid}"),
+                started=started,
+            )
+        )
+    lemons = {"claude:abc": {"front_end": "tmux", "instance": _SERVER, "workspace": "work"}}
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+    asked: list[tuple[int, str, float | None]] = []
+
+    def request(record, message, timeout=None):
+        asked.append((record.pid, message["op"], timeout))
+        if record.pid == stalled:
+            raise registry.Unreachable("the editor server didn't answer: timed out")
+        return {"open": True} if message["op"] == "buffer" else {"shown": True}
+
+    monkeypatch.setattr(cli.registry, "request", request)
+    monkeypatch.setattr(cli.location, "here", lambda: location.Location("tmux", _SERVER, "lma"))
+
+    _editor_open(str(note), "--lemon", "claude:abc")
+
+    assert asked == [(healthy, "buffer", cli._PROBE_SECONDS), (healthy, "show", None)]
+
+
+def test_an_editor_that_didn_t_answer_is_asked_to_show_last(monkeypatch, tmp_path) -> None:
+    note = tmp_path / "repo" / "guide.md"
+    healthy, stalled = os.getppid(), os.getpid()
+    for pid, started, roots in ((stalled, 1.0, (str(tmp_path / "repo"),)), (healthy, 2.0, ())):
+        registry.write(
+            registry.Record(
+                pid=pid,
+                socket="/nowhere.sock",
+                roots=roots,
+                location=location.Location("tmux", _SERVER, "work", pane=f"%{pid}"),
+                started=started,
+            )
+        )
+    lemons = {"claude:abc": {"front_end": "tmux", "instance": _SERVER, "workspace": "work"}}
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+    asked: list[tuple[int, str]] = []
+
+    def request(record, message, timeout=None):
+        asked.append((record.pid, message["op"]))
+        if record.pid == stalled:
+            raise registry.Unreachable("the editor server didn't answer: timed out")
+        return {"open": False} if message["op"] == "buffer" else {"shown": True}
+
+    monkeypatch.setattr(cli.registry, "request", request)
+    monkeypatch.setattr(cli.location, "here", lambda: location.Location("tmux", _SERVER, "lma"))
+
+    _editor_open(str(note), "--lemon", "claude:abc")
+
+    assert asked == [(stalled, "buffer"), (healthy, "buffer"), (healthy, "show")]

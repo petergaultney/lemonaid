@@ -96,10 +96,12 @@ def by_preference(records: ty.Iterable[Record], caller: location.Location) -> li
     return sorted(newest_first, key=lambda r: not location.near(r.location, caller))
 
 
-def request(record: Record, message: dict[str, ty.Any]) -> dict[str, ty.Any]:
+def request(
+    record: Record, message: dict[str, ty.Any], timeout: float = _TIMEOUT_SECONDS
+) -> dict[str, ty.Any]:
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-            connection.settimeout(_TIMEOUT_SECONDS)
+            connection.settimeout(timeout)
             connection.connect(record.socket)
             connection.sendall(json.dumps(message).encode() + b"\n")
             answer = connection.makefile("rb").readline()

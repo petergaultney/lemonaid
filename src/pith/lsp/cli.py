@@ -21,6 +21,7 @@ from ..comments import listing, model, notice
 from . import registry
 
 # The nvim client: a plugin directory to put on nvim's 'runtimepath' (see `nvim/lua/pith`).
+_PROBE_SECONDS: ty.Final = 0.5
 _NVIM_CLIENT: ty.Final = pathlib.Path(__file__).parent / "nvim"
 _INSTALL_HINT: ty.Final = (
     "`pith lsp` needs the `lsp` extra: install `lemonaid-inbox[lsp]`, which ships pith"
@@ -173,9 +174,26 @@ def _ask(
     servers: list[registry.Record], message: dict[str, ty.Any]
 ) -> tuple[registry.Record, dict[str, ty.Any]]:
     """Ask the server in the caller's terminal workspace, else the newest, passing over any
-    that doesn't answer."""
+    that doesn't answer. To show a file, one that already has it open comes first, then one
+    whose workspace holds it."""
     unreachable = []
-    for server in registry.by_preference(servers, location.here()):
+    ordered = registry.by_preference(servers, location.here())
+    if message["op"] == "show" and len(ordered) > 1:
+        path = pathlib.Path(message["path"])
+        ordered = sorted(ordered, key=lambda r: not r.covers(path))
+        # The first that says it has the file open goes first, and we stop asking there; one
+        # that didn't answer goes last, behind every one that did.
+        answered, silent = [], []
+        for record in ordered:
+            has_it = _has_open(record, path)
+            if has_it:
+                rest = ordered[ordered.index(record) + 1 :]
+                ordered = [record, *answered, *rest, *silent]
+                break
+            (answered if has_it is False else silent).append(record)
+        else:
+            ordered = [*answered, *silent]
+    for server in ordered:
         try:
             answer = registry.request(server, message)
         except registry.Unreachable as error:
@@ -185,6 +203,18 @@ def _ask(
             raise _NoEditor(answer["error"])
         return server, answer
     raise _Unreachable("; ".join(unreachable))
+
+
+def _has_open(server: registry.Record, path: pathlib.Path) -> bool | None:
+    """Whether *server* has *path* open, asked briefly; None when it didn't answer in time, so
+    a stalled editor can't hold up one that answers."""
+    try:
+        answer = registry.request(
+            server, {"op": "buffer", "path": str(path)}, timeout=_PROBE_SECONDS
+        )
+    except registry.Unreachable:
+        return None
+    return bool(answer.get("open"))
 
 
 def _run_editor(a: argparse.Namespace) -> ty.NoReturn:
@@ -212,17 +242,21 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
 
     opening = sub.add_parser(
         "open",
-        help="open a file in the editor whose workspace holds it, else in the editor beside the"
-        " lemon that wrote in it, else in the one in your terminal workspace (tmux session,"
-        " WezTerm workspace), else in a new one beside that lemon ($EDITOR, else nvim)",
+        help="open a file in an editor. With --lemon, in the editor in that lemon's terminal"
+        " workspace (tmux session, WezTerm workspace), else in a new one beside it ($EDITOR,"
+        " else nvim). Without it, in the editor whose workspace holds the file, else the one"
+        " beside the lemon whose reply in it you haven't read, else the one in your terminal"
+        " workspace, else in a new one beside that lemon",
     )
     opening.add_argument("path", type=pathlib.Path)
     opening.add_argument("--line", type=int, help="the line to show, from 1")
     opening.add_argument(
         "--lemon",
         default="",
-        help="the lemon (its channel) the file is about, as an inbox opener's {under} gives it;"
-        " by default the one whose reply in it you haven't read, else the caller",
+        help="the lemon (its channel) the file is about, as an inbox opener's {under} gives it."
+        " Naming one opens the file only beside it: in the editor in its terminal workspace,"
+        " else a new one there, never an editor elsewhere. Without it, or empty, the lemon is"
+        " the one whose reply in the file you haven't read, else the caller",
     )
     opening.add_argument(
         "--focus",
