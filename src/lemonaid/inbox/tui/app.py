@@ -254,11 +254,16 @@ class LemonaidApp(CrashLoggedApp):
         self.run_worker(load, thread=True, group="usage", exclusive=True)
 
     def _show_usage(self, current: dict) -> None:
-        usage_view.show(self.query_one(UsageHeader), current, self.config.usage)
+        for header in self.query(UsageHeader):  # none while the screen recomposes
+            usage_view.show(header, current, self.config.usage)
+
+    def _show_grove(self, grove: grove_name.GroveName) -> None:
+        for header in self.query(UsageHeader):
+            header.show_grove(grove)
 
     def _refresh_grove_name(self) -> None:
         def load() -> None:
-            self.call_from_thread(self.query_one(UsageHeader).show_grove, grove_name.current())
+            self.call_from_thread(self._show_grove, grove_name.current())
 
         self.run_worker(load, thread=True, group="grove-name", exclusive=True)
 
