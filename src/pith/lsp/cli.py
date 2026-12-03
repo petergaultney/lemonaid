@@ -55,15 +55,21 @@ def _open(a: argparse.Namespace) -> None:
     def lemon() -> str:
         return a.lemon or notice.lemon_of(target) or host.own_channel()
 
-    # A review guide or a note lives outside every repo an editor has open. The lemon that
-    # wrote in it is the one it is about, so the editor beside that lemon comes next, then
-    # the one in your own terminal workspace; failing all, a new one beside the lemon. A
-    # tier whose editors don't answer passes to the next.
-    tiers: list[ty.Callable[[], list[registry.Record]]] = [
-        lambda: [record for record in servers if record.covers(target)],
-        lambda: _near(servers, host.lemon_location(lemon()) if lemon() else None),
-        lambda: _near(servers, location.here()),
-    ]
+    # Named a lemon (as a reply row's Enter does), the file opens beside that lemon: in the
+    # editor in its terminal workspace, else a new one there. An editor elsewhere whose
+    # workspace holds the file would be in some other workspace, often not the one you mean.
+    # With no lemon named: the editor whose workspace holds the file, then the one beside the
+    # lemon the file is about, then the one in your own terminal workspace; failing all, a new
+    # one beside the lemon. A tier whose editors don't answer passes to the next.
+    tiers: list[ty.Callable[[], list[registry.Record]]] = (
+        [lambda: _near(servers, host.lemon_location(a.lemon))]
+        if a.lemon
+        else [
+            lambda: [record for record in servers if record.covers(target)],
+            lambda: _near(servers, host.lemon_location(lemon()) if lemon() else None),
+            lambda: _near(servers, location.here()),
+        ]
+    )
     # With no line asked for, the reply the row is about: the latest unread one from the lemon,
     # which an editor finds in its buffer, where an unsaved reply is too.
     replier = a.lemon or notice.lemon_of(target)

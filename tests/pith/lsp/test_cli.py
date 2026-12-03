@@ -422,3 +422,15 @@ def test_without_a_line_the_editor_opens_at_the_lemons_latest_unread_reply(
     _editor_open(str(code), "--lemon", "claude:abc", *line)
 
     assert terminal_commands()[0][5] == expected
+
+
+def test_a_named_lemon_s_file_opens_only_beside_that_lemon(monkeypatch, shown, tmp_path) -> None:
+    guide = tmp_path / "repo" / "guide.md"
+    _editors(tmp_path, "elsewhere", "lma")  # both hold the file; lma is your own
+    lemons = {"claude:abc": {"front_end": "tmux", "instance": _SERVER, "workspace": "work"}}
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+
+    _editor_open(str(guide), "--lemon", "claude:abc")
+
+    assert shown == []
+    assert terminal_commands()[0][:3] == ["lemon", "open-beside", "claude:abc"]
