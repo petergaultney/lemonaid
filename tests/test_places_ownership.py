@@ -52,6 +52,21 @@ def test_panes_excludes_follow_mode_panes(monkeypatch):
     assert ownership.panes() == [ownership.Pane("work", "@1", "%1", Path("/work/feature"))]
 
 
+def test_panes_excludes_lemonaids_hidden_sessions(monkeypatch):
+    monkeypatch.setattr(
+        ownership.subprocess,
+        "run",
+        lambda *args, **kwargs: CompletedProcess(
+            args[0],
+            0,
+            "work\t@1\t%1\t/work/feature\t\tpython\n_lma_grove\t@2\t%2\t/work/feature\t\tpython\n",
+            "",
+        ),
+    )
+
+    assert ownership.panes() == [ownership.Pane("work", "@1", "%1", Path("/work/feature"))]
+
+
 def test_a_pane_without_a_path_is_kept_but_has_none(monkeypatch):
     monkeypatch.setattr(
         ownership.subprocess,
