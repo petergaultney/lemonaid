@@ -95,7 +95,7 @@ def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
 
 
 def groups(keys: web_config.WebConfig, grove: Grove) -> str:
-    return _phone(keys, grove, "groups.html", ("bar.js",))
+    return _phone(keys, grove, "groups.html", ("bar.js", "find.js"))
 
 
 def vaults(keys: web_config.WebConfig, grove: Grove) -> str:
