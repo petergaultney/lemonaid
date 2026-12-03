@@ -39,7 +39,7 @@ KINDS = (
 
 DEFAULT_WAKE: dict[str, frozenset[str]] = {
     AUTHOR: frozenset(KINDS) - {READY},
-    REVIEWER: frozenset({STATE, HEAD}),
+    REVIEWER: frozenset({STATE, HEAD, DECISION}),
     PARENT: frozenset({STATE}),
     MENTION: frozenset({STATE}),
 }

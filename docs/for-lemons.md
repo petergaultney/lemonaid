@@ -1600,7 +1600,7 @@ Sign each GitHub comment right after the marker, `🍋 MotorHoe (Author): ...`, 
 signature as `--me` (`--legacy` for older ones): only comments signed that way are skipped as yours. A waiter reports only what changes after it starts, never what is already true, so read the PR (`gh pr view`, `gh pr checks`) before your first one. Your waiter remembers the head it last reported, so a push made while none ran still wakes you; `--head` set to the head you just handled overrides it, and with `lemonaid hooks install` your own pushes never wake you. Never push with `-q` or `--quiet`, or with stderr sent to `/dev/null`: the hooks recognize your push by the heads `git push` prints, so they drop `-q`/`--quiet` from a Claude Code push and refuse any other push that would print none.
 
 Under `watch --self`, a PR wakes you only for the events your role on it needs: an author
-for everything but ready-for-review and a `--ci` pass, a reviewer for pushes and merge or close,
+for everything but ready-for-review and a `--ci` pass, a reviewer for pushes, review decisions and merge or close,
 a parent for merge or close only. The role comes from `--role`, a `(Reviewer)` signature, a
 Review cell that is your `Output-Doc:`, or a child authoring the PR, else author; `watch --self
 --status` prints it. Events that don't wake you are listed at the start of the next one

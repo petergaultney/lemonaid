@@ -255,7 +255,7 @@ next event that does (`Seen without waking you: ...`).
 | a push the lemon didn't make (`head`) | wakes | wakes | | |
 | marked ready for review (`ready`) | | | | |
 | back in draft (`draft`) | wakes | | | |
-| review decision changed (`decision`) | wakes | | | |
+| review decision changed (`decision`) | wakes | wakes | | |
 | new comments (`comments`) | wakes | | | |
 | conflict with the base (`conflict`) | wakes | | | |
 | CI failed (`ci-failed`) | wakes | | | |

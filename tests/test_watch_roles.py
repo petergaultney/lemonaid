@@ -7,9 +7,9 @@ from lemonaid.watch import pr_activity, pr_events, pr_wait, roles
 _HEAD = "a" * 40
 
 
-def _snap(head=_HEAD, draft=False, checks=(), mergeable="MERGEABLE", state="OPEN"):
+def _snap(head=_HEAD, draft=False, checks=(), mergeable="MERGEABLE", state="OPEN", decision=""):
     return pr_activity.Snapshot(
-        head, state, draft, "", [], "main", mergeable, list(checks), "PRIVATE"
+        head, state, draft, decision, [], "main", mergeable, list(checks), "PRIVATE"
     )
 
 
@@ -39,6 +39,13 @@ def test_a_reviewer_sleeps_through_ready_and_ci_and_hears_them_with_the_next_pus
         "Seen without waking you: PR #90 is now ready for review; PR #90 CI failed"
     )
     assert message.endswith(f"PR #90 head moved {'a' * 10} -> {'b' * 10}")
+
+
+def test_a_reviewer_wakes_when_the_review_decision_changes(poll):
+    poll, sent = poll
+
+    assert poll(_snap(draft=True, decision="APPROVED"), roles.REVIEWER)
+    assert sent[-1].endswith("PR #90 review decision: APPROVED")
 
 
 def test_a_parent_wakes_only_when_the_pr_merges(poll):
