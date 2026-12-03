@@ -949,7 +949,9 @@ def test_editor_open_finds_an_unsaved_reply_in_the_buffer(env, tmp_path, monkeyp
         # unsaved: a line above the anchor, and the reply, which only the buffer has yet
         editor.open(code, "import os\n" + saved + reply)
 
-        status, _, err = await editor.lemonaid("editor", "open", str(code), "--lemon", "claude:abc")
+        status, _, err = await editor.lemonaid(
+            "editor", "open", str(code)
+        )  # its reply is claude:abc's
 
         assert (status, err) == (0, "")
         [shown] = editor.shown
