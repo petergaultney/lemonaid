@@ -170,6 +170,19 @@ def test_a_browser_elsewhere_may_not_switch_the_servers_terminal(served, monkeyp
     assert _post(served + "/api/switch", ["claude:abc"])[0] == 403
 
 
+def test_a_browser_behind_a_proxy_on_this_machine_may_not_switch_its_terminal(served):
+    json_from = {"Content-Type": "application/json"}
+    proxied = {**json_from, "X-Forwarded-For": "100.64.0.2"}
+    claimed = {
+        **json_from,
+        "X-Forwarded-For": "127.0.0.1, 100.64.0.2",
+    }  # the browser sent the first
+
+    assert _post(served + "/api/switch", ["claude:abc"], proxied)[0] == 403
+    assert _post(served + "/api/switch", ["claude:abc"], claimed)[0] == 403
+    assert _post(served + "/api/name_grove", ["Ada", ""], claimed)[0] == 403
+
+
 def test_a_jump_opens_the_lemons_page():
     with db.connect() as conn:
         db.register_working(

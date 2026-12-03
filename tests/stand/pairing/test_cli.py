@@ -55,16 +55,16 @@ def test_the_first_pairing_records_home_and_another_network_is_refused(monkeypat
 
 def test_the_server_listens_only_at_home(monkeypatch):
     monkeypatch.setattr(lan, "here", lambda: _HOME)
-    assert web_cli._home_place(8770, "Grove-Host.local", True) is None
+    assert web_cli._home_place("Grove-Host.local", True) is None
 
     lan.record_home(_HOME.router)
-    address, let_in = web_cli._home_place(8770, "Grove-Host.local", True)
+    address, let_in = web_cli._home_place("Grove-Host.local", True)
     assert address == "10.20.30.40"
-    assert let_in.hosts == {"10.20.30.40:8770", "grove-host.local:8770"}
+    assert let_in.hosts == {"10.20.30.40", "grove-host.local"}
     assert let_in.network == _HOME.network and let_in.pairing and let_in.secure
 
     monkeypatch.setattr(lan, "here", lambda: _CAFE)
-    assert web_cli._home_place(8770, "Grove-Host.local", True) is None
+    assert web_cli._home_place("Grove-Host.local", True) is None
 
 
 def test_pair_refuses_a_device_that_lasts_no_time():
