@@ -8,7 +8,7 @@ so a toss needs nothing more than a resume here.
 import time
 import typing as ty
 
-from ..config import BackendConfig, Config
+from ..config import Config
 from ..front_end.wezterm import client, spawn
 from ..inbox import db
 from ..lemon_watchers import owners
@@ -94,8 +94,14 @@ def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str
         return f"could not type into pane {pane}"
 
     time.sleep(_SUBMIT_PAUSE_SECONDS)
-    backend = config.backends.get(row.channel.partition(":")[0], BackendConfig())
     submitted = client.run(
-        ["send-text", "--no-paste", "--pane-id", pane, _SUBMIT[backend.submit_key]], _socket(row)
+        [
+            "send-text",
+            "--no-paste",
+            "--pane-id",
+            pane,
+            _SUBMIT[autoresume_tmux.submit_key(row, config, text)],
+        ],
+        _socket(row),
     )
     return "" if submitted.returncode == 0 else f"could not submit in pane {pane}"
