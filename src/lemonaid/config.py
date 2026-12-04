@@ -244,6 +244,8 @@ class TuiConfig:
     grove_window_opacity: float = 1.0
     # Whether the grove window draws tree crowns over the text blocks; off, the text blocks draw over the crowns.
     grove_window_crowns_on_top: bool = True
+    # Whether the grove window draws footpaths from a parent lemon's tree to its children's trees.
+    grove_window_paths: bool = False
     # How much of the terminal's front window the grove window must cover to count as over it:
     # over it, the window covers the terminal and hides after a jump; elsewhere it stays where it
     # was left and stays up.
@@ -561,13 +563,15 @@ def _unfocused_dim(raw: object) -> str:
 # close it, search, show help, back out or, in select mode, undo a step of the choice.
 _GROVE_KEYS = {".", " ", "/", "?", "space", "escape", "enter", "tab", "backspace"}
 
+_PATHS_KEY = "`"  # the grove window shows and hides its paths with it, so the flip key can't be it
+
 
 def _grove_flip_key(raw: object) -> str:
     if (
         isinstance(raw, str)
         and raw
         and not (len(raw) == 1 and raw.isalnum())
-        and raw.lower() not in _GROVE_KEYS
+        and raw.lower() not in _GROVE_KEYS | {_PATHS_KEY}
     ):
         return raw
 
@@ -819,6 +823,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
         grove_pulse_seconds=max(0.5, float(tui_data.get("grove_pulse_seconds", 4.5))),
         grove_window_opacity=min(1.0, max(0.2, float(tui_data.get("grove_window_opacity", 1.0)))),
         grove_window_crowns_on_top=bool(tui_data.get("grove_window_crowns_on_top", True)),
+        grove_window_paths=bool(tui_data.get("grove_window_paths", False)),
         status_pulse_seconds=max(0.0, float(tui_data.get("status_pulse_seconds", 10.0))),
         grove_flip_key=_grove_flip_key(tui_data.get("grove_flip_key", ";")),
         grove_flip=_grove_flip(tui_data.get("grove_flip", "hold")),

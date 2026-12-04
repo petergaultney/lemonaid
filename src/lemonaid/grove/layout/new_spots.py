@@ -82,10 +82,13 @@ def new_spot(
     now: float,
     reuse: bool = True,
     toward: tuple[float, float] | None = None,
+    near: bool = False,
 ) -> dict[str, Any]:
     """A spot for a tree new to the block: the oldest free spot, unless not *reuse*, else
     the free ground nearest *toward* that placement finds, else squeezed in over the others
-    (see `placement.new_spot`), and marked so it isn't moved again for want of room.
+    (see `placement.new_spot`), and marked so it isn't moved again for want of room. With
+    *near*, as for a tree whose parent's tree is *toward*, the free ground nearest it comes
+    first, and then the free spot nearest it rather than the oldest.
     """
     taken = {
         s["letter"]
@@ -93,10 +96,32 @@ def new_spot(
         if not s.get("gone_since") or now - s["gone_since"] < _DAY
     }
     letter = labels.pick_letter(label, taken)
-    free = sorted((s for s in spots.values() if s.get("gone_since")), key=lambda s: s["gone_since"])
+    found = (
+        _on_ground(
+            tree,
+            label,
+            letter,
+            size,
+            spots,
+            lambda fits, placed: placement.first_room(plot, fits, placed, toward),
+        )
+        if near
+        else None
+    )
+    if found is not None:
+        return found
+
+    free = sorted(
+        (s for s in spots.values() if s.get("gone_since")),
+        key=lambda s: (
+            math.hypot(s["x"] - toward[0], (s["y"] - toward[1]) * 2)
+            if near and toward
+            else s["gone_since"]
+        ),
+    )
     if free and reuse:
-        oldest = next(k for k, s in spots.items() if s is free[0])
-        reused = spots.pop(oldest)
+        chosen = next(k for k, s in spots.items() if s is free[0])
+        reused = spots.pop(chosen)
         return {"x": reused["x"], "y": reused["y"], "letter": letter, "gone_since": None}
 
     found = _on_ground(

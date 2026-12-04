@@ -7,16 +7,32 @@ from . import db
 
 
 def channels(conn: sqlite3.Connection) -> dict[str, str]:
-    """Resolve the same stable parent links used by `brief children` to attached channels."""
+    """Each attached lemon's channel to its nearest attached ancestor's, through the same stable
+    parent links `brief children` uses. An ancestor with no attached brief, such as an archived
+    one, is passed over; a lemon attached on several channels answers on its latest.
+    """
+    attached: dict[str, list[str]] = {}
+    for row in conn.execute(
+        "SELECT i.lemon_id, b.channel FROM lemon_identities i"
+        " JOIN session_briefs b ON b.path = i.path ORDER BY b.attached_at, b.channel"
+    ):
+        attached.setdefault(row["lemon_id"], []).append(row["channel"])
+    up = {row["lemon_id"]: row["parent_id"] for row in conn.execute("SELECT * FROM lemon_parents")}
+
+    def nearest(lemon_id: str) -> str:
+        seen = {lemon_id}
+        while (lemon_id := up.get(lemon_id, "")) and lemon_id not in seen:
+            if lemon_id in attached:
+                return attached[lemon_id][-1]
+
+            seen.add(lemon_id)
+        return ""
+
     return {
-        row["child"]: row["parent"]
-        for row in conn.execute(
-            "SELECT c.channel AS child, p.channel AS parent FROM lemon_parents l"
-            " JOIN lemon_identities ci ON ci.lemon_id = l.lemon_id"
-            " JOIN session_briefs c ON c.path = ci.path"
-            " JOIN lemon_identities pi ON pi.lemon_id = l.parent_id"
-            " JOIN session_briefs p ON p.path = pi.path"
-        )
+        child: parent
+        for lemon_id, children in attached.items()
+        if (parent := nearest(lemon_id))
+        for child in children
     }
 
 
