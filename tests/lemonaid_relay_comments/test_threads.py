@@ -54,3 +54,33 @@ def test_a_thread_key_is_unchanged_from_before_relay_was_a_plugin():
     """sha1 of the layout-normalized thread, so a waiter's saved cursors still match."""
     assert threads.key(_ASKED) == "fe6a945ce8d38e28"
     assert threads.key(_ASKED.replace(" ", "  ")) == threads.key(_ASKED)
+
+
+def test_an_example_block_inside_code_is_not_a_thread():
+    text = (
+        'Write `{{authorId="x" author="Filmy Boy (Author)">>text<<}}` to reply.\n\n'
+        '```\n{{author="Sam">>fenced<<}}\n```\n\n'
+        f"{_ASKED}\n"
+    )
+
+    assert threads.threads(text) == [_ASKED]
+    assert threads.body_without_threads(text) == text.replace(_ASKED, "the claim")
+
+
+def test_a_block_carrying_one_of_my_ids_is_mine_whatever_its_name():
+    thread = _ASKED + '{{authorId="FilmyBoy.plan" author="Filmy Boy (Author)">>Done.<<}}'
+
+    assert threads.unanswered(thread, {"QuickOdd (Author)", "FilmyBoy.plan"}) == []
+
+
+def test_a_fence_inside_a_comment_hides_no_later_thread():
+    fenced = '{{authorId="FilmyBoy.plan" author="Filmy Boy (Author)">>Run:\n```\nmake\n```<<}}'
+    text = f"{fenced}\n\nLater.\n\n{_ASKED}\n"
+
+    assert threads.threads(text) == [fenced, _ASKED]
+
+
+def test_a_longer_closing_fence_ends_the_code():
+    text = '````\n{{author="Sam">>fenced<<}}\n`````\n\n' + _ASKED
+
+    assert threads.threads(text) == [_ASKED]
