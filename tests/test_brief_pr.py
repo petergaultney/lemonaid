@@ -58,13 +58,13 @@ def test_cache_answers_immediately_and_fills_in_the_background():
         return "merged"
 
     cache = pr.Cache(fetch)
+    others = set(threading.enumerate())  # earlier tests' threads may never end
 
     assert cache.get("74", None) == ""
     assert cache.get("74", None) == ""  # one fetch in flight, not two
     release.set()
-    for thread in threading.enumerate():
-        if thread is not threading.current_thread() and thread.daemon:
-            thread.join(5)
+    for thread in set(threading.enumerate()) - others:
+        thread.join(5)
 
     assert cache.get("74", None) == "merged"
     assert fetched == ["74"]
