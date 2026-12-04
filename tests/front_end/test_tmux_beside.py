@@ -1,6 +1,9 @@
 """A command opened beside a lemon on a private tmux server, and a pane brought forward."""
 
+import json
 import time
+
+import pytest
 
 from lemonaid.front_end import interface
 from lemonaid.front_end.tmux import beside
@@ -120,3 +123,49 @@ def test_focus_never_moves_a_client_showing_another_session(server, clients, mon
 
     assert refused.startswith("no single tmux client shows your pane")
     assert _query(server, "list-clients", "-F", "#{pane_id}") == shown
+
+
+def test_semicolons_reach_the_command_as_they_are(server, tmp_path):
+    lemon = _record(server, "source:0")
+    got = tmp_path / "argv"
+    recorder = [
+        "python3",
+        "-c",
+        "import sys, json; open(sys.argv[1], 'w').write(json.dumps(sys.argv[2:]))",
+    ]
+    args = [";", "x;", r"\;", r"x\;", ";;", "{", "}", "#{pane_id}"]
+
+    beside.run_beside(lemon.metadata, [*recorder, str(got), *args], tmp_path)
+
+    for _ in range(100):
+        if got.exists() and got.read_text():
+            break
+        time.sleep(0.02)
+    assert json.loads(got.read_text()) == args
+
+
+def test_a_semicolon_runs_no_tmux_command(server, tmp_path):
+    lemon = _record(server, "source:0")
+
+    beside.run_beside(
+        lemon.metadata, ["sleep", "2", ";", "set-option", "-g", "@changed", "yes"], tmp_path
+    )
+
+    assert _query(server, "show-options", "-gqv", "@changed") == ""
+
+
+@pytest.mark.parametrize("name", ["odd;", "C#", "a#{session_name}b"])
+def test_a_directory_tmux_would_read_otherwise_is_where_it_runs(server, tmp_path, name):
+    lemon = _record(server, "source:0")
+    directory = tmp_path / name
+    directory.mkdir()
+    ran_in = tmp_path / "ran-in"
+    command = ["sh", "-c", 'pwd -P > "$1"; exec sleep 30', "sh", str(ran_in)]
+
+    beside.run_beside(lemon.metadata, command, directory)
+
+    for _ in range(100):
+        if ran_in.exists() and ran_in.read_text():
+            break
+        time.sleep(0.02)
+    assert ran_in.read_text().strip() == str(directory.resolve())
