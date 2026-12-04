@@ -172,6 +172,20 @@ def choose_tree(
     )
 
 
+def _renumbering(
+    where: keys.Where, key: str, blocks: abc.Sequence[Block], arrangement: Arrangement
+) -> Step:
+    """`[` and `]` move the zoomed block's group to the number before or after its own."""
+    block = _block(blocks, where.block)
+    if block is None:
+        return _noted(where, "type a block number first, or / to search")
+    if not block.name:
+        return _noted(where, "lemons in no group have no number to change")
+
+    editing = dataclasses.replace(where, editing="earlier" if key == "[" else "later")
+    return editing, "", picking.target(editing, blocks, arrangement, block, None)
+
+
 def _choosing(
     where: keys.Where, key: str, blocks: abc.Sequence[Block], arrangement: Arrangement
 ) -> Step:
@@ -181,6 +195,9 @@ def _choosing(
         return _back(where), "", None
     if key in ("slash", "/"):
         return keys.Where(search="", pan=where.pan, selecting=True), "", None
+
+    if key in ("[", "]"):
+        return _renumbering(where, key, blocks, arrangement)
 
     found = choice.chosen(where, blocks, arrangement)
     if key == "enter":

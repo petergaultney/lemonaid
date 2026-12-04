@@ -87,4 +87,4 @@ def test_each_terminal_reads_keys_as_its_own_inbox_shows_them():
     for terminal in ("cmux", "tmux"):
         assert _command_keys(terminal) == _inbox_keys(terminal)
     assert _command_keys("cmux")["claude:cmux-worker"][0] == "1"
-    assert _command_keys("tmux")["claude:tmux-worker"][0] == "1"  # block 1 is another group here
+    assert _command_keys("tmux")["claude:tmux-worker"][0] == "2"  # block 1 is held by "first"

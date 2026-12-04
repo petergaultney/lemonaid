@@ -1,7 +1,8 @@
 """Edits to which block has which digit: a home group drawn as block 0 with the lemons in no group,
-and a group traded with the one beside it in the inbox's group order, which the digits follow.
+and a group moved to the digit before or after its own, trading with a group already there.
 """
 
+import time
 from collections import abc
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from ... import groups
 from ...inbox import db
 from ..layout import state
 from ..model import Block
+from . import digits
 
 
 def with_home(saved: dict[str, Any], group: str) -> dict[str, Any]:
@@ -34,20 +36,45 @@ def set_home(group: str, where: Path | None = None) -> str:
     )
 
 
-def renumber(found: abc.Sequence[Block], digit: str, offset: int) -> str:
-    """Trade block *digit*'s group with the group *offset* blocks away, so they trade digits."""
-    numbered = sorted((b for b in found if b.name), key=lambda b: int(b.digit))
-    at = next((i for i, b in enumerate(numbered) if b.digit == digit), None)
-    if at is None:
+def renumber(
+    found: abc.Sequence[Block],
+    digit: str,
+    offset: int,
+    first: int = 0,
+    where: Path | None = None,
+    now: float | None = None,
+) -> str:
+    """Move block *digit*'s group *offset* digits along. Onto a group with live lemons it trades
+    digits with that group (and places in the inbox's order); onto any other digit it takes it,
+    and a group with no live lemons that held it loses it. *first* is the digit of the block of
+    lemons in no group.
+    """
+    mine = next((b for b in found if b.name and b.digit == digit), None)
+    if mine is None:
         return "only a group's block has a number to change"
-    if not 0 <= at + offset < len(numbered):
+
+    target = int(digit) + offset
+    if target <= first or target > max(int(b.digit) for b in found if b.name):
         return f"block {digit} is already {'first' if offset < 0 else 'last'}"
 
-    other = numbered[at + offset]
-    with db.connect() as conn:
-        groups.arrangement.swap(
-            conn,
-            groups.store.find(conn, numbered[at].name),
-            groups.store.find(conn, other.name),
-        )
-    return f'"{numbered[at].name}" is block {other.digit}'
+    live = {b.name: b for b in found if b.name}
+    now = time.time() if now is None else now
+
+    def shift(saved: dict[str, Any]) -> dict[str, Any]:
+        records = saved.get("digits", {}) | {
+            name: {
+                "digit": int(b.digit),
+                "live": saved.get("digits", {}).get(name, {}).get("live", now),
+            }
+            for name, b in live.items()
+        }
+        return saved | {"digits": digits.shifted(records, live, mine.name, target)}
+
+    state.update(shift, where)
+    other = next((b for b in found if b.name and int(b.digit) == target), None)
+    if other:
+        with db.connect() as conn:
+            groups.arrangement.swap(
+                conn, groups.store.find(conn, mine.name), groups.store.find(conn, other.name)
+            )
+    return f'"{mine.name}" is block {target}'

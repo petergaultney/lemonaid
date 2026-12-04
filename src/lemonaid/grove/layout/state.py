@@ -40,7 +40,7 @@ def load(where: Path | None = None) -> dict[str, Any]:
         "trees": data.get("trees", {}),
         **{
             key: data[key]
-            for key in ("roads", "stream", "packhouse", "aside", "home")
+            for key in ("roads", "stream", "packhouse", "aside", "home", "digits")
             if key in data
         },
     }
