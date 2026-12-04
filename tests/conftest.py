@@ -180,6 +180,17 @@ def _no_loop_watchdog(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_claude_binary(monkeypatch):
+    """The inbox finds no Claude Code to check for lemonaid's patch, whatever is installed.
+
+    The check runs in a worker and refreshes the inbox when it finishes, which fails a test that
+    forbids refreshes and hangs one that holds the database locked.
+    tests/inbox/tui/test_claude_patch_check.py gives the inbox a binary of its own.
+    """
+    monkeypatch.setattr(tui_app, "find_binary", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_presence_marks(monkeypatch):
     """No card is marked `deaf` or `dead` from the host's processes and waiter locks.
 
