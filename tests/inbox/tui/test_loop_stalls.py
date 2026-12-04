@@ -74,7 +74,6 @@ def test_the_inbox_never_waits_on_a_subprocess(monkeypatch, tmp_path, scratch):
     monkeypatch.setattr(presence.Probe, "marks", _REAL_MARKS)
     monkeypatch.setattr(presence, "_TTL_SECONDS", 0.3)  # several listings while we watch
     monkeypatch.setattr(subprocess, "Popen", _SlowProcess)
-    monkeypatch.setattr(tui_app, "find_binary", lambda: None)
     if scratch:
         monkeypatch.setenv("TMUX_PANE", "%9")
         (tmp_path / "config.toml").write_text("[tmux-session]\nautosave_scratch_size = true\n")
