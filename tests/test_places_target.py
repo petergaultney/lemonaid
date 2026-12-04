@@ -719,6 +719,7 @@ def test_the_recheck_sees_a_split_on_a_real_tmux_server(monkeypatch, tmp_path):
         return subprocess.run(["tmux", "-L", name, *args], capture_output=True, text=True)
 
     _managed(tmp_path, "merged", "live")
+    monkeypatch.setenv("SHELL", "/bin/sh")  # its panes stay where they start (tests/pane_paths.py)
     started = tmux(
         "-f", "/dev/null", "new-session", "-d", "-s", "katamari", "-c", str(tmp_path / "live")
     )
