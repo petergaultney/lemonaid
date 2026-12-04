@@ -108,14 +108,16 @@ let moving = null;  // a block being moved, or its sides dragged, in the grove v
 const shift = b => moving && moving.b.digit === b.digit && !moving.sides.length ? [moving.dx, moving.dy] : [0, 0];
 const phase = () => (1 - Math.cos(2 * Math.PI * Date.now() / 1000 / PULSE_SECONDS)) / 2;
 // Label size against the map's text, per view and screen size; "-" and "+" (or "=", unshifted) change it.
+// The packhouse has a size of its own, so it can grow without the other blocks following; until it is changed it takes `block`.
 const DEFAULT_SCALES = {grove: 0.85, block: 0.95};
-let labelScales = {};  // {each screen size: {grove, block}}, kept with the views
+let labelScales = {};  // {each screen size: {grove, block, packhouse}}
+const scaleKey = () => !zoomed ? "grove" : isHouse(DATA.blocks.find(b => b.digit === zoomed)) ? "packhouse" : "block";
+const labelScale = () => { const here = labelScales[sizeKey()] ?? DEFAULT_SCALES, key = scaleKey(); return here[key] ?? here[key === "packhouse" ? "block" : key]; };
 // The text size for a view *f* times its layout's size; the bounds hold against the layout's own label size
 // *ls*, so each press of "+" or "-" changes the text even in a view zoomed far past its layout.
 function textScale(f, ls) {
   return ls * Math.min(Math.max(f, MIN_TEXT), MAX_TEXT);
 }
-const labelScale = () => (labelScales[sizeKey()] ?? DEFAULT_SCALES)[zoomed ? "block" : "grove"];
 let shown = false;  // the app says when the window is up; nothing animates while it is hidden
 let summonPrefix = "", prefixAt = null;  // tmux's prefix, when it is one character, and when it was last pressed
 let crownsOnTop = true;  // `grove_window_crowns_on_top` in the config, set when the page loads
@@ -1283,8 +1285,8 @@ function onKey(e) {
   if (e.key === "/") { openSearch(); return draw(); }
   if (e.key === "?") return showHelp();
   if (e.key === "-" || e.key === "+" || e.key === "=") {
-    const k = zoomed ? "block" : "grove", here = labelScales[sizeKey()] ??= {...DEFAULT_SCALES};
-    here[k] = Math.max(0.5, Math.min(1.3, here[k] + (e.key === "-" ? -0.06 : 0.06)));
+    const k = scaleKey(), here = labelScales[sizeKey()] ??= {...DEFAULT_SCALES};
+    here[k] = Math.max(0.5, Math.min(1.3, labelScale() + (e.key === "-" ? -0.06 : 0.06)));
     keepSettings();
     layouts = {}; return draw();
   }
