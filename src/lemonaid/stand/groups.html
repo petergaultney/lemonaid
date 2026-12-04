@@ -341,6 +341,7 @@ document.addEventListener("click", e => {
     return;
   }
   const row = e.target.closest("[data-channel]");
+  if (row) { try { sessionStorage.setItem("lemonaid-via-groups", "1"); } catch {} }  // up.js
   if (row && window.groveNote) window.groveNote("jump", {channel: row.dataset.channel});
 });
 // Holding a lemon, in a group or in the bar, or a group in the list, opens its edits (edit.js); the grove's changes redraw it.
