@@ -6,15 +6,18 @@ A lemon in several groups stands in the first, so it has exactly one place in th
 
 import dataclasses
 import time
+import types
 from collections import abc
+from typing import Any
 
 from ... import brief
 from ...inbox import context_use, db, group_lead, model_label, provider_color, turns
 from ..model import Block, Lemon, Tree
-from . import rooting
+from . import digits, rooting
 from .inputs import Inputs
 
 UNGROUPED_COLOR = "#c9b79c"
+_NO_DIGITS: abc.Mapping[str, Any] = types.MappingProxyType({})
 
 
 def _context(n: db.Notification, thresholds: abc.Mapping[str, context_use.Threshold]) -> str:
@@ -152,16 +155,31 @@ def _packhouse_lead(
     return best[1] if best[0] else ""
 
 
+def _first_groups(inputs: Inputs) -> dict[str, str]:
+    return {channel: names[0] for channel, names in inputs.memberships.items() if names}
+
+
+def live_groups(inputs: Inputs, home: str = "") -> list[str]:
+    """The groups that get a block of their own, in the inbox's order: those that are the first
+    group of some live lemon, but for the *home* group, whose lemons are in the first block.
+    """
+    first_group = _first_groups(inputs)
+    stood = {first_group[n.channel] for n in inputs.rows if n.channel in first_group}
+    return [g.name for g in inputs.groups if g.name != home and g.name in stood]
+
+
 def blocks(
     inputs: Inputs,
     thresholds: abc.Mapping[str, context_use.Threshold],
     now: float | None = None,
     home: str = "",
     first: int = 0,
+    saved_digits: abc.Mapping[str, Any] = _NO_DIGITS,
+    hold: float = digits.HOLD,
 ) -> tuple[Block, ...]:
     """Block *first* (0 or 1) for the lemons in no group, and one block per group with live lemons,
-    numbered on from it in the inbox's group order. The *home* group's lemons are in block *first*,
-    which takes its name and color, and its lead.
+    each numbered as `digits.assign` says from *saved_digits*. The *home* group's lemons are in
+    block *first*, which takes its name and color, and its lead.
     """
     now = time.time() if now is None else now
     roots = rooting.rooted(inputs.rows, inputs.lemon_ids, inputs.grafts)
@@ -169,7 +187,8 @@ def blocks(
         n.channel: _lemon(n, inputs, thresholds, now, roots[n.channel].grafted_onto)
         for n in inputs.rows
     }
-    first_group = {channel: names[0] for channel, names in inputs.memberships.items() if names}
+    first_group = _first_groups(inputs)
+    numbers = digits.assign(saved_digits, live_groups(inputs, home), now, first, hold)
     found: list[Block] = []
     for group in (g for g in inputs.groups if g.name != home):
         rows = [n for n in inputs.rows if first_group.get(n.channel) == group.name]
@@ -178,7 +197,7 @@ def blocks(
             found.append(
                 Block(
                     group.name,
-                    str(first + len(found) + 1),
+                    str(numbers[group.name]["digit"]),
                     group.color,
                     _trees(rows, lemons, roots, lead, inputs.parents),
                 )

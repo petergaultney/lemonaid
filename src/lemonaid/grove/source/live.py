@@ -18,7 +18,7 @@ from ..draw import card
 from ..layout import arrange, landmarks, state
 from ..model import Block
 from ..tui.frame import Grove
-from . import blocks, inputs, lemon_cards
+from . import blocks, digits, inputs, lemon_cards
 
 
 def home(saved: dict[str, Any]) -> str:
@@ -31,17 +31,35 @@ def _arranged(
 ) -> Grove:
     """*cards* makes each lemon's card, which reads the filesystem: only off the event loop."""
     read = dataclasses.replace(read, jump_problems=go.jump_problems(read.rows)) if cards else read
+    now = time.time()
+    laid = state.load(where)
     found = blocks.blocks(
         read,
         config.tui.context_threshold,
-        home=home(state.load(where)),
+        now,
+        home=home(laid),
         first=config.tui.grove_first_block,
+        saved_digits=laid.get("digits", {}),
+        hold=config.tui.grove_number_hold_days * 86400.0,
     )
+    live = blocks.live_groups(read, home(laid))
     arranged: list[tuple[arrange.Arrangement, dict[str, Any]]] = []
 
     def lay_out(saved: dict[str, Any]) -> dict[str, Any]:
         arranged.append(
-            arrange.arrange(found, landmarks.with_packhouse(saved, config.tui.grove_packhouse))
+            arrange.arrange(
+                found,
+                landmarks.with_packhouse(saved, config.tui.grove_packhouse)
+                | {
+                    "digits": digits.assign(
+                        saved.get("digits", {}),
+                        live,
+                        now,
+                        config.tui.grove_first_block,
+                        config.tui.grove_number_hold_days * 86400.0,
+                    )
+                },
+            )
         )
         return arranged[0][1]
 
@@ -49,7 +67,7 @@ def _arranged(
     return Grove(
         found,
         *arranged[0],
-        lemon_cards.by_channel(read, config, card.INNER + 1, time.time()) if cards else {},
+        lemon_cards.by_channel(read, config, card.INNER + 1, now) if cards else {},
     )
 
 
@@ -79,11 +97,14 @@ def current_blocks(config: Config, switch_source: str | None) -> tuple[Block, ..
     with db.connect() as conn:
         read = inputs.read(conn, config, switch_source)
     read = dataclasses.replace(read, jump_problems=go.jump_problems(read.rows))
+    saved = state.load()
     return blocks.blocks(
         read,
         config.tui.context_threshold,
-        home=home(state.load()),
+        home=home(saved),
         first=config.tui.grove_first_block,
+        saved_digits=saved.get("digits", {}),
+        hold=config.tui.grove_number_hold_days * 86400.0,
     )
 
 

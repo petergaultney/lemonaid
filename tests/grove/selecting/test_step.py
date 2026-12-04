@@ -1,7 +1,8 @@
 from lemonaid.grove.tui import selecting
 from lemonaid.grove.tui.keys import Where
 
-from .shared import ARRANGEMENT, BLOCKS, CORE, NOTES, press
+from ..shared import block, tree
+from .shared import ARRANGEMENT, BLOCKS, CORE, LOOSE, NOTES, press
 
 
 def test_outside_select_mode_a_letter_still_jumps():
@@ -79,6 +80,26 @@ def test_a_one_lemon_tree_is_edited_through_its_lemon():
 def test_c_recolors_the_chosen_trees_block():
     _, _, target = press("tab", "1", CORE, "c")
     assert (target.action, target.block, target.tree) == ("color", "shop", "")
+
+
+def test_a_digit_that_only_starts_a_block_number_waits_for_the_next_digit_in_select_mode():
+    blocks = (block("far", "10", tree("t")),)
+    where, _, _ = press("tab", "1", blocks=blocks)
+    assert (where.block, where.digits) == ("", "1")
+    assert press("tab", "1", "0", blocks=blocks)[0].block == "10"
+
+
+def test_brackets_move_the_zoomed_blocks_group_to_an_earlier_or_later_number():
+    for key, action in (("[", "earlier"), ("]", "later")):
+        where, _, target = press("tab", "2", key)
+        assert (target.action, target.block, where.editing) == (action, "relay", action)
+
+
+def test_brackets_need_a_zoomed_block_with_a_group():
+    where, _, target = press("tab", "[")
+    assert target is None and "block number" in where.note
+    where, _, target = press("tab", "0", "]", blocks=(*BLOCKS, block("", "0", LOOSE)))
+    assert target is None and "no group" in where.note
 
 
 def test_another_letter_with_a_choice_says_what_letters_do():

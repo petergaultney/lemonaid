@@ -15,6 +15,8 @@ _VERBS = {
     "group": "moving to another group",
     "graft": "grafting",
     "color": "recoloring",
+    "earlier": "moving to an earlier number:",
+    "later": "moving to a later number:",
 }
 
 

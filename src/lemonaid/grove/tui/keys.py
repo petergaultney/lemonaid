@@ -159,6 +159,8 @@ def step(
             typed = key
         if _block(blocks, typed):
             return Where(block=typed, digits=typed), ""
+        if any(b.digit.startswith(typed) for b in blocks):  # numbers have gaps: `1` for `10`
+            return dataclasses.replace(where, digits=typed), ""
         return dataclasses.replace(where, digits="", note=f"no block {typed}"), ""
 
     if where.number and zoomed and len(key) == 1:  # the letter after a lemon's `0`
@@ -212,11 +214,17 @@ def uses(where: Where, key: str, blocks: abc.Sequence[Block], arrangement: Arran
 
 
 def reconcile(where: Where, before: abc.Sequence[Block], after: abc.Sequence[Block]) -> Where:
-    """*where* for a refreshed grove: a zoomed block that ended or changed number is let go."""
+    """*where* for a refreshed grove: a zoomed block follows its group to a new number, and is let
+    go when its group ended.
+    """
     if not where.block:
         return where
 
-    old, new = _block(before, where.block), _block(after, where.block)
-    if old is None or new is None or old.name != new.name:
+    old = _block(before, where.block)
+    new = next((b for b in after if old and b.name == old.name), None)
+    if old is None or new is None:
         return Where(search=where.search, chosen=where.chosen, selecting=where.selecting)
-    return where
+    if new.digit == where.block:
+        return where
+
+    return dataclasses.replace(where, block=new.digit, digits=new.digit)

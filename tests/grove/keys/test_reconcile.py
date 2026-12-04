@@ -9,8 +9,13 @@ def test_a_zoomed_block_that_ended_is_let_go():
     assert reconcile(Where(block="2", digits="2"), BEFORE, BEFORE[:1]) == Where()
 
 
-def test_a_zoomed_block_whose_digit_now_names_another_group_is_let_go():
-    after = (block("relay", "1", tree("b")), block("misc", "2", tree("c")))
+def test_a_zoomed_block_follows_its_group_to_a_new_digit():
+    after = (block("relay", "1", tree("b")), block("shop", "2", tree("a")))
+    assert reconcile(Where(block="2", digits="2"), BEFORE, after) == Where(block="1", digits="1")
+
+
+def test_a_zoomed_block_whose_group_is_gone_is_let_go_though_its_digit_is_taken():
+    after = (block("shop", "1", tree("a")), block("misc", "2", tree("c")))
     assert reconcile(Where(block="2", digits="2"), BEFORE, after) == Where()
 
 

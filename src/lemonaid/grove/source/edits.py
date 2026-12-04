@@ -15,12 +15,21 @@ from ...inbox.tui.edits import group_picker
 from ...inbox.tui.edits.screens import RenameScreen, SnoozeScreen
 from ..tui.picking import Target
 from ..tui.rename_dialog import RenameDialog
-from . import changes, renames
+from . import block_numbers, changes, live, renames
 from .tree_picker import TreePickerScreen
 
 
 def _in_thread(app: App, work: abc.Callable[[], str], done: abc.Callable[[str], None]) -> None:
     app.run_worker(lambda: app.call_from_thread(done, work()), thread=True, group="grove-edit")
+
+
+def _renumber(config: Config, group: str, offset: int) -> str:
+    found = live.current_blocks(config, None)
+    block = next((b for b in found if b.name == group), None)
+    if block is None:
+        return "that block is gone"
+
+    return block_numbers.renumber(found, block.digit, offset, config.tui.grove_first_block)
 
 
 def ask(
@@ -72,6 +81,12 @@ def ask(
             lambda: app.call_from_thread(pick, changes.group_names(target)),
             thread=True,
             group="grove-edit",
+        )
+    elif target.action in ("earlier", "later"):
+        _in_thread(
+            app,
+            lambda: _renumber(config, target.block, -1 if target.action == "earlier" else 1),
+            done,
         )
     elif target.action == "graft":
         app.push_screen(

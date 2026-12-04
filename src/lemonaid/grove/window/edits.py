@@ -49,13 +49,15 @@ def _target(grove: Grove, action: str, digit: str, key: str, channel: str) -> pi
 _RENUMBERING = ("home", "earlier", "later")
 
 
-def _renumber(grove: Grove, action: str, digit: str) -> str:
+def _renumber(grove: Grove, config: Config, action: str, digit: str) -> str:
     block = next((b for b in grove.blocks if b.digit == digit), None)
     if block is None:
         return "that block is gone"
     if action == "home":
         return block_numbers.set_home("" if block.home else block.name)
-    return block_numbers.renumber(grove.blocks, digit, -1 if action == "earlier" else 1)
+    return block_numbers.renumber(
+        grove.blocks, digit, -1 if action == "earlier" else 1, config.tui.grove_first_block
+    )
 
 
 def placed(grove: Grove, channel: str) -> tuple[str, str] | None:
@@ -110,7 +112,7 @@ def make(
     """Make the edit with the dialog's *answer*; what happened, or why it didn't.
     *rename_session(old, new)* renames a tree's tmux session; without it, only lemons are renamed."""
     if action in _RENUMBERING:
-        return _renumber(grove, action, digit)
+        return _renumber(grove, config, action, digit)
 
     target = _target(grove, action, digit, key, channel)
     if isinstance(target, str):

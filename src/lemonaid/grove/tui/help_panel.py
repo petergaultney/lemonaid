@@ -56,6 +56,10 @@ _SELECT = [
         "with a tree or a lemon chosen: rename, snooze, archive, pin or unpin, move to another group"
         " or onto another lemon's tree, recolor its block",
     ),
+    (
+        "[ ]",
+        "with a block zoomed, move its group to the earlier or later number, taking a free one",
+    ),
     ("enter, o", "jump to the chosen lemon, or the chosen tree's first"),
     ("backspace", "back to the block, then out of it"),
     ("/", "search Brief-IDs, sessions and names; enter chooses the match"),

@@ -35,6 +35,13 @@ def test_a_second_digit_reaches_a_two_digit_block():
     assert press("1", "1")[0].block == "11"
 
 
+def test_a_digit_that_only_starts_a_block_number_waits_for_the_next_digit():
+    blocks = tuple(b for b in BLOCKS if b.digit != "1")
+    where, _ = step(Where(), "1", blocks, ARRANGEMENT)
+    assert (where.block, where.digits, where.note) == ("", "1", "")
+    assert step(where, "0", blocks, ARRANGEMENT)[0].block == "10"
+
+
 def test_l_jumps_to_the_lead():
     assert letter("billing/postgres-report") == "l"
     assert press("1", "l")[1] == "claude:lead"

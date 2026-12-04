@@ -15,8 +15,9 @@ def _jump(monkeypatch, source: str, problem: str = "", pane: bool | None = True,
     monkeypatch.setattr(
         handlers,
         "handle_notification",
-        lambda metadata, _config, switch_source: went.append((switch_source, metadata["channel"]))
-        or True,
+        lambda metadata, _config, switch_source: (
+            went.append((switch_source, metadata["channel"])) or True
+        ),
     )
     return data.jump("claude:j", "/dev/ttys004", load_config()), went
 
