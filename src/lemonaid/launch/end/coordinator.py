@@ -15,6 +15,7 @@ from ...brief import archive
 from ...config import load_config
 from ...inbox import db, ended
 from ...watch import lemon_restart, registry, stopping
+from .. import hosted_stop
 from ..restart import pane, process, state
 from . import closing, openclaw, plan
 
@@ -73,6 +74,7 @@ def _finish(planned: dict) -> list[str]:
         *_waiters(one, planned["by"]),
         *_session(planned),
         _brief(one.brief, one.channel),
+        *hosted_stop.stop(planned.get("hosted") or {}),
     ]
 
 

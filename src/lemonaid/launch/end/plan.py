@@ -11,6 +11,7 @@ from ...harness.openclaw import sessions
 from ...inbox import db
 from ...lineage import links
 from ...watch import lemon_restart, registry
+from .. import hosted_stop
 from ..restart import planning
 from . import closing, done, openclaw
 
@@ -87,5 +88,6 @@ def build(
             else "leave its pane as it is: its harness has already exited"
         ),
         "openclaw_session": session_key,
+        "hosted": hosted_stop.find([row] if row else []),
         "doc_watches": openclaw.watched(session_key) if session_key else [],
     }

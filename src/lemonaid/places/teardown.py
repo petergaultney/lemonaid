@@ -9,10 +9,12 @@ then does the work in a detached process.
 
 import shlex
 import subprocess
+import sys
 from collections import abc
 from pathlib import Path
 
 from ..front_end import tmux
+from ..launch import hosted_stop
 from ..log import get_logger
 from . import escape, hooks, inbox_cleanup, ownership, windows
 
@@ -51,12 +53,24 @@ def _release_commands(places: abc.Sequence[ownership.Place], log: str) -> list[s
     ]
 
 
+def _interrupt_commands(hosted: abc.Mapping[str, str], log: str) -> list[str]:
+    """Interrupt each hosted thread ({thread: daemon address}) on its daemon; see `hosted_stop`."""
+    return [
+        shlex.join(
+            [sys.executable, "-m", "lemonaid", "codex", "interrupt", thread, "--address", address]
+        )
+        + f" >> {log} 2>&1"
+        for thread, address in hosted.items()
+    ]
+
+
 def _spawn_reaper(
     session: str,
     places: abc.Sequence[ownership.Place],
     cwd: Path,
     window: str = "",
     requester: str = "",
+    hosted: abc.Mapping[str, str] = {},
 ) -> str | None:
     """Kill *session* if there is one and release *places*, outliving this process.
 
@@ -66,7 +80,8 @@ def _spawn_reaper(
     inside one of them, and a process still holding a file there can make the
     removal fail. *window* is the caller's own window when that closes on its
     own rather than with a session: killing it ends the caller, so it too is
-    left to the reaper.
+    left to the reaper. So are the *hosted* threads to interrupt on Codex's daemon, since
+    the caller may be one of them.
 
     The reaper has no terminal anyone will look at, so it appends to a log, stamping
     when it starts and finishes and naming *requester*, who asked for the toss.
@@ -84,6 +99,7 @@ def _spawn_reaper(
                 else []
             ),
             *([f"tmux kill-window -t {shlex.quote(window)} >> {log} 2>&1"] if window else []),
+            *_interrupt_commands(hosted, log),
             *_release_commands(places, log),
             f"echo {_STAMP}{shlex.quote(f' done {what} ---')} >> {log}",
             f"tmux kill-session -t {shlex.quote('=' + reaper)}",
@@ -158,6 +174,7 @@ def toss(
         return error
 
     snapshot = inbox_cleanup.capture(session, places, partial)
+    hosted = hosted_stop.find(inbox_cleanup.rows(snapshot))
 
     # The caller's own window is left to the reaper: closing it here would end
     # this process before the directory is released.
@@ -166,7 +183,7 @@ def toss(
         return f"Could not close {', '.join(failed)}; the directory was not released."
 
     error = _spawn_reaper(
-        session, places, _reaper_cwd(places), own if own in partial else "", requester
+        session, places, _reaper_cwd(places), own if own in partial else "", requester, hosted
     )
     if error:
         return error

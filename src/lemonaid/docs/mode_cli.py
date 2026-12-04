@@ -10,6 +10,7 @@ from collections import abc
 
 from .. import docs_config
 from ..config import load_config
+from ..harness import own_session
 from . import mode, paths
 
 _TAKES_EFFECT = {
@@ -22,11 +23,9 @@ _TAKES_EFFECT = {
 
 
 def _self() -> tuple[str, str]:
-    if session := os.environ.get("CLAUDE_CODE_SESSION_ID"):
-        return "claude", session
-
-    if session := os.environ.get("CODEX_THREAD_ID"):
-        return "codex", session
+    harness, session = own_session.own(os.environ)
+    if harness:
+        return harness, session
 
     sys.exit("--self needs CLAUDE_CODE_SESSION_ID or CODEX_THREAD_ID")
 

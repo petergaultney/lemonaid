@@ -11,16 +11,19 @@ import sys
 import time
 from pathlib import Path
 
-from ...config import load_config
+from ...config import Config, load_config
 from ...front_end import pick
 from ...harness.claude import trust
+from ...harness.codex import channels, daemon
 from ...inbox import db
 from ...watch import registry, stopping
+from .. import command, hosted
 from ..restart import native, process, state
 from . import planning
 from .destination import Destination
 
 _REGISTER_SECONDS = 30  # a new window starts a shell before the harness
+_UNLOAD_SECONDS = 120  # Codex's daemon lets a thread go a minute after its last terminal
 
 
 class _Stopped(ValueError):
@@ -30,7 +33,12 @@ class _Stopped(ValueError):
 def _checked(plan: dict) -> None:
     with db.connect() as conn:
         current = planning.build(
-            conn, plan["channel"], Destination(**plan["destination"]), load_config(), plan["force"]
+            conn,
+            plan["channel"],
+            Destination(**plan["destination"]),
+            load_config(),
+            plan["force"],
+            plan.get("interactive", False),
         )
         if any(current[k] != plan[k] for k in ("source", "line", "lemon_id", "patch")):
             raise ValueError("The process, attachment or resume command changed after preflight")
@@ -61,6 +69,23 @@ def _moved_row(plan: dict) -> db.Notification:
     return row
 
 
+def _rehost(plan: dict, config: Config) -> None:
+    """Load the lemon's thread on Codex's shared daemon in its new directory.
+
+    The daemon keeps a thread's directory while it holds the thread, and lets it go
+    about a minute after its last terminal leaves; only then can it take a new one.
+    """
+    address = hosted.address(plan["line"])
+    thread = channels.thread(plan["channel"])
+    try:
+        daemon.wait_unloaded(address, thread, _UNLOAD_SECONDS)
+        cwd = Path(plan["cwd"])
+        writable = command.codex_writable_roots(config.tmux_session)
+        hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
+    except (daemon.Unreachable, ValueError) as error:
+        raise _Stopped(str(error)) from error
+
+
 def _execute(token: str, plan: dict) -> None:
     _checked(plan)
     config = load_config()
@@ -86,13 +111,15 @@ def _execute(token: str, plan: dict) -> None:
     except (ValueError, OSError) as error:
         raise _Stopped(str(error)) from error
 
+    if hosted.address(plan["line"]):
+        _rehost(plan, config)
     if why := front_end.start(row, config, plan["prompt"]):
         raise _Stopped(why)
 
     state.update(token, "registering")
 
     deadline = time.monotonic() + _REGISTER_SECONDS
-    while (started := native.replacement(plan["channel"], plan["source"])) is None:
+    while (started := native.replaced(plan["channel"], plan["source"])) is None:
         if time.monotonic() >= deadline:
             raise TimeoutError(
                 "The resumed process did not register; look in the destination for a startup dialog"

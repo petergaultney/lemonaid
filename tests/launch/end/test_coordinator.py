@@ -3,8 +3,9 @@
 import subprocess
 
 from lemonaid.audit import events
-from lemonaid.brief import archive, child_place, children, lemon
+from lemonaid.brief import archive, attached, child_place, children, lemon
 from lemonaid.config import Config
+from lemonaid.harness.codex import daemon, location, processes
 from lemonaid.inbox import db, ended
 from lemonaid.launch.end import coordinator, plan
 from lemonaid.launch.end import openclaw as end_openclaw
@@ -93,3 +94,24 @@ def test_planning_an_openclaw_end_creates_no_watch_state(monkeypatch, tmp_path):
 
     assert planned["doc_watches"] == []
     assert not lists.exists()
+
+
+def test_a_hosted_lemon_s_thread_is_interrupted_on_the_daemon_once_the_rest_is_done(
+    monkeypatch,
+):
+    author, _ = shared.lemon("author", channel="claude:author")
+    reviewer, path = shared.lemon("reviewer", "done", parent=author)
+    with db.connect() as conn:
+        db.add(conn, "codex:t1", "", metadata={location.DAEMON_KEY: True})
+        attached.attach(conn, "codex:t1", path)
+    exited = {"pid": 999999, "parent": 1, "tty": "ttys099", "started": "", "executable": "codex"}
+    state.write("native-" + state.key("codex:t1") + ".json", {"identity": exited})
+    monkeypatch.setattr(processes, "running", lambda max_age=0.0: [])
+    asked = []
+    monkeypatch.setattr(daemon, "interrupt", lambda *each: asked.append(each) or True)
+
+    done_lines = _end(reviewer, author)
+
+    assert asked == [(daemon.SCHEME, "t1")]
+    assert done_lines[-2].startswith("archived its brief to ")
+    assert done_lines[-1] == "interrupted its thread t1 on the Codex daemon"

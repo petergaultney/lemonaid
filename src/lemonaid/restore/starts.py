@@ -23,7 +23,7 @@ from collections import abc
 from ..audit import events
 from ..inbox import db, ended
 from ..messages import resume_log, start_lock, store
-from . import report, run
+from . import launch, report, run
 
 
 class _Attempt(ty.NamedTuple):
@@ -73,6 +73,9 @@ def _start(lemon: run.Lemon, terminal: run.Terminal, first: bool, running: bool)
     with start_lock.held(lemon.channel):
         if taken := _taken(lemon, first, running):
             return _Attempt("", "", taken=taken)
+
+        if why := launch.preload(lemon.launch):
+            return _Attempt("", why)
 
         events.record(
             "restore-start", lemon.channel, "lost with its terminal", where=lemon.spot.where

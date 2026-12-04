@@ -45,6 +45,17 @@ def capture(
     )
 
 
+def rows(snapshot: Snapshot) -> list[db.Notification]:
+    """The rows *snapshot* names, as they are now."""
+    try:
+        with db.connect() as conn:
+            doomed = [row for row_id in snapshot.daemon_ids if (row := db.get(conn, row_id))]
+    except sqlite3.Error as e:
+        _log.warning("could not read the inbox for teardown: %s", e)
+        doomed = []
+    return [*snapshot.terminals, *doomed]
+
+
 def finish(snapshot: Snapshot) -> None:
     try:
         with db.connect() as conn:

@@ -1,9 +1,10 @@
 """CLI commands for Codex CLI integration."""
 
 import argparse
+import sys
 
 from ... import untracked
-from . import session_end
+from . import daemon, session_end
 from .notify import dismiss_session, handle_dismiss, handle_notification, handle_turn_hook
 
 
@@ -38,6 +39,16 @@ def cmd_turn(_args: argparse.Namespace) -> None:
 @untracked.hook
 def cmd_session_end(_args: argparse.Namespace) -> None:
     session_end.handle_session_end()
+
+
+def cmd_interrupt(args: argparse.Namespace) -> None:
+    try:
+        held = daemon.interrupt(args.address, args.thread)
+    except daemon.Unreachable as error:
+        print(f"left thread {args.thread} on the Codex daemon: {error}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"{'interrupted' if held else 'the Codex daemon holds no'} thread {args.thread}")
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -105,5 +116,15 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "session-end",
         help="Record that a session was quit (SessionEnd hook; reads JSON from stdin)",
     ).set_defaults(func=cmd_session_end)
+
+    interrupt_parser = codex_subparsers.add_parser(
+        "interrupt",
+        help="Interrupt any turn a thread runs on Codex's shared daemon, which then unloads it",
+    )
+    interrupt_parser.add_argument("thread")
+    interrupt_parser.add_argument(
+        "--address", default=daemon.SCHEME, help="the daemon's unix:// address"
+    )
+    interrupt_parser.set_defaults(func=cmd_interrupt)
 
     codex_parser.set_defaults(func=lambda a: codex_parser.print_help())

@@ -27,6 +27,7 @@ import time
 from collections import abc
 
 from ..doc_plugins import document
+from ..harness import own_session
 from ..plugins.command import Plugins
 from . import body_norm
 
@@ -46,13 +47,11 @@ def writer_from_env(env: abc.Mapping[str, str], codex_thread: str = "") -> str:
     if codex_thread:
         return f"codex-{codex_thread}"
 
-    if session_id := env.get("CLAUDE_CODE_SESSION_ID"):
+    harness, session_id = own_session.own(env)
+    if harness == "claude":
         return claude_writer(session_id)
 
-    if thread_id := env.get("CODEX_THREAD_ID"):
-        return f"codex-{thread_id}"
-
-    return ""
+    return f"codex-{session_id}" if harness == "codex" else ""
 
 
 def root() -> pathlib.Path:

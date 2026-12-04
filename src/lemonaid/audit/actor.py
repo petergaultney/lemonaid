@@ -24,6 +24,7 @@ import subprocess
 from pathlib import Path
 
 from ..brief import identity, lemon
+from ..harness import own_session
 from ..inbox import db, self_session
 from ..inbox.channel import channel_id
 from ..launch.restart import process
@@ -96,11 +97,11 @@ def _env_channel() -> str:
     if channel := os.environ.get("LEMONAID_CHANNEL"):
         return channel
 
-    if session_id := os.environ.get("CLAUDE_CODE_SESSION_ID"):
+    harness, session_id = own_session.own(os.environ)
+    if harness == "claude":
         return channel_id("claude", session_id)
 
-    thread = os.environ.get("CODEX_THREAD_ID")
-    return f"codex:{thread}" if thread else ""
+    return f"codex:{session_id}" if harness == "codex" else ""
 
 
 def _lemon_read_only() -> tuple[str, str, str]:

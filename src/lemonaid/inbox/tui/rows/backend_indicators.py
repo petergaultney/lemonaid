@@ -7,6 +7,10 @@ from ...model_label import model_label
 from ..utils import styled_cell
 from . import context_reading
 
+# Beside a Codex lemon that runs its own Codex server (`--no-daemon`), so the Codex app
+# can't join its thread until it is restarted on the shared daemon.
+OWN_SERVER = "\u2298"
+
 _DEFAULT_BACKEND_LABELS = {
     "claude": "Anthropic",
     "codex": "OpenAI",
