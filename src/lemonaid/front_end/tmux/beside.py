@@ -18,6 +18,14 @@ def _direct(command: abc.Sequence[str]) -> list[str]:
     return list(command) if len(command) > 1 else ["env", *command]
 
 
+def _literal(arg: str) -> str:
+    """*arg* as tmux's command line passes it on. tmux reads an argument ending in `;` as the
+    end of a command, even after `--`, and one ending in `\\;` as the argument with a `;`
+    in place of that pair, looking at one backslash only, so escaping a final `;` keeps
+    every argument as it was."""
+    return arg[:-1] + "\\;" if arg.endswith(";") else arg
+
+
 def run_beside(
     metadata: interface.Metadata, command: abc.Sequence[str], directory: Path
 ) -> tuple[interface.Opened | None, str]:
@@ -43,9 +51,9 @@ def run_beside(
     opened = run(
         [
             *("new-window", "-d", "-a", "-t", f"{lemon_session}:{lemon_window}"),
-            *("-c", str(directory)),
+            *("-c", _literal(str(directory).replace("#", "##"))),  # tmux expands formats here
             *("-P", "-F", "#{pane_id}\t#{session_name}:#{window_index}"),
-            *("--", *_direct(command)),
+            *("--", *(_literal(arg) for arg in _direct(command))),
         ],
         socket,
         timeout=_TIMEOUT_SECONDS,
