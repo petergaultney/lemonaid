@@ -11,7 +11,7 @@ from ...lemon_watchers import watcher
 from ...log import get_logger
 from ...restore import asked, run
 from .. import interface, tmux
-from . import beside, command_popup, rename, restore, summon_prefix
+from . import beside, command_popup, grove_follow, rename, restore, summon_prefix
 
 _log = get_logger("front_end.tmux")
 
@@ -209,3 +209,7 @@ def rename_session(old: str, new: str) -> str:
 
 def summon_key_prefix() -> str:
     return summon_prefix.prefix_key()
+
+
+def follow_pane_over(client: str) -> None:
+    grove_follow.ensure_over(client)

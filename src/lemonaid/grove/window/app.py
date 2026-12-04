@@ -15,6 +15,7 @@ from PyObjCTools import AppHelper
 
 from ... import grove_name
 from ...config import Config
+from ...front_end.tmux import adapter
 from ...log import get_logger
 from . import api, control, data, home, native, position
 
@@ -40,6 +41,11 @@ def _refresher(window: webview.Window, shared: api.Shared) -> None:
         time.sleep(REFRESH_SECONDS)
 
 
+def _show(window: webview.Window, shared: api.Shared, client: str) -> None:
+    adapter.follow_pane_over(client)
+    position.show(window, shared, client)
+
+
 def _serve(window: webview.Window, shared: api.Shared) -> None:
     path = control.socket_path()
     with contextlib.suppress(FileNotFoundError):
@@ -49,7 +55,7 @@ def _serve(window: webview.Window, shared: api.Shared) -> None:
         def handle(self) -> None:
             control.dispatch(
                 self.rfile.readline().decode(),
-                show=lambda client: position.show(window, shared, client),
+                show=lambda client: _show(window, shared, client),
                 hide=lambda: position.hide(window, shared),
             )
 
