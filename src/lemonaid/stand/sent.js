@@ -2,12 +2,28 @@
   // OpenClaw records a long message as its first several thousand characters and this marker; a
   // shorter prefix is a message that happens to end with the marker.
   const cutMarker = "\n...(truncated)...", shortestCut = 1000;
-  const holds = (recorded, sent) => {
-    const head = recorded.endsWith(cutMarker) ? recorded.slice(0, -cutMarker.length).trimStart() : "";
-    if (head.trim().length < shortestCut) return recorded.includes(sent.trim());
+  // A lemon that reads files from disk gets a message's attachments as a list of their paths after
+  // its text (attachments.py), which a terminal may record with its line breaks gone. Each path is
+  // the attachment's folder, named for its id, and its name; only the last list, and only one made
+  // wholly of such paths, comes off, so a list someone typed stays their text.
+  const attachedPath = /^\/.*\/(\d{8}-\d{6}-[0-9a-f]{8})\/([^/\n]+)$/;
+  const withoutAttached = text => {
+    const at = text.search(/Attached files?:(?![\s\S]*Attached files?:)/);
+    const listed = at < 0 ? [] : text.slice(at).replace(/^Attached files?:\s*/, "").split(/-\s+(?=\/)/);
+    const paths = listed.map(each => each.trim()).filter(Boolean).map(path => path.match(attachedPath));
+    if (!paths.length || listed[0].trim() || paths.some(found => !found)) return {text, files: []};
 
-    const whole = sent.trim();
-    return whole.length > head.length && whole.startsWith(head);
+    return {text: text.slice(0, at).trimEnd(), files: paths.map(([, id, name]) => ({name, id}))};
+  };
+  // Compared without whitespace, since a terminal may record line breaks as spaces or not at all.
+  const squeezed = text => text.replace(/\s+/g, "");
+  const holds = (recorded, sent) => {
+    const said = withoutAttached(recorded).text;
+    const head = said.endsWith(cutMarker) ? said.slice(0, -cutMarker.length).trimStart() : "";
+    if (head.trim().length < shortestCut) return squeezed(said).includes(squeezed(sent));
+
+    const whole = squeezed(sent), start = squeezed(head);
+    return whole.length > start.length && whole.startsWith(start);
   };
   const said = entries => entries.filter(e => e.role === "user" || e.role === "other");
   const matching = (text, entries) => said(entries).filter(e => holds(e.text, text)).length;
@@ -39,5 +55,5 @@
       return [...before, item];
     }), ...left];
   };
-  window.groveSent = {matching, unrecorded, inTime};
+  window.groveSent = {matching, unrecorded, inTime, withoutAttached};
 })();

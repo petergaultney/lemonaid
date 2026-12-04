@@ -69,7 +69,7 @@ test("a picked file uploads and stays in the draft when the page is drawn again"
   assert.deepEqual(first.calls, [["api/attach", ["notes.txt", "text/plain", "aGk="]]]);
   const again = page(first.store).attach("claude:a");
   assert.deepEqual(plain(again.ids()), ["id0"]);
-  assert.deepEqual(plain(again.files()), [{name: "notes.txt", size: 2, thumb: ""}]);
+  assert.deepEqual(plain(again.files()), [{id: "id0", name: "notes.txt", size: 2, thumb: ""}]);
 });
 
 test("each lemon keeps its own attachments", async () => {
@@ -100,6 +100,19 @@ test("a sent message's files leave the draft but stay on the server", async () =
   assert.equal(shown.list.hidden, true);
   assert.equal(shown.calls.filter(([url]) => url === "api/detach").length, 0);
   assert.deepEqual(plain(page(shown.store).attach("claude:a").ids()), []);
+});
+
+test("a failed send's files come back ahead of any attached since, and are kept", async () => {
+  const shown = page(), attached = shown.attach("claude:a");
+  await attached.add([file("sent.txt")]);
+  const sending = attached.files();
+  attached.forget(attached.ids());
+  await attached.add([file("later.txt")]);
+
+  attached.restore(sending);
+
+  assert.deepEqual(names(shown.list), ["sent.txt", "later.txt"]);
+  assert.deepEqual(plain(page(shown.store).attach("claude:a").ids()), ["id0", "id1"]);
 });
 
 test("a file still uploading shows and keeps the message from going", async () => {

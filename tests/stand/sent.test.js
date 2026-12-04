@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/se
 const context = {Date};
 context.window = context;
 vm.runInNewContext(script, context);
-const {matching, unrecorded, inTime} = context.groveSent;
+const {matching, unrecorded, inTime, withoutAttached} = context.groveSent;
 
 const order = (items, sent) => Array.from(inTime(items, sent), ([, html]) => html);  // in this realm, for deepEqual
 const you = text => ({role: "user", text, at: "2026-11-27T18:44:08Z"});
@@ -72,4 +72,38 @@ test("an entry without a time stays in its place", () => {
   const items = [["2026-11-27T18:40:00Z", "a"], ["", "untimed"], ["2026-11-27T18:50:00Z", "b"]];
   const sent = [["2026-11-27T18:45:00Z", "sent"]];
   assert.deepEqual(order(items, sent), ["a", "untimed", "sent", "b"]);
+});
+
+const pasted = "first paragraph.\n\nsecond paragraph.";
+const kept = "/Users/sam/.local/state/lemonaid/attachments/20260105-093000-1a2b3c4d/Screenshot at 10.39.56_PM.png";
+
+test("a message sent with a file counts when a terminal recorded it with its line breaks gone and the file's path after it", () => {
+  assert.equal(matching(pasted, [you(`first paragraph. second paragraph.Attached file:- ${kept}`)]), 1);
+  assert.equal(matching(pasted, [you(`${pasted}\n\nAttached file:\n- ${kept}`)]), 1);
+});
+
+test("the paths a message's files were given as come off its text, each as its name and attachment id", () => {
+  const two = withoutAttached(`hi.Attached files:- ${kept}- /tmp/attachments/20260105-093001-5e6f7a8b/notes.txt`);
+
+  assert.equal(two.text, "hi.");
+  assert.deepEqual(JSON.parse(JSON.stringify(two.files)), [
+    {name: "Screenshot at 10.39.56_PM.png", id: "20260105-093000-1a2b3c4d"},
+    {name: "notes.txt", id: "20260105-093001-5e6f7a8b"},
+  ]);
+});
+
+const typed = "Please inspect this report:\nAttached files:\n- /tmp/config.toml\nExplain why this path is missing.";
+
+test("a list of paths someone typed stays their text, and their record still counts", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(withoutAttached(typed))), {text: typed, files: []});
+  assert.equal(withoutAttached("Attached files: none of them").files.length, 0);
+  assert.equal(unrecorded([{text: typed, seen: 0}], [you(typed)]).length, 0);
+});
+
+test("only the list after a typed one comes off", () => {
+  const sent = withoutAttached(`${typed}\n\nAttached file:\n- ${kept}`);
+
+  assert.equal(sent.text, typed);
+  assert.equal(sent.files.map(f => f.name).join(), "Screenshot at 10.39.56_PM.png");
+  assert.equal(matching(typed, [you(`${typed}\n\nAttached file:\n- ${kept}`)]), 1);
 });

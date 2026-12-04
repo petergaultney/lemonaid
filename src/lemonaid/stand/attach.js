@@ -115,10 +115,12 @@
     return {
       add: files => add([...files]),
       ids: () => kept.map(f => f.id),
-      files: () => kept.map(({name, size, thumb}) => ({name, size, thumb})),
+      files: () => kept.map(({id, name, size, thumb}) => ({id, name, size, thumb})),
       busy: () => uploading.length > 0,
       // After a send, the files it took: the server keeps them, for the lemon to read.
       forget: ids => { kept = kept.filter(f => !ids.includes(f.id)); save(); draw(); },
+      // A send that failed puts its *files* (as `files` gave them) back ahead of any attached since.
+      restore: files => { kept = [...files, ...kept.filter(f => !files.some(back => back.id === f.id))]; save(); draw(); },
     };
   };
 })();
