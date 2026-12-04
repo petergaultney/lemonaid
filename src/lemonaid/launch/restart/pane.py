@@ -14,9 +14,29 @@ class Pane:
     pane: str
     window: str
     tty: str
-    pid: int
+    pid: int  # 0 when tmux reports none
     dead: bool
     cwd: str
+
+
+def parsed(socket: str, fields: list[str]) -> Pane:
+    """The pane on *socket* that tmux described in *fields*, in the order `locate` asks for."""
+    p, w, t, pid, dead, cwd = fields
+    # tmux 3.8 reports an empty `pane_pid` for a dead pane; 3.6 keeps the pid the pane had.
+    return Pane(socket, p, w, t, int(pid) if pid else 0, dead == "1", cwd)
+
+
+def same(expected: Pane, current: Pane) -> bool:
+    """Whether *current* is still the pane read earlier as *expected*."""
+    if (current.pane, current.window) != (expected.pane, expected.window):
+        return False
+
+    # tmux may not say which process died in a dead pane. Its terminal then stands in for the
+    # pid: a dead pane keeps its terminal, and a respawn gives the pane another.
+    if current.dead and not current.pid:
+        return current.tty == expected.tty
+
+    return current.pid == expected.pid
 
 
 def run(socket: str, *args: str) -> str:
@@ -42,17 +62,12 @@ def locate(socket: str, tty: str) -> Pane:
     if len(found) != 1:
         raise ValueError("The recorded terminal does not identify exactly one pane on its server")
 
-    p, w, t, pid, dead, cwd = found[0]
-    return Pane(socket, p, w, t, int(pid), dead == "1", cwd)
+    return parsed(socket, found[0])
 
 
 def check(expected: Pane) -> Pane:
     current = by_id(expected.socket, expected.pane)
-    if (current.pane, current.window, current.pid) != (
-        expected.pane,
-        expected.window,
-        expected.pid,
-    ):
+    if not same(expected, current):
         raise ValueError("The reserved pane changed; refusing to replace it")
 
     return current
@@ -70,8 +85,7 @@ def by_id(socket: str, pane_id: str) -> Pane:
     if len(fields) != 6 or fields[0] != pane_id:
         raise ValueError("The reserved pane no longer exists")
 
-    p, w, t, pid, dead, cwd = fields
-    return Pane(socket, p, w, t, int(pid), dead == "1", cwd)
+    return parsed(socket, fields)
 
 
 def only_shell(left: Pane) -> bool:
