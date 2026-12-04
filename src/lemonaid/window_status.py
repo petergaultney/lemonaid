@@ -113,6 +113,14 @@ _SHELL_INTERPRETERS_RE = re.compile(r"^python\d*(?:\.\d+)?$")
 
 _NODE_APP_NAMES = {"codex", "opencode"}
 
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def _normalize_claude(process: str) -> str:
+    """Claude Code, whose process is named for its version (`2.1.12`) or `claude.exe`, as
+    `claude`; any other *process* unchanged."""
+    return "claude" if process == "claude.exe" or _VERSION_RE.match(process) else process
+
 
 def _detect_named_app(pane_pid: str, names: Collection[str]) -> str | None:
     """Check if a pane is running one of the named entrypoints.
@@ -251,10 +259,7 @@ def format_process(process: str, active: bool) -> str | None:
     if not process or process in HIDDEN_PROCESSES:
         return None
 
-    # Version strings like "2.1.11" are likely Claude Code
-    if re.match(r"^\d+\.\d+\.\d+$", process):
-        process = "claude"
-
+    process = _normalize_claude(process)
     color = _get_process_color(process, active)
     return f"#[fg={color}]{process}#[fg=default]"
 
@@ -270,9 +275,8 @@ def format_window(
     named_processes = frozenset(named_processes)
     path = _plain_path(path)
 
-    # Normalize version strings (like "2.1.12") to "claude"
-    if process and re.match(r"^\d+\.\d+\.\d+$", process):
-        process = "claude"
+    if process:
+        process = _normalize_claude(process)
 
     is_interpreter = process in INTERPRETER_PROCESSES or bool(
         process and _INTERPRETER_RE.match(process)
