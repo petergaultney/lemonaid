@@ -32,7 +32,8 @@ def same(expected: Pane, current: Pane) -> bool:
         return False
 
     # tmux may not say which process died in a dead pane. Its terminal then stands in for the
-    # pid: a dead pane keeps its terminal, and a respawn gives the pane another.
+    # pid, as a best effort: a dead pane keeps its terminal, but tmux can give a respawned pane
+    # the same terminal path again.
     if current.dead and not current.pid:
         return current.tty == expected.tty
 
