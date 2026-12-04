@@ -89,7 +89,7 @@ _HAND_BACK = (
 )
 _KEEP = (
     "You hold a task of your own, because no lemon's task covers the PR. Keep it, and never"
-    " hand it to your parent: set Status `review` while you wait for the author's changes and"
+    " hand it to your parent: set Status `outside` while you wait for the author's changes and"
     " `approve` once the PR is clear. Once the maintainer's approving review is on the PR, `approve` is"
     " stale: set `merge`, in every repo. Close the task when the PR merges or closes. "
 )

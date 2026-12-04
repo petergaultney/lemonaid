@@ -5,7 +5,7 @@ import re
 from collections import abc
 from pathlib import Path
 
-from .. import home
+from .. import home, status_registry
 from . import frontmatter, sections, store
 
 _BRIEF_FILE = re.compile(r"brief(?:-(?P<name>.+))?\.md")
@@ -123,7 +123,7 @@ def split(text: str) -> Parts:
         else:
             rest.append(line)
 
-    state = status.split(maxsplit=1)[0].lower() if status else ""
+    state = status_registry.canonical(status.split(maxsplit=1)[0].lower()) if status else ""
     state = state if state in store.states() else ""
 
     return Parts(

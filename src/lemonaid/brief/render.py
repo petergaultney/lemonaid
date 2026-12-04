@@ -93,6 +93,7 @@ class Section:
     project: str = ""  # `my-monorepo: apps/checkout-flow`, or "" without a lemon or Area line
     held: str = ""  # the brief's own state, while its lemon is mid-turn and shows `state` instead
     lemon_id: str = ""
+    party: str = ""  # who an `outside` brief waits on
     compact: bool = False  # one of a session's later lemons, drawn in fewer lines
     # The rest are filled in by `family.added`.
     parent: str = ""  # its parent's Lemon-ID
@@ -113,7 +114,7 @@ class View:
 
 
 class SummaryPolicy(ty.NamedTuple):
-    open: abc.Collection[str] = ("done", "merge", "approve", "review")  # Statuses shown expanded
+    open: abc.Collection[str] = ("done", "merge", "approve", "outside")  # Statuses shown expanded
     long_chars: int = 300
 
 
@@ -188,6 +189,7 @@ def _section(
         questions.unmatched(parsed.needs, explained),
         project.label(roots, lemon.place, lemon.cwd, parts.area) if lemon else parts.area,
         lemon_id=_lemon_id(brief.text),
+        party=now.outside_party(parsed.waiting_on) if parts.status == "outside" else "",
         compact=detail == "compact",
         summary=parts.summary,
         summary_open=parts.status in summary.open,
@@ -347,7 +349,7 @@ def view(
 
 def status_text(section: Section) -> str:
     if section.state:
-        return section.state
+        return f"{section.state} · {section.party}" if section.party else section.state
 
     word = section.raw_status.split(maxsplit=1)[0].lower() if section.raw_status.strip() else ""
     return "no Status: active or idle" if word in ("", *store.RETIRED) else section.raw_status

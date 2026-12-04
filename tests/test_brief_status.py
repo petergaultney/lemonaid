@@ -178,8 +178,8 @@ def test_merge_and_alert_are_states():
     assert status.split("# x\n\nStatus: alert\n").status == "alert"
 
 
-def test_review_is_a_state():
-    assert status.split("# x\n\nStatus: Review\n").status == "review"
+def test_review_is_read_as_the_outside_state():
+    assert status.split("# x\n\nStatus: Review\n").status == "outside"
 
 
 def test_approve_is_a_state():

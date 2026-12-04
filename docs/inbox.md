@@ -42,7 +42,7 @@ With [`brief_status`](config.md#tui) on, a card or row is coloured by its lemon'
 | `blocked` | yellow | amber |
 | `merge` | green | green |
 | `approve` | purple | purple |
-| `review` | brown | brown |
+| `outside` | brown | brown |
 | `done` | blue | blue |
 | `running` | teal | teal |
 
@@ -77,7 +77,7 @@ The inbox and the scratch sidebar list sessions in the same order:
 4. Sessions whose brief says `running`: a lemon minding a pipeline or other long process.
 5. Sessions whose brief says `merge`: only your merge is left.
 6. Sessions whose brief says `approve`: a reviewer recommends approving a teammate's PR, and only your approval is left.
-7. Sessions whose brief says `review`: a teammate's approving review comes before your merge.
+7. Sessions whose brief says `outside`: someone outside the grove comes before your merge.
 8. Sessions whose brief says `done`.
 9. Every other unread session.
 10. Every other read session: a brief without a status, or no brief.

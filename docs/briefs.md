@@ -17,7 +17,7 @@ The default statuses, and whose move each means:
 | Status | Whose move |
 |---|---|
 | `alert`, `blocked`, `merge`, `approve` | yours |
-| `review` | a teammate's |
+| `outside` | someone outside the grove's (named under `### Waiting on`) |
 | `running`, `done` | nobody's |
 | none | lemonaid shows whether the lemon is active, idle, deaf or dead |
 

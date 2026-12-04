@@ -26,6 +26,13 @@ class Status(ty.NamedTuple):
 
 DONE = "done"
 
+ALIASES = {"review": "outside"}  # retired words, read as the status that replaced them
+
+
+def canonical(word: str) -> str:
+    return ALIASES.get(word, word)
+
+
 DEFAULTS = (
     Status(
         "alert",
@@ -94,14 +101,14 @@ DEFAULTS = (
         True,
     ),
     Status(
-        "review",
-        "the next move is a review or a response from someone outside the grove: a"
-        " teammate, a maintainer, an outside party",
+        "outside",
+        "someone outside the grove has the next move (a teammate, a maintainer, an outside"
+        " party); name who under `### Waiting on`, as `Caleb: changes on #674`",
         "#8a5a2b",
         "#c08a52",
         "#8a5a2b",
         "#ffffff",
-        "r",
+        "o",
         60,
         False,
         False,
@@ -167,11 +174,17 @@ def parse(raw: object) -> tuple[Status, ...]:
     found = {s.name: s for s in DEFAULTS}
     for entry in raw if isinstance(raw, list) else []:
         try:
-            name = str(entry.get("name", "")).strip().lower() if isinstance(entry, dict) else ""
+            name = (
+                canonical(str(entry.get("name", "")).strip().lower())
+                if isinstance(entry, dict)
+                else ""
+            )
             if name == DONE:
                 raise ValueError("done is built in and can't be changed")
 
-            status = _entry(entry, found.get(name))
+            status = _entry(
+                {**entry, "name": name} if isinstance(entry, dict) else entry, found.get(name)
+            )
         except ValueError as error:
             print(f"Warning: [[brief.statuses]] {error}", file=sys.stderr)
             continue

@@ -36,7 +36,7 @@ def orphan_to() -> tuple[str, ...]:
     return tuple(
         s.name
         for s in configured
-        if s.name in status_registry.yours(configured) or s.name in ("review", "done")
+        if s.name in status_registry.yours(configured) or s.name in ("outside", "done")
     )
 
 
@@ -147,6 +147,7 @@ def _target(value: str) -> str:
             " and never wakes this waiter. Drop it, or name the statuses it moves to"
         )
 
+    value = status_registry.canonical(value)
     if value not in store.states():
         raise argparse.ArgumentTypeError(f"{value!r} is not one of {', '.join(store.states())}")
 

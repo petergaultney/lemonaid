@@ -422,7 +422,7 @@ const showView = v => {
   if (v.color) { root.setProperty("--accent", v.color); root.setProperty("--accent-ink", v.ink || "#0b0e13"); }
   else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
   $("status").textContent = v.status || "";
-  const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", review: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
+  const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", outside: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
   $("status").style.background = tone;
   document.querySelector("header").style.borderBottomColor = tone || "transparent";
   if (tone) document.documentElement.style.setProperty("--status", tone); else document.documentElement.style.removeProperty("--status");

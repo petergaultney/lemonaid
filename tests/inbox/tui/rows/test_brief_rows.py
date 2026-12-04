@@ -133,9 +133,9 @@ def test_a_merge_row_is_green_and_an_alert_row_red():
 
 
 def test_a_review_row_is_brown():
-    review = _row("review", unread=True)
+    review = _row("outside", unread=True)
 
-    assert brief_rows.background(CardBrief("review", "", 0)).bgcolor.name == "#8a5a2b"
+    assert brief_rows.background(CardBrief("outside", "", 0)).bgcolor.name == "#8a5a2b"
     assert _style(review[6]).color.name == "#ffffff"
     assert _style(review[1]).color.name == "#ffffff"
 
@@ -159,12 +159,12 @@ def test_a_running_row_is_teal():
 def test_a_filled_row_badges_context_use_in_its_color_like_the_model():
     from lemonaid.inbox.tui.rows import backend_indicators
 
-    cells = _row("review")
+    cells = _row("outside")
     cells[2] = backend_indicators.backend_text(
         "claude:s", {}, False, model="claude-opus-5-5", context_percent=100
     )
     backend = brief_rows.styled(
-        cells, CardBrief("review", "", 0), layout.UNREAD_CELL, layout.BACKEND_CELL, 3, 2
+        cells, CardBrief("outside", "", 0), layout.UNREAD_CELL, layout.BACKEND_CELL, 3, 2
     )[2]
 
     assert backend.plain == " 100%  Opus 5.5"

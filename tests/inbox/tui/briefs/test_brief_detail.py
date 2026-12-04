@@ -132,8 +132,8 @@ def test_merge_and_alert_fill_the_headline_green_and_red():
 
 def test_review_fills_the_headline_brown():
     assert any(
-        _FILLS["review"] in s
-        for s in _styles(brief_detail.header(_section("review"), True, 0, 40), "author")
+        _FILLS["outside"] in s
+        for s in _styles(brief_detail.header(_section("outside"), True, 0, 40), "author")
     )
 
 

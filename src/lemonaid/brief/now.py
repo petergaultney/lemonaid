@@ -81,6 +81,14 @@ def parse(now: str) -> Now:
     return Now(needs_label=needs_label if cleaned["needs"] else "Needs", **cleaned)
 
 
+def outside_party(waiting_on: str) -> str:
+    """Who an `outside` brief waits on: the label before the colon of the first `### Waiting on`
+    line (`Caleb: changes on #674`), or "" when it names no one."""
+    first = next((line for line in waiting_on.splitlines() if line.strip()), "")
+    label, colon, _ = re.sub(r"^\s*[-*+]\s+", "", first).partition(":")
+    return label.strip().strip("*_").strip() if colon else ""
+
+
 def is_list(text: str) -> bool:
     return bool(_TOP_LEVEL_BULLET.match(text))
 

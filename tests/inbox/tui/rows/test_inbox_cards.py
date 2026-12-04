@@ -338,7 +338,7 @@ def test_idle_brief_lines_keep_the_current_session_edge_and_age():
         40,
         gutter_width=2,
         unread_style="bar",
-        card_brief=CardBrief("", "review", 0, since=3600),
+        card_brief=CardBrief("", "outside", 0, since=3600),
         now=7200,
     )
     lines = body.plain.splitlines()
@@ -346,7 +346,7 @@ def test_idle_brief_lines_keep_the_current_session_edge_and_age():
     assert all(line.endswith("\u2590") for line in lines[:-1])
     assert lines[-1] == "\u2586" * 40
     assert lines[2][1:-1].rstrip() == "idle 1h"
-    assert lines[3][1:-1].rstrip() == "review"
+    assert lines[3][1:-1].rstrip() == "outside"
     assert "●" in lines[0]
 
 
@@ -423,7 +423,7 @@ def test_brief_lines_reduce_the_message_budget():
     shape = table_layout.card_shape(30, 0, 4, 2)
     assert shape == (1, 1)
     (body,) = cards.as_card(
-        _brief_cells(), 40, *shape, gutter_width=2, card_brief=CardBrief("", "review", 0)
+        _brief_cells(), 40, *shape, gutter_width=2, card_brief=CardBrief("", "outside", 0)
     )
     assert len(body.plain.split("\n")) == 30 // 4 - 1
 
@@ -700,13 +700,13 @@ def test_an_inline_age_leaves_the_card_without_an_age_line():
         _brief_cells(),
         40,
         gutter_width=2,
-        card_brief=CardBrief("", "review", 0, since=3600),
+        card_brief=CardBrief("", "outside", 0, since=3600),
         now=7200,
         age_inline=True,
     )
 
     assert "idle" not in body.plain
-    assert body.plain.splitlines()[2].strip() == "review"
+    assert body.plain.splitlines()[2].strip() == "outside"
 
 
 def test_a_card_keeps_context_use_beside_the_model_badge_on_a_status_fill():
@@ -715,7 +715,7 @@ def test_a_card_keeps_context_use_beside_the_model_badge_on_a_status_fill():
     )
     cells = [Text("09:00"), Text(""), backend, Text("task"), Text(""), Text(""), Text("m")]
     (plain,) = cards.as_card(cells, 40)
-    (filled,) = cards.as_card(cells, 40, card_brief=CardBrief("review", "", 0))
+    (filled,) = cards.as_card(cells, 40, card_brief=CardBrief("outside", "", 0))
 
     headline = filled.plain.split("\n")[0]
     reading = headline.index("100%")

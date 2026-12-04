@@ -55,8 +55,8 @@ window.onerror = (m, src, line, col) => { try { window.pywebview.api.log(`error 
 // ---- palette and ports of the terminal grove's shapes (src/lemonaid/grove/draw/) ----
 const BG = "#0b0e13", TEXT = "#e6ebf2", TAG = "#4a5260", TRUNK = "#8a6239", TRUNK_SHADE = "#5a3c24", OUTLINE = "#14241a";
 const LEAF = ["#2b5230", "#3d7039", "#548f45", "#79b25a"], LEAD_LEAF = ["#33602f", "#4a8540", "#66a850", "#93cc68"];
-const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", review:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
-const RANK = ["alert", "blocked", "merge", "approve", "review", "running", "done"];
+const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", outside:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
+const RANK = ["alert", "blocked", "merge", "approve", "outside", "running", "done"];
 const FLOOR = "#1d1f24", ROOF = "#7a3b2e";
 
 const seedOf = t => t._seed ?? (t._seed = wordHash(t.key) % 9973);
@@ -805,7 +805,7 @@ function drawTag(b, t, x, y, parts) {
 
 // A tree's lemon list as the terminal draws it (lemon_list.py): its tag is the list's title, set in
 // the top border and followed by the place key; a row per lemon: key, dot, name, status, Brief-ID, context use.
-const ASKS = ["blocked", "alert", "merge", "approve", "review", "running"];
+const ASKS = ["blocked", "alert", "merge", "approve", "outside", "running"];
 // The border runs half a column inside the box on every side, the title set over its top line;
 // inside it, a column of room across, and a pad below the title and below the last row.
 // A row's other page, as the terminal's (draw/lemon_pages.py, `where_and_when`): its PRs and branch,
@@ -1081,7 +1081,7 @@ function status() {
     : `select > ${zoomed} · a letter for its first lemon · .s1 another · $ and a letter the whole tree · # the block · tab leaves`;
   else if (dot) where.textContent = `> ${zoomed} .${dot.letter}${dot.num}   ${dot.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
   else where.textContent = b ? `> ${b.digit} · ${b.group || b.home || (isHouse(b) ? "packhouse" : "no group")}` : "> type a block number";
-  document.getElementById("legend").innerHTML = ["alert", "blocked", "running", "merge", "review"].map(s => `<span style="color:${STATUS[s]}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
+  document.getElementById("legend").innerHTML = ["alert", "blocked", "running", "merge", "outside"].map(s => `<span style="color:${STATUS[s]}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
 }
 
 // The search's prompt line: its text, and the chosen match by its key, as `2.s1`, and name.

@@ -204,7 +204,7 @@ def test_header_counts_hidden_and_folded_statuses_in_priority_order(collapsed):
     statuses = dict(
         zip(
             (n.channel for n in rows),
-            ("done", "blocked", "alert", "done", "review", "approve", "merge", "running", "idle"),
+            ("done", "blocked", "alert", "done", "outside", "approve", "merge", "running", "idle"),
             strict=False,
         )
     )
@@ -224,7 +224,7 @@ def test_header_counts_hidden_and_folded_statuses_in_priority_order(collapsed):
         ("running", 1),
         ("merge", 1),
         ("approve", 1),
-        ("review", 1),
+        ("outside", 1),
         ("done", 2),
     )
 
