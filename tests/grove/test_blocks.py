@@ -206,3 +206,11 @@ def test_a_home_group_joins_block_zero_under_its_name_and_color_and_leads_it():
     assert (zero.title, zero.color) == ("shop", "#6495ed")
     assert {t.key for t in zero.trees} == {"m", "k", "l"}
     assert [t.key for t in zero.trees if t.lead] == ["m"]
+
+
+def test_a_lemon_whose_parent_ended_takes_its_nearest_live_ancestor():
+    rows = [notification("claude:hq", "hq"), notification("claude:kid", "kid")]
+    parents = {"claude:kid": "claude:gone", "claude:gone": "claude:hq"}
+    (shop,) = blocks.blocks(read(rows, {r.channel: ("shop",) for r in rows}, parents), {})
+    found = {m.channel: m.parent for t in shop.trees for m in t.lemons}
+    assert found == {"claude:hq": "", "claude:kid": "claude:hq"}

@@ -1,3 +1,4 @@
+import copy
 import dataclasses
 
 import pytest
@@ -6,7 +7,7 @@ from lemonaid.grove.layout import landmarks, new_spots
 from lemonaid.grove.layout.arrange import arrange
 from lemonaid.grove.model import WORLD_HEIGHT, WORLD_WIDTH
 
-from ..shared import DAY, NOW, block, lemon, tree
+from ..shared import DAY, NOW, block, lemon, plot_data, stream_saved, tree
 
 EMPTY = {"plots": {}, "trees": {}}
 
@@ -50,6 +51,21 @@ def test_a_new_tree_takes_the_oldest_free_spot():
     found, _ = arrange((block("g", "1", trees[2], tree("four")),), saved, NOW + 3 * DAY)
     four = found.trees[("g", "four")]
     assert (four.cx, four.cy) == one
+
+
+def test_a_new_tree_stands_nearer_its_parents_tree_than_it_would_without_a_parent():
+    standing = (tree("hq", lead=True), *(tree(name) for name in ("one", "two", "three", "four")))
+    _, saved = arrange(
+        (block("g", "1", *standing),), stream_saved({"g": plot_data(10, 0, 120, 29)}), NOW
+    )
+
+    def from_four(parent: str) -> float:
+        kid = tree("kid", dataclasses.replace(lemon("claude:kid"), parent=parent))
+        found, _ = arrange((block("g", "1", *standing, kid),), copy.deepcopy(saved), NOW + 60)
+        at, four = found.trees[("g", "kid")], found.trees[("g", "four")]
+        return abs(at.cx - four.cx) + 2 * abs(at.cy - four.cy)
+
+    assert from_four("claude:four") < from_four("")
 
 
 def test_a_new_group_takes_the_open_ground_an_ended_group_left():
