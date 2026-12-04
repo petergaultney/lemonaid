@@ -98,6 +98,7 @@ header, form, nav.tabs { flex-shrink:0; }
 .entry.compacted summary { cursor:pointer; color:var(--muted); font-size:var(--t-xs); }
 .entry.compacted .body { margin-top:4px; box-shadow:inset 3px 0 0 var(--raised-hi); border-radius:var(--r-s); padding:4px 10px 4px 13px; color:var(--text-2); }
 .fold.shut { max-height:12em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 70%, transparent); mask-image:linear-gradient(#000 70%, transparent); }
+.who .fold-toggle { display:inline; margin:0 0 0 8px; padding:0; }
 .fold-toggle { display:block; margin:2px 0 0 13px; padding:2px 0; background:none; border:0; color:var(--link); font:inherit; font-size:var(--t-xs); cursor:pointer; }
 .entry.tool { color:var(--muted); font-size:11px; font-family:var(--mono); margin:0 0 4px; }
 .entry.tool summary { cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -302,6 +303,9 @@ const sentFiles = files => !files || !files.length ? "" : `<div class="sent-file
     : `<span class="card"><b>${escape(kindOf(f.name))}</b>${escape(f.name)}</span>`;
 }).join("")}</div>`;
 const LONG_CHARS = 1500, LONG_LINES = 20;
+const foldedKey = `lemonaid-folded:${channel}`;
+const folded = new Set((() => { try { return JSON.parse(localStorage.getItem(foldedKey)) || []; } catch { return []; } })());
+const saveFolded = () => { try { localStorage.setItem(foldedKey, JSON.stringify([...folded].slice(-200))); } catch {} };
 const isLong = text => text.length > LONG_CHARS || text.split("\n").length > LONG_LINES;
 const renderCompacted = e => {
   const key = toolKey(e);
@@ -310,13 +314,13 @@ const renderCompacted = e => {
 };
 const render = e => {
   if (e.role === "compacted") return renderCompacted(e);
-  const key = toolKey(e), more = opened.has(key);
+  const key = `${e.at}|${e.text.length}|${e.text.slice(0, 40)}`, shut = folded.has(key), label = shut ? "show more" : "show less";
+  const toggle = cls => `<button class="fold-toggle ${cls}" data-key="${escape(key)}">${label}</button>`;
   const said = e.role === "user" ? withoutAttached(e.text) : {text: e.text, files: []};
   const long = e.role !== "failed" && isLong(said.text);
   const body = `${said.text.trim() ? rich(said.text) : ""}${sentFiles([...(e.files || []).map(([name, size]) => ({name, size})), ...said.files])}`;
-  return `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}</div>`
-    + (long ? `<div class="body"><div class="fold${more ? "" : " shut"}">${body}</div></div>`
-      + `<button class="fold-toggle" data-key="${escape(key)}">${more ? "show less" : "show more"}</button>` : `<div class="body">${body}</div>`)
+  return `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}${long ? toggle("top") : ""}</div>`
+    + (long ? `<div class="body"><div class="fold${shut ? " shut" : ""}">${body}</div></div>${toggle("end")}` : `<div class="body">${body}</div>`)
     + "</div>";
 };
 
@@ -346,9 +350,11 @@ $("log").addEventListener("toggle", ev => {
 $("log").addEventListener("click", ev => {
   const button = ev.target.closest && ev.target.closest(".fold-toggle");
   if (!button) return;
-  const shut = button.previousElementSibling.querySelector(".fold").classList.toggle("shut");
-  button.textContent = shut ? "show more" : "show less";
-  shut ? opened.delete(button.dataset.key) : opened.add(button.dataset.key);
+  const entry = button.closest(".entry");
+  const shut = entry.querySelector(".fold").classList.toggle("shut");
+  for (const b of entry.querySelectorAll(".fold-toggle")) b.textContent = shut ? "show more" : "show less";
+  shut ? folded.add(button.dataset.key) : folded.delete(button.dataset.key);
+  saveFolded();
   landmarks.draw();
 });
 let shownBrief = null, shownLog = null, busy = false;
