@@ -113,6 +113,7 @@ let labelScales = {};  // {each screen size: {grove, block}}, kept with the view
 const labelScale = () => (labelScales[sizeKey()] ?? DEFAULT_SCALES)[zoomed ? "block" : "grove"];
 let shown = false;  // the app says when the window is up; nothing animates while it is hidden
 let summonPrefix = "", prefixAt = null;  // tmux's prefix, when it is one character, and when it was last pressed
+let crownsOnTop = true;  // `grove_window_crowns_on_top` in the config, set when the page loads
 let flipped = false, flipKey = ";", flipHold = true;  // the lists' other page, and the key that shows it
 let usageKey = "U", usageTimer = 0, usageAsked = 0;  // the inbox's usage table, in a box, while it's open
 // Hidden after a jump or a dismissal, it goes back to the whole grove at once, so the next summon
@@ -935,8 +936,8 @@ function drawLabel(b, t, dx, dy) {
   if (at.kind === "list") drawList(b, t, 0, 0, at.w / ls, parts); else drawTag(b, t, 0, 0, parts);
   ctx.restore();
   const box = {x, y, w, h: at.h * k / ls};
-  if (t.lemons.some(l => l.working) && worst(t)) pulsers.tags.push({b, t, x: x + (at.kind === "list" ? CW * k : 0), y, scale: k, parts, box, order: pulsers.labels.length});
-  pulsers.labels.push({box, paint: () => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); if (at.kind === "list") drawList(b, t, 0, 0, at.w / ls, parts); else drawTag(b, t, 0, 0, parts); ctx.restore(); }});
+  if (t.lemons.some(l => l.working) && worst(t)) pulsers.tags.push({b, t, raised: raised === `${b.digit}/${t.key}`, x: x + (at.kind === "list" ? CW * k : 0), y, scale: k, parts, box, order: pulsers.labels.length});
+  pulsers.labels.push({box, raised: raised === `${b.digit}/${t.key}`, paint: () => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); if (at.kind === "list") drawList(b, t, 0, 0, at.w / ls, parts); else drawTag(b, t, 0, 0, parts); ctx.restore(); }});
   hits.push({...box, block: b, tree: t, label: true});
   markHits(b, t, x, y, k);
 }
@@ -984,7 +985,7 @@ function draw() {
   if (!summoned) try { sessionStorage.setItem(zoomedKey, zoomed || ""); } catch {}
   clearTimeout(resting); resting = 0;
   const began = performance.now();
-  hits = []; pulsers = {dots: [], tags: [], labels: []};
+  hits = []; pulsers = {dots: [], tags: [], labels: [], crowns: []};
   if (focus && drawFocus()) return keepStill();  // a pulse restores this frame, not the grove's
   const placed = layout();
   view.treeZ = 0.75 * view.k / CW;  // trees are part of the map and scale with it
@@ -1003,16 +1004,21 @@ function draw() {
     const box = drawStump(st, sx(b.plot.x + shift(b)[0] + st.spot[0]), sy(b.plot.y + shift(b)[1] + st.spot[1]), k);
     hits.push({...box, block: b, stump: st});
   }));
+  // A label's left side says more than its right, so where labels overlap the one further left is behind; the hovered one is the exception.
+  const labelX = T => placed.get(`${T.b.digit}/${T.t.key}`)?.wx ?? 0, isRaised = T => raised === `${T.b.digit}/${T.t.key}`;
+  const paintLabels = list => list.forEach(T => { if (!dragged(T)) drawLabel(T.b, T.t, ...shift(T.b)); });
+  const leftToRight = trees.filter(T => !isRaised(T)).sort((a, c) => labelX(a) - labelX(c)), hovered = trees.filter(isRaised);
+  pulsers.crowns = [];
+  if (crownsOnTop) paintLabels(leftToRight);  // under the crowns; only the hovered label is drawn over them
   trees.sort((a, c) => a.cy - c.cy).forEach(T => {
     if (dragged(T)) return;
     const box = drawTree(T.b, T.t, T.cx, T.cy, treeScale(T.t, zoomed)); hits.push({...box, block: T.b, tree: T.t});
+    if (crownsOnTop) pulsers.crowns.push(box);
     fruitHits(T.b, box, () => T.t);
   });
   DATA.blocks.filter(isHouse).forEach(b => drawHouse(moving && moving.b.digit === b.digit ? {...b, plot: moving.aim} : b, placer(), k));
   DATA.blocks.filter(b => !isHouse(b)).forEach(b => { const [dx] = shift(b); drawSign({...b, plot: {...b.plot, x: b.plot.x + dx, y: b.plot.y + shift(b)[1]}}, k); });
-  // A label's left side says more than its right, so where labels overlap the one further left is behind; the hovered one is the exception.
-  const labelX = T => placed.get(`${T.b.digit}/${T.t.key}`)?.wx ?? 0, isRaised = T => raised === `${T.b.digit}/${T.t.key}`;
-  [...trees.filter(T => !isRaised(T)).sort((a, c) => labelX(a) - labelX(c)), ...trees.filter(isRaised)].forEach(T => { if (!dragged(T)) drawLabel(T.b, T.t, ...shift(T.b)); });
+  paintLabels(crownsOnTop ? hovered : [...leftToRight, ...hovered]);
   if (moving && !moving.landing) {
     const a = moving.aim;
     frame(sx(a.x), sy(a.y), a.w * view.k, a.h * view.k * YS, moving.problem === null ? "#9aa3ad" : moving.problem ? "#e5534b" : "#5fbf6a", 2, 5);
@@ -1042,13 +1048,18 @@ function pulse() {
   if (!DATA || !shown || drag || resting || !(pulsers.dots.length || pulsers.tags.length)) return;  // a pulse would paint over a drag's overlay, or a moving frame
   // Cleared first: drawn over itself, a see-through frame would grow more solid with every pulse.
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(still, 0, 0); ctx.restore();
+  const over = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
   const p = phase();
   pulsers.dots.forEach(d => drawPixels(d.x, d.y, d.px, mix(d.base, BG, PULSE_DEPTH * p), d.flip, d.shape, d.rims));
-  pulsers.tags.forEach(g => { ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.scale, g.scale); drawTag(g.b, g.t, 0, 0, g.parts); ctx.restore(); });
-  const over = (a, c) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
+  const under = g => !g.raised && pulsers.crowns.some(c => over(c, g.box));  // a label under a crown stays under it
+  // A label is repainted only if every later label it overlaps can be repainted too; one a crown covers can't, and would lose its text.
+  const blocked = [];
+  for (let i = pulsers.labels.length - 1; i >= 0; i--) blocked[i] = under(pulsers.labels[i]) || pulsers.labels.some((l, j) => j > i && blocked[j] && over(l.box, pulsers.labels[i].box));
+  const free = pulsers.tags.filter(g => !blocked[g.order]);
+  free.forEach(g => { ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.scale, g.scale); drawTag(g.b, g.t, 0, 0, g.parts); ctx.restore(); });
   // A label drawn after a working tag it overlaps, or after a label painted again, is painted again over it, as in the full frame.
-  const again = [...pulsers.tags];
-  pulsers.labels.forEach((g, i) => { if (again.some(w => w.order < i && over(w.box, g.box))) { g.paint(); again.push({box: g.box, order: i}); } });
+  const again = [...free];
+  pulsers.labels.forEach((g, i) => { if (!blocked[i] && again.some(w => w.order < i && over(w.box, g.box))) { g.paint(); again.push({box: g.box, order: i}); } });
 }
 setInterval(pulse, 70);
 
@@ -1479,7 +1490,7 @@ window.groveData = async () => {
 window.addEventListener("pywebviewready", async () => {
   const look = await window.pywebview.api.look();
   document.documentElement.style.setProperty("--opacity", look.opacity);
-  summoned = look.summoned ?? summoned;
+  summoned = look.summoned ?? summoned; crownsOnTop = look.crownsOnTop ?? crownsOnTop;
   flipKey = look.flipKey ?? flipKey; flipHold = look.flipHold ?? flipHold; usageKey = look.usageKey ?? usageKey; summonPrefix = look.summonPrefix ?? summonPrefix;
   await loadZoom();
   measure(); window.groveData(); setTimeout(window.groveData, 3000);
