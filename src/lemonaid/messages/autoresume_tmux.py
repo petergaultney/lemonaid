@@ -85,6 +85,8 @@ def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
     planned = launch.launch(row, config, text)
     if planned is None:
         return "no working directory or resume command is recorded for it"
+    if why := launch.preload(planned):
+        return why
 
     opened = _tmux(
         row,

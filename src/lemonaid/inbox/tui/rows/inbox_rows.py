@@ -6,6 +6,7 @@ from collections import abc
 from rich.text import Text
 
 from ....config import TuiConfig
+from ....harness.codex import location
 from ....lemon_watchers import ModelInfo, fish_path
 from ... import context_use, db, lemon_items
 from .. import utils
@@ -54,7 +55,7 @@ def backend_value(
         remembered = ModelInfo(provider, model)
         models_by_channel[n.channel] = remembered
 
-    return backend_indicators.backend_text(
+    label = backend_indicators.backend_text(
         n.channel,
         tui.backend_labels,
         is_unread,
@@ -63,6 +64,9 @@ def backend_value(
         history=history,
         context_percent=None if history else _context_percent(n, remembered, tui.context_threshold),
     )
+    if n.metadata.get(location.DAEMON_KEY) is False:
+        label = Text(f"{backend_indicators.OWN_SERVER} ", style="dim", justify="right") + label
+    return label
 
 
 def where_cell(

@@ -1,6 +1,6 @@
 """The inbox family indicators in the question-mark reference."""
 
-from .rows import parent_markers
+from .rows import backend_indicators, parent_markers
 
 
 def sections() -> list[tuple[str, list[tuple[str, str]]]]:
@@ -27,5 +27,15 @@ def sections() -> list[tuple[str, list[tuple[str, str]]]]:
                 ("Totals", "Include hidden/folded; exclude archived/snoozed"),
                 ("Highlight", "Arrows follow the cursor; a group header clears them"),
             ],
-        )
+        ),
+        (
+            "Lemon indicators",
+            [
+                (
+                    f"{backend_indicators.OWN_SERVER} (dim)",
+                    "A Codex lemon on its own server (--no-daemon): the Codex app can't reply to it."
+                    " alt+d restarts it on Codex's shared daemon",
+                ),
+            ],
+        ),
     ]

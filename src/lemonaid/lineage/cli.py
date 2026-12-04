@@ -12,6 +12,7 @@ import lemonaid.launch.end.cli
 import lemonaid.launch.move.cli
 import lemonaid.launch.restart.cli
 import lemonaid.lemon_facts.cli
+import lemonaid.lemon_facts.listing
 import lemonaid.messages.archived_cli
 import lemonaid.messages.resume_cli
 
@@ -161,3 +162,4 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     lemonaid.messages.resume_cli.add_parser(lemon_subparsers)
     lemonaid.messages.archived_cli.add_parser(lemon_subparsers)
     lemonaid.lemon_facts.cli.add_parser(lemon_subparsers)
+    lemonaid.lemon_facts.listing.add_parser(lemon_subparsers)

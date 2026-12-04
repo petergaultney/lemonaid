@@ -468,7 +468,9 @@ archived lemons and whether each can be woken.
 ```sh
 lemonaid lemon restart <lemon> --dry-run --json
 lemonaid lemon restart <lemon> [--force] --json
+lemonaid lemon restart <lemon> --onto-daemon [--force] --json  # a --no-daemon Codex lemon onto Codex's shared daemon
 lemonaid lemon restart --status <operation-id> --json
+lemonaid lemon ls [--own-server] [--json]  # lemons with a brief; Codex ones marked daemon or own server
 ```
 
 Restart resumes the same native session in its reserved tmux pane and preserves
