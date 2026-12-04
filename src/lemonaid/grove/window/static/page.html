@@ -1442,13 +1442,16 @@ window.groveData = async () => {
   const d = await window.pywebview.api.data();
   if (!d) return;
   window.groveGroves?.heard(d.named);
-  const gone = zoomed && !d.blocks.some(b => b.digit === zoomed);  // the block's last lemon left
+  const stood = zoomed && DATA?.blocks.find(b => b.digit === zoomed)?.group;
+  const renumbered = stood && d.blocks.find(b => b.group === stood);  // a group traded digits: keep the block it showed
+  const gone = zoomed && !renumbered && !d.blocks.some(b => b.digit === zoomed);  // the block's last lemon left
   const groups = new Set(d.blocks.map(b => `block:${b.group || "packhouse"}`));
   for (const size of Object.values(views)) for (const key of Object.keys(size)) if (key !== "grove" && !groups.has(key)) delete size[key];  // its block is gone
   const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length])]), d.open]);
   const first = !DATA;
   if (shape !== window.groveShape) { layouts = {}; window.groveShape = shape; }
   DATA = d;
+  if (renumbered && renumbered.digit !== zoomed) { selecting = selecting && {mode: ""}; goTo(renumbered.digit); }
   if (first || gone) goTo(first && !summoned ? keptZoom(d) : null);
   if (drag?.landing || moving?.landing) landed(d);
   draw();

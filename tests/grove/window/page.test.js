@@ -436,3 +436,20 @@ test("a browser keeps its views in its own storage and never reaches for the win
   vm.runInContext("views['500x480'] = {grove: {x: 0, y: 0, k: 3}}; keepSettings(); adoptNative()", context);
   assert.deepEqual(JSON.parse(storage["lemonaid-grove-zoom"]).views, {"500x480": {grove: {x: 0, y: 0, k: 3}}});
 });
+
+test("a block keeps the view when its group trades digits", async () => {
+  const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
+  const shown = [];
+  const block = (digit, group) => ({digit, group, plot: {}, trees: []});
+  const context = {
+    zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, summoned: false, selecting: null,
+    drag: null, moving: null, draw: () => {}, landed: () => {}, keptZoom: () => null,
+    goTo: digit => shown.push(digit), JSON, Set, Object,
+    window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], open: [], named: []})}}},
+  };
+  vm.createContext(context);
+  vm.runInContext(body, context);
+
+  await context.window.groveData();
+  assert.deepEqual(shown, ["1"]);
+});
