@@ -267,6 +267,17 @@ the pane instead discards that arrangement, which is what `prefix+: kill-pane`
 followed by `prefix+l` used to do. In follow mode it also reinstalls the follow hooks,
 so a new version's hooks take effect with its TUI.
 
+### Showing the pane with the grove
+
+If lemonaid restarts and the pane goes away, bringing it back and summoning the grove take two keys. To have the grove key do both, set:
+
+```toml
+[tmux-session]
+grove_brings_follow_pane = true
+```
+
+Summoning the grove, as the window on macOS or the popup elsewhere, then shows the scratch pane in the window you pressed the key in, if it isn't showing there. It opens on `scratch_view`, and a pane already showing is left alone, so the key never hides it. The setting is off by default. A popup key made with `lemonaid tmux popup grove --binding KEY` follows it too once you print the binding again, since the new binding starts `lemonaid tmux grove-follow` in the background, which reads the setting.
+
 ### Follow mode
 
 Follow mode keeps the scratch pane visible across window and session switches — it follows you everywhere, giving a persistent bird's-eye view of your lemon sessions.

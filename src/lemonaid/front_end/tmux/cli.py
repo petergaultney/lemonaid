@@ -8,7 +8,7 @@ from ...config import BackendConfig, load_config
 from ...harness.codex import daemon_setup
 from ...inbox import doctor
 from ...restore import cli as restore_cli
-from . import labels_cli, popup_cli, scratch, scratch_brief
+from . import grove_follow, labels_cli, popup_cli, scratch, scratch_brief, scratch_geometry
 from . import restart as tmux_restart
 from .navigation import go_back, swap_back_location
 from .scratch import ensure_scratch, set_follow, toggle_scratch
@@ -47,17 +47,7 @@ def cmd_scratch(args: argparse.Namespace) -> None:
     if args.flip:
         position = scratch.flip_position(config.tmux_session.scratch_position)
 
-    # The saved size beats config: it is what the follow hook will use, and a
-    # pane shown at one width and rejoined at another is a visible jump.
-    size = (
-        args.size
-        or scratch.saved_size(position)
-        or (
-            config.tmux_session.scratch_width
-            if position == "left"
-            else config.tmux_session.scratch_height
-        )
-    )
+    size = scratch_geometry.size(config.tmux_session, position, args.size)
 
     if args.restart:
         result = tmux_restart.restart_scratch()
@@ -251,6 +241,12 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Print action taken (created/shown/hidden)",
     )
     scratch_parser.set_defaults(func=cmd_scratch)
+
+    follow_grove = tmux_subparsers.add_parser(
+        "grove-follow",
+        help="Show the follow pane here if the grove_brings_follow_pane setting is on",
+    )
+    follow_grove.set_defaults(func=lambda args: grove_follow.ensure())
 
     # tmux new - create session from template
     new_parser = tmux_subparsers.add_parser(

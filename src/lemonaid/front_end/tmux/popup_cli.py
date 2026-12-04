@@ -3,16 +3,25 @@
 import argparse
 
 from ...config import load_config
-from . import fast_popup, popup_binding, popup_resident
+from . import fast_popup, grove_follow, popup_binding, popup_resident
 
 
 def _cmd_popup(args: argparse.Namespace) -> None:
     margin = load_config().tmux_session.popup_margin
     if args.binding:
         print(
-            popup_binding.binding(args.name, args.binding, margin, args.title or f" {args.name} ")
+            popup_binding.binding(
+                args.name,
+                args.binding,
+                margin,
+                args.title or f" {args.name} ",
+                follow=args.name == "grove",
+            )
         )
         return
+
+    if args.name == "grove":
+        grove_follow.ensure()
 
     fast_popup.show(args.name, margin, args.title)
 

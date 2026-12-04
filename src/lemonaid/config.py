@@ -103,6 +103,7 @@ class TmuxSessionConfig:
     # When true, the scratch pane follows across window/session switches.
     follow_scratch: bool = False
     autosave_scratch_size: bool = False
+    grove_brings_follow_pane: bool = False
     popup_margin: int = 3  # cells a fast popup, such as the grove's, leaves clear on every side
 
     def get_template(self, name: str) -> list[str] | None:
@@ -760,6 +761,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
         scratch_view=tmux_session_data.get("scratch_view", tmux_session_defaults.scratch_view),
         follow_scratch=tmux_session_data.get("follow_scratch", False),
         autosave_scratch_size=tmux_session_data.get("autosave_scratch_size", False),
+        grove_brings_follow_pane=bool(tmux_session_data.get("grove_brings_follow_pane", False)),
         popup_margin=max(0, int(tmux_session_data.get("popup_margin", 3))),
     )
 
