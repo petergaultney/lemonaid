@@ -2,6 +2,10 @@
 
 tmux reads a pane's directory from its process, so a pane it has just created reports
 the server's own directory until the process has moved into the one it was given.
+
+A pane left to run the developer's shell can report another directory again after that,
+while the shell's startup files run a command somewhere else. A test that goes on reading
+pane directories starts its server with SHELL=/bin/sh.
 """
 
 import subprocess

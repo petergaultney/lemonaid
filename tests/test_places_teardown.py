@@ -584,6 +584,7 @@ def test_a_partial_toss_closes_only_the_planned_windows(monkeypatch, tmp_path):
     merged, live = tmp_path / "feat" / "merged", tmp_path / "feat" / "live"
     merged.mkdir(parents=True)
     live.mkdir(parents=True)
+    monkeypatch.setenv("SHELL", "/bin/sh")  # its panes stay where they start (tests/pane_paths.py)
     started = tmux("-f", "/dev/null", "new-session", "-d", "-s", "katamari", "-c", str(live))
     if started.returncode != 0:
         pytest.skip(f"cannot start tmux: {started.stderr.strip()}")
