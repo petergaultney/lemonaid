@@ -13,7 +13,7 @@ import sys
 from collections import abc
 from pathlib import Path
 
-from .. import config, obsidian, po_box, status_registry
+from .. import config, obsidian, status_registry
 from ..config import load_config
 from ..inbox import db
 from ..tasks.briefs import completion, subject_hints
@@ -23,7 +23,6 @@ from . import (
     command,
     created,
     doc_table,
-    flags,
     foreign_edit,
     hidden,
     links,
@@ -99,10 +98,6 @@ def _cmd_now(args: argparse.Namespace) -> None:
 
 def _cmd_hide(args: argparse.Namespace) -> None:
     edited(args, lambda brief: hidden.with_hidden(brief, not args.show))
-
-
-def _cmd_po_box(args: argparse.Namespace) -> None:
-    edited(args, lambda brief: flags.with_flag(brief, po_box.enrollment.LABEL, not args.off))
 
 
 def _cmd_status(args: argparse.Namespace) -> None:
@@ -239,15 +234,6 @@ def add_parsers(brief_subparsers: argparse._SubParsersAction) -> None:
     )
     hide.add_argument("--show", action="store_true", help="Remove the line instead")
     hide.set_defaults(func=_cmd_hide)
-
-    box = command.parser(
-        brief_subparsers,
-        "po-box",
-        "Add `PO box: yes` to a lemon's brief, so its watcher opens a PO box teammates can "
-        "write to",
-    )
-    box.add_argument("--off", action="store_true", help="Remove the line; the box closes")
-    box.set_defaults(func=_cmd_po_box)
 
     bullet = brief_subparsers.add_parser(
         "bullet",

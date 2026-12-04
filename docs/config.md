@@ -920,7 +920,7 @@ owner = "sam"                     # this machine's folder under lemons/; default
 keep_read_days = 7
 ```
 
-Gives a lemon whose brief says `po-box: true` a second mailbox in a shared folder that teammates' lemonaids can write. See [PO boxes](po-box.md).
+Gives a lemon whose brief says `po-box: true` a second mailbox in a shared folder that teammates' lemonaids can write. Setting it is the only confirmation: lemons on this machine then open their own boxes as they need them. See [PO boxes](po-box.md).
 
 ## `[rules]`
 

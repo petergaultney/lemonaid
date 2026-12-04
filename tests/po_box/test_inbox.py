@@ -16,7 +16,7 @@ def card(tmp_path):
 
 def test_receiving_labels_the_message_moves_it_to_read_and_keeps_a_local_copy(card, tmp_path):
     local = tmp_path / "mailbox" / "plan.BlessBar"
-    sent = inbox.send(card, "Please look at the PR.", "kim: other.AuditInk")
+    sent = inbox.send(card.inbox, "Please look at the PR.", "kim: other.AuditInk")
 
     claimed, text = inbox.take_next(card.inbox, local, keep_days=7)
 
@@ -29,18 +29,18 @@ def test_receiving_labels_the_message_moves_it_to_read_and_keeps_a_local_copy(ca
 
 
 def test_read_messages_older_than_the_limit_are_deleted(card, tmp_path):
-    old, _ = inbox.claim(inbox.send(card, "old", "kim"), tmp_path / "local", keep_days=7)
+    old, _ = inbox.claim(inbox.send(card.inbox, "old", "kim"), tmp_path / "local", keep_days=7)
     stale = time.time() - 8 * 86400
     os.utime(old, (stale, stale))
 
-    kept, _ = inbox.claim(inbox.send(card, "new", "kim"), tmp_path / "local", keep_days=7)
+    kept, _ = inbox.claim(inbox.send(card.inbox, "new", "kim"), tmp_path / "local", keep_days=7)
 
     assert not old.exists() and kept.exists()
 
 
 def test_oversized_messages_are_refused_and_never_delivered_whole(card, tmp_path):
     with pytest.raises(ValueError, match="at most"):
-        inbox.send(card, "x" * (inbox.MAX_BYTES + 1), "kim")
+        inbox.send(card.inbox, "x" * (inbox.MAX_BYTES + 1), "kim")
 
     planted = card.inbox / "20261111T000000000000Z-big.md"
     planted.write_text("y" * 2_000_000)
@@ -51,7 +51,7 @@ def test_oversized_messages_are_refused_and_never_delivered_whole(card, tmp_path
 
 def test_a_message_that_isnt_utf8_is_received_as_a_notice_and_the_next_one_follows(card, tmp_path):
     (card.inbox / "000-bad.md").write_bytes(b"\xff not text")
-    inbox.send(card, "Still arrives", "kim")
+    inbox.send(card.inbox, "Still arrives", "kim")
     local = tmp_path / "local"
 
     _, first = inbox.take_next(card.inbox, local, keep_days=7)
@@ -61,7 +61,7 @@ def test_a_message_that_isnt_utf8_is_received_as_a_notice_and_the_next_one_follo
 
 
 def test_a_claim_that_cannot_record_locally_leaves_the_message_pending(card, tmp_path):
-    sent = inbox.send(card, "Keep me", "kim")
+    sent = inbox.send(card.inbox, "Keep me", "kim")
     local = tmp_path / "local"
     local.mkdir()
     (local / "done").write_text("a file where the folder should be")
@@ -76,15 +76,15 @@ def test_an_inbox_whose_read_folder_is_a_link_is_left_alone(card, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     (card.inbox / inbox.READ).symlink_to(outside)
-    inbox.send(card, "hello", "kim")
+    inbox.send(card.inbox, "hello", "kim")
 
     assert inbox.pending(card.inbox) == []
     assert inbox.take_next(card.inbox, tmp_path / "local", keep_days=7) is None
 
 
 def test_unread_messages_move_to_the_local_mailbox_still_labeled(card, tmp_path):
-    inbox.send(card, "one", "kim")
-    inbox.send(card, "two", "kim")
+    inbox.send(card.inbox, "one", "kim")
+    inbox.send(card.inbox, "two", "kim")
     local = tmp_path / "local"
 
     assert inbox.unread_to_local(card.inbox, local) == 2
@@ -95,7 +95,7 @@ def test_unread_messages_move_to_the_local_mailbox_still_labeled(card, tmp_path)
 
 
 def test_a_cleanup_failure_after_the_move_still_delivers_the_message(card, tmp_path, monkeypatch):
-    inbox.send(card, "Deliver me", "kim")
+    inbox.send(card.inbox, "Deliver me", "kim")
 
     def refuse(read_dir, keep_days):
         raise PermissionError("read-only")
@@ -108,7 +108,7 @@ def test_a_cleanup_failure_after_the_move_still_delivers_the_message(card, tmp_p
 
 def test_a_folder_note_in_the_inbox_is_not_mail(card, tmp_path):
     (card.inbox / f"{card.inbox.name}.md").write_text("folder note\n")
-    sent = inbox.send(card, "Real mail.", "kim: other.AuditInk")
+    sent = inbox.send(card.inbox, "Real mail.", "kim: other.AuditInk")
 
     assert inbox.pending(card.inbox) == [sent]
     inbox.take_next(card.inbox, tmp_path / "mailbox" / "plan.BlessBar", keep_days=7)
@@ -123,7 +123,7 @@ def test_old_read_messages_go_but_the_read_folders_note_stays(card, tmp_path):
     note.write_text("folder note\n")
     old = time.time() - 30 * 86400
     os.utime(note, (old, old))
-    inbox.send(card, "New mail.", "kim: other.AuditInk")
+    inbox.send(card.inbox, "New mail.", "kim: other.AuditInk")
 
     inbox.take_next(card.inbox, tmp_path / "mailbox" / "plan.BlessBar", keep_days=7)
 

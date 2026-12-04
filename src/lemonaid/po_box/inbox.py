@@ -44,15 +44,38 @@ def pending(inbox: Path) -> list[Path]:
     return _messages(inbox)
 
 
+def _reply_to(text: str) -> str:
+    """The `Reply-To:` address in *text*'s header lines, or "" when the sender gave none."""
+    for line in text.splitlines():
+        if not line.strip():
+            return ""
+
+        if line.startswith("Reply-To:"):
+            return line.removeprefix("Reply-To:").strip()
+
+    return ""
+
+
+def _how_to_reply(text: str) -> str:
+    address = _reply_to(text)
+    return (
+        f"Reply with `lemonaid tell {address} <message>`."
+        if address
+        else "Its sender gave no PO box to reply to."
+    )
+
+
 def labeled(path: Path) -> str:
     size = path.stat().st_size
     if size > MAX_BYTES:
         return f"{LABEL}\n\nA {size}-byte message, over the {MAX_BYTES}-byte limit, was not delivered. It is at {path}.\n"
 
     try:
-        return f"{LABEL}\n\n{path.read_bytes().decode('utf-8')}"
+        text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         return f"{LABEL}\n\nA message that isn't UTF-8 text was not delivered. It is at {path}.\n"
+
+    return f"{LABEL} {_how_to_reply(text)}\n\n{text}"
 
 
 def _forget_old(read_dir: Path, keep_days: int) -> None:
@@ -110,14 +133,15 @@ def take_own(local_mailbox: Path, config: po_box_config.PoBoxConfig) -> tuple[Pa
         return take_next(card.inbox, local_mailbox, config.keep_read_days) if held else None
 
 
-def send(card: cards.Card, body: str, sender: str) -> Path:
+def send(folder: Path, body: str, sender: str, reply_to: str = "") -> Path:
+    """Write a message into *folder*, a PO box inbox or a held request's folder."""
     if not body.strip():
         raise ValueError("Message cannot be empty")
 
     if len(body.encode("utf-8")) > MAX_BYTES:
         raise ValueError(f"A PO box message is at most {MAX_BYTES} bytes")
 
-    return store.write(card.inbox, body, sender)
+    return store.write(folder, body, sender, reply_to=reply_to)
 
 
 def unread_to_local(inbox: Path, local_mailbox: Path) -> int:

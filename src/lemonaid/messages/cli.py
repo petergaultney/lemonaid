@@ -1,6 +1,7 @@
 """CLI delivery of Markdown messages to briefs attached to lemon channels."""
 
 import argparse
+import datetime
 import os
 import shlex
 import sqlite3
@@ -8,6 +9,7 @@ import sys
 from pathlib import Path
 
 from .. import brief, lineage, po_box, po_box_config
+from ..brief import po_box_switch
 from ..config import load_config
 from ..inbox import db
 from ..launch.restart import state
@@ -64,17 +66,39 @@ def _linked(conn: sqlite3.Connection, args: argparse.Namespace) -> str:
     return child
 
 
-def _sender(conn: sqlite3.Connection, explicit_channel: str) -> str:
-    sender = brief.lemon.self_channel(conn, explicit_channel, os.environ.get("USER") or "unknown")
-    sender_brief = brief.attached.by_channel(conn, [sender]).get(sender)
-    if sender_brief is None:
-        return sender
+def _sending_lemon(conn: sqlite3.Connection, explicit_channel: str) -> tuple[str, Path | None, str]:
+    """(channel, attached brief, Lemon-ID) of the sender; no brief and "" when it has none."""
+    channel = brief.lemon.self_channel(conn, explicit_channel, os.environ.get("USER") or "unknown")
+    path = brief.attached.by_channel(conn, [channel]).get(channel)
+    if path is None:
+        return channel, None, ""
 
     try:
-        return f"{brief.identity.ensure(conn, sender_brief)} ({sender}, {sender_brief.name})"
+        return channel, path, brief.identity.ensure(conn, path)
     except (ValueError, brief.store.ChangedUnderneath) as error:
         _fail(str(error))
         raise
+
+
+def _from(channel: str, path: Path | None, lemon_id: str) -> str:
+    return f"{lemon_id} ({channel}, {path.name})" if path else channel
+
+
+def _sender(conn: sqlite3.Connection, explicit_channel: str) -> str:
+    return _from(*_sending_lemon(conn, explicit_channel))
+
+
+def _tell_po_box(args: argparse.Namespace, message: str) -> None:
+    with db.connect() as conn:
+        channel, path, lemon_id = _sending_lemon(conn, args.channel or "")
+    config = load_config().po_box
+    reply_to = (
+        po_box_switch.reply_address(path, lemon_id, config, datetime.datetime.now(datetime.UTC))
+        if path
+        else ""
+    )
+    body = sys.stdin.read() if message == "-" else message
+    po_box.tell.send(args.target, body, _from(channel, path, lemon_id), reply_to, config)
 
 
 def _report(delivery: tell_delivery.Delivery, sender: str, lemon_id: str, prefix: str = "") -> None:
@@ -119,10 +143,7 @@ def cmd_tell(args: argparse.Namespace) -> None:
             "Usage: lemonaid tell (<lemon-id-or-channel-or-brief> | <owner>/<lemon> | --parent | --child <lemon>) <message>"
         )
     if not linked and po_box.tell.is_address(args.target):
-        with db.connect() as conn:
-            sender = _sender(conn, args.channel or "")
-        body = sys.stdin.read() if message == "-" else message
-        po_box.tell.send(args.target, body, sender, load_config().po_box)
+        _tell_po_box(args, message)
         return
 
     if args.wake_parent and linked:

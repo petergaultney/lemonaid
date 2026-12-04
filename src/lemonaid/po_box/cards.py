@@ -150,6 +150,10 @@ def everyone(root: Path) -> abc.Iterator[Card]:
             yield card
 
 
+class NoBox(LookupError):
+    """No card at an address, as against an expired, ambiguous or malformed one."""
+
+
 def find(root: Path, address: str, now: datetime.datetime) -> Card:
     """The live card for `owner/<Lemon-ID or its name half>`; LookupError names why not."""
     owner, _, name = address.partition("/")
@@ -167,7 +171,7 @@ def find(root: Path, address: str, now: datetime.datetime) -> Card:
         ]
     )
     if not matches:
-        raise LookupError(f"No lemon has a PO box at {address}")
+        raise NoBox(f"No lemon has a PO box at {address}")
 
     if len(matches) > 1:
         raise LookupError(f"{address} matches {', '.join(c.lemon_id for c in matches)}")

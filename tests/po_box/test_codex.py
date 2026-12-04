@@ -31,7 +31,7 @@ def test_a_codex_lemon_gets_po_box_mail_through_its_scout(monkeypatch, tmp_path)
         running = hosted.start("task.IndexElf", "codex:test", "test")
         waiting.eventually(lambda: cards.registered(root, "sam", "task.IndexElf") is not None)
         inbox.send(
-            cards.registered(root, "sam", "task.IndexElf"), "From afar", "kim: other.AuditInk"
+            cards.registered(root, "sam", "task.IndexElf").inbox, "From afar", "kim: other.AuditInk"
         )
         waiting.eventually(lambda: bool(queued))
         alive[0] = False

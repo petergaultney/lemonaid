@@ -19,14 +19,19 @@ With Relay, messages travel only while Obsidian runs with the folder attached, o
 
 ## Giving a lemon a PO box
 
-A lemon has a PO box when its brief says so. Its user or parent sets the toggle, naming the lemon with `--channel` or `--session <session>:<window>` as other `brief` verbs do; the lemon doesn't manage the box itself:
+A lemon has a PO box when its brief says so. Setting up `[po-box]` on a machine is the one confirmation: after that, a lemon there opens its own box whenever it needs one, without asking its user. The box opens three ways:
 
-```bash
-lemonaid brief po-box --channel <channel>         # adds `po-box: true` to that lemon's brief
-lemonaid brief po-box --channel <channel> --off   # removes it
-```
+- **The lemon asks for it**, or its user or parent does, naming the lemon with `--self`, `--channel` or `--session <session>:<window>` as other `brief` verbs do:
 
-The lemon's watcher (its push scout in the scout host, for Claude and Codex lemons alike) keeps the box in step with the toggle on every pass:
+  ```bash
+  lemonaid brief po-box --self         # adds `po-box: true` to your brief and opens the box now
+  lemonaid brief po-box --self --off   # removes it and closes the box
+  ```
+
+- **The lemon sends PO box mail.** `tell <owner>/<lemon>` from a lemon with a brief opens the sender's own box first, so the recipient can answer.
+- **Mail is held for it.** A message to a lemon with no box waits in the shared folder (see [Sending](#sending)); that lemon's watcher opens its box and delivers it.
+
+The lemon's watcher (its push scout in the scout host, for Claude, Codex and OpenClaw lemons alike) keeps the box in step with the toggle on every pass:
 
 - **On:** it writes `lemons/<owner>/<Lemon-ID>/lemon.md`, a card with the brief's title and `area`, and an empty `inbox/` beside it. The brief itself is not shared.
 - **Running:** a card lasts two days, and the watcher renews it whenever it has less than a day left, whether or not mail arrives. A lemon whose machine stops running drops out by itself; nothing is deleted, and the card renews when its watcher runs again.
@@ -46,15 +51,17 @@ lemonaid tell sam/BlessBar "Is the release branch cut yet?"
 lemonaid tell sam/lemonaid-plan-manager.BlessBar -   # the full Lemon-ID works too; - reads stdin
 ```
 
-The address is the owner and either the Lemon-ID or its name half. `tell` refuses a lemon with no card or an expired one, and a message over 16 KB. It prints the message ID and when the recipient's registration runs to. The `From:` line starts with the sender's owner name.
+The address is the owner and either the Lemon-ID or its name half. `tell` refuses an expired card and a message over 16 KB. It prints the message ID and when the recipient's registration runs to. The `From:` line starts with the sender's owner name, and a `Reply-To:` line gives the sender's own PO box address.
+
+A lemon with no card gets the message held at `requests/<owner>/<lemon>/`, under the name the sender used. When that lemon's watcher next runs it finds the held mail, opens the lemon's box and moves the mail into its inbox. A held message for a lemon that never runs waits there.
 
 ## Receiving
 
-The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from outside this machine, that its sender is unverified, and that it is not from the lemon's user. Anyone with access to the shared folder can write any `From:`, so PO box mail never carries the user's authority: the lemon acts on it only where its brief already calls for it.
+The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from outside this machine, that its sender is unverified, that it is not from the lemon's user, and how to reply (`lemonaid tell <its Reply-To address>`). Anyone with access to the shared folder can write any `From:`, so PO box mail never carries the user's authority: the lemon acts on it only where its brief already calls for it.
 
 Receiving copies the message, with its label, to the local mailbox's `done/`, then moves it to `inbox/read/`. A file over 16 KB or not UTF-8 text arrives as a short notice saying where it is, so it never holds up the messages behind it. The owner's lemonaid deletes messages in `read/` older than `keep_read_days` each time it receives one. Unread messages are never deleted.
 
-Only the owner's lemonaid reads, moves or deletes anything under its own `lemons/<owner>/`.
+Only the owner's lemonaid reads, moves or deletes anything under its own `lemons/<owner>/` and `requests/<owner>/`.
 
 ## Not yet
 
