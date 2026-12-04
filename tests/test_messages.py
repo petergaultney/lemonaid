@@ -2,6 +2,8 @@
 
 import argparse
 import io
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -417,3 +419,22 @@ def test_next_beside_an_armed_watcher_still_takes_a_message(capsys, monkeypatch)
     _run(_parser(), "mailbox", "next", "--self", "--channel", "claude:recipient")
 
     assert "Waiting for you" in capsys.readouterr().out
+
+
+def test_tell_writes_id_before_warning_when_piped(tmp_path):
+    env = {**os.environ, "LEMONAID_HOME": str(tmp_path)}
+    code = (
+        "import sys; from unittest import mock; from lemonaid.messages import cli;"
+        "d = mock.Mock(line='WARNING', will_read=True, message='m');"
+        "cli.receipts.message_id = lambda m: 'ID';"
+        "cli._report(d, 's', 'l')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+    assert result.stdout.splitlines() == ["ID", "WARNING"]
