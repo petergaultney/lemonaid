@@ -179,3 +179,13 @@ def test_a_title_naming_an_encoded_osc7_directory_is_not_an_app():
 
     assert formatted.startswith("$")
     assert "café:" not in formatted
+
+
+def test_claude_exe_reads_as_claude_in_claudes_color():
+    green = window_status.PROCESS_COLORS["claude"]
+
+    assert window_status.format_window("/work/repo", "claude.exe") == (
+        f"#[fg={green}]claude#[fg=default]"
+    )
+    assert window_status.format_process("claude.exe", False) == f"#[fg={green}]claude#[fg=default]"
+    assert window_status.format_process("2.1.12", False) == f"#[fg={green}]claude#[fg=default]"
