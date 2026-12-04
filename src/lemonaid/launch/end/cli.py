@@ -25,6 +25,9 @@ It ends only a lemon whose brief's Status is one you expect: `done` unless you p
 --expect, which you may repeat (`--expect none` for a brief with no Status). Any
 other Status is printed and nothing is done. A turn in progress is cut short.
 
+A lemon with live children is not ended until each is handed on with `lemonaid brief
+reparent`, or you pass --orphan-children.
+
 A pane stays open when other jobs still run in it, when it is the last pane of its
 session, or when its session is protected; the output says which. A lemon alone in its
 tmux session is usually its place's lemon: `lemonaid place toss` cleans that up instead.
@@ -99,6 +102,7 @@ def _planned(args: argparse.Namespace) -> dict:
             load_config(),
             args.expect or ["done"],
             _caller(conn, args.channel or ""),
+            args.orphan_children,
         )
 
 
@@ -143,6 +147,11 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         action="append",
         metavar="STATUS",
         help="A Status its brief may have; repeat for several (default done; none for no Status)",
+    )
+    parser.add_argument(
+        "--orphan-children",
+        action="store_true",
+        help="End it although it has live children, which stay linked to it",
     )
     parser.add_argument("--channel", help="Your channel, overriding self detection")
     parser.add_argument("--json", action="store_true")

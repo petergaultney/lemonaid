@@ -4,10 +4,12 @@ import dataclasses
 import sqlite3
 from collections import abc
 
+from ... import status_registry
 from ...brief import archive, status
 from ...config import Config
 from ...harness.openclaw import sessions
 from ...inbox import db
+from ...lineage import links
 from ...watch import lemon_restart, registry
 from ..restart import planning
 from . import closing, done, openclaw
@@ -33,19 +35,31 @@ def build(
     config: Config,
     expected: abc.Collection[str] = ("done",),
     by: str = "user",
+    orphan_children: bool = False,
 ) -> dict:
     """What ending *target* does, on behalf of *by*.
 
     Raises LookupError for no such lemon, and ValueError when its brief's Status is none of
-    *expected*, or its harness can't be told apart from what else runs in its pane.
+    *expected*, it has live children and *orphan_children* is false, or its harness can't be
+    told apart from what else runs in its pane.
     """
     found = lemon_restart.named(conn, target)
     if found.brief is None or not found.brief.is_file():
         raise LookupError(f"{found.lemon_id} has no brief")
 
     state = status.split(found.brief.read_text()).status or done.NO_STATUS
-    if state.lower() not in {word.lower() for word in expected}:
+    if status_registry.canonical(state.lower()) not in {
+        status_registry.canonical(word.lower()) for word in expected
+    }:
         raise ValueError(f"{found.lemon_id}'s Status is {state}, not {' or '.join(expected)}")
+
+    if not orphan_children and (
+        live := links.live_children_of(conn, found.lemon_id, archive.attic_dir())
+    ):
+        raise ValueError(
+            f"{found.lemon_id} has live children: {', '.join(live)}. Hand each to another lemon"
+            " with `lemonaid brief reparent CHILD --to BRIEF`, or pass --orphan-children"
+        )
 
     row = db.get_by_channel(conn, found.channel, unread_only=False) if found.channel else None
     session_key = sessions.session_key(found.channel) if found.channel else ""
@@ -57,6 +71,7 @@ def build(
         "brief": str(found.brief),
         "by": by,
         "expected": list(expected),
+        "orphan_children": orphan_children,
         "card": bool(row and not row.is_archived),
         "sole_session": done.sole_session(conn, row),
         # Top level, as in restart's and move's plans, which recovery reads (`native.recovery_required`).

@@ -27,6 +27,8 @@ other Status is printed with what was expected, and nothing is done:
 FrownNag.review-lemonaid-592's Status is approve, not done
 ```
 
+A lemon with live children is not ended: hand each to another lemon with `lemonaid brief reparent CHILD --to BRIEF`, or pass `--orphan-children`.
+
 It doesn't wait for a turn in progress. SIGTERM cuts that turn short, as with
 `lemon restart --force`, and its transcript keeps everything up to that point.
 

@@ -79,7 +79,12 @@ def _finish(planned: dict) -> list[str]:
 def _stop(token: str, planned: dict) -> list[str]:
     with db.connect() as conn:
         current = plan.build(
-            conn, planned["channel"], load_config(), planned["expected"], planned["by"]
+            conn,
+            planned["channel"],
+            load_config(),
+            planned["expected"],
+            planned["by"],
+            planned["orphan_children"],
         )
     if any(current[k] != planned[k] for k in ("lemon_id", "source", "pane")):
         raise ValueError("Its process or pane changed after the check; nothing was stopped")

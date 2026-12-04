@@ -12,7 +12,7 @@ from lemonaid.launch.end import cli, plan
 def builds(monkeypatch) -> list[tuple]:
     calls: list[tuple] = []
 
-    def build(conn, target, config, expected, by):
+    def build(conn, target, config, expected, by, orphan_children):
         calls.append((target, expected, by))
         return {}
 

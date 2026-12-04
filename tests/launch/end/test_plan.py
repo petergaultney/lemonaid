@@ -72,3 +72,34 @@ def test_a_lemon_alone_in_its_session_is_its_places_lemon():
     shared.archive_card("codex:reviewer")
     with db.connect() as conn:
         assert done.sole_session(conn, rows["claude:author"]) == "s-author"
+
+
+def test_a_lead_with_live_children_is_not_ended_until_they_are_handed_on():
+    lead, _ = shared.lemon("lead", "done")
+    child, _ = shared.lemon("child", "blocked", channel="claude:child")
+    shared.link(child, lead)
+
+    with pytest.raises(ValueError, match=f"live children: {child}.*brief reparent"):
+        _build(lead)
+
+    other, _ = shared.lemon("other", "blocked")
+    with db.connect() as conn:
+        plan.links.set_parent(conn, child, other)
+    assert _build(lead)["lemon_id"] == lead
+
+
+def test_orphan_children_ends_a_lead_anyway():
+    lead, _ = shared.lemon("lead", "done")
+    child, _ = shared.lemon("child", "blocked", channel="claude:child")
+    shared.link(child, lead)
+
+    with db.connect() as conn:
+        planned = plan.build(conn, lead, Config(), orphan_children=True)
+
+    assert planned["orphan_children"]
+
+
+def test_expecting_review_matches_an_outside_status():
+    waiting, _ = shared.lemon("waiting", "review")
+
+    assert _build(waiting, ("review",))["lemon_id"] == waiting

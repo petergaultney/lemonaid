@@ -27,6 +27,7 @@ from . import (
     popup,
     pr,
     render,
+    reparent_cli,
     session,
     sidebar,
     statuses_cli,
@@ -263,6 +264,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     archive_cli.add_parsers(brief_subparsers)
     handoff_cli.add_parser(brief_subparsers)
     hand_edit_cli.add_parser(brief_subparsers)
+    reparent_cli.add_parser(brief_subparsers)
     lemonaid.tasks.briefs.ensure_cli.add_parser(brief_subparsers)
 
     brief_parser.set_defaults(func=lambda a: brief_parser.print_help())

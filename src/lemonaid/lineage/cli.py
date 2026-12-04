@@ -17,10 +17,9 @@ import lemonaid.messages.resume_cli
 
 from .. import brief
 from ..audit import events
+from ..brief import reparent_cli
 from ..inbox import db
 from . import describe, links
-
-_NO_BRIEF = "no brief file to update; only the parent link changed"
 
 
 def _fail(args: argparse.Namespace, error: str) -> None:
@@ -43,16 +42,6 @@ def _named(conn: sqlite3.Connection, args: argparse.Namespace, name: str) -> str
         raise
 
 
-def _sync_brief(conn: sqlite3.Connection, child: str, parent: str) -> str:
-    """Make *child*'s brief file name *parent* ("" for none); a note when there's no file."""
-    path = brief.lemon.brief_of(conn, child)
-    if path is None or not path.is_file():
-        return _NO_BRIEF
-
-    brief.store.edit(path, lambda text: brief.parent.with_parent(text, parent))
-    return ""
-
-
 def _cmd_parent(args: argparse.Namespace) -> None:
     note = ""
     with db.connect() as conn:
@@ -62,11 +51,11 @@ def _cmd_parent(args: argparse.Namespace) -> None:
                 parent_id = _named(conn, args, args.set)
                 links.set_parent(conn, child, parent_id)
                 events.record("lemon-parent", child, f"set to {parent_id}")
-                note = _sync_brief(conn, child, parent_id)
+                note = reparent_cli.sync_file(conn, child, parent_id)
             elif args.clear:
                 links.clear_parent(conn, child)
                 events.record("lemon-parent", child, "cleared")
-                note = _sync_brief(conn, child, "")
+                note = reparent_cli.sync_file(conn, child, "")
         except links.LinkError as error:
             _fail(args, str(error))
         except (ValueError, brief.store.ChangedUnderneath, OSError) as error:
