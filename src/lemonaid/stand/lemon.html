@@ -242,8 +242,8 @@ const markdown = text => {
 };
 // Full Markdown, as the tmux sidebar renders it, when the libraries loaded; the small renderer
 // above when the browser couldn't reach them.
-const rich = text => window.marked && window.DOMPurify
-  ? DOMPurify.sanitize(marked.parse(text, {gfm: true, breaks: false}), {
+const rich = (text, breaks = false) => window.marked && window.DOMPurify
+  ? DOMPurify.sanitize(marked.parse(text, {gfm: true, breaks}), {
       ALLOWED_URI_REGEXP: /^(?:https?|mailto|obsidian):/i,
       SANITIZE_NAMED_PROPS: true,  // a rendered id or name can't stand in for one of the page's own
       FORBID_TAGS: ["form", "input", "textarea", "button", "select"],
@@ -318,7 +318,7 @@ const render = e => {
   const toggle = cls => `<button class="fold-toggle ${cls}" data-key="${escape(key)}">${label}</button>`;
   const said = e.role === "user" ? withoutAttached(e.text) : {text: e.text, files: []};
   const long = e.role !== "failed" && isLong(said.text);
-  const body = `${said.text.trim() ? rich(said.text) : ""}${sentFiles([...(e.files || []).map(([name, size]) => ({name, size})), ...said.files])}`;
+  const body = `${said.text.trim() ? rich(said.text, e.role === "user") : ""}${sentFiles([...(e.files || []).map(([name, size]) => ({name, size})), ...said.files])}`;
   return `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}${long ? toggle("top") : ""}</div>`
     + (long ? `<div class="body"><div class="fold${shut ? " shut" : ""}">${body}</div></div>${toggle("end")}` : `<div class="body">${body}</div>`)
     + "</div>";
@@ -340,7 +340,7 @@ const renderPending = p => `<div class="entry user pending${p.problem ? " unsent
     : p.sending ? ` <span class="sent">\u00b7 sending...</span></div>`
     : p.unsure ? " \u00b7 may not have been sent: the server didn't answer</div>"
     : ` <span class="sent" title="waiting for the lemon's record of it">\u00b7 sent</span></div>`)
-  + `<div class="body">${p.text.trim() ? rich(p.text) : ""}${sentFiles(p.files)}</div></div>`;
+  + `<div class="body">${p.text.trim() ? rich(p.text, true) : ""}${sentFiles(p.files)}</div></div>`;
 
 $("log").addEventListener("toggle", ev => {
   const key = ev.target.dataset && ev.target.dataset.key;
