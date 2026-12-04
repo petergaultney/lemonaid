@@ -59,13 +59,38 @@ header, form, nav.tabs { flex-shrink:0; }
 #divider { flex:0 0 6px; cursor:col-resize; background:var(--surface); box-shadow:inset 1px 0 0 var(--line), inset -1px 0 0 var(--line); touch-action:none; }
 #divider:hover, #divider.dragging { background:var(--accent); }
 #chat { flex:1; display:flex; flex-direction:column; min-width:0; }
-#log { flex:1; overflow:auto; padding:var(--s2) var(--s4) 20px; }
+#logwrap { flex:1; position:relative; display:flex; min-height:0; }
+#log { flex:1; position:relative; overflow:auto; padding:var(--s2) 30px 20px var(--s4); }
+/* Yours that the message at the view's top follows, over the log's top (landmarks.js). */
+#pinned { position:absolute; top:0; left:var(--s4); right:30px; z-index:2; cursor:pointer; padding:4px 12px 5px 13px; background:#1c2533; border-radius:0 0 var(--r-m) var(--r-m); box-shadow:inset 3px 0 0 var(--accent), 0 4px 10px #0b0e1399; }
+#pinned .who { color:var(--muted); font-size:var(--t-xs); }
+#pinned .text { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-line; color:var(--text-2); }
+/* The rail beside the log: a mark per message, yours in the page's color, wider near the view. */
+#rail { position:absolute; top:0; right:0; bottom:0; width:26px; display:flex; flex-direction:column; align-items:center; padding:4px 0; box-sizing:border-box; }
+#rail button { flex:0 0 22px; width:26px; padding:0; border:0; background:none; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+#rail button svg { width:15px; height:15px; }
+#rail button:disabled { opacity:.25; cursor:default; }
+#rail .marks { flex:1; position:relative; width:100%; margin:4px 0; cursor:pointer; }
+#rail i { position:absolute; right:7px; width:8px; height:3px; margin-top:-1px; border-radius:2px; background:var(--faint); transition:width .15s, right .15s; }
+#rail i.mine { background:var(--accent); }
+#rail i.tool { width:4px; right:9px; background:var(--raised-hi); }  /* a run of tool calls: a short, dim mark */
+#rail i:is(.other, .compacted, .failed) { background:none; box-shadow:inset 0 0 0 1px var(--faint); }  /* input that isn't yours, and markers */
+#rail i.failed { box-shadow:inset 0 0 0 1px var(--danger); }
+#rail i[data-near="1"] { width:11px; right:6px; }
+#rail i[data-near="2"] { width:16px; right:4px; }
+#rail i.tool[data-near="1"] { width:6px; right:8px; }
+#rail i.tool[data-near="2"] { width:9px; right:7px; }
+.entry.landed { animation:landed 1.2s ease-out; }
+@keyframes landed { from { background:#f2d94e26; } }
 .entry { margin:0 0 10px; overflow-wrap:anywhere; }
 .entry .who { color:var(--muted); font-size:var(--t-xs); margin-bottom:2px; }
 .day { display:flex; align-items:center; gap:var(--s3); color:var(--muted); font-size:var(--t-xs); font-weight:600; margin:14px 0 8px; }
 .day::before, .day::after { content:""; flex:1; height:1px; background:var(--line); }
 .entry.user .body { background:#1c2533; border-radius:var(--r-s) var(--r-m) var(--r-m) var(--r-s); box-shadow:inset 3px 0 0 var(--accent); padding:6px 12px 6px 13px; }
 .entry.pending { opacity:0.55; }
+.entry.pending.unsent { opacity:1; }
+.entry.unsent .who { color:#e5534b; }
+.entry.unsent .body { box-shadow:inset 3px 0 0 var(--danger); }
 .entry .sent { color:#f2c14e; }
 .entry.failed .who { color:#e5534b; }
 .entry.failed .body { box-shadow:inset 3px 0 0 var(--danger); border-radius:var(--r-s); padding:4px 10px 4px 13px; color:#f19990; }
@@ -163,7 +188,7 @@ textarea::placeholder { color:#6b7484; }
 <main>
 <section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></section>
 <div id="divider" title="drag to size the brief"></div>
-<section id="chat"><div id="log"></div>
+<section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <form id="say"><div id="said"></div><div id="draft" hidden><div class="about">Typed in its terminal, not sent:<pre id="drafted"></pre></div><button type="button" id="clearDraft">clear</button></div><div id="attached" hidden></div>
 <div class="compose"><button type="button" class="attach" id="attach" title="attach files" aria-label="attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="pick" multiple hidden><textarea id="text" rows="1" placeholder="Message"></textarea><button type="button" class="stop" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button type="submit" class="send" id="sendIt" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
 <div id="how"></div></form>
@@ -260,15 +285,18 @@ const grouped = entries => entries.reduce((out, e) => {
 // records only those.
 const thumbsKey = "lemonaid-sent-thumbs";
 const sentThumbs = (() => { try { return JSON.parse(localStorage.getItem(thumbsKey)) || {}; } catch { return {}; } })();
+// A lemon given files by their paths records each one's attachment id, so those are kept by id as well.
 const keepThumbs = files => {
-  for (const f of files) if (f.thumb) { delete sentThumbs[`${f.name}|${f.size}`]; sentThumbs[`${f.name}|${f.size}`] = f.thumb; }
+  for (const f of files) if (f.thumb) {
+    for (const key of [`${f.name}|${f.size}`, f.id].filter(Boolean)) { delete sentThumbs[key]; sentThumbs[key] = f.thumb; }
+  }
   const keys = Object.keys(sentThumbs);
   for (const old of keys.slice(0, Math.max(0, keys.length - 40))) delete sentThumbs[old];
   try { localStorage.setItem(thumbsKey, JSON.stringify(sentThumbs)); } catch {}
 };
 const kindOf = name => (name.includes(".") ? name.split(".").pop().slice(0, 4) : "file").toUpperCase();
 const sentFiles = files => !files || !files.length ? "" : `<div class="sent-files">${files.map(f => {
-  const thumb = f.thumb || sentThumbs[`${f.name}|${f.size}`] || "";
+  const thumb = f.thumb || (f.id && sentThumbs[f.id]) || sentThumbs[`${f.name}|${f.size}`] || "";
   return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(thumb)
     ? `<img src="${thumb}" alt="${escape(f.name)}" title="${escape(f.name)}">`
     : `<span class="card"><b>${escape(kindOf(f.name))}</b>${escape(f.name)}</span>`;
@@ -282,8 +310,10 @@ const renderCompacted = e => {
 };
 const render = e => {
   if (e.role === "compacted") return renderCompacted(e);
-  const key = toolKey(e), long = e.role !== "failed" && isLong(e.text), more = opened.has(key);
-  const body = `${e.text.trim() ? rich(e.text) : ""}${sentFiles((e.files || []).map(([name, size]) => ({name, size})))}`;
+  const key = toolKey(e), more = opened.has(key);
+  const said = e.role === "user" ? withoutAttached(e.text) : {text: e.text, files: []};
+  const long = e.role !== "failed" && isLong(said.text);
+  const body = `${said.text.trim() ? rich(said.text) : ""}${sentFiles([...(e.files || []).map(([name, size]) => ({name, size})), ...said.files])}`;
   return `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}</div>`
     + (long ? `<div class="body"><div class="fold${more ? "" : " shut"}">${body}</div></div>`
       + `<button class="fold-toggle" data-key="${escape(key)}">${more ? "show less" : "show more"}</button>` : `<div class="body">${body}</div>`)
@@ -295,17 +325,23 @@ const render = e => {
 const pendingKey = `lemonaid-pending:${channel}`;
 const loadPending = () => { try { return JSON.parse(localStorage.getItem(pendingKey) || "[]"); } catch { return []; } };
 const savePending = list => { try { localStorage.setItem(pendingKey, JSON.stringify(list)); } catch {} };
-let pending = loadPending();
-const {matching, unrecorded, inTime} = window.groveSent;  // sent.js
+// A send still waiting on the server when the page closed may or may not have gone.
+let pending = loadPending().map(p => p.sending ? {...p, sending: false, unsure: true} : p);
+const {matching, unrecorded, inTime, withoutAttached} = window.groveSent;  // sent.js
 let lastEntries = [];
-const renderPending = p => `<div class="entry user pending"><div class="who">you ${time(new Date(p.at).toISOString())}`
-  + (p.unsure ? " \u00b7 may not have been sent: the server didn't answer</div>"
+// A send the server refused shows until the next send, and its text is back in the box.
+let unsent = null;
+const renderPending = p => `<div class="entry user pending${p.problem ? " unsent" : ""}"><div class="who">you ${time(new Date(p.at).toISOString())}`
+  + (p.problem ? ` \u00b7 not sent: ${escape(p.problem)}</div>`
+    : p.sending ? ` <span class="sent">\u00b7 sending...</span></div>`
+    : p.unsure ? " \u00b7 may not have been sent: the server didn't answer</div>"
     : ` <span class="sent" title="waiting for the lemon's record of it">\u00b7 sent</span></div>`)
   + `<div class="body">${p.text.trim() ? rich(p.text) : ""}${sentFiles(p.files)}</div></div>`;
 
 $("log").addEventListener("toggle", ev => {
   const key = ev.target.dataset && ev.target.dataset.key;
   if (key) ev.target.open ? opened.add(key) : opened.delete(key);
+  landmarks.draw();
 }, true);
 $("log").addEventListener("click", ev => {
   const button = ev.target.closest && ev.target.closest(".fold-toggle");
@@ -313,6 +349,7 @@ $("log").addEventListener("click", ev => {
   const shut = button.previousElementSibling.querySelector(".fold").classList.toggle("shut");
   button.textContent = shut ? "show more" : "show less";
   shut ? opened.delete(button.dataset.key) : opened.add(button.dataset.key);
+  landmarks.draw();
 });
 let shownBrief = null, shownLog = null, busy = false;
 // The brief as the inbox's brief pane draws it: the server's drawn card, children and files
@@ -459,11 +496,12 @@ const showTalk = c => {
   }
   const html = (c.conversation_problem ? `<div class="problem">${escape(c.conversation_problem)}</div>` : "")
     + byDay(inTime(c.conversation_problem ? [] : grouped(c.entries),
-                   pending.map(p => [new Date(p.at).toISOString(), renderPending(p)])))
+                   [...pending, ...(unsent ? [unsent] : [])].map(p => [new Date(p.at).toISOString(), renderPending(p)])))
     + (working ? `<div class="entry working"><i></i><i></i><i></i>working...</div>` : "");
   if (html !== shownLog) {
     $("log").innerHTML = shownLog = html;
     followEnd();
+    landmarks.draw();
   }
 };
 // The log follows its end until the reader scrolls up. Anything that changes its height without a
@@ -472,12 +510,14 @@ const showTalk = c => {
 let following = true;
 const followEnd = () => { if (following) $("log").scrollTop = $("log").scrollHeight; };
 const toEnd = () => { following = true; followEnd(); };
+const landmarks = window.groveLandmarks({log: $("log"), pinned: $("pinned"), rail: $("rail"), toEnd});  // landmarks.js
 $("log").addEventListener("scroll", () => {
   const log = $("log");
   if (log.clientHeight) following = log.scrollHeight - log.scrollTop - log.clientHeight < 40;  // a hidden log reports 0
 });
-new ResizeObserver(followEnd).observe($("log"));
-$("log").addEventListener("load", followEnd, true);  // images don't bubble; capture sees them
+const resized = () => { followEnd(); landmarks.draw(); };
+new ResizeObserver(resized).observe($("log"));
+$("log").addEventListener("load", resized, true);  // images don't bubble; capture sees them
 // The brief is local and quick; the conversation may come from another process, so each
 // shows as soon as it arrives.
 // The first refresh notes when each part arrived and the conversation was drawn, in ms since the
@@ -528,34 +568,49 @@ const refresh = async () => {
 const attached = window.groveAttach(channel, $("attached"), line => { $("said").textContent = line; });
 // Its harness's commands, offered as you type "/" (slash.js); mail would arrive as words, not a command.
 const slash = window.groveSlash($("text"), async () => shownView?.how === "mail" ? {commands: [], problem: ""} : call("commands", [channel]));
+// What you send leaves the box at once and shows in the log as sending. Refused, it says why and its
+// text and files come back to the box; with no answer, it may have arrived, so it stays in the log
+// as unsure, and its text comes back to the box to check before sending again.
+let sends = 0;
 const post = async () => {
   if (attached.busy()) { $("said").textContent = "wait for the files to finish uploading"; return; }
 
   const text = $("text").value, files = attached.files(), ids = attached.ids();
-  const seen = matching(text, lastEntries);  // before the send can be recorded
-  $("said").textContent = "sending...";
+  if (!text.trim() && !ids.length) return;
+
+  const sent = {key: `${Date.now()}-${sends += 1}`, text, files, at: Date.now(), seen: matching(text, lastEntries), sending: true};
+  const settle = change => {
+    pending = pending.flatMap(p => p.key !== sent.key ? [p] : change ? [{...p, ...change}] : []);
+    savePending(pending);
+  };
+  const backToBox = () => {
+    $("text").value = [text, $("text").value].filter(Boolean).join("\n");
+    keepDraft();
+  };
+  unsent = null;
+  $("said").textContent = "";
+  $("text").value = "";
+  keepDraft();
+  attached.forget(ids);
+  keepThumbs(files);
+  pending = [...pending, sent];
+  savePending(pending);
+  if (lastTalk) showTalk(lastTalk);
+  toEnd();
   try {
     const problem = await call("say", [channel, text, ids]);
-    $("said").textContent = problem;
-    if (!problem) {
-      $("text").value = "";
-      keepDraft();
-      attached.forget(ids);  // what was attached while it sent stays
-      keepThumbs(files);
-      pending = [...pending, {text, files, at: Date.now(), seen}];
-      savePending(pending);
-      shownLog = null;
-      toEnd();
-    }
+    if (problem) {
+      settle(null);
+      unsent = {...sent, sending: false, problem};
+      attached.restore(files);
+      backToBox();
+    } else settle({sending: false});
   } catch (error) {  // the request may have reached the server, so resending could say it twice
     $("said").textContent = `${error}; check the conversation before sending again`;
-    $("text").value = "";
-    keepDraft();
-    attached.forget(ids);  // what was attached while it sent stays
-    pending = [...pending, {text, files, at: Date.now(), seen, unsure: true}];
-    savePending(pending);
-    shownLog = null;
+    settle({sending: false, unsure: true});
+    backToBox();
   }
+  if (lastTalk) showTalk(lastTalk);
   refresh();
 };
 let sending = false;
