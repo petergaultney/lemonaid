@@ -170,6 +170,7 @@ function showHelp() {
     ["/", "search Brief-IDs, sessions and names; ↑ ↓ choose, enter jumps"],
     [`hold ${flipKey}`, zoomed ? "each lemon's PRs, branch, model and context" : "each tree's mid-turn lemons, fullest context and latest report"],
     ["- +", "smaller or larger labels in this view"],
+    ["`", "show or hide the paths from parent lemons' trees to their children's"],
     [usageKey, "usage"],
     ["esc, backspace", zoomed ? "back to the grove" : "back to the terminal, as space does"],
     ["space", "back to the terminal; a floating window stays up"],

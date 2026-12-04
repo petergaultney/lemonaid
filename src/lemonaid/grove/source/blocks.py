@@ -38,6 +38,7 @@ def _lemon(
     thresholds: abc.Mapping[str, context_use.Threshold],
     now: float,
     grafted_onto: str,
+    parent: str,
 ) -> Lemon:
     card = inputs.cards.get(n.channel)
     status = card.status if card and card.status in brief.store.states() else ""
@@ -73,7 +74,19 @@ def _lemon(
         updated=n.created_at,
         prs=tuple((pr.number, pr.url) for pr in inputs.numbers.get(n.channel, ())),
         grafted_onto=grafted_onto,
+        parent=parent,
     )
+
+
+def _live_parent(channel: str, parents: abc.Mapping[str, str], live: abc.Container[str]) -> str:
+    """The nearest of *channel*'s ancestors that is live, so a path skips an ended middle lemon."""
+    seen = {channel}
+    while (channel := parents.get(channel, "")) and channel not in seen:
+        if channel in live:
+            return channel
+
+        seen.add(channel)
+    return ""
 
 
 def main_first(
@@ -165,8 +178,16 @@ def blocks(
     """
     now = time.time() if now is None else now
     roots = rooting.rooted(inputs.rows, inputs.lemon_ids, inputs.grafts)
+    live = {n.channel for n in inputs.rows}
     lemons = {
-        n.channel: _lemon(n, inputs, thresholds, now, roots[n.channel].grafted_onto)
+        n.channel: _lemon(
+            n,
+            inputs,
+            thresholds,
+            now,
+            roots[n.channel].grafted_onto,
+            _live_parent(n.channel, inputs.parents, live),
+        )
         for n in inputs.rows
     }
     first_group = {channel: names[0] for channel, names in inputs.memberships.items() if names}
