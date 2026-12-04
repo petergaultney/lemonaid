@@ -122,6 +122,7 @@ class LemonaidApp(CrashLoggedApp):
         self.current_env = detect_terminal_switch_source()
         self._claude_patch_status: str | None = None
         self._claude_binary = find_binary()
+        self._status_inputs: tuple[inbox_draw.Drawn, int] | None = None
         self._scratch_mode = scratch_mode
         self._restored = restored
         self._last_activation: double_activate.Activation | None = None
@@ -348,9 +349,10 @@ class LemonaidApp(CrashLoggedApp):
         self._set_patch_status(await patch_status.check_status_in_child(binary))
 
     def _set_patch_status(self, status: str) -> None:
-        """Set patch status and refresh UI (called from main thread)."""
+        """Set the patch status and redraw the status line from the last draw, with no database read."""
         self._claude_patch_status = status
-        self._refresh_inbox()
+        if self._status_inputs is not None and self._mode is None and self._brief_target is None:
+            self._show_inbox_status(*self._status_inputs)
 
     def on_app_focus(self) -> None:
         """Refresh when the app regains focus."""
@@ -625,6 +627,11 @@ class LemonaidApp(CrashLoggedApp):
             self.set_class(False, "-search-archive")
             self._content.hide_archive()
 
+        self._show_inbox_status(drawn, archive_count)
+
+    def _show_inbox_status(self, drawn: inbox_draw.Drawn, archive_count: int) -> None:
+        self._status_inputs = (drawn, archive_count)
+        inbox = self._content.inbox
         position = current_position(self.config.tmux_session.scratch_position)
         dimension = "width" if position == "left" else "height"
         self._content.set_status(
