@@ -453,3 +453,31 @@ test("a block keeps the view when its group trades digits", async () => {
   await context.window.groveData();
   assert.deepEqual(shown, ["1"]);
 });
+
+test("label text follows the label size even in a view zoomed far past its layout", () => {
+  const context = {MIN_TEXT: 0.62, MAX_TEXT: 1};
+  vm.createContext(context);
+  vm.runInContext(source("textScale"), context);
+  const at = (f, ls) => vm.runInContext(`textScale(${f}, ${ls})`, context);
+
+  assert.ok(at(3, 1.05) > at(3, 0.99), "a step up must change the text when zoomed in");
+  assert.ok(at(3, 0.5) < at(3, 0.56), "and when the label size is at its smallest");
+  assert.equal(at(1, 0.85), 0.85);
+});
+
+test("the packhouse's label size is its own once changed, else the shared block size", () => {
+  const context = {
+    DEFAULT_SCALES: {grove: 0.85, block: 0.95}, zoomed: "0", sizeKey: () => "s",
+    DATA: {blocks: [{digit: "0", plot: {texture: "house"}}, {digit: "2", plot: {}}]},
+    isHouse: b => b.plot.texture === "house",
+    labelScales: {s: {grove: 0.85, block: 0.95, packhouse: 1.2}},
+  };
+  vm.createContext(context);
+  vm.runInContext(page.match(/const scaleKey = [^\n]*/)[0] + page.match(/const labelScale = [^\n]*/)[0], context);
+
+  assert.equal(vm.runInContext("labelScale()", context), 1.2);
+  context.zoomed = "2";
+  assert.equal(vm.runInContext("labelScale()", context), 0.95);
+  context.zoomed = null;
+  assert.equal(vm.runInContext("labelScale()", context), 0.85);
+});
