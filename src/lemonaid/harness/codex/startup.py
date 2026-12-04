@@ -47,7 +47,7 @@ def register(data: dict) -> None:
 
     path = thread.path
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else thread.cwd
-    switch_source = detect_terminal_switch_source()
+    switch_source, where = location.place(detect_terminal_switch_source(), session_id)
     metadata = {
         "cwd": cwd,
         "session_id": session_id,
@@ -56,7 +56,7 @@ def register(data: dict) -> None:
         "session_start_source": data.get("source") or "startup",
         "name_source": "environment",
         **({"git_branch": branch} if (branch := get_git_branch(cwd)) else {}),
-        **location.pane_metadata(switch_source),
+        **where,
     }
     with db.connect() as conn:
         token = os.environ.get("LEMONAID_HANDOFF_TOKEN")

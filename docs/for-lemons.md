@@ -471,7 +471,9 @@ archived lemons and whether each can be woken.
 ```sh
 lemonaid lemon restart <lemon> --dry-run --json
 lemonaid lemon restart <lemon> [--force] --json
+lemonaid lemon restart <lemon> --onto-daemon [--force] --json  # a --no-daemon Codex lemon onto Codex's shared daemon
 lemonaid lemon restart --status <operation-id> --json
+lemonaid lemon ls [--own-server] [--json]  # lemons with a brief; Codex ones marked daemon or own server
 ```
 
 Restart resumes the same native session in its reserved tmux pane and preserves
@@ -507,7 +509,10 @@ Use it when asked to move yourself into another place, rather than moving tmux w
 moved window keeps its old directory and process. Moving yourself needs `--force`. A Claude
 lemon moves only into a directory Claude already trusts, or one under a places root with
 `claude_trust = true`; for any other new directory, ask the user to start Claude there once
-and accept its folder-trust prompt. A failed
+and accept its folder-trust prompt. A Codex lemon on the shared daemon, moved or restarted
+there with `--onto-daemon`, needs its folder trusted by an entry of its own in Codex's
+config; otherwise ask the user to run `codex` there once and trust it, or to pass
+`--interactive` and answer the prompt. A failed
 move says whether the lemon is stopped (`lemon resume` starts it in the destination). See
 [moving a lemon](lemon-move.md).
 

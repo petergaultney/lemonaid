@@ -71,7 +71,9 @@ A places root can let Claude trust every directory under it, with `claude_trust 
 in it before stopping the lemon, as accepting the prompt would. Set it only on roots whose
 directories you would trust anyway, such as worktrees of your own repositories: any lemon
 can move itself there. A Codex resume is started trusting its directory, as `lemon start`
-does.
+does. A Codex lemon on the shared daemon can't be, so it moves only into a directory whose
+own entry in Codex's config trusts it, unless `--interactive` lets you answer Codex's
+prompt in its new terminal (see [folder trust](codex.md#folder-trust)).
 
 The source lemon is stopped before its replacement starts because one conversation can't
 run in two processes at once. Every check that can be made beforehand is made before the

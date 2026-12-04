@@ -40,7 +40,7 @@ def _plan(args: argparse.Namespace) -> dict:
         acquire=not args.dry_run,
     )
     with db.connect() as conn:
-        return planning.build(conn, args.lemon, to, config, args.force)
+        return planning.build(conn, args.lemon, to, config, args.force, args.interactive)
 
 
 def _print(result: dict) -> None:
@@ -116,6 +116,13 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--dry-run",
         action="store_true",
         help="Print the checked plan without acquiring, stopping or starting anything",
+    )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="For a lemon on Codex's shared daemon, go ahead into a folder Codex's config has "
+        "no trust entry for; its new terminal may stop at Codex's folder-trust prompt for "
+        "you to answer",
     )
     parser.add_argument("--status", metavar="OPERATION_ID")
     parser.add_argument("--json", action="store_true")
