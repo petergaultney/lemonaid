@@ -16,6 +16,7 @@ CAT_NAMES = [
     "config",
     "runtime-docs",
     "docs",
+    "data",
     "CI",
     "tests",
     "notebooks",

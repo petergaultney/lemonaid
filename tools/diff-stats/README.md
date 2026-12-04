@@ -8,9 +8,13 @@ File categories (first match wins):
 - **lockfiles** — `*.lock`, `lock.json`
 - **notebooks** — `*.ipynb`
 - **CI** — `.github/**`
-- **tests** — `*/tests/*`, `test_*`, `conftest*`
+- **tests** — files under a `test/` or `tests/` directory at any depth, plus `test_*`, `conftest*` and
+  `*_test.exs` filenames
 - **runtime-docs** — `*.md` under a `src/` segment (lemon tool docs, KB skills, instruction files: prose
   that ships with the package and affects runtime behavior, distinct from both repo docs and code)
+- **data** — `*.csv`, `*.tsv`, `*.parquet`, `*.feather`, `*.arrow`, `*.avro`, `*.orc`, `*.jsonl`,
+  `*.ndjson`, `*.xlsx`, `*.xls`, `*.sas7bdat` (data files outside `tests/`; one under `tests/` is
+  **tests**)
 - **docs** — `*.md`, `*/docs/*`, `docs/**`
 - **config** — `*.toml`, `*.cfg`, `*.ini`, `*.json`, `Dockerfile*`, non-CI `*.yml`/`*.yaml`
 - **scripts** — any path containing a `scripts/` segment (non-runtime tooling, benchmarks, etc.)
