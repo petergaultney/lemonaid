@@ -1,7 +1,7 @@
 """The order the inbox lists sessions in, the same in the wide table and the sidebar.
 
 Pins come first. Below them, each configured status in rank order (by default `alert`,
-then `blocked`, `running`, `merge`, `approve` and `review`), then `done` sessions, unread
+then `blocked`, `running`, `merge`, `approve` and `outside`), then `done` sessions, unread
 above read, then every other unread session, then everything else read: a brief
 without a status (`active`, `idle`, `deaf` or `dead`), and no brief. Within each band rows keep `db.get_active` order: pins
 by position, everything else unread first and then newest first.

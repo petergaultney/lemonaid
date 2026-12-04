@@ -596,7 +596,7 @@ lemonaid watch briefs --children --orphans --self --once
 lemonaid watch briefs --children --orphans --self --to blocked --to done --once
 ```
 
-- `--to` defaults to `blocked`, `alert`, `merge`, `approve`, `review` and `done`; passing
+- `--to` defaults to `blocked`, `alert`, `merge`, `approve`, `outside` and `done`; passing
   `--to` replaces that set. `running` stays quiet unless selected, and a child that clears its status never wakes it.
 - A Needs ask that appears or changes wakes even when the status does not, which
   `--children` alone never does.

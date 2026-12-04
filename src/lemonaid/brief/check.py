@@ -8,6 +8,7 @@ from ..lineage import links
 from . import (
     check_identity,
     check_layout,
+    check_outside,
     doc_table,
     frontmatter,
     frontmatter_check,
@@ -55,6 +56,7 @@ def structure(text: str) -> list[str]:
     )
     problems.extend(check_layout.stray_ticks(lines))
     problems.extend(check_layout.status_problems(lines))
+    problems.extend(check_outside.problems(text))
     try:
         identity.read(text)
     except ValueError as e:

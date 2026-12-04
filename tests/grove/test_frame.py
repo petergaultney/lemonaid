@@ -142,7 +142,7 @@ def test_the_title_shows_the_attention_bar_after_the_summary_and_each_status_kee
         block(
             "b",
             "2",
-            tree("t2", lemon("claude:b", "B", "blocked"), lemon("claude:c", "C", "review")),
+            tree("t2", lemon("claude:b", "B", "blocked"), lemon("claude:c", "C", "outside")),
         ),
     )
     few, many = _title_row(one, 220), _title_row(both, 220)
@@ -150,7 +150,7 @@ def test_the_title_shows_the_attention_bar_after_the_summary_and_each_status_kee
     assert (
         few.index("?1") + 1 == many.index("?2") + 1
     )  # blocked has the same slot with either count
-    assert "r1" in many and "r1" not in few
+    assert "o1" in many and "o1" not in few
 
 
 def test_the_title_loses_the_keys_before_the_summary_and_the_bar():
@@ -163,7 +163,7 @@ def test_the_title_loses_the_keys_before_the_summary_and_the_bar():
 
 def test_a_status_chip_keeps_its_place_when_another_status_reaches_two_digits():
     before = badges.fixed({"blocked": 1})
-    after = badges.fixed({"blocked": 1, "review": 13})
+    after = badges.fixed({"blocked": 1, "outside": 13})
     assert before.plain.index("?1") == after.plain.index("?1")
 
 

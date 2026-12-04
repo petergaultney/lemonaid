@@ -289,7 +289,7 @@ class BriefConfig:
     vaults: tuple[Path, ...] = ()
     # Statuses whose brief shows its Executive Summary of Results expanded; any
     # other brief shows it collapsed to one line.
-    summary_open: tuple[str, ...] = ("done", "merge", "approve", "review")
+    summary_open: tuple[str, ...] = ("done", "merge", "approve", "outside")
     # A collapsed summary at least this many characters long says how long it is,
     # since that much text suggests real content rather than a placeholder.
     summary_long: int = 300
@@ -849,7 +849,8 @@ def _parse_config(data: dict[str, Any]) -> Config:
         ),
         vaults=_vaults(brief_data.get("vaults")),
         summary_open=tuple(
-            str(s).lower() for s in brief_data.get("summary_open", BriefConfig.summary_open)
+            status_registry.canonical(str(s).lower())
+            for s in brief_data.get("summary_open", BriefConfig.summary_open)
         ),
         summary_long=_idle_days(brief_data.get("summary_long", 300), "summary_long"),
         responsible_parties=tuple(str(p) for p in brief_data.get("responsible_parties", ())),

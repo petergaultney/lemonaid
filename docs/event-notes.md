@@ -61,7 +61,7 @@ The event is one of:
 
 | Event | When |
 |---|---|
-| `running`, `done`, `blocked`, `merge`, `approve`, `alert`, `review` | its Status became that word, and that status wakes the watcher |
+| `running`, `done`, `blocked`, `merge`, `approve`, `alert`, `outside` | its Status became that word, and that status wakes the watcher |
 | `none` | its Status was cleared, where that wakes the watcher |
 | `needs` | it has a new or changed Needs ask, where Needs asks wake the watcher |
 | `exited` | its harness exited |

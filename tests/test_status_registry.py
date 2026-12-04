@@ -10,7 +10,7 @@ def test_the_defaults_are_todays_words_most_urgent_first():
         "running",
         "merge",
         "approve",
-        "review",
+        "outside",
         "done",
     )
 
@@ -18,14 +18,14 @@ def test_the_defaults_are_todays_words_most_urgent_first():
 def test_an_entry_changes_a_default_or_adds_a_word_in_rank_order(capsys):
     found = status_registry.parse(
         [
-            {"name": "review", "attention": True},
+            {"name": "outside", "attention": True},
             {"name": "vendor", "color": "#8d6e63", "glyph": "v", "rank": 65, "description": "x"},
         ]
     )
     by_name = status_registry.by_name(found)
 
-    assert status_registry.names(found)[-3:] == ("review", "vendor", "done")
-    assert by_name["review"].attention and by_name["review"].fill == "#8a5a2b"
+    assert status_registry.names(found)[-3:] == ("outside", "vendor", "done")
+    assert by_name["outside"].attention and by_name["outside"].fill == "#8a5a2b"
     assert (by_name["vendor"].fill, by_name["vendor"].text, by_name["vendor"].glyph) == (
         "#8d6e63",
         "#8d6e63",
@@ -40,7 +40,7 @@ def test_done_and_unusable_entries_are_skipped_with_a_warning(capsys):
             {"name": "done", "color": "#000000"},
             {"name": "nocolor"},
             {"name": "waiting", "color": "#111111"},
-            {"name": "review", "rank": "first"},
+            {"name": "outside", "rank": "first"},
             "not a table",
         ]
     )
@@ -75,7 +75,7 @@ def test_a_configured_word_gets_its_own_inbox_band_and_help_entry(tmp_path):
         "running",
         "merge",
         "approve",
-        "review",
+        "outside",
         "vendor",
     )
     assert order.special_status("vendor")
@@ -87,11 +87,11 @@ def test_a_name_may_have_hyphens_but_a_color_must_be_hex(capsys):
         [
             {"name": "waiting-on-vendor", "color": "#8d6e63"},
             {"name": "typo", "color": "#notrgb"},
-            {"name": "review", "on_fill": "white"},
+            {"name": "outside", "on_fill": "white"},
         ]
     )
 
     assert "waiting-on-vendor" in status_registry.names(found)
     assert "typo" not in status_registry.names(found)
-    assert status_registry.by_name(found)["review"].on_fill == "#ffffff"
+    assert status_registry.by_name(found)["outside"].on_fill == "#ffffff"
     assert capsys.readouterr().err.count("must be a color") == 2

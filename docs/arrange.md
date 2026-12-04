@@ -139,7 +139,7 @@ closes. Flush after each answer.
   one, when its lemon last went `idle`.
 - `groups` names the row's groups, in their inbox order (`docs/groups.md`).
 - `default` is lemonaid's own answer: the row's position, its band (`pinned`,
-  `alert`, `blocked`, `running`, `merge`, `approve`, `review`, `unread done`, `done`,
+  `alert`, `blocked`, `running`, `merge`, `approve`, `outside`, `unread done`, `done`,
   `unread`, `read`), and whether `fold_statuses` folds it.
 
 ### The answer

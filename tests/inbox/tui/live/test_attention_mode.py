@@ -85,12 +85,12 @@ def test_a_status_that_needs_you_keeps_its_row(status):
     assert not _folds(status)
 
 
-@pytest.mark.parametrize("status", ["review", "done", "idle", "active", "dead", ""])
+@pytest.mark.parametrize("status", ["outside", "done", "idle", "active", "dead", ""])
 def test_every_other_status_folds_once_read(status):
     assert _folds(status)
 
 
-@pytest.mark.parametrize("status", ["review", "done", "idle", "active", ""])
+@pytest.mark.parametrize("status", ["outside", "done", "idle", "active", ""])
 def test_an_unread_lemon_folds_unless_its_status_needs_you(status):
     assert _folds(status, unread=True)
 
@@ -119,11 +119,11 @@ def test_the_state_starts_off_and_survives_a_save(tmp_path):
 def test_the_key_folds_what_doesnt_need_you_and_draws_the_summary():
     with db.connect() as conn:
         blocked = _session(conn, "blocked", age=40)
-        review = _session(conn, "review", age=30)
+        review = _session(conn, "outside", age=30)
         done = _session(conn, "done", age=20, unread=True)
         idle = _session(conn, "idle", age=10)
         _brief(conn, blocked, "blocked")
-        _brief(conn, review, "review")
+        _brief(conn, review, "outside")
         _brief(conn, done, "done")
 
     async def steps(app, pilot):
@@ -142,7 +142,7 @@ def test_the_key_folds_what_doesnt_need_you_and_draws_the_summary():
 
     assert before == sorted([blocked, review, done, idle])
     assert rows == [blocked]
-    assert summary.split() == ["○1", "w", "shows", "all", "?1", "r1", "d1"]
+    assert summary.split() == ["○1", "w", "shows", "all", "?1", "o1", "d1"]
     assert not fold_line
     assert opened == before
     assert off == before and summary_off == ""
@@ -181,9 +181,9 @@ def test_a_slow_first_save_doesnt_overwrite_the_later_choice(monkeypatch):
 def test_the_mode_comes_back_on_after_a_restart():
     attention.save(True)
     with db.connect() as conn:
-        review = _session(conn, "review", age=30)
+        review = _session(conn, "outside", age=30)
         running = _session(conn, "running", age=20)
-        _brief(conn, review, "review")
+        _brief(conn, review, "outside")
         _brief(conn, running, "running")
 
     async def steps(app, pilot):

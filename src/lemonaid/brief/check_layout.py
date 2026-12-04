@@ -3,6 +3,7 @@
 import re
 from collections import abc
 
+from .. import status_registry
 from . import doc_table, layout, lemon_table, pr_table, store
 
 _HEADING = re.compile(r"(?P<level>#{1,2})\s+(?P<text>.*?)\s*#*\s*")
@@ -44,7 +45,7 @@ def status_problems(lines: abc.Sequence[str]) -> list[str]:
     if len(values) > 1:
         return [f"{len(values)} `Status:` lines; a brief has one"]
 
-    if values and values[0] not in (*store.states(), *store.RETIRED):
+    if values and values[0] not in (*store.states(), *status_registry.ALIASES, *store.RETIRED):
         return [
             f"Status {values[0]!r} is not one word of: {', '.join(store.states())};"
             " leave it out to show the lemon's own state"

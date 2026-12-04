@@ -28,9 +28,9 @@ def test_group_fill_covers_card_and_table_headers(collapsed, statuses):
 
 
 def test_each_badge_has_colored_padding_after_a_group_colored_gap():
-    header = _header(("alert", "blocked", "running", "merge", "approve", "review", "done"))
+    header = _header(("alert", "blocked", "running", "merge", "approve", "outside", "done"))
     text = group_headers.label(header, width=45)
-    assert "  !1  ?1  N1  m1  ✓1  r1  d1 " in text.plain
+    assert "  !1  ?1  N1  m1  ✓1  o1  d1 " in text.plain
     start = text.plain.index("!") - 1
     assert text.plain[start - 1] == " "
     assert text.get_style_at_offset(Console(), start - 1).bgcolor.get_truecolor().hex == "#c8a0f0"
@@ -83,11 +83,11 @@ def test_selection_marker_contrasts_even_with_black_or_white_group_colors(color,
 
 
 def test_without_room_after_the_name_badges_follow_the_tally():
-    header = _header(("alert", "blocked", "running", "merge", "approve", "review", "done"))
+    header = _header(("alert", "blocked", "running", "merge", "approve", "outside", "done"))
     cells = group_headers.cells(header, 0, [5, 5, 40, 3, 0], 2, selected=True)
     assert cells[2].cell_len == 40
     assert "(0/2)" in cells[2].plain
-    assert "  !1  ?1  N1  m1  ✓1  r1  d1 " in cells[2].plain
+    assert "  !1  ?1  N1  m1  ✓1  o1  d1 " in cells[2].plain
     assert "◀" not in cells[2].plain
 
 
@@ -145,10 +145,10 @@ def test_slots_reach_into_the_name_cell_alike_for_every_header():
     widths = [5, 5, 47, 0, 14, 0, 0]  # a medium inbox: only Project follows the name
     bars = [
         "".join(cell.plain for cell in group_headers.cells(_header(statuses), 0, widths, 2))
-        for statuses in (("blocked", "merge", "review", "done"), ("running", "review"), ("done",))
+        for statuses in (("blocked", "merge", "outside", "done"), ("running", "outside"), ("done",))
     ]
 
-    assert len({bar.index("r1") for bar in bars if "r1" in bar}) == 1
+    assert len({bar.index("o1") for bar in bars if "o1" in bar}) == 1
     assert len({bar.index("d1") for bar in bars if "d1" in bar}) == 1
     assert bars[0].index("?1") + 8 == bars[1].index("N1") + 4 == bars[0].index("m1")
 

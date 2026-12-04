@@ -17,7 +17,7 @@ def _ask(task_id: str) -> str:
             " lemon.",
             "- A person or a process: keep the task and set your brief's Status to say which:"
             " `blocked` for your user, `merge` when only your user's merge remains, `approve`"
-            " for your user's approval, `review` for a teammate's review, `running` while a long"
+            " for your user's approval, `outside` for a teammate's review, `running` while a long"
             " process runs. A Status covers every task you hold.",
             "- A set time (a launch window, a cooldown): keep the task and name the time:"
             f" `lemonaid task wait-until {task_id} TIME --reason TEXT`, where TIME is a duration"

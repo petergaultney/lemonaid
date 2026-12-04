@@ -155,7 +155,7 @@ The watcher reads the `lemonaid watch` commands under the brief's `## Watching` 
 lemonaid brief waiter add --self "lemonaid watch briefs --children --orphans --self --once"
 ```
 
-- **`watch briefs --children --orphans --self --once`** wakes when a child's brief Status enters `blocked`, `alert`, `merge`, `approve`, `review` or `done`, or when a `Needs` ask appears or changes. `--orphans` adds briefs no live lemon owns (the lemons you adopted without a parent, and ones whose parent's session is gone). The first run takes the current state as its baseline, and each rearm reports what changed since.
+- **`watch briefs --children --orphans --self --once`** wakes when a child's brief Status enters `blocked`, `alert`, `merge`, `approve`, `outside` or `done`, or when a `Needs` ask appears or changes. `--orphans` adds briefs no live lemon owns (the lemons you adopted without a parent, and ones whose parent's session is gone). The first run takes the current state as its baseline, and each rearm reports what changed since.
 - Without `--orphans`, or without the row at all, a child's status wakes the HQ only when it enters `merge` or `done`.
 - Keep one `watch briefs` row. With several, the watcher uses only the last one.
 - The watcher always delivers the HQ's mailbox. Don't run `mailbox watch --self` beside it.

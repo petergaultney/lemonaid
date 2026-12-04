@@ -155,7 +155,7 @@ def refusal(held: abc.Iterable[Task], why: str = "", reviewing: bool = False) ->
             " holder, then mark the brief done:",
             *(
                 f"- task:{t['task_id']} ({t['description']}): a reviewer keeps its task and"
-                f" reports through its Status (`review`, then `approve`); close it with"
+                f" reports through its Status (`outside`, then `approve`); close it with"
                 f" `lemonaid task close {t['task_id']} --reason ...` once the PR merges or"
                 f" closes, or give it back to the PR's author with"
                 f" `lemonaid task assign {t['task_id']} --to AUTHOR --reason ...`"

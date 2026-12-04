@@ -13,12 +13,13 @@ import sys
 from collections import abc
 from pathlib import Path
 
-from .. import config, obsidian, po_box
+from .. import config, obsidian, po_box, status_registry
 from ..config import load_config
 from ..inbox import db
 from ..tasks.briefs import completion, subject_hints
 from . import (
     check,
+    check_outside,
     command,
     created,
     doc_table,
@@ -51,9 +52,10 @@ def edit(
     def checked(before: str) -> str:
         after, dropped = question_prune.pruned(before, change(before))
         notices[:] = [question_prune.notice(dropped)] if dropped else []
-        existing_questions = set(
-            check.structure(before) if preserve_existing else check.question_problems(before)
-        )
+        existing_questions = {
+            *(check.structure(before) if preserve_existing else check.question_problems(before)),
+            *check_outside.problems(before),
+        }
         with db.connect() as conn:
             problems = [
                 *(p for p in check.structure(after) if p not in existing_questions),
@@ -122,7 +124,7 @@ def _cmd_status(args: argparse.Namespace) -> None:
             " whether the lemon is active, idle, deaf or dead",
             file=sys.stderr,
         )
-    state = store.CLEAR if args.state in store.RETIRED else args.state
+    state = store.CLEAR if args.state in store.RETIRED else status_registry.canonical(args.state)
     edited(args, lambda brief: store.with_status(brief, state))
 
 
@@ -225,7 +227,9 @@ def add_parsers(brief_subparsers: argparse._SubParsersAction) -> None:
     )
     status.epilog = status_guide.guide(config.brief_statuses())
     status.formatter_class = argparse.RawDescriptionHelpFormatter
-    status.add_argument("state", choices=(*store.states(), store.CLEAR, *store.RETIRED))
+    status.add_argument(
+        "state", choices=(*store.states(), *status_registry.ALIASES, store.CLEAR, *store.RETIRED)
+    )
     status.set_defaults(func=_cmd_status)
 
     hide = command.parser(

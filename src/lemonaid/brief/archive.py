@@ -25,7 +25,7 @@ from . import active_names, archived_channel, frontmatter, identity, status, sto
 _log = get_logger("brief.archive")
 
 _DAY = 24 * 60 * 60
-_WAITING = frozenset({"blocked", "alert", "merge", "approve", "review", "running"})
+_WAITING = frozenset({"blocked", "alert", "merge", "approve", "outside", "running"})
 
 
 class Idle(ty.NamedTuple):

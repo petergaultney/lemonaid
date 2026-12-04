@@ -285,7 +285,7 @@ from that brief. A brief without a status is drawn as its lemon's own state
 and `deaf` or `dead` when a message sent to it would not be read.
 
 - `alert` fills the headline red, `blocked` yellow, `merge` green, `approve`
-  purple, `review` brown, `done` blue, and `running` teal. On each, the model
+  purple, `outside` brown, `done` blue, and `running` teal. On each, the model
   label becomes a badge in its provider colour.
 - A read `idle` card is dimmed. An unread one is not.
 - The age line names the status and how long it has held it: `idle 1h` (since
@@ -313,7 +313,7 @@ and `deaf` or `dead` when a message sent to it would not be read.
   silent for 20 minutes counts as over. Off, cards ignore turns entirely.
 
 In the column layout, an `alert` row fills red, a `blocked` row amber (deeper
-than the header's unread yellow), a `merge` row green, an `approve` row purple, a `review` row brown, a `done` row blue, and a `running` row teal, with
+than the header's unread yellow), a `merge` row green, an `approve` row purple, an `outside` row brown, a `done` row blue, and a `running` row teal, with
 the model as the same badge, and a read `idle` row dims. The bar that
 marks the current session keeps its own colour. Rows carry no age, `Needs`, `Running` or
 `Waiting on` lines; there is no room for them.
@@ -364,9 +364,9 @@ fold_statuses = ["idle"]
 - the cursor is on its row: it keeps the row until the cursor moves off it, so a lemon whose status changes while you look at it doesn't vanish, and neither does one you found with a search;
 - it is an ancestor of a lemon drawn in the same group, such as a lead above its child, while [`group_lead_first`](#tui) is on.
 
-Everything else folds, unread or not: `review`, `done`, idle, active, dead, and lemons without a brief. The aim is a list short enough to need no scrollbar. Its rule replaces `fold_statuses` while it is on. An [`[inbox] arrange`](arrange.md) program still decides over both.
+Everything else folds, unread or not: `outside`, `done`, idle, active, dead, and lemons without a brief. The aim is a list short enough to need no scrollbar. Its rule replaces `fold_statuses` while it is on. An [`[inbox] arrange`](arrange.md) program still decides over both.
 
-In place of the fold line at the bottom, one line at the top of the list counts every lemon by status. Each count is the badge its group header draws, the status's glyph and number in its color (by default `!` alert, `?` blocked, `N` running, `m` merge, `✓` approve, `r` review, `d` done), in the same column as on the group bars. Lemons without one of those statuses share one dim `○` count, at the left with the `w` hint:
+In place of the fold line at the bottom, one line at the top of the list counts every lemon by status. Each count is the badge its group header draws, the status's glyph and number in its color (by default `!` alert, `?` blocked, `N` running, `m` merge, `✓` approve, `o` outside, `d` done), in the same column as on the group bars. Lemons without one of those statuses share one dim `○` count, at the left with the `w` hint:
 
 ```
  ○11   w shows all                          ?1  N1          r4  d6
@@ -548,7 +548,7 @@ See [keybindings.md](keybindings.md) for the other keys and conflict warnings.
 | `pr_url` | `""` | Shell command that prints a PR's URL for `{ref}`, so `brief pr add` takes a number; unset, it needs the URL. |
 | `name` | `""` | Shell command that prints a new lemon's name; unset uses a random two-word WordyBin. |
 | `name_idle_days` | `14` | Days a lemon's brief can sit idle, with no live session, before a new lemon may take its name; `0` never frees one. |
-| `archive_idle_days` | `14` | Days a brief can go unused before the scout host's daily sweep moves it and its mailbox to `~/.lemons/attic/YYYY-MM/`; `0` never sweeps. In use means a live session or harness, a Status that waits on someone (`blocked`, `alert`, `merge`, `approve`, `review`, `running`), or within the window: created, Status changed, session activity, attached, or a message in its mailbox. `place toss` archives the briefs of the lemons it ends at once. Only a brief the database records is ever archived, so a run against a database that has never recorded those briefs moves none. |
+| `archive_idle_days` | `14` | Days a brief can go unused before the scout host's daily sweep moves it and its mailbox to `~/.lemons/attic/YYYY-MM/`; `0` never sweeps. In use means a live session or harness, a Status that waits on someone (`blocked`, `alert`, `merge`, `approve`, `outside`, `running`), or within the window: created, Status changed, session activity, attached, or a message in its mailbox. `place toss` archives the briefs of the lemons it ends at once. Only a brief the database records is ever archived, so a run against a database that has never recorded those briefs moves none. |
 | `archive_sweep_max` | `20` | The most briefs one daily sweep may move. A sweep that finds more moves none and says so in the inbox, with the command that lists them; `0` never limits it. |
 | `vaults` | `[]` | Obsidian vault directories; a bare `.md` path under one opens in Obsidian. |
 | `responsible_parties` | `[]` | Who a new top-level brief's `responsible-parties` names; unset is the account's full name. A child copies its parent's. |
@@ -607,7 +607,7 @@ vaults = ["~/notes", "~/work/kb"]
 ```
 
 `summary_open` lists the statuses whose brief shows its `## Executive Summary of Results`
-expanded (default `["done", "merge", "approve", "review"]`). Any other brief shows it collapsed
+expanded (default `["done", "merge", "approve", "outside"]`). Any other brief shows it collapsed
 to one line, which `brief show` writes as `▸ Executive Summary of Results` and the inbox view
 draws as a collapsed section you can open. A collapsed summary of at least `summary_long`
 characters (default 300) adds its length to that line, since that much text is rarely a
@@ -630,7 +630,7 @@ Every status says the next move isn't the lemon's own; a brief with no status is
 | `description` | When to use it, shown by `lemonaid brief statuses` and `brief status --help`. |
 | `color` | Its fill, and its text on dark and light backgrounds, as `#rrggbb`; required for a new word. `fill`, `text` and `text_light` set those apart, and `on_fill` is the text drawn on the fill (default white). |
 | `glyph` | One character for its group-header badge; default its first letter. |
-| `rank` | Its place in inbox and grove order, lowest first. The defaults run 10 (`alert`) to 60 (`review`); a new word defaults to 500. |
+| `rank` | Its place in inbox and grove order, lowest first. The defaults run 10 (`alert`) to 60 (`outside`); a new word defaults to 500. |
 | `attention` | Keep its lemons as rows in [attention mode](#attention-mode). |
 | `yours` | It is the user's move: lemonaid reminds the lemon to keep it true, and names it before a `place toss`. |
 
@@ -643,7 +643,7 @@ glyph = "v"
 rank = 65
 
 [[brief.statuses]]
-name = "review"
+name = "outside"
 attention = true
 ```
 

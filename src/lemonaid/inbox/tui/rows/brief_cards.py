@@ -152,8 +152,10 @@ class CardBrief:
         return brief_status.age(max(0.0, now - (self.since or self.mtime)))
 
     def _words(self) -> list[str]:
-        """The status words the age line opens with: a `deaf` or `dead` mark, then the status."""
-        return [word for word in (self.mark, self._word()) if word]
+        """The words the age line opens with: a `deaf` or `dead` mark, the status, and for
+        `outside` who has the next move."""
+        party = brief_now.outside_party(self.waiting_on) if self.status == "outside" else ""
+        return [word for word in (self.mark, self._word(), party) if word]
 
     def age(self, now: float) -> str:
         """The status and how long it has held it: `idle 1h`, `done 1m ago`, `dead · idle 3h`."""

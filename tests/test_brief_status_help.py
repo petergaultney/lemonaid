@@ -9,7 +9,7 @@ from lemonaid.brief import store, verbs_cli
 _MEANINGS = {
     "blocked": "the user can act now",
     "alert": "harm grows while it waits",
-    "review": "a response from someone outside the grove",
+    "outside": "someone outside the grove has the next move",
     "approve": "hands the task back to its author instead",
     "merge": "only the user's merge remains",
     "running": "minding a long pipeline or process",

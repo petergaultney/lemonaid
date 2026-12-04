@@ -180,7 +180,7 @@ def test_brief_pr_state_command_is_read_from_config():
 
 def test_brief_summary_settings_default_to_the_outcome_statuses_and_read_from_config():
     default = _parse_config({}).brief
-    assert default.summary_open == ("done", "merge", "approve", "review")
+    assert default.summary_open == ("done", "merge", "approve", "outside")
     assert default.summary_long == 300
 
     custom = _parse_config({"brief": {"summary_open": ["Merge"], "summary_long": 80}}).brief

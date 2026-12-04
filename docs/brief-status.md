@@ -15,8 +15,10 @@ asks lemons to write it down.
 | `running` | nobody's; the lemon is minding a long process |
 | `merge` | only the user's merge remains |
 | `approve` | the user's approval of a teammate's PR |
-| `review` | someone outside the grove: a teammate's review, a maintainer's reply |
+| `outside` | someone outside the grove: a teammate, a maintainer, an outside party |
 | `done` | nobody's; the work is finished |
+
+`outside` needs a bullet under `### Waiting on` that names who has the next move, as `Caleb: changes on #674`; `brief check` and `brief status` refuse it without one, and the inbox and `brief show` print the name beside the status (`outside · Caleb`). `review`, the word it replaced, is still accepted and read as `outside`.
 
 `[[brief.statuses]]` entries in the config change these or add words, each with its colors, glyph, rank and description (see [config](config.md#brief-statuses)); `done` is built in.
 

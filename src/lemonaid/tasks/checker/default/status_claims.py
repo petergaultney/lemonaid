@@ -1,7 +1,7 @@
 """The default checker's rule for a Status that its task's PR contradicts: `done` while the
 PR is open; `merge` while it is a draft, its CI failed, it is already merged or closed, it
 conflicts with its base, an unresolved review thread's last word is someone else's, or, on
-the user's own PR, a person assigned to it hasn't approved it; `review` on the user's own
+the user's own PR, a person assigned to it hasn't approved it; `outside` on the user's own
 PR once a person has approved it and every assignee has; and `approve` once the user has
 approved the PR.
 
@@ -78,17 +78,17 @@ def _merge(
     ):
         who = ", ".join(pending)
         return f"unapproved={who}", (
-            f"{who} is assigned to its PR {url} and hasn't approved it. Set `review` until they"
+            f"{who} is assigned to its PR {url} and hasn't approved it. Set `outside` until they"
             " approve."
         )
 
     return "", ""
 
 
-def _review(view: checker_input.View, url: str, state: str) -> tuple[str, str]:
-    """What contradicts `review` on the user's own PR, as (evidence, reason); ("", "") for
+def _outside(view: checker_input.View, url: str, state: str) -> tuple[str, str]:
+    """What contradicts `outside` on the user's own PR, as (evidence, reason); ("", "") for
     nothing. A review of a teammate's PR isn't judged, and a person still requesting
-    changes keeps review open."""
+    changes keeps it open."""
     assigned, approved = _people(view, url, "assigned"), _people(view, url, "approved")
     if (
         state != "OPEN"
@@ -163,8 +163,8 @@ def contradicted(view: checker_input.View, brief: str) -> list[protocol.Record]:
     evidence, reason = (
         _merge(view, task, url, state, brief)
         if claimed == "merge"
-        else _review(view, url, state)
-        if claimed == "review"
+        else _outside(view, url, state)
+        if claimed == "outside"
         else _approve(view, url, state)
         if claimed == "approve"
         else ("", "")
