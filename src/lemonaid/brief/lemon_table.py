@@ -10,6 +10,7 @@ import dataclasses
 import re
 from collections import abc
 
+from .. import status_registry
 from . import now_edit, store
 
 NEEDS = "needs"
@@ -31,7 +32,9 @@ class Row:
 
 def _words(cell: str) -> tuple[tuple[str, ...], str]:
     """The Watch cell's words, and what is wrong with them."""
-    words = tuple(w.strip().lower() for w in cell.split(",") if w.strip())
+    words = tuple(
+        status_registry.canonical(w.strip().lower()) for w in cell.split(",") if w.strip()
+    )
     unknown = [w for w in words if w not in (*store.states(), NEEDS)]
     return words, f"{', '.join(unknown)} is not a status or `needs`" if unknown else ""
 

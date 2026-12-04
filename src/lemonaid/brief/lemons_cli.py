@@ -2,10 +2,12 @@
 
 import argparse
 
+from .. import status_registry
 from . import command, lemon_table, store, verbs_cli
 
 
 def _to(value: str) -> str:
+    value = status_registry.canonical(value)
     if value != lemon_table.NEEDS and value not in store.states():
         raise argparse.ArgumentTypeError(
             f"{value!r} is not one of {', '.join((*store.states(), lemon_table.NEEDS))}"

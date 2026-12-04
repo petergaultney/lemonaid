@@ -19,6 +19,7 @@ import tempfile
 import typing as ty
 from pathlib import Path
 
+from .. import status_registry
 from ..log import get_logger
 from ..messages import to_brief
 from . import frontmatter, store, three_way, verbs_cli
@@ -73,7 +74,7 @@ def _without_empty_status(text: str) -> str:
 def _status_error(text: str, base: str) -> str:
     """Why *text*'s `Status:` isn't one `lemonaid brief status` would set; "" if fine or unchanged from *base*."""
     value = _status(text)
-    if not value or value == _status(base) or value in store.states():
+    if not value or value == _status(base) or status_registry.canonical(value) in store.states():
         return ""
 
     return (

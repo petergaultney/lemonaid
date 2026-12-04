@@ -3,7 +3,7 @@
 import pytest
 
 from lemonaid import status_registry
-from lemonaid.brief import check, now, status
+from lemonaid.brief import check, hand_edit, lemon_table, now, status
 
 _WAITING = "## Now\n\n### Waiting on\n\n- Caleb: changes on #674\n"
 
@@ -41,3 +41,16 @@ def test_a_config_entry_named_review_changes_outside():
 
     assert found["outside"].fill == "#123456"
     assert "review" not in found
+
+
+def test_a_lemons_row_watching_review_still_parses_as_outside():
+    rows, problems = lemon_table.parse(
+        ["| Lemon | Purpose | Watch |", "|---|---|---|", "| claude:other | follow | review, done |"]
+    )
+
+    assert problems == []
+    assert rows[0].watch == ("outside", "done")
+
+
+def test_the_hand_editor_accepts_review():
+    assert hand_edit._status_error("# T\n\nStatus: review\n", "# T\n") == ""

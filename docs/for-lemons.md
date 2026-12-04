@@ -756,6 +756,7 @@ lemonaid place open feat/thing --brief <file>  # attach to the first lemon that 
 lemonaid place open feat/thing --brief <file> --parent self  # and record yourself as its parent
 lemonaid lemon children --self --json          # your children, with their brief Status:
 lemonaid brief children --self                 # your children's places, sessions, PRs, and cleanup
+lemonaid brief reparent CHILD --to BRIEF       # hand a child to another lemon; a lead does this before it ends
 lemonaid brief handoff --to codex               # replace this harness in its tmux pane
 lemonaid brief handoff --to claude              # from a Claude lemon: a fresh Claude session there
 lemonaid brief handoff --to claude --brief FILE # request a handoff for another lemon's brief
