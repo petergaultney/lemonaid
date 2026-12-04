@@ -24,6 +24,7 @@ from . import (
     identity,
     name_clash,
     name_words_cli,
+    po_box_switch,
     query_cli,
     sections_cli,
     selector,
@@ -216,6 +217,7 @@ def add_parsers(brief_subparsers: argparse._SubParsersAction) -> None:
     new.set_defaults(func=_cmd_new)
 
     verbs_cli.add_parsers(brief_subparsers)
+    po_box_switch.add_parser(brief_subparsers)
     sections_cli.add_parsers(brief_subparsers)
     check_cli.add_parsers(brief_subparsers)
 

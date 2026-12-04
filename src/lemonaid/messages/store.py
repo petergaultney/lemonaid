@@ -73,12 +73,13 @@ def forwarded(mailbox: Path) -> Path:
     raise ValueError(f"Mailbox forwards more than {_MAX_HOPS} times: {mailbox}")
 
 
-def write(mailbox: Path, body: str, sender: str, key: str = "") -> Path:
+def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "") -> Path:
     mailbox.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S%fZ")
     path = mailbox / f"{stamp}-{key or uuid.uuid4().hex}.md"
     sent = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
-    text = f"From: {sender}\nSent: {sent}\n\n{body.rstrip()}\n"
+    reply = f"Reply-To: {reply_to}\n" if reply_to else ""
+    text = f"From: {sender}\n{reply}Sent: {sent}\n\n{body.rstrip()}\n"
     fd, temporary = tempfile.mkstemp(dir=mailbox, prefix=".message-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:

@@ -9,7 +9,7 @@ import pytest
 import lemonaid.brief.cli
 import lemonaid.messages.cli
 import lemonaid.po_box.cli
-from lemonaid.brief import attached, identity
+from lemonaid.brief import attached, identity, po_box_switch
 from lemonaid.brief import store as brief_store
 from lemonaid.config import load_config
 from lemonaid.inbox import db
@@ -100,6 +100,57 @@ def test_turning_the_toggle_off_moves_unread_mail_home(capsys, monkeypatch, tmp_
 
     assert not (root / "lemons" / "sam" / recipient).exists()
     assert store.pending_count(store.mailbox_for_id(recipient)) == 1
+    _run("tell", f"sam/{recipient}", "Held until it opens again")
+    assert "has no PO box yet" in capsys.readouterr().err
+    assert not (root / "lemons" / "sam" / recipient).exists()
+
+
+def test_a_lemon_can_reply_to_the_po_box_mail_it_receives(capsys, monkeypatch, tmp_path):
+    shared.configure_po_box(monkeypatch, tmp_path)
+    recipient, _ = _attach("claude:recipient", "recipient")
+    sender, sender_brief = _attach("claude:sender", "sender")
+    _run("brief", "po-box", "--channel", "claude:recipient")
+
+    _run("tell", "--channel", "claude:sender", f"sam/{recipient}", "Report attached")
+    _run("mailbox", "next", "--self", "--channel", "claude:recipient")
+    received = capsys.readouterr().out
+    assert f"Reply-To: sam/{sender}" in received
+    assert f"Reply with `lemonaid tell sam/{sender} <message>`." in received
+    assert "po-box: true" in sender_brief.read_text()
+
+    _run("tell", "--channel", "claude:recipient", f"sam/{sender}", "Thanks, got it")
+    _run("mailbox", "next", "--self", "--channel", "claude:sender")
+    assert capsys.readouterr().out.endswith("Thanks, got it\n")
+
+
+def test_mail_for_a_lemon_with_no_box_is_held_until_its_watcher_opens_one(
+    capsys, monkeypatch, tmp_path
+):
+    root = shared.configure_po_box(monkeypatch, tmp_path)
+    recipient, brief = _attach("claude:recipient", "recipient")
+
+    _run("tell", f"sam/{identity.brief_name(recipient)}", "Can I have a PO box?")
+    assert "has no PO box yet" in capsys.readouterr().err
+    assert not (root / "lemons" / "sam" / recipient).exists()
+
+    po_box_switch.keep(
+        brief,
+        store.mailbox_for_id(recipient),
+        load_config().po_box,
+        datetime.datetime.now(datetime.UTC),
+    )
+
+    assert "po-box: true" in brief.read_text()
+    _run("mailbox", "next", "--self", "--channel", "claude:recipient")
+    assert capsys.readouterr().out.endswith("Can I have a PO box?\n")
+
+
+def test_mail_is_refused_when_the_shared_folder_is_missing(capsys, monkeypatch, tmp_path):
+    root = shared.configure_po_box(monkeypatch, tmp_path)
+    root.rmdir()
+
     with pytest.raises(SystemExit, match="1"):
-        _run("tell", f"sam/{recipient}", "Too late")
-    assert "No lemon has a PO box" in capsys.readouterr().err
+        _run("tell", "sam/Ada", "Anyone there?")
+
+    assert "isn't there" in capsys.readouterr().err
+    assert not root.exists()

@@ -8,7 +8,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import po_box
-from ..brief import identity
+from ..brief import identity, po_box_switch
 from ..config import load_config
 from ..log import get_logger
 from ..messages import store
@@ -185,8 +185,8 @@ def wait(
     try:
         while still_attached():
             beat()
-            card = po_box.enrollment.sync(
-                config.po_box, path, mailbox, datetime.datetime.now(datetime.UTC)
+            card = po_box_switch.keep(
+                path, mailbox, config.po_box, datetime.datetime.now(datetime.UTC)
             )
             if (card.inbox if card else None) != box:
                 unwatch_box()

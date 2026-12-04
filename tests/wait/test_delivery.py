@@ -177,7 +177,7 @@ def test_po_box_mail_arrives_labeled_and_is_marked_read(tmp_path, monkeypatch):
     try:
         shared.eventually(lambda: _box(root) is not None)
         card = _box(root)
-        po_box.inbox.send(card, "From a teammate", "kim: other.AuditInk")
+        po_box.inbox.send(card.inbox, "From a teammate", "kim: other.AuditInk")
         thread.join(5)
         assert not thread.is_alive() and not errors
         assert sent[0].startswith(f"[po-box] {po_box.inbox.LABEL}") and "From a teammate" in sent[0]

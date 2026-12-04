@@ -1,8 +1,9 @@
 """Keep a lemon's PO box card in step with the `PO box: yes` toggle in its brief.
 
 The watcher calls `sync` on each pass. Turning the toggle on registers the lemon, and its
-card is renewed while the watcher runs. Turning it off, or the brief reaching `done`,
-removes the card and moves unread mail to the local mailbox.
+card is renewed while the watcher runs; mail held for it while it had no box moves in.
+Turning it off, or the brief reaching `done`, removes the card and moves unread mail to
+the local mailbox.
 """
 
 import datetime
@@ -12,7 +13,7 @@ from .. import po_box_config
 from ..brief import flags, frontmatter, status
 from ..log import get_logger
 from ..messages import store
-from . import cards, inbox
+from . import cards, inbox, requests
 
 _log = get_logger("po_box.enrollment")
 
@@ -28,6 +29,14 @@ def _close(card: cards.Card, local_mailbox: Path) -> None:
         moved = inbox.unread_to_local(card.inbox, local_mailbox)
         cards.remove(card)
     _log.info("closed %s's PO box, moving %d unread message(s) home", card.address, moved)
+
+
+def _with_held_mail(root: Path, card: cards.Card) -> cards.Card:
+    try:
+        requests.deliver(root, card)
+    except OSError as error:
+        _log.warning("can't move held mail into %s's PO box: %s", card.address, error)
+    return card
 
 
 def sync(
@@ -55,7 +64,7 @@ def sync(
 
     title, area = parts.title, parts.area.strip()
     if card is not None and (card.title, card.area) == (title, area):
-        return cards.renew_if_due(card, now)
+        return _with_held_mail(config.root, cards.renew_if_due(card, now))
 
     try:
         written = cards.register(config.root, config.owner, local_mailbox.name, title, area, now)
@@ -65,4 +74,4 @@ def sync(
 
     if card is None:
         _log.info("opened a PO box for %s", written.address)
-    return written
+    return _with_held_mail(config.root, written)
