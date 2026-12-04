@@ -35,7 +35,7 @@ When another lemon comes next, set no status: hand it your task (`lemonaid task 
 
 If your user's move is parked behind something they cannot act on yet, clear your status. Name that prerequisite and the move that follows it under `### Waiting on`, then set `blocked` when they can act. When several lemons wait on the same user move, only the lemon owning the ask uses `blocked` or `merge`; the others wait on it.
 
-Before asking your user to review a PR, check mergeability and that CI hasn't failed. Conflicts and failed checks are yours to handle. If a `merge` PR gains a conflict, failed CI, or a new finding, clear the status while you fix it. Status does not authorize merging; follow your user's review and merge policy.
+If a `merge` PR gains a conflict, failed CI, or a new finding, clear the status while you fix it. Status does not authorize merging; follow your user's review and merge policy.
 
 ## Lay out the brief
 
