@@ -59,6 +59,8 @@ def _bindings(config: Config) -> abc.Iterator[Binding]:
     yield from build_bindings(kb.rename, "rename", "Rename")
     if kb.handoff:
         yield _hidden(kb.handoff, "handoff", "Handoff")
+    if kb.onto_daemon:
+        yield _hidden(kb.onto_daemon, "onto_daemon", "Onto daemon")
     yield from build_bindings(kb.snooze, "snooze", "Snooze")
     yield from build_bindings(kb.snoozed_list, "toggle_snoozed", "Snoozed")
     yield from build_bindings(kb.usage_view, "toggle_usage", "Usage")

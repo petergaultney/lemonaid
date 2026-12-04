@@ -34,7 +34,7 @@ def prepared(tmp_path, monkeypatch):
 def test_uses_existing_resume_builder_and_extra_instruction(prepared, monkeypatch):
     calls = []
 
-    def resume(row, config, prompt, *, dedicated=False):
+    def resume(row, config, prompt, *, dedicated=False, flags=()):
         assert dedicated
         calls.append(prompt)
         return launch.Launch(
@@ -46,7 +46,48 @@ def test_uses_existing_resume_builder_and_extra_instruction(prepared, monkeypatc
         result = planning.build(conn, shared.CHANNEL, Config())
     assert result["line"].startswith("custom-resume")
     assert "Rearm any watchers or other transient state" in calls[0]
+    assert calls[0].endswith(planning.QUIET)
     assert "model" not in result and "settings" not in result
+
+
+def test_an_unread_lemon_isn_t_asked_to_end_quiet(prepared, monkeypatch):
+    prompts = []
+
+    def resume(row, config, prompt, *, dedicated=False, flags=()):
+        prompts.append(prompt)
+        return launch.Launch(prepared.cwd, "codex", {}, True)
+
+    monkeypatch.setattr(launch, "launch", resume)
+    with db.connect() as conn:
+        db.mark_unread_for_channel(conn, shared.CHANNEL)
+        planning.build(conn, shared.CHANNEL, Config())
+    assert prompts == [planning.PROMPT]
+
+
+def test_onto_the_daemon_resumes_on_codex_s_shared_daemon(prepared, monkeypatch):
+    carried = []
+
+    def resume(row, config, prompt, *, dedicated=False, flags=()):
+        carried.append(list(flags))
+        return launch.Launch(prepared.cwd, "codex", {}, True)
+
+    monkeypatch.setattr(launch, "launch", resume)
+    monkeypatch.setattr(
+        launch_args,
+        "argv",
+        lambda pid: ["codex", "--no-daemon", "-m", "small"] if pid == 101 else ["zsh"],
+    )
+    with db.connect() as conn:
+        assert planning.build(conn, shared.CHANNEL, Config(), onto_daemon=True)["onto_daemon"]
+    assert carried == [["-m", "small", "--remote", "unix://"]]
+
+
+def test_a_lemon_already_on_the_daemon_isn_t_moved_onto_it(prepared, monkeypatch):
+    monkeypatch.setattr(
+        launch_args, "argv", lambda pid: ["codex", "--remote", "unix://"] if pid == 101 else ["zsh"]
+    )
+    with db.connect() as conn, pytest.raises(ValueError, match="already runs"):
+        planning.build(conn, shared.CHANNEL, Config(), onto_daemon=True)
 
 
 def test_refuses_stale_process_even_with_force(prepared, monkeypatch):

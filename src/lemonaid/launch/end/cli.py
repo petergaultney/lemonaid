@@ -67,6 +67,10 @@ def _print(result: dict, as_json: bool) -> None:
     print(f"{planned['lemon_id']}: would end")
     for line in [
         *([f"stop its harness, pid {source['pid']}"] if source else []),
+        *(
+            f"interrupt its thread {thread} on the Codex daemon"
+            for thread in planned.get("hosted") or {}
+        ),
         *(["archive its inbox card"] if planned["card"] else []),
         *(f"stop its {waiter}" for waiter in planned["waiters"]),
         *(f"stop watching {doc}" for doc in planned.get("doc_watches", [])),

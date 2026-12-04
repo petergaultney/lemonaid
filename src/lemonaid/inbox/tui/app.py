@@ -69,6 +69,7 @@ from .edits import (
     inbox_edits,
     inbox_groups,
     inbox_hidden,
+    onto_daemon,
 )
 from .help_screen import HelpScreen
 from .inbox_content import InboxContent
@@ -1207,6 +1208,10 @@ class LemonaidApp(CrashLoggedApp):
     def action_handoff(self) -> None:
         if self._mode is None and (notification := self._selected_notification()):
             handoff_dialog.open_dialog(self, notification.channel, self.config)
+
+    def action_onto_daemon(self) -> None:
+        if self._mode is None and (notification := self._selected_notification()):
+            onto_daemon.start(self, notification)
 
     def action_snooze(self) -> None:
         """Snooze the selected session out of the inbox for a chosen duration."""

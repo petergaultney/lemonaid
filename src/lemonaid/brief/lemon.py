@@ -7,6 +7,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import groups
+from ..harness import own_session
 from ..harness.openclaw import lemons, sessions
 from ..inbox import self_session
 from ..inbox.channel import channel_id
@@ -25,7 +26,8 @@ def self_channel(conn: sqlite3.Connection, explicit: str = "", fallback: str = "
     if channel:
         return channel
 
-    if session_id := os.environ.get("CLAUDE_CODE_SESSION_ID"):
+    harness, session_id = own_session.own(os.environ)
+    if harness == "claude":
         return channel_id("claude", session_id)
 
     if sessions.hosted():  # its CODEX_THREAD_ID, if any, is OpenClaw's, not a Codex lemon's
@@ -37,7 +39,7 @@ def self_channel(conn: sqlite3.Connection, explicit: str = "", fallback: str = "
 
             raise
 
-    if session_id := os.environ.get("CODEX_THREAD_ID"):
+    if harness == "codex":
         from ..harness.codex import channels
 
         return channels.channel(session_id)

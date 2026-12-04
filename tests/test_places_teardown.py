@@ -491,7 +491,7 @@ def test_partial_windows_close_before_the_reaper_releases(monkeypatch, tmp_path)
     assert teardown.toss("", [_place(tmp_path)], partial) is None
 
     assert asked["closed"] == ["@4", "@7"]
-    session, places, _cwd, window, _requester = asked["reaper"]
+    session, places, _cwd, window, _requester, _hosted = asked["reaper"]
     assert session == ""
     assert [p.key for p in places] == ["k"]
     assert window == ""

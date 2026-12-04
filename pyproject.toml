@@ -8,6 +8,7 @@ dependencies = [
     "markdown-it-py>=3",
     "pyyaml>=6",
     "textual>=0.89.0",
+    "websockets>=15",
     "wordybin==0.2.0",
 ]
 

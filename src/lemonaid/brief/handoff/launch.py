@@ -5,7 +5,9 @@ from pathlib import Path
 
 from ...config import load_config
 from ...inbox import db
-from ...launch import command, resolve
+from ...launch import command, hosted, resolve
+from ...launch.restart import native
+from ...restore import carried
 from ...resume import build_resume_command
 from . import executable as handoff_executable
 from . import harnesses
@@ -43,11 +45,20 @@ def destination(name: str) -> str:
     return backend
 
 
+def _resumed_on_its_server(channel: str, argv: list[str]) -> list[str]:
+    """*argv*, the outgoing lemon's resume line, on Codex's shared daemon if it ran there,
+    which still holds its thread."""
+    harness = channel.partition(":")[0]
+    return carried.apply(harness, argv, carried.daemon(native.recorded_argv(channel)))
+
+
 def run(conn, row) -> None:
     line = configured_line(row["launch_name"] or row["harness"])
 
     if error := command.unclaimable(line):
         raise ValueError(error)
+    if hosted.address(line):
+        raise ValueError(hosted.HANDOFF_REFUSED)
 
     source = db.get_by_channel(conn, row["source"], unread_only=False)
     directory = Path(str(source.metadata.get("cwd"))) if source else None
@@ -96,7 +107,7 @@ def run(conn, row) -> None:
                 pane_id,
                 state[0],
                 previous,
-                shlex.join(resume[1]),
+                shlex.join(_resumed_on_its_server(row["source"], resume[1])),
                 resume[0],
                 row["token"],
             ),

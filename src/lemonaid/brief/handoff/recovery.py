@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from ...config import load_config
-from ...launch import command
+from ...launch import command, hosted
 from ...launch.restart import pane, planning, process, state
 from ...watch import registry, stopping
 from .. import check
@@ -49,6 +49,8 @@ def _launch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
     shlex.split(line)
     if error := command.unclaimable(line):
         raise ValueError(error)
+    if hosted.address(line):
+        raise ValueError(hosted.HANDOFF_REFUSED)
     plan = _plan(conn, row["source"], row["source_pane_id"], row["source_window_id"])
     target = pane.Pane(**plan["pane"])
     source = process.Identity(**plan["source"])

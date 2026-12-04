@@ -77,7 +77,7 @@ def test_native_resume_gets_rearm_instruction_without_rebuilding_watchers(runtim
     assert path.read_bytes() == before
     assert pane.exit_option(current) == ""
     _until(lambda: (tmp_path / "prompt").exists())
-    assert (tmp_path / "prompt").read_text() == planning.PROMPT
+    assert (tmp_path / "prompt").read_text() == planning.PROMPT + planning.QUIET
     assert native.binding(shared.CHANNEL)["session_id"] == shared.SESSION
     resumed = native.binding(shared.CHANNEL)["identity"]["pid"]
     assert resumed != plan["source"]["pid"]

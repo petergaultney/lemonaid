@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .. import docs, launch_token, untracked
 from ..config import Config
-from . import command, handoff, options
+from . import command, handoff, hosted, options
 
 
 @dataclasses.dataclass(frozen=True)
@@ -51,15 +51,30 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
     )
     if started.warning:
         print(f"Warning: {started.warning}", file=sys.stderr)
+    token = launch_token.new() if given.brief else ""
+    writable = command.codex_writable_roots(config.tmux_session)
+    line = resolved.line
+    if hosted.address(line):
+        try:
+            line = hosted.bind(
+                line,
+                command.codex_flags(None, writable),
+                directory,
+                handoff.session_title(given),
+                token,
+                not getattr(args, "untracked", False),
+            )
+        except ValueError as error:
+            return None, str(error)
+
     typed, environment = command.harness_line(
-        resolved.line,
+        line,
         directory,
         handoff.first_prompt(given, args.prompt),
-        command.codex_writable_roots(config.tmux_session),
+        writable,
         handoff.session_title(given),
         started.claude_flags,
     )
-    token = launch_token.new() if given.brief else ""
     return Plan(
         resolved.lemon,
         given,

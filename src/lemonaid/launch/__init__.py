@@ -1,3 +1,3 @@
-from . import command, handoff, window
+from . import command, handoff, hosted, window
 
-__all__ = ["cli", "command", "handoff", "window"]
+__all__ = ["cli", "command", "handoff", "hosted", "window"]

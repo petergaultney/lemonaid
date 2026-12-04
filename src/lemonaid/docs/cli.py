@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .. import brief
 from ..config import load_config
+from ..harness import own_session
 from ..inbox import db
 from ..inbox.channel import channel_id, full_channel_id
 from . import deliveries, index, lemons, mode_cli, paths, views
@@ -122,7 +123,7 @@ def _run(args: argparse.Namespace) -> None:
     elif words[:1] == ["who"] and len(words) == 2:
         _who(words[1], args.all)
     elif args.self and not words:
-        session = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_THREAD_ID")
+        _, session = own_session.own(os.environ)
         if not session:
             sys.exit("--self needs CLAUDE_CODE_SESSION_ID or CODEX_THREAD_ID")
         _show(session)
