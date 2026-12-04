@@ -78,7 +78,7 @@ def _sender(conn: sqlite3.Connection, explicit_channel: str) -> str:
 
 
 def _report(delivery: tell_delivery.Delivery, sender: str, lemon_id: str, prefix: str = "") -> None:
-    print(receipts.message_id(delivery.message))
+    print(receipts.message_id(delivery.message), flush=True)  # before the warning, even when piped
     if delivery.line:
         print(prefix + delivery.line, file=sys.stderr)
     if not delivery.will_read:
