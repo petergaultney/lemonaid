@@ -242,6 +242,8 @@ class TuiConfig:
     grove_pulse_seconds: float = 4.5
     # How solid the grove window's background is: 1 hides the terminal under it, lower shows it through.
     grove_window_opacity: float = 1.0
+    # Whether the grove window draws tree crowns over the text blocks; off, the text blocks draw over the crowns.
+    grove_window_crowns_on_top: bool = True
     # How much of the terminal's front window the grove window must cover to count as over it:
     # over it, the window covers the terminal and hides after a jump; elsewhere it stays where it
     # was left and stays up.
@@ -816,6 +818,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
         grove_first_block=min(1, max(0, int(tui_data.get("grove_first_block", 0)))),
         grove_pulse_seconds=max(0.5, float(tui_data.get("grove_pulse_seconds", 4.5))),
         grove_window_opacity=min(1.0, max(0.2, float(tui_data.get("grove_window_opacity", 1.0)))),
+        grove_window_crowns_on_top=bool(tui_data.get("grove_window_crowns_on_top", True)),
         status_pulse_seconds=max(0.0, float(tui_data.get("status_pulse_seconds", 10.0))),
         grove_flip_key=_grove_flip_key(tui_data.get("grove_flip_key", ";")),
         grove_flip=_grove_flip(tui_data.get("grove_flip", "hold")),

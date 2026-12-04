@@ -84,6 +84,13 @@ def test_the_page_is_solid_unless_the_config_lets_the_terminal_show_through():
     assert _api()[0].look()["opacity"] == 0.2  # never invisible
 
 
+def test_crowns_draw_over_the_text_blocks_unless_the_config_says_otherwise():
+    assert _api()[0].look()["crownsOnTop"] is True
+
+    Path(os.environ["LEMONAID_CONFIG"]).write_text("[tui]\ngrove_window_crowns_on_top = false\n")
+    assert _api()[0].look()["crownsOnTop"] is False
+
+
 def test_the_lists_flip_on_the_terminal_groves_key():
     flip = {k: _api()[0].look()[k] for k in ("flipKey", "flipHold")}
     assert flip == {"flipKey": ";", "flipHold": True}

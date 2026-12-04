@@ -16,7 +16,7 @@ function dragging() {
     ctx: new Proxy({drawImage: from => { page.drawn = from.position; }}, {get: (o, k) => o[k] || noop}),
     cv: {width: 100, height: 100}, dragBase: {position: "frame without the tree"}, still: {position: 1},
     DATA: {}, shown: true, zoomed: "1", hits: [{}], drag: {b: {plot: {x: 0, y: 0}}, t: {spot: [0, 0]}, fx: 2, fy: 0, problem: ""},
-    pulsers: {dots: [{x: 0, y: 0, r: 1, base: "#111111"}], tags: [{}]},
+    pulsers: {dots: [{x: 0, y: 0, r: 1, base: "#111111"}], tags: [{}], crowns: []},
     drawTree: (_b, _t, x) => { page.drawn = x; return {x, y: 0, w: 1, groundY: 1}; },
     drawLabel: () => { page.hits.push({}); page.pulsers.tags.push({}); },
     treeScale: () => 1, sx: x => x, sy: y => y, phase: () => 0, mix: () => "#111111", BG: "#000000", PULSE_DEPTH: 0.45,
