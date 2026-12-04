@@ -91,6 +91,13 @@ def test_crowns_draw_over_the_text_blocks_unless_the_config_says_otherwise():
     assert _api()[0].look()["crownsOnTop"] is False
 
 
+def test_paths_are_drawn_only_when_the_config_turns_them_on():
+    assert _api()[0].look()["paths"] is False
+
+    Path(os.environ["LEMONAID_CONFIG"]).write_text("[tui]\ngrove_window_paths = true\n")
+    assert _api()[0].look()["paths"] is True
+
+
 def test_the_lists_flip_on_the_terminal_groves_key():
     flip = {k: _api()[0].look()[k] for k in ("flipKey", "flipHold")}
     assert flip == {"flipKey": ";", "flipHold": True}

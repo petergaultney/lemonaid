@@ -210,6 +210,7 @@ async function loadZoom() {
   const next = zoomStore(), kept = await next.load(), bySize = o => Object.fromEntries(Object.entries(o || {}).filter(([size]) => /^\d+x\d+$/.test(size)));  // by screen size
   views = bySize(kept.views);
   labelScales = bySize(kept.labelScales);
+  pathsKept = typeof kept.paths === "boolean" ? kept.paths : null;
   store = next;  // saves go to it only once its views are the ones held
 }
 async function adoptNative() {
@@ -219,7 +220,7 @@ async function adoptNative() {
   if (DATA) { layouts = {}; goTo(zoomed); draw(); }
 }
 window.addEventListener("grovenative", adoptNative);
-function keepSettings() { clearTimeout(savingViews); savingViews = setTimeout(() => store?.save({views, labelScales}), 300); }
+function keepSettings() { clearTimeout(savingViews); savingViews = setTimeout(() => store?.save({views, labelScales, paths: pathsKept}), 300); }
 // Kept per screen size, since the window takes the size of the terminal it covers: a laptop's screen and
 // a monitor's each keep their own views.
 // A screen within 10% of one already kept, both ways, is that screen: its views and text size are used and updated,
@@ -974,6 +975,10 @@ function drawDrag() {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(dragBase, 0, 0); ctx.restore();
   const {b, t, st, fx, fy, problem, clears} = drag, kept = [hits.length, pulsers.tags.length];
   ctx.save(); ctx.globalAlpha = clears ? 0.4 : drag.landing ? 1 : 0.85;
+  if (t) {
+    const here = {b, t, cx: sx(b.plot.x + fx), cy: sy(b.plot.y + fy)}, mine = T => T.b.digit === b.digit && T.t.key === t.key;
+    drawPaths(lastTrees.map(T => mine(T) ? here : T), es => es.some(e => mine(e.from) || mine(e.to)));
+  }
   const box = st ? drawStump({...st, label: ""}, sx(b.plot.x + fx), sy(b.plot.y + fy), 1) : drawTree(b, t, sx(b.plot.x + fx), sy(b.plot.y + fy), treeScale(t, zoomed));
   ctx.restore();
   if (t) drawLabel(b, t, fx - t.spot[0], fy - t.spot[1]);
@@ -1027,6 +1032,8 @@ function draw() {
   const labelX = T => placed.get(`${T.b.digit}/${T.t.key}`)?.wx ?? 0, isRaised = T => raised === `${T.b.digit}/${T.t.key}`;
   const paintLabels = list => list.forEach(T => { if (!dragged(T)) drawLabel(T.b, T.t, ...shift(T.b)); });
   const leftToRight = trees.filter(T => !isRaised(T)).sort((a, c) => labelX(a) - labelX(c)), hovered = trees.filter(isRaised);
+  lastTrees = trees;
+  drawPaths(trees, es => es.every(e => !dragged(e.from) && !dragged(e.to)));  // the dragged tree's paths go with it
   pulsers.crowns = [];
   if (crownsOnTop) paintLabels(leftToRight);  // under the crowns; only the hovered label is drawn over them
   trees.sort((a, c) => a.cy - c.cy).forEach(T => {
@@ -1284,6 +1291,7 @@ function onKey(e) {
   if (e.key === "Escape" || e.key === "Backspace") return back();
   if (e.key === "/") { openSearch(); return draw(); }
   if (e.key === "?") return showHelp();
+  if (e.key === "`") { pathsKept = !showPaths(); keepSettings(); return draw(); }
   if (e.key === "-" || e.key === "+" || e.key === "=") {
     const k = scaleKey(), here = labelScales[sizeKey()] ??= {...DEFAULT_SCALES};
     here[k] = Math.max(0.5, Math.min(1.3, labelScale() + (e.key === "-" ? -0.06 : 0.06)));
@@ -1509,7 +1517,7 @@ window.groveData = async () => {
 window.addEventListener("pywebviewready", async () => {
   const look = await window.pywebview.api.look();
   document.documentElement.style.setProperty("--opacity", look.opacity);
-  summoned = look.summoned ?? summoned; crownsOnTop = look.crownsOnTop ?? crownsOnTop;
+  summoned = look.summoned ?? summoned; crownsOnTop = look.crownsOnTop ?? crownsOnTop; pathsDefault = look.paths ?? pathsDefault;
   flipKey = look.flipKey ?? flipKey; flipHold = look.flipHold ?? flipHold; usageKey = look.usageKey ?? usageKey; summonPrefix = look.summonPrefix ?? summonPrefix;
   await loadZoom();
   measure(); window.groveData(); setTimeout(window.groveData, 3000);
@@ -1528,6 +1536,7 @@ const watchScale = () => matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`
 watchScale();
 window.addEventListener("focus", () => { typed = ""; drag = press = moving = search = dot = selecting = null; if (DATA && summoned) { goTo(null); draw(); } });  // a summon opens on the whole grove
 </script>
+<script src="paths.js"></script>
 <script src="menu.js"></script>
 <script src="switcher.js"></script>
 </body></html>

@@ -169,6 +169,7 @@ class Api:
         return {
             "opacity": tui.grove_window_opacity,
             "crownsOnTop": tui.grove_window_crowns_on_top,
+            "paths": tui.grove_window_paths,
             "flipKey": tui.grove_flip_key,
             "flipHold": tui.grove_flip == "hold",
             "usageKey": tui.keybindings.usage_view,
