@@ -1093,7 +1093,17 @@ function showCard(e, b, t) {
   card.dataset.tree = JSON.stringify(t);
   if (!e) return;  // the same tree's lines, where the card already is
 
-  card.style.left = Math.min(e.clientX + 14, innerWidth - 660) + "px"; card.style.top = Math.min(e.clientY + 14, innerHeight - 40 - 24 * t.lemons.length) + "px"; card.style.display = "block";
+  card.style.display = "block";
+  const r = cv.getBoundingClientRect(), own = hits.filter(h => h.tree && h.block.digit === b.digit && h.tree.key === t.key);
+  const x0 = r.left + Math.min(...own.map(h => h.x)), x1 = r.left + Math.max(...own.map(h => h.x + h.w));
+  const y0 = r.top + Math.min(...own.map(h => h.y)), y1 = r.top + Math.max(...own.map(h => h.y + h.h));
+  const w = card.offsetWidth, h = card.offsetHeight, G = 8, cx = Math.max(0, Math.min(e.clientX - w / 2, innerWidth - w));
+  const fits = [
+    [cx, y1 + G, y1 + G + h <= innerHeight], [cx, y0 - G - h, y0 - G - h >= 0],
+    [x1 + G, Math.max(0, Math.min(e.clientY, innerHeight - h)), x1 + G + w <= innerWidth], [x0 - G - w, Math.max(0, Math.min(e.clientY, innerHeight - h)), x0 - G - w >= 0],
+  ];
+  const [left, top] = fits.find(f => f[2]) || fits[0];
+  card.style.left = left + "px"; card.style.top = top + "px";
 }
 function jumpTo(l) {
   if (!l) return;
