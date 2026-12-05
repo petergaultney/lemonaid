@@ -66,6 +66,11 @@ def _listed(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+def redirected() -> bool:
+    """Whether any of this run's storage is away from the live home, as in a demo or a test."""
+    return any(away for _, away in _parts().values())
+
+
 def partial() -> str:
     """Why this run's storage is partly redirected, or "" when all of it or none is."""
     parts = _parts()
