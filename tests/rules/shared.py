@@ -35,13 +35,17 @@ REVIEWER_ASK = {
     "no_match": ["I started a reviewer."],
 }
 
+AFTER_PUSH = {**MERGE_ASK, "after_command": r"\bgit push\b"}  # only once the session pushed
+
 
 def _table(fields: dict) -> str:
     return "\n".join(
         [
             "[[pattern]]",
             *(
-                f"{key} = '''{value}'''" if key == "regex" else f"{key} = {json.dumps(value)}"
+                f"{key} = '''{value}'''"
+                if key in ("regex", "after_command")
+                else f"{key} = {json.dumps(value)}"
                 for key, value in fields.items()
             ),
         ]
