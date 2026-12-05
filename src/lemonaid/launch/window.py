@@ -7,7 +7,7 @@ import time
 from collections import abc
 from pathlib import Path
 
-from ..front_end import screen_text, tmux
+from ..front_end import composer, screen_text, tmux
 from ..log import get_logger
 
 _log = get_logger("launch.window")
@@ -172,7 +172,14 @@ def run(pane: Pane, line: str) -> str:
 
 
 def dialog_in(screen: str) -> str:
-    """The startup dialog *screen*, plain or styled, shows, described, or ""."""
+    """The startup dialog *screen*, plain or styled, shows, described, or "".
+
+    A screen with a composer under it has none: a dialog's words quoted in the conversation
+    don't make one.
+    """
+    if composer.draft(screen) is not None:
+        return ""
+
     shown = screen_text.visible(screen)
     return next((what for text, what in _STARTUP_DIALOGS.items() if text in shown), "")
 

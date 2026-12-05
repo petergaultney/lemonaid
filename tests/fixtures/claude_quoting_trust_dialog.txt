@@ -1,0 +1,11 @@
+
+  Plain terminal Codex, which is what every [38;5;153m--no-daemon[39m lemon runs, never does this. It shows the "Trust this folder?" prompt. That's why lemonaid has always passed every Codex lemon a one-launch trust override.
+
+  [1mWhy[0m [1mwe've[0m [1mbeen[0m [1mtalking[0m [1mabout[0m [1mit:[0m in this PR I passed that same override to the daemon when creating the thread. That's the "request already marked it trusted" case, so the daemon saved nothing, and the terminal
+
+[38;5;244m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── Feature work (Ada) ─
+[39m❯ 
+[38;5;244m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m<19:50:21[39m [31m6.5s[38;5;246m>[39m [1m[34mfeature[0m[38;5;80m feature[38;5;246m [38;5;37m18%[38;5;246m [38;5;180mOpus[39m [38;5;180m5.5[38;5;246m [38;5;248m(Codex[39m [38;5;248mdaemon[39m [38;5;248mhosting[39m [38;5;248m(Ada))[39m                                                                          [38;5;114m✔[39m [38;5;114mUpdate[39m [38;5;114minstalled[39m [38;5;114m·[39m [38;5;114mRestart[39m [38;5;114mto[39m [38;5;114mupdate[39m
+  [38;5;220m⏵⏵[39m [38;5;220mauto[39m [38;5;220mmode[39m [38;5;220mon[38;5;246m (shift+tab[39m [38;5;246mto[39m [38;5;246mcycle)[39m [38;5;246m·[39m [38;5;246mPR[39m [4m[38;5;246m#1[0m                                                                                                                                                                 [38;5;114m/rc[39m
+
