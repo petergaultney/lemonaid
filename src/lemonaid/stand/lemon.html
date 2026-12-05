@@ -36,11 +36,12 @@ nav.tabs button[data-pages] { flex-basis:100px; }
 nav.tabs button[data-pages]::after { content:attr(data-pages); margin-left:5px; padding:0 5px; border-radius:var(--r-pill); font:700 11px/16px var(--sans); color:var(--accent); box-shadow:inset 0 0 0 1.5px var(--accent); }  /* how many pages the brief holds */
 nav.tabs button.fresh::after { color:var(--accent-ink); background:var(--accent); }  /* one it hasn't shown yet */
 nav.tabs button[data-tab=brief]::before { content:""; width:8px; height:8px; margin-right:6px; border-radius:50%; background:var(--status, transparent); }  /* the brief's status, where the brief is */
-nav.tabs .send { margin-left:auto; flex:0 0 auto; padding:0 22px; background:var(--accent); color:var(--accent-ink); }  /* pressed most: bottom right */
+nav.tabs .send { margin-left:auto; flex:0 0 auto; display:flex; align-items:center; justify-content:center; padding:0 22px; background:var(--accent); color:var(--accent-ink); }
+nav.tabs .send svg { width:24px; height:24px; }  /* pressed most: bottom right */
 body.brief-tab nav.tabs .send { visibility:hidden; }
 /* While a turn runs, a square stop beside send, both slimmer, so the bar still fits a narrow phone. */
 nav.tabs .stop { flex:0 0 44px; padding:0; margin-left:auto; display:flex; align-items:center; justify-content:center; background:var(--danger); color:#fff; }
-nav.tabs .stop svg { width:18px; height:18px; }
+nav.tabs .stop svg { width:30px; height:30px; }
 nav.tabs .stop:not([hidden]) + .send { margin-left:0; padding:0 14px; }
 main { flex:1; display:flex; min-height:0; }
 header, form, nav.tabs { flex-shrink:0; }
@@ -140,10 +141,11 @@ form { display:flex; flex-direction:column; gap:6px; padding:var(--s2) 10px; }
 .compose { display:flex; align-items:flex-end; gap:4px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:22px; padding:2px 2px 2px 9px; transition:border-color .15s; }
 .compose:focus-within { border-color:var(--muted); }
 form.dropping .compose { border-color:var(--accent); border-style:dashed; }
-textarea { flex:1; box-sizing:border-box; font:inherit; line-height:1.4; background:none; color:#e6ebf2; border:0; outline:none; resize:none; padding:7px 4px; min-height:1.4em; max-height:40vh; overflow-y:auto; }
-textarea::placeholder { color:#6b7484; }
+#text { flex:1; min-width:0; box-sizing:border-box; font:inherit; line-height:1.4; background:none; color:#e6ebf2; border:0; outline:none; padding:7px 4px; min-height:1.4em; max-height:40vh; overflow-y:auto; white-space:pre-wrap; overflow-wrap:anywhere; cursor:text; }
+#text[data-empty]::before { content:attr(data-placeholder); color:#6b7484; pointer-events:none; }
+#text[data-trail]::after { content:"\200b"; }  /* a line to type on after a trailing newline */
 .compose button { flex:0 0 auto; display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:0; border-radius:50%; padding:0; cursor:pointer; }
-.compose button svg { width:20px; height:20px; }
+.compose button svg { width:24px; height:24px; }
 .compose .attach { background:none; color:#aab3c2; width:28px; height:28px; margin-bottom:4px; }  /* centered on a one-line box, staying at the bottom as it grows */
 .compose .attach svg { width:24px; height:24px; }
 #attachPhotos { margin-right:-4px; }  /* the two attach buttons touch */
@@ -185,7 +187,7 @@ textarea::placeholder { color:#6b7484; }
   header { flex-wrap:wrap; row-gap:2px; }
   .compose .send, .compose .stop { display:none; }  /* the bottom bar's stand in for them */
   .compose button { width:38px; height:38px; }
-  textarea { font-size:16px; }  /* below 16px, a phone zooms the page into the box */
+  #text { font-size:16px; }  /* below 16px, a phone zooms the page into the box */
   #brief { flex:1; }
   #divider { display:none; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
@@ -197,11 +199,11 @@ textarea::placeholder { color:#6b7484; }
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <form id="say"><div id="said"></div><div id="draft" hidden><div class="about">Typed in its terminal, not sent:<pre id="drafted"></pre></div><button type="button" id="clearDraft">clear</button></div><div id="attached" hidden></div>
-<div class="compose"><button type="button" class="attach" id="attachPhotos" title="attach photos or videos" aria-label="attach photos or videos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button><button type="button" class="attach" id="attach" title="attach files" aria-label="attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="pickPhotos" accept="image/*,video/*" multiple hidden><input type="file" id="pick" multiple hidden><textarea id="text" rows="1"></textarea><button type="button" class="stop" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button type="submit" class="send" id="sendIt" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
+<div class="compose"><button type="button" class="attach" id="attachPhotos" title="attach photos or videos" aria-label="attach photos or videos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button><button type="button" class="attach" id="attach" title="attach files" aria-label="attach files"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button><input type="file" id="pickPhotos" accept="image/*,video/*" multiple hidden><input type="file" id="pick" multiple hidden><div id="text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" data-placeholder="" data-empty enterkeyhint="enter"></div><button type="button" class="stop" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button type="submit" class="send" id="sendIt" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div>
 <div id="how"></div></form>
 </section>
 </main>
-<nav class="tabs"><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="send" type="submit" form="say">send</button></nav>
+<nav class="tabs"><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="send" type="submit" form="say" title="send" aria-label="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></nav>
 <script>
 const channel = new URLSearchParams(location.search).get("channel") || "";
 // The page's own elements, found once before any rendered content can carry the same ids.
@@ -580,6 +582,8 @@ const refresh = async () => {
 
 // What you've attached and haven't sent (attach.js), shown above the box.
 const attached = window.groveAttach(channel, $("attached"), line => { $("said").textContent = line; });
+// The box takes text only; an image or file from the keyboard or a paste attaches like the paperclip's.
+window.groveCompose($("text"), files => attached.add(files));
 // Its harness's commands, offered as you type "/" (slash.js); mail would arrive as words, not a command.
 const slash = window.groveSlash($("text"), async () => shownView?.how === "mail" ? {commands: [], problem: ""} : call("commands", [channel]));
 // What you send leaves the box at once and shows in the log as sending. Refused, it says why and its
@@ -598,11 +602,13 @@ const post = async () => {
     savePending(pending);
   };
   const backToBox = () => {
+    drafts.sent("");
     $("text").value = [text, $("text").value].filter(Boolean).join("\n");
     keepDraft();
   };
   unsent = null;
   $("said").textContent = "";
+  drafts.sent(text);
   $("text").value = "";
   keepDraft();
   attached.forget(ids);
@@ -639,15 +645,11 @@ const send = async () => {
     for (const each of buttons) each.disabled = false;
   }
 };
-// Files come from the photos and attach buttons, a paste into the box, or a drop on the form; none sends.
+// Files come from the photos and attach buttons, a paste or keyboard insertion into the box (compose.js), or a drop on the form; none sends.
 for (const [button, input] of [[$("attachPhotos"), $("pickPhotos")], [$("attach"), $("pick")]]) {
   button.addEventListener("click", () => input.click());
   input.addEventListener("change", () => { attached.add(input.files); input.value = ""; });
 }
-$("text").addEventListener("paste", event => {
-  const files = event.clipboardData && event.clipboardData.files;
-  if (files && files.length) { event.preventDefault(); attached.add(files); }
-});
 $("say").addEventListener("dragover", event => { event.preventDefault(); $("say").classList.add("dropping"); });
 $("say").addEventListener("dragleave", () => $("say").classList.remove("dropping"));
 $("say").addEventListener("drop", event => {
@@ -658,22 +660,22 @@ $("say").addEventListener("drop", event => {
 // What you typed and haven't sent, kept in this browser for each lemon, so leaving the page or
 // reloading it doesn't lose it.
 const draftKey = `lemonaid-draft:${channel}`;
-// The box grows with what's in it, up to its max-height, and shrinks again once it's sent.
-const fit = () => { const box = $("text"); box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; };
-const keepDraft = () => {
-  fit();
-  try { if ($("text").value) localStorage.setItem(draftKey, $("text").value); else localStorage.removeItem(draftKey); } catch {}
-};
-try { $("text").value = localStorage.getItem(draftKey) || ""; } catch {}
-fit();
-$("text").addEventListener("input", keepDraft);
+const drafts = window.groveDraft(localStorage, draftKey);
+const keepDraft = () => drafts.keep($("text").value);
+$("text").value = drafts.read();
+// Not mid-word: an autocorrect, swipe or voice composition saves when it ends.
+$("text").addEventListener("input", event => { if (!event.isComposing) keepDraft(); });
+$("text").addEventListener("compositionend", keepDraft);
+// Capturing, so the guard ends before compose.js inserts the text and its input event saves the draft.
+$("text").addEventListener("paste", drafts.edited, true);
+$("text").addEventListener("beforeinput", event => { if (/^insertFrom(Paste|Drop)$/.test(event.inputType)) drafts.edited(); }, true);
 // Arriving at a lemon, by a jump, a reload or going back, puts you in its box, after any draft.
 const toBox = () => { const box = $("text"); box.focus(); box.setSelectionRange(box.value.length, box.value.length); };
 toBox();
 addEventListener("pageshow", toBox);
 $("say").addEventListener("submit", event => { event.preventDefault(); send(); });
 $("text").addEventListener("keydown", event => {
-  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send(); }
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send(); }
 });
 const showTab = tab => {
   document.body.className = `${tab}-tab`;

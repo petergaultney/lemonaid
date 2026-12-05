@@ -35,4 +35,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/grove/window/layout.test.js tests/grove/window/drag.test.js tests/grove/window/keys.test.js tests/grove/window/page.test.js tests/stand/shim.test.js tests/stand/vaults.test.js tests/stand/attach.test.js tests/stand/attach_inputs.test.js tests/stand/attach_layout.test.js tests/stand/slash.test.js tests/stand/sent.test.js tests/stand/landmarks.test.js tests/stand/sw.test.js tests/stand/groves.test.js tests/stand/prefix.test.js tests/stand/links.test.js
+      - run: node --test tests/grove/window/layout.test.js tests/grove/window/drag.test.js tests/grove/window/keys.test.js tests/grove/window/page.test.js tests/stand/shim.test.js tests/stand/vaults.test.js tests/stand/attach.test.js tests/stand/attach_inputs.test.js tests/stand/attach_layout.test.js tests/stand/slash.test.js tests/stand/compose.test.js tests/stand/draft.test.js tests/stand/sent.test.js tests/stand/landmarks.test.js tests/stand/sw.test.js tests/stand/groves.test.js tests/stand/prefix.test.js tests/stand/links.test.js
