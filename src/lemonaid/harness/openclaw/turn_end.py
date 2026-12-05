@@ -47,7 +47,14 @@ def _check_rules(
         row = db.get_by_channel(conn, channel, unread_only=False)
     cwd = str(row.metadata.get("cwd") or "") if row else ""
     told = end_of_turn.check(
-        channel, "openclaw", cwd, f"OpenClaw session {session_key}", said, rules, time.time()
+        channel,
+        "openclaw",
+        cwd,
+        f"OpenClaw session {session_key}",
+        said,
+        rules,
+        time.time(),
+        ran=(),  # not read for OpenClaw, so a pattern with an after_command never applies
     )
     if told:
         report.send(
