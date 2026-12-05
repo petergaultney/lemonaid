@@ -486,3 +486,20 @@ test("label text follows the label size even in a view zoomed far past its layou
   assert.ok(at(3, 0.5) < at(3, 0.56), "and when the label size is at its smallest");
   assert.equal(at(1, 0.85), 0.85);
 });
+
+test("the packhouse's label size is its own once changed, else the shared block size", () => {
+  const context = {
+    DEFAULT_SCALES: {grove: 0.85, block: 0.95}, zoomed: "0", sizeKey: () => "s",
+    DATA: {blocks: [{digit: "0", plot: {texture: "house"}}, {digit: "2", plot: {}}]},
+    isHouse: b => b.plot.texture === "house",
+    labelScales: {s: {grove: 0.85, block: 0.95, packhouse: 1.2}},
+  };
+  vm.createContext(context);
+  vm.runInContext(page.match(/const scaleKey = [^\n]*/)[0] + page.match(/const labelScale = [^\n]*/)[0], context);
+
+  assert.equal(vm.runInContext("labelScale()", context), 1.2);
+  context.zoomed = "2";
+  assert.equal(vm.runInContext("labelScale()", context), 0.95);
+  context.zoomed = null;
+  assert.equal(vm.runInContext("labelScale()", context), 0.85);
+});
