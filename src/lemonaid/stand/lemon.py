@@ -134,16 +134,16 @@ def page_seen(token: str, changed: str) -> str:
     return ""
 
 
-def group_color(blocks: abc.Iterable[model.Block], channel: str) -> str:
-    """The color of the block the grove draws lemon *channel* in, or "" for the block of lemons in
-    no group. A home block holds lemons in no group too, so `view` also checks membership."""
+def group_of(blocks: abc.Iterable[model.Block], channel: str) -> tuple[str, str]:
+    """The name and color of the block the grove draws lemon *channel* in, or empty for the block of
+    lemons in no group. A home block holds lemons in no group too, so `view` also checks membership."""
     return next(
         (
-            b.color
+            (b.name or b.home, b.color)
             for b in blocks
             if (b.name or b.home) and any(m.channel == channel for t in b.trees for m in t.lemons)
         ),
-        "",
+        ("", ""),
     )
 
 
@@ -152,11 +152,12 @@ def view(
     config: Config,
     prs: pr.Lookup,
     width: int = brief_page.WIDTH,
-    color: str = "",
+    group: tuple[str, str] = ("", ""),
 ) -> dict:
     """Everything but the conversation, which is slower to read (`talk`), with the brief drawn
     *width* characters wide. *prs* answers a PR's state, as a `pr.Cache` does without waiting.
-    *color* is its group's, as `#rrggbb`, which its name is shown on."""
+    *group* is its group's name and color, as `#rrggbb`."""
+    name_of_group, color = group
     with db.connect() as conn:
         row = db.get_by_channel(conn, channel, unread_only=False)
         pinned = pins.is_pinned(conn, channel)
@@ -178,6 +179,7 @@ def view(
         "brief_id": identity.brief_name(own.lemon_id) if own and own.lemon_id else "",
         "pinned": pinned,
         "unread": row.is_unread,
+        "group": name_of_group if grouped else "",
         "color": color if grouped else "",
         "ink": colors.ink_on(color) if color and grouped else "",
         "working": turns.mid_turn(row, time.time()),

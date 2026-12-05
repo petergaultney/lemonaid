@@ -97,8 +97,8 @@ class _WebApi(api.Api):
 
     def lemon(self, channel: str, width: int = brief_page.WIDTH) -> dict:
         grove = self._shared.grove
-        color = lemon.group_color(grove.blocks, channel) if grove else ""
-        return lemon.view(channel, self._shared.config, self._prs, int(width), color)
+        group = lemon.group_of(grove.blocks, channel) if grove else ("", "")
+        return lemon.view(channel, self._shared.config, self._prs, int(width), group)
 
     def talk(self, channel: str) -> dict:
         return lemon.talk(channel)

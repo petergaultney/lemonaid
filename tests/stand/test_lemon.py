@@ -276,14 +276,19 @@ def _block(name, color, *channels, home=""):
     return model.Block(name, "1", color, (model.Tree("k", "k", lemons, False),), home)
 
 
-def test_a_lemons_group_color_is_its_blocks_unless_it_is_in_no_group():
+def test_a_lemons_group_is_its_blocks_unless_it_is_in_no_group():
     blocks = [
         _block("", "#c9b79c", "a"),
         _block("g", "#336699", "b"),
         _block("", "#aa5500", "c", home="h"),
     ]
 
-    assert [lemon.group_color(blocks, c) for c in "abc?"] == ["", "#336699", "#aa5500", ""]
+    assert [lemon.group_of(blocks, c) for c in "abc?"] == [
+        ("", ""),
+        ("g", "#336699"),
+        ("h", "#aa5500"),
+        ("", ""),
+    ]
 
 
 def _in_group(channel):
@@ -295,7 +300,7 @@ def test_the_name_gets_the_color_with_whichever_text_contrasts_most(worker):
     _in_group(CHANNEL)
 
     inks = {
-        c: lemon.view(CHANNEL, Config(), pr.no_state, color=c)["ink"]
+        c: lemon.view(CHANNEL, Config(), pr.no_state, group=("g", c))["ink"]
         for c in ("#f2d94e", "#223355", "#00aa00")
     }
 
@@ -303,7 +308,7 @@ def test_the_name_gets_the_color_with_whichever_text_contrasts_most(worker):
 
 
 def test_a_lemon_in_no_group_keeps_the_default_even_when_drawn_in_a_colored_block(worker):
-    shown = lemon.view(CHANNEL, Config(), pr.no_state, color="#336699")
+    shown = lemon.view(CHANNEL, Config(), pr.no_state, group=("g", "#336699"))
 
     assert (shown["color"], shown["ink"]) == ("", "")
 
@@ -313,7 +318,7 @@ def test_a_lemon_in_a_group_by_its_briefs_lemon_id_gets_the_color(worker):
         lemon_id = identity.ensure(conn, worker)
         groups.store.add(conn, groups.store.create(conn, "g"), [lemon_id])
 
-    assert lemon.view(CHANNEL, Config(), pr.no_state, color="#336699")["color"] == "#336699"
+    assert lemon.view(CHANNEL, Config(), pr.no_state, group=("g", "#336699"))["color"] == "#336699"
 
 
 def _unread(channel=CHANNEL):

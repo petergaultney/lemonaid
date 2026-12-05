@@ -11,7 +11,6 @@ body { display:flex; flex-direction:column; position:fixed; inset:0; }
 main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column-reverse; padding:var(--s1) 0; }
 .chips { flex:0 0 auto; display:flex; gap:var(--s1); font-variant-numeric:tabular-nums; }
 .chips span { display:flex; align-items:center; gap:var(--s1); padding:1px 7px; border-radius:var(--r-pill); font-size:var(--t-s); font-weight:700; }
-.chips .new { min-width:20px; justify-content:center; box-sizing:border-box; color:var(--accent-ink); background:var(--unread); font-weight:800; }
 .chips .idle { color:var(--faint); font-weight:500; }
 .chips .busy { color:var(--text); background:var(--raised-hi); }
 .chips .busy i { width:7px; height:7px; border-radius:50%; background:var(--text); animation:pulse 1.6s ease-in-out infinite; }
@@ -31,12 +30,16 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 .sub .br { color:#c678dd; opacity:0.7; }
 .meta { flex:0 0 auto; font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .meta .ctx { font-weight:600; }
-.age { flex:0 0 auto; color:var(--muted); font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.badge { flex:0 0 auto; align-self:center; width:8px; height:8px; border-radius:50%; }  /* left of the age, so the ages stay in one column */
+/* How recently it spoke, on freshness.py's ramp: lime while unread and fresh, deep sea once read or old. */
+.age { flex:0 0 auto; align-self:center; padding:0 7px; border-radius:var(--r-pill); font-size:var(--t-s); line-height:18px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.row.new .age { font-weight:800; }
 .row.new .name { font-weight:700; color:#f4f6fa; }
-.row.new .age { color:var(--unread); font-weight:700; }
-.row.new .badge { background:var(--unread); }
 .problem { color:var(--danger); padding:var(--s4); }
+/* A group's page keeps the grove's title bar, which meets the phone's bar, in the grove's color too;
+   the group is a chip in it and the title bar's bottom edge. */
+body.in-group > header { --accent:var(--grove-accent, #f2d94e); --accent-ink:var(--grove-ink, #0b0e13); border-bottom:5px solid var(--group); }
+body.in-group > header h1 { align-self:center; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:var(--r-pill); background:color-mix(in srgb, var(--accent-ink) 16%, transparent); }
+body.in-group > header h1::before { content:""; flex:none; width:10px; height:10px; border-radius:50%; background:var(--group); box-shadow:0 0 0 1px #0b0e1355; }
 /* A tree's lemons: its most pressing one a full row, the rest small rows under it on a rail from
    its dot. Folded, the rest are only dots on the rail's stub; the rail's column folds and unfolds it. */
 .tree { position:relative; box-shadow:inset 0 1px 0 var(--line); }
@@ -108,13 +111,14 @@ function opened() {
 }
 
 // How many of the group's lemons are mid-turn, then how many have each status, most pressing first,
-// each in its status's color, those with none a dim ○; last, how many are unread, as a solid badge.
+// each in its status's color, those with none a dim ○; last, the age of its freshest unread lemon, else its latest.
 function tally(b) {
-  const lemons = lemonsOf(b), working = lemons.filter(l => l.working).length, unread = lemons.filter(l => l.unread).length;
+  const lemons = lemonsOf(b), working = lemons.filter(l => l.working).length;
+  const freshest = [...lemons].sort((x, y) => y.unread - x.unread || y.updated - x.updated)[0];
   const chips = ORDER.map(s => [s, lemons.filter(l => (STATUS[l.status] ? l.status : "") === s).length])
     .filter(([, n]) => n)
     .map(([s, n]) => s ? `<span title="${s}" style="color:${STATUS[s]};background:${STATUS[s]}33;box-shadow:inset 0 0 0 1.5px ${STATUS[s]}">${n}</span>` : `<span class="idle" title="no status">○${n}</span>`);
-  return `<span class="chips">${working ? `<span class="busy" title="mid-turn"><i></i>${working}</span>` : ""}${chips.join("")}${unread ? `<span class="new" title="unread">${unread}</span>` : ""}</span>`;
+  return `<span class="chips">${working ? `<span class="busy" title="mid-turn"><i></i>${working}</span>` : ""}${chips.join("")}</span>${freshest ? ageCell(freshest) : ""}`;
 }
 
 // By group number, the one the grove and the inbox give, so a group stays where the thumb remembers it. The list draws its first
@@ -129,6 +133,7 @@ const FOLDS = "lemonaid-folds";  // the trees folded or unfolded by hand, by key
 const folds = () => { try { return JSON.parse(localStorage.getItem(FOLDS)) || {}; } catch { return {}; } };
 const byUrgency = (x, y) => rank(x) - rank(y) || y.working - x.working || y.updated - x.updated;
 const ageOf = l => l.age === "just now" ? "now" : l.age.replace(/ ago$/, "");
+const ageCell = l => `<span class="age" style="background:${esc(l.fresh)};color:${esc(l.fresh_ink)}"${l.unread ? ' title="unread"' : ""}>${esc(ageOf(l))}</span>`;
 const colorOf = l => STATUS[l.status] || "#9aa3ad";
 
 // The inbox's colors for a context reading (inbox/context_color.py) and a model (provider_color.py).
@@ -157,7 +162,7 @@ function lemonRow(l, cls, gut) {
   return `<a class="row ${cls}${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold>
     ${gut ? `<span class="gut">${dot}${gut}</span>` : dot}
     <span class="main">
-      <span class="line"><span class="name">${l.lead ? '<span class="crown" title="lead of its group">\u265b</span> ' : ""}${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span><span class="badge"${l.unread ? ' title="unread"' : ""}></span><span class="age">${esc(ageOf(l))}</span></span>
+      <span class="line"><span class="name">${l.lead ? '<span class="crown" title="lead of its group">\u265b</span> ' : ""}${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span>${ageCell(l)}</span>
       <span class="line"><span class="sub">${sub || "<span>idle</span>"}</span><span class="meta">${meta}</span></span>
     </span></a>`;
 }
@@ -256,10 +261,11 @@ function draw() {
   drawn = page;
   const [t, sum, n, list] = page.split("\u0000");
   document.getElementById("title").textContent = t;
-  const root = document.documentElement.style;  // a group's page is in its color
-  if (b) { root.setProperty("--accent", b.color); root.setProperty("--accent-ink", b.ink); }
-  else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
+  const root = document.documentElement.style;  // a group's page is in its color, but for the title bar
+  if (b) { root.setProperty("--accent", b.color); root.setProperty("--accent-ink", b.ink); root.setProperty("--group", b.color); }
+  else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); root.removeProperty("--group"); }
   document.body.classList.toggle("grove-titled", !b);
+  document.body.classList.toggle("in-group", !!b);
   document.getElementById("sum").textContent = sum;
   document.getElementById("nav").innerHTML = n;
   document.getElementById("list").innerHTML = list;

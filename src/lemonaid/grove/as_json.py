@@ -4,6 +4,7 @@ import dataclasses
 from collections import abc
 from typing import Any
 
+from .. import freshness
 from .draw import colors
 from .layout import arrange
 from .model import Block
@@ -28,7 +29,13 @@ def grove(found: abc.Iterable[Block], arrangement: arrange.Arrangement) -> dict[
                         "spot": [standing.cx, standing.cy],
                         "size": standing.size,
                         "bay": standing.bay,
-                        "lemons": [dataclasses.asdict(lemon) for lemon in tree.lemons],
+                        "lemons": [
+                            {
+                                **dataclasses.asdict(lemon),
+                                "fresh_ink": lemon.fresh and freshness.ink(lemon.fresh),
+                            }
+                            for lemon in tree.lemons
+                        ],
                     }
                     for tree in block.trees
                     for standing in (arrangement.trees[(block.name, tree.key)],)

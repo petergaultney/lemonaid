@@ -8,13 +8,17 @@ html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
 /* Prose reads in the system font; what is laid out by the character (code, drawn cards, tool calls) stays monospaced. */
 body { font-size:var(--t-s); line-height:1.5; display:flex; flex-direction:column; }
 a { color:var(--link); }
-body > header { padding:calc(6px + env(safe-area-inset-top)) var(--s3) 3px; }
+/* The grove's color is the title bar; the group keeps a chip, the send button and your messages' edge. */
+body > header { --accent:var(--grove-accent, #f2d94e); --accent-ink:var(--grove-ink, #0b0e13); padding:calc(6px + env(safe-area-inset-top)) var(--s3) 3px; }
+header .group:empty { display:none; }
+header .group { align-self:center; display:inline-flex; align-items:center; gap:5px; font:600 var(--t-xs)/18px var(--sans); padding:0 8px; border-radius:var(--r-pill); background:color-mix(in srgb, var(--accent-ink) 16%, transparent); }
+header .group::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--group, transparent); box-shadow:0 0 0 1px #0b0e1355; }
 header .home { display:flex; align-self:center; }
 header .home img { width:20px; height:20px; }
 body > header h1 { color:inherit; }
 header .status:empty { display:none; }
 header .status { align-self:center; font-weight:700; font-size:12px; line-height:18px; padding:0 8px; border-radius:var(--r-pill); color:var(--bg); box-shadow:0 0 0 1.5px #0b0e1333; }
-header { border-bottom:3px solid transparent; }  /* in the brief status's color, so it shows from across the room */
+header { border-bottom:5px solid transparent; }  /* in the brief status's color, so it shows from across the room */
 header .bid { opacity:0.65; font-family:var(--mono); font-size:12px; overflow:hidden; text-overflow:ellipsis; }
 header #dot { align-self:center; background:currentColor; }
 header #edit { align-self:center; margin:-2px 0 -2px auto; font:600 12px/18px var(--sans); color:inherit; background:#0b0e131f; border:0; border-radius:var(--r-pill); padding:2px 12px; }
@@ -185,7 +189,7 @@ textarea::placeholder { color:#6b7484; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
-<header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveHome()" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
+<header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveHome()" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
 <section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></section>
 <div id="divider" title="drag to size the brief"></div>
@@ -421,6 +425,8 @@ const showView = v => {
   const root = document.documentElement.style;  // a lemon in no colored group takes the grove's color
   if (v.color) { root.setProperty("--accent", v.color); root.setProperty("--accent-ink", v.ink || "#0b0e13"); }
   else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
+  $("group").textContent = v.group || "";
+  $("group").style.setProperty("--group", v.color || "transparent");
   $("status").textContent = v.status || "";
   const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", outside: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
   $("status").style.background = tone;

@@ -10,7 +10,7 @@ import types
 from collections import abc
 from typing import Any
 
-from ... import brief
+from ... import brief, freshness
 from ...inbox import context_use, db, group_lead, model_label, provider_color, turns
 from ..model import Block, Lemon, Tree
 from . import digits, rooting
@@ -41,6 +41,7 @@ def _lemon(
     thresholds: abc.Mapping[str, context_use.Threshold],
     now: float,
     grafted_onto: str,
+    half_life: float,
 ) -> Lemon:
     card = inputs.cards.get(n.channel)
     status = card.status if card and card.status in brief.store.states() else ""
@@ -74,6 +75,7 @@ def _lemon(
         cwd=str(n.metadata.get("cwd") or ""),
         age=brief.status.age(max(0.0, now - n.created_at)),
         updated=n.created_at,
+        fresh=freshness.color(now - n.created_at, n.is_unread, half_life),
         prs=tuple((pr.number, pr.url) for pr in inputs.numbers.get(n.channel, ())),
         grafted_onto=grafted_onto,
     )
@@ -176,6 +178,7 @@ def blocks(
     first: int = 0,
     saved_digits: abc.Mapping[str, Any] = _NO_DIGITS,
     hold: float = digits.HOLD,
+    half_life: float = freshness.HALF_LIFE,
 ) -> tuple[Block, ...]:
     """Block *first* (0 or 1) for the lemons in no group, and one block per group with live lemons,
     each numbered as `digits.assign` says from *saved_digits*. The *home* group's lemons are in
@@ -184,7 +187,7 @@ def blocks(
     now = time.time() if now is None else now
     roots = rooting.rooted(inputs.rows, inputs.lemon_ids, inputs.grafts)
     lemons = {
-        n.channel: _lemon(n, inputs, thresholds, now, roots[n.channel].grafted_onto)
+        n.channel: _lemon(n, inputs, thresholds, now, roots[n.channel].grafted_onto, half_life)
         for n in inputs.rows
     }
     first_group = _first_groups(inputs)

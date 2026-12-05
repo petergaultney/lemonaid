@@ -91,7 +91,12 @@ def context_parts(
 ) -> list[card_context.Part]:
     return card_context.parts(
         tui.card_fields,
-        row_cells.time_cell(n.created_at, is_unread, neutral_timing=tui.project_name_colors),
+        row_cells.time_cell(
+            n.created_at,
+            is_unread,
+            neutral_timing=tui.project_name_colors,
+            half_life=tui.unread_half_life_hours * 3600.0,
+        ),
         project,
         n.metadata.get("git_branch", ""),
         n.metadata.get("cwd", ""),
@@ -123,7 +128,12 @@ def active_row(
     """
     is_unread = n.is_unread
     return str(n.id), [
-        row_cells.time_cell(n.created_at, is_unread, neutral_timing=tui.project_name_colors),
+        row_cells.time_cell(
+            n.created_at,
+            is_unread,
+            neutral_timing=tui.project_name_colors,
+            half_life=tui.unread_half_life_hours * 3600.0,
+        ),
         Text("●", style=utils.unread_marker_style()) if is_unread else Text(""),
         backend_cell(backend, is_pinned),
         jump_gutter(key, is_here, gutter)

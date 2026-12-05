@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
+from lemonaid import freshness
 from lemonaid.inbox.tui.rows.row_cells import format_timestamp, time_cell
 from lemonaid.inbox.tui.utils import HERE_BAR, HERE_BLOCK, here_bar_style, jump_gutter
 
@@ -42,6 +43,16 @@ def test_a_recent_date_keeps_the_live_color():
 def test_project_colors_make_recent_timing_neutral():
     cell = time_cell(time.time() - 8 * 3600, False, neutral_timing=True)
     assert cell.style == "bright_black"
+
+
+def test_an_unread_time_sits_on_its_freshness_color():
+    cell = time_cell(time.time(), True)
+    assert cell.style == f"bold {freshness.ink(freshness.RAMP[0])} on {freshness.RAMP[0]}"
+
+
+def test_neutral_timing_keeps_an_unread_time_grey():
+    cell = time_cell(time.time(), True, neutral_timing=True)
+    assert cell.style == "bold bright_black"
 
 
 def test_an_old_date_goes_grey():
