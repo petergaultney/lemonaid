@@ -41,6 +41,7 @@ def _arranged(
         first=config.tui.grove_first_block,
         saved_digits=laid.get("digits", {}),
         hold=config.tui.grove_number_hold_days * 86400.0,
+        half_life=config.tui.unread_half_life_hours * 3600.0,
     )
     live = blocks.live_groups(read, home(laid))
     arranged: list[tuple[arrange.Arrangement, dict[str, Any]]] = []
@@ -105,6 +106,7 @@ def current_blocks(config: Config, switch_source: str | None) -> tuple[Block, ..
         first=config.tui.grove_first_block,
         saved_digits=saved.get("digits", {}),
         hold=config.tui.grove_number_hold_days * 86400.0,
+        half_life=config.tui.unread_half_life_hours * 3600.0,
     )
 
 

@@ -2,7 +2,9 @@
    of tokens, then the parts more than one page draws: the colored title bar at the top, the bar
    of buttons at the bottom, list rows, and the sheet that holding something opens. */
 :root {
-  --bg:#0b0e13; --surface:#151a22; --raised:#232a37; --raised-hi:#2f3747; --line:#1e2430;
+  /* the grove's color, deepened, behind every page, so you can tell the grove from anywhere on the screen */
+  --bg:color-mix(in oklab, var(--grove-accent, #0b0e13) 22%, #05070b); --surface:color-mix(in oklab, var(--grove-accent, #151a22) 14%, #11151c);
+  --raised:#232a37; --raised-hi:#2f3747; --line:#1e2430;
   --text:#e6ebf2; --text-2:#b4bcc8; --muted:#7c8696; --faint:#545c69;
   --accent:var(--grove-accent, #f2d94e); --accent-ink:var(--grove-ink, #0b0e13);  /* the title bar's: a group's color once a page knows it, else the grove's (groves.js) */
   --danger:#e5534b; --ok:#5fbf6a; --link:#8ab4f8; --unread:#f2d94e;
@@ -17,9 +19,10 @@ body { font:var(--t-m)/1.4 var(--sans); }
 @keyframes pulse { 50% { opacity:0.35; } }
 
 /* The title bar: one thin row on every page, the page's color edge to edge, rounded where it meets
-   the page. Its words share a baseline; its icons and pills are centered and never make it taller. */
+   the page. It starts in the phone's bar's color (groves.js) and deepens slightly toward the page.
+   Its words share a baseline; its icons and pills are centered and never make it taller. */
 body > header { flex-shrink:0; box-sizing:border-box; display:flex; align-items:baseline; gap:10px; white-space:nowrap; overflow:hidden;
-  background:var(--accent); color:var(--accent-ink); border-radius:0 0 var(--r-l) var(--r-l);
+  background:linear-gradient(var(--accent), color-mix(in oklab, var(--accent) 82%, var(--bg))); color:var(--accent-ink); border-radius:0 0 var(--r-l) var(--r-l);
   padding:calc(6px + env(safe-area-inset-top)) var(--s4) 6px; }
 body > header h1 { flex:0 1 auto; margin:0; font:700 var(--t-m)/21px var(--sans); letter-spacing:-0.01em; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 body > header .grove-name { flex:0 0 auto; align-self:center; padding:1px 8px; border-radius:var(--r-pill); font:600 var(--t-xs)/18px var(--sans); letter-spacing:0.02em; background:color-mix(in srgb, var(--accent-ink) 14%, transparent); }

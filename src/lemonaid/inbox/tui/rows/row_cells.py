@@ -7,6 +7,7 @@ from datetime import datetime
 from rich.style import Style
 from rich.text import Text
 
+from .... import freshness
 from ... import db
 from ..utils import styled_cell
 from . import pr_numbers
@@ -37,9 +38,15 @@ def format_timestamp(ts: float) -> str:
 
 
 def time_cell(
-    ts: float, is_unread: bool, *, history: bool = False, neutral_timing: bool = False
+    ts: float,
+    is_unread: bool,
+    *,
+    history: bool = False,
+    neutral_timing: bool = False,
+    half_life: float = freshness.HALF_LIFE,
 ) -> Text:
-    """The time column, greyed once the row is more than a day old.
+    """The time column, greyed once the row is more than a day old; an unread row's sits on
+    its `freshness` color instead, unless timing is neutral.
 
     The text says when; the colour says whether it is still worth reacting to.
     The two disagree either side of the yesterday boundary - 00:30 last night
@@ -47,7 +54,12 @@ def time_cell(
     as yesterday - so recency is measured in hours rather than taken from the
     same calendar test the text uses.
     """
-    field = "time" if time.time() - ts < _DAY_SECONDS else "time_old"
+    age = time.time() - ts
+    if is_unread and not history and not neutral_timing:
+        fill = freshness.color(age, True, half_life)
+        return Text(format_timestamp(ts), style=f"bold {freshness.ink(fill)} on {fill}")
+
+    field = "time" if age < _DAY_SECONDS else "time_old"
     return styled_cell(
         format_timestamp(ts), is_unread, field, history=history, neutral_timing=neutral_timing
     )

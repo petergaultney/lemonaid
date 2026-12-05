@@ -89,7 +89,9 @@ def _row(
             x + _GLYPH,
             y,
             colors.lemon_glyph(lemon),
-            colors.lemon_color(lemon, phase),
+            lemon.fresh
+            if lemon.unread and lemon.fresh and not lemon.working
+            else colors.lemon_color(lemon, phase),
             panel,
             bold=True,
         )

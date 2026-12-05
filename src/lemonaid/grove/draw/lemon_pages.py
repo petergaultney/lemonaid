@@ -6,6 +6,7 @@ cells from its left; any width past the narrowest goes to the name.
 
 from pathlib import PurePath
 
+from ... import freshness
 from ..model import Lemon
 from . import colors
 from .canvas import Canvas, text
@@ -21,7 +22,15 @@ _ASKING = ("blocked", "alert", "merge", "approve")
 
 def _age(canvas: Canvas, end: int, y: int, lemon: Lemon, panel: str) -> None:
     age = "now" if lemon.age == "just now" else lemon.age.removesuffix(" ago")
-    text(canvas, end + 1 - len(age), y, age, colors.IDLE, panel)
+    fill = lemon.fresh or panel
+    text(
+        canvas,
+        end + 1 - len(age),
+        y,
+        age,
+        freshness.ink(fill) if lemon.fresh else colors.IDLE,
+        fill,
+    )
 
 
 def _context(canvas: Canvas, end: int, y: int, lemon: Lemon, panel: str) -> None:

@@ -200,7 +200,7 @@
   // Which grove a page is in, once it is `titled`: its name in the phone pages' title bar, the
   // canvas's tab and the chip at the canvas's top left, in the grove's own color, the one settings
   // shows beside it, chosen or not. The phone pages' bar takes that color even untitled.
-  // A group's color, on a page that has one, still takes the bar (phone.css's `--accent`).
+  // A group's page marks the bar with the group's color but keeps the grove's (groups.html).
   function paint() {
     const me = here(), on = titled();
     const root = document.documentElement.style;

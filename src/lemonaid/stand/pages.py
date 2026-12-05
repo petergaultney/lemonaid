@@ -100,7 +100,15 @@ def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
         keys,
         grove,
         "lemon.html",
-        ("attach.js", "sent.js", "landmarks.js", "readnews.js", "slash.js", "lemon_pages.js", "up.js"),
+        (
+            "attach.js",
+            "sent.js",
+            "landmarks.js",
+            "readnews.js",
+            "slash.js",
+            "lemon_pages.js",
+            "up.js",
+        ),
     )
 
 

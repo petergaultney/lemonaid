@@ -203,3 +203,10 @@ def test_a_wider_list_gives_its_extra_cells_to_the_name():
     lemon_list.draw(picture, 0, 0, tree("t", long), "t", "#6495ed", 0.0, None, False, width=72)
     row = canvas.plain_lines(picture)[1]
     assert "REVIEW #411 grove context colors" in row and row.endswith("FilmyBoy   41% │")
+
+
+def test_an_unread_lemons_dot_takes_its_freshness_color():
+    fresh = dataclasses.replace(lemon("claude:a", "News"), unread=True, fresh="#d8f25a")
+    picture = canvas.blank(lemon_list.WIDTH + 2, 4)
+    lemon_list.draw(picture, 0, 0, tree("t", fresh), "t", "#6495ed", 0.0, None, False)
+    assert [c.fg for c in picture.rows[1] if c.char == "●"] == ["#d8f25a"]
