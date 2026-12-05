@@ -32,6 +32,7 @@ class Lemon:
     prs: tuple[tuple[str, str], ...] = ()  # its PRs as the inbox shows them: number, and URL or ""
     grafted_onto: str = ""  # the lemon whose tree a graft puts it on (Lemon-ID, else channel)
     lead: bool = False  # the lead of its group
+    parent: str = ""  # the channel of its nearest live ancestor, or ""
 
 
 @dataclasses.dataclass(frozen=True)

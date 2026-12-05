@@ -19,6 +19,7 @@ function dragging() {
     pulsers: {dots: [{x: 0, y: 0, r: 1, base: "#111111"}], tags: [{}], crowns: []},
     drawTree: (_b, _t, x) => { page.drawn = x; return {x, y: 0, w: 1, groundY: 1}; },
     drawLabel: () => { page.hits.push({}); page.pulsers.tags.push({}); },
+    drawPaths: () => {}, lastTrees: [],
     treeScale: () => 1, sx: x => x, sy: y => y, phase: () => 0, mix: () => "#111111", BG: "#000000", PULSE_DEPTH: 0.45,
   });
   vm.createContext(page);

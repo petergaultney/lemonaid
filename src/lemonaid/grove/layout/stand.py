@@ -7,7 +7,7 @@ A tree standing on an older one's ground moves to free ground, keeping its lette
 import dataclasses
 from typing import Any
 
-from ..model import Block, Plot
+from ..model import Block, Plot, Tree
 from . import labels, lead_spot, letters, new_spots, room, sizes
 
 _FORGET_SPOTS_AFTER = 30 * 86400
@@ -47,15 +47,27 @@ def _spaced(
     return fitted
 
 
+def _parent(block: Block, tree: Tree, spots: dict[str, Any]) -> Tree | None:
+    """The standing tree in *block* that holds the parent of *tree*'s main lemon."""
+    parent = tree.lemons[0].parent
+    if not parent:
+        return None
+
+    standing = (t for t in block.trees if t is not tree and "x" in spots.get(t.key, {}))
+    return next((t for t in standing if any(m.channel == parent for m in t.lemons)), None)
+
+
 def _anchor(
-    block: Block, spots: dict[str, Any], toward: tuple[float, float] | None
+    block: Block, tree: Tree, spots: dict[str, Any], toward: tuple[float, float] | None
 ) -> tuple[float, float] | None:
-    """Where a new tree in *block* stands nearest: its lead, else its oldest tree standing, else
-    the packhouse (*toward*), so a block's trees keep together.
+    """Where *tree*, new to *block*, stands nearest: its parent's tree, else the lead's, else the
+    oldest tree standing, else the packhouse (*toward*), so a block's trees keep together.
     """
     standing = [t for t in block.trees if "x" in spots.get(t.key, {})]
-    first = next((t for t in standing if t.lead), None) or min(
-        standing, key=lambda t: (t.born, t.key), default=None
+    first = (
+        _parent(block, tree, spots)
+        or next((t for t in standing if t.lead), None)
+        or min(standing, key=lambda t: (t.born, t.key), default=None)
     )
     if first is None:
         return toward
@@ -142,7 +154,8 @@ def stand_trees(
                 plot,
                 spots,
                 now,
-                toward=_anchor(block, spots, toward),
+                toward=_anchor(block, tree, spots, toward),
+                near=_parent(block, tree, spots) is not None,
             )
         elif "x" not in spots[tree.key]:  # given up, to stand afresh on its plot
             others = {k: v for k, v in spots.items() if k != tree.key}
@@ -155,7 +168,7 @@ def stand_trees(
                     others,
                     now,
                     False,
-                    _anchor(block, others, toward),
+                    _anchor(block, tree, others, toward),
                 ),
                 "letter": spots[tree.key]["letter"],
             }

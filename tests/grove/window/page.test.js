@@ -383,7 +383,7 @@ function zooming(native) {
   const context = {
     window: {pywebview: {api: native}, groveNative: null}, location: {origin: "http://grove:1"},
     localStorage: {getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = v; }},
-    views: {}, labelScales: {}, savingViews: 0, DATA: {}, zoomed: null, layouts: {}, store: null, setTimeout: f => f(), clearTimeout: () => {},
+    views: {}, labelScales: {}, pathsKept: null, savingViews: 0, DATA: {}, zoomed: null, layouts: {}, store: null, setTimeout: f => f(), clearTimeout: () => {},
     goTo: () => {}, draw: () => {},
   };
   vm.createContext(context);
@@ -444,6 +444,19 @@ test("a browser keeps its views in its own storage and never reaches for the win
   await vm.runInContext("loadZoom()", context);
   vm.runInContext("views['500x480'] = {grove: {x: 0, y: 0, k: 3}}; keepSettings(); adoptNative()", context);
   assert.deepEqual(JSON.parse(storage["lemonaid-grove-zoom"]).views, {"500x480": {grove: {x: 0, y: 0, k: 3}}});
+});
+
+test("a window or browser keeps its own paths choice, and has none until the key makes one", async () => {
+  const {context, storage} = zooming(undefined);
+  context.window.pywebview = {};
+
+  await vm.runInContext("loadZoom()", context);
+  vm.runInContext("keepSettings()", context);
+  assert.equal(JSON.parse(storage["lemonaid-grove-zoom"]).paths, null, "the config's default holds until the key is pressed");
+
+  vm.runInContext("pathsKept = false; keepSettings(); pathsKept = null", context);
+  await vm.runInContext("loadZoom()", context);
+  assert.equal(context.pathsKept, false);
 });
 
 test("a block keeps the view when its group trades digits", async () => {
