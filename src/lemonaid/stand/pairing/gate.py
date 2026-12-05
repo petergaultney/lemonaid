@@ -12,7 +12,20 @@ import ipaddress
 import urllib.parse
 
 COOKIE = "grove_device"
-OPEN_PATHS = frozenset({"pair", "api/pair"})  # what an unpaired browser may ask for
+# What an unpaired browser may ask for. Chrome fetches the manifest and its icons without cookies,
+# so a phone can install the grove only if they are open; they reveal its name and color.
+OPEN_PATHS = frozenset(
+    {
+        "pair",
+        "api/pair",
+        "manifest.webmanifest",
+        "icon.svg",
+        "icon-192.png",
+        "icon-512.png",
+        "icon-maskable.png",
+        "apple-touch-icon.png",
+    }
+)
 
 
 @dataclasses.dataclass(frozen=True)

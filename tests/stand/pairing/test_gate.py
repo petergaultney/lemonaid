@@ -9,7 +9,8 @@ import time
 
 import pytest
 
-from lemonaid.stand import changes, server
+from lemonaid import web_config
+from lemonaid.stand import changes, pages, server
 from lemonaid.stand.pairing import codes, devices, gate
 
 
@@ -30,7 +31,14 @@ def _serving(let_in_for):
     port = httpd.server_address[1]
     httpd.RequestHandlerClass = server._handler(
         _Calls(),
-        {"grove": (b"<html>page</html>", "text/html"), "pair": (b"<html>pair</html>", "text/html")},
+        {
+            "grove": (b"<html>page</html>", "text/html"),
+            "pair": (b"<html>pair</html>", "text/html"),
+            **{
+                path: (b"open " + path.encode(), "text/plain")
+                for path in gate.OPEN_PATHS - {"pair", "api/pair"}
+            },
+        },
         changes.Changes(),
         let_in_for(port),
     )
@@ -127,6 +135,24 @@ def test_the_pending_code_pairs_a_browser_with_a_strict_lasting_cookie(lan_gate)
     assert {"HttpOnly", "SameSite=Strict", f"Max-Age={devices.LASTS_SECONDS}"} <= set(flags)
     assert "Secure" not in flags
     assert response.getheader("Referrer-Policy") == "no-referrer"
+
+
+def test_an_unpaired_browser_may_fetch_the_manifest_and_icons_but_nothing_else(lan_gate):
+    for path in gate.OPEN_PATHS - {"pair", "api/pair"}:
+        response, content = _ask(lan_gate, "GET", f"/{path}")
+
+        assert (response.status, content) == (200, b"open " + path.encode())
+    page, _ = _ask(lan_gate, "GET", "/", headers={"Sec-Fetch-Site": "none"})
+    other, _ = _ask(lan_gate, "GET", "/sw.js", headers={"Sec-Fetch-Site": "none"})
+
+    assert (page.status, other.status) == (302, 302)
+
+
+def test_every_icon_and_the_manifest_the_pages_serve_is_open_to_an_unpaired_browser():
+    shown = pages.served(web_config.WebConfig(), pages.Grove(name="Grove"))
+    linked = {path for path in shown if path.endswith((".png", ".svg", ".webmanifest"))}
+
+    assert linked - {"badge.png"} == gate.OPEN_PATHS - {"pair", "api/pair"}
 
 
 def test_a_paired_browser_reaches_the_grove(lan_gate):
