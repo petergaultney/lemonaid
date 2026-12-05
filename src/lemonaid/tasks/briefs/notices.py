@@ -9,7 +9,7 @@ import typing as ty
 
 from ... import brief
 from ...messages import store
-from ..model import ledger
+from ..model import ledger, reference
 
 Task = ty.Mapping[str, ty.Any]
 
@@ -43,7 +43,7 @@ def tell(holder: str, body: str, sender: str) -> str:
 def tell_taken(task: Task, taken_from: str, new_holder: str, actor: str) -> str:
     by = f", assigned by {actor}" if actor and f"brief:{actor}" != new_holder else ""
     body = (
-        f"task:{task['task_id']} ({task['description']}) was taken from you."
+        f"{reference.of(task)} was taken from you."
         f" {new_holder} holds it now{by}. If that surprises you, coordinate with them:"
         f" `lemonaid tell {new_holder.removeprefix('brief:')}`"
     )
@@ -53,7 +53,7 @@ def tell_taken(task: Task, taken_from: str, new_holder: str, actor: str) -> str:
 def tell_holder(task: Task, actor: str, reason: str) -> str:
     """Tell a running brief it was just assigned *task*."""
     body = (
-        f"You now hold task:{task['task_id']} ({task['description']}), assigned by"
+        f"You now hold {reference.of(task)}, assigned by"
         f" {actor or 'lemonaid'}: {reason}. When you are no longer the one to move next on it,"
         f" hand it to the lemon that must act on your result (not your parent unless it does)"
         f" with `lemonaid task assign {task['task_id']} --to BRIEF --reason TEXT`. When the work"
@@ -65,17 +65,14 @@ def tell_holder(task: Task, actor: str, reason: str) -> str:
 
 def tell_closed(task: Task, actor: str, reason: str) -> str:
     """Tell the holder its task was closed or reopened by someone else."""
-    body = (
-        f"task:{task['task_id']} ({task['description']}) is now {task['lifecycle']},"
-        f" by {actor or 'lemonaid'}: {reason}."
-    )
+    body = f"{reference.of(task)} is now {task['lifecycle']}, by {actor or 'lemonaid'}: {reason}."
     return tell(task["holder"], body, actor)
 
 
 def tell_released(parent: Task, child: Task, actor: str, reason: str) -> str:
     """Tell a waiting task's holder that the task it waited for closed."""
     body = (
-        f"task:{child['task_id']} ({child['description']}), which your task:{parent['task_id']}"
+        f"{reference.of(child)}, which your {reference.of(parent)}"
         f" waits for, was closed: {reason}. Pick up its result and carry on."
     )
     return tell(parent["holder"], body, actor)

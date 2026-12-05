@@ -294,6 +294,19 @@ def test_challenges_go_to_every_brief_not_opted_out_and_only_once():
     assert not store.mailbox_for_id("Quiet.one").exists()
 
 
+def test_an_idle_holder_nudge_names_the_task_and_its_brief():
+    with db.connect() as conn:
+        task = _started(conn, "Work.alpha")
+        description = conn.execute(
+            "SELECT description FROM tasks WHERE task_id = ?", (task,)
+        ).fetchone()["description"]
+        _run(conn, _seen("Work.alpha"))
+        challenges.deliver(conn, 300, (), _NOW + 300)
+
+    [message] = store.mailbox_for_id("Work.alpha").glob("*.md")
+    assert f"about task:{task} ({description}; brief Work.alpha) (progress)" in message.read_text()
+
+
 def test_a_dry_run_sends_nothing_and_leaves_the_challenge_for_a_later_pass():
     with db.connect() as conn:
         _started(conn, "Work.alpha")
