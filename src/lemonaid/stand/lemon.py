@@ -21,7 +21,7 @@ from ..harness.openclaw import failures, gateway, sessions
 from ..inbox import db, pins, turns
 from ..messages import tell_delivery
 from ..pages import state, store
-from . import attachments, brief_page
+from . import attachments, brief_page, drafts
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
@@ -297,7 +297,13 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
     if files and name == chat.NAME and key:
         problem = chat.send(key, text, attachments.for_chat(files))
     else:
-        problem = found.prompt(row, config, attachments.as_text(text, files))
+        body = attachments.as_text(text, files)
+        problem = found.prompt(row, config, body)
+        # Mail only for a terminal's refusal: an OpenClaw error may follow a request it took.
+        # A draft stays, for the user to clear.
+        if problem and name != chat.NAME and not drafts.of(channel):
+            return _mail(channel, body)
+
     if not problem:  # answering it read it, and an unread lemon never shows mid-turn
         with db.connect() as conn:
             db.mark_all_read_for_channel(conn, channel)
