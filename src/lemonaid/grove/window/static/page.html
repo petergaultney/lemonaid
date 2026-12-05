@@ -186,11 +186,12 @@ const viewKey = d => d ? `block:${DATA.blocks.find(b => b.digit === d)?.group ||
 // Which one is known only once the page is up (the window's own object arrives then): groveNative is
 // absent in this machine's own window, null in a browser, and the window's object in another grove's pages.
 // A remote window's object can come after the page has started, so *store* is what the views were
-// loaded from, and where they go back; "grovenative" (shim.js) says the window's own has arrived.
+// loaded from, and where they go back (a window older than this page has no zoom, and leaves them in
+// browser storage); "grovenative" (shim.js) says the window's own has arrived.
 let store = null;
 function zoomStore() {
   const key = "lemonaid-grove-zoom", own = !("groveNative" in window), native = own ? window.pywebview.api : window.groveNative, grove = own ? "" : location.origin;
-  if (native) return {native: true, load: async () => await native.zoom(grove), save: kept => native.keep_zoom(grove, kept)};
+  if (native?.zoom && native.keep_zoom) return {native: true, load: async () => await native.zoom(grove), save: kept => native.keep_zoom(grove, kept)};
 
   return {
     native: false,

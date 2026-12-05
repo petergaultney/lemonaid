@@ -18,7 +18,7 @@ from collections import abc
 import webview
 from webview import menu
 
-from . import home, links
+from . import home, links, settings
 
 
 class _GroveApi(links.LinkApi):
@@ -33,6 +33,12 @@ class _GroveApi(links.LinkApi):
     def next_grove(self) -> bool:
         """Whether there was another grove to show."""
         return self._next_grove()
+
+    def zoom(self, grove: str) -> dict:
+        return settings.zoom(grove)
+
+    def keep_zoom(self, grove: str, kept: dict) -> None:
+        settings.keep_zoom(grove, kept)
 
     def groves(self) -> list[dict]:
         return [{"name": urllib.parse.urlsplit(base).netloc, "url": base} for base in self._bases]

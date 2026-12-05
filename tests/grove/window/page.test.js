@@ -427,6 +427,15 @@ test("a save that fires while the window's own Python is still being read goes t
   assert.equal(written.length, 1);
 });
 
+test("a remote window too old to keep zoom leaves the views in browser storage", async () => {
+  const {context, storage} = zooming(null);
+  context.window.groveNative = {next_grove: () => true};  // a window from before zoom was kept
+
+  await vm.runInContext("loadZoom()", context);
+  vm.runInContext("views['500x480'] = {grove: {x: 0, y: 0, k: 3}}; keepSettings()", context);
+  assert.deepEqual(JSON.parse(storage["lemonaid-grove-zoom"]).views, {"500x480": {grove: {x: 0, y: 0, k: 3}}});
+});
+
 test("a browser keeps its views in its own storage and never reaches for the window's", async () => {
   const {context, storage} = zooming(undefined);
   delete context.window.pywebview;
