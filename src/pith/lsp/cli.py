@@ -52,9 +52,14 @@ def _open(a: argparse.Namespace) -> None:
         raise _NoEditor("--line counts from 1")
     servers = registry.live()
 
+    # The reply the file is about, the latest unread one (from the named lemon, if one is),
+    # after dismissals, so the lemon chosen and the reply opened at belong together.
+    latest = notice.latest_reply(target, a.lemon)
+
     @functools.cache
     def lemon() -> str:
-        return a.lemon or notice.lemon_of(target) or host.own_channel()
+        replier = latest.lemon if latest else ""
+        return a.lemon or replier or host.own_channel()
 
     # Named a lemon (as a reply row's Enter does), the file opens beside that lemon: in the
     # editor in its terminal workspace, else a new one there. An editor elsewhere whose
@@ -71,10 +76,9 @@ def _open(a: argparse.Namespace) -> None:
             lambda: _near(servers, location.here()),
         ]
     )
-    # With no line asked for, the reply the row is about: the latest unread one from the lemon,
-    # which an editor finds in its buffer, where an unsaved reply is too.
-    replier = a.lemon or notice.lemon_of(target)
-    reply = notice.latest_unread(target, replier) if a.line is None and replier else None
+    # With no line asked for, it opens at that reply, which an editor finds in its buffer,
+    # where an unsaved reply is too.
+    reply = latest.comment if latest and a.line is None else None
     message = {
         "op": "show",
         "path": str(target),
