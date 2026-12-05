@@ -2,7 +2,9 @@
 name them."""
 
 import dataclasses
+import os
 import shlex
+import shutil
 import sys
 from collections import abc
 from pathlib import Path
@@ -17,12 +19,30 @@ class Plugin:
 Plugins = abc.Sequence[Plugin]
 
 
+def _tool_bin() -> Path:
+    """Where `uv tool install` and `pipx` put console scripts."""
+    return Path(os.environ.get("XDG_BIN_HOME") or Path.home() / ".local" / "bin")
+
+
 def argv(command: str) -> tuple[str, ...]:
-    """*command* split as a shell would, without running one. A bare program installed in
-    lemonaid's own environment is found there, so a waiter needs no PATH that includes it."""
+    """*command* split as a shell would, without running one. A bare program is looked for
+    beside this interpreter, then on PATH, then in the user's tool bin directory, so a process
+    started without `~/.local/bin` on its PATH (a scout host) still finds lemonaid's scripts."""
     split = shlex.split(command)
-    beside = Path(sys.executable).parent / split[0] if split and "/" not in split[0] else None
-    return (str(beside), *split[1:]) if beside and beside.exists() else tuple(split)
+    if not split or "/" in split[0]:
+        return tuple(split)
+
+    found = shutil.which(
+        split[0],
+        path=os.pathsep.join(
+            [
+                str(Path(sys.executable).parent),
+                os.environ.get("PATH", ""),
+                str(_tool_bin()),
+            ]
+        ),
+    )
+    return (found or split[0], *split[1:])
 
 
 def _entry(entry: object) -> tuple[str, str] | None:
