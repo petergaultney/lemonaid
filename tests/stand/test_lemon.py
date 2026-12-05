@@ -190,6 +190,58 @@ def test_say_sends_mail_when_the_front_end_cant_type(worker, monkeypatch):
     assert lemon.view(CHANNEL, Config(), pr.no_state)["how"] == lemon.MAIL
 
 
+def _refusing_front_end(monkeypatch):
+    found = pick.named("tmux")
+    assert found is not None
+    refuse = lambda row, config, text: "pane %1 doesn't show an empty prompt"  # noqa: E731
+    monkeypatch.setattr(
+        lemon.pick,
+        "named",
+        lambda name: interface.FrontEnd(found.terminal, found.open_beside, None, refuse),
+    )
+
+
+def test_say_queues_mail_when_the_pane_refuses_typing_and_holds_no_draft(worker, monkeypatch):
+    sent = []
+
+    def deliver(to, body, sender, wake_it):
+        sent.append(body)
+        return tell_delivery.Delivery(worker, "", True, False, "listening")
+
+    monkeypatch.setattr(tell_delivery, "deliver", deliver)
+    monkeypatch.setattr(lemon.drafts, "of", lambda channel: "")
+    _refusing_front_end(monkeypatch)
+
+    assert lemon.say(CHANNEL, "while you work", Config()) == ""
+    assert sent == ["while you work"]
+
+
+def test_say_still_refuses_when_the_pane_holds_a_draft(worker, monkeypatch):
+    monkeypatch.setattr(lemon.drafts, "of", lambda channel: "half a thought")
+    _refusing_front_end(monkeypatch)
+
+    assert lemon.say(CHANNEL, "hello", Config()) == "pane %1 doesn't show an empty prompt"
+
+
+def test_say_keeps_an_openclaw_send_error_off_the_mail_fallback(monkeypatch):
+    with db.connect() as conn:
+        db.register_working(
+            conn, "openclaw:agent:main:probe", "", name="probe", switch_source="openclaw-chat"
+        )
+    refuse = lambda row, config, text: "gateway timed out"  # noqa: E731
+    found = pick.named("tmux")
+    assert found is not None
+    monkeypatch.setattr(
+        lemon.pick,
+        "named",
+        lambda name: interface.FrontEnd(found.terminal, found.open_beside, None, refuse),
+    )
+    monkeypatch.setattr(lemon.drafts, "of", lambda channel: "")
+    monkeypatch.setattr(lemon, "_mail", lambda *args: pytest.fail("queued mail after an error"))
+
+    assert lemon.say("openclaw:agent:main:probe", "do it once", Config()) == "gateway timed out"
+
+
 def test_say_refuses_empty_text(worker):
     assert lemon.say(CHANNEL, "  ", Config()) == "nothing to send"
 
