@@ -87,3 +87,31 @@ def test_a_compaction_summary_is_its_own_kind_of_entry(tmp_path):
     assert claude.read(transcript, 10) == [
         entry.Entry(entry.COMPACTED, "This session is being continued...", "t1"),
     ]
+
+
+def _slash_read(tmp_path, content):
+    transcript = tmp_path / "s.jsonl"
+    _write(
+        transcript,
+        {
+            "type": "user",
+            "timestamp": "t1",
+            "origin": {"kind": "human"},
+            "message": {"content": content},
+        },
+    )
+    return claude.read(transcript, 10)
+
+
+def test_slash_command_shows_once(tmp_path):
+    assert _slash_read(
+        tmp_path, "<command-message>brief</command-message>\n<command-name>/brief</command-name>"
+    ) == [entry.Entry(entry.USER, "/brief", "t1")]
+
+
+def test_slash_command_keeps_its_arguments(tmp_path):
+    assert _slash_read(
+        tmp_path,
+        "<command-message>loop</command-message>\n<command-name>/loop</command-name>\n"
+        "<command-args>5m /foo</command-args>",
+    ) == [entry.Entry(entry.USER, "/loop 5m /foo", "t1")]

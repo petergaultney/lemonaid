@@ -1,5 +1,6 @@
 """A Claude lemon's conversation, from its session transcript."""
 
+import re
 from collections import abc
 from pathlib import Path
 
@@ -11,6 +12,20 @@ def _blocks(content: object) -> abc.Iterator[dict]:
         yield {"type": "text", "text": content}
     elif isinstance(content, list):
         yield from (block for block in content if isinstance(block, dict))
+
+
+_SLASH_COMMAND = re.compile(
+    r"\s*<command-message>.*?</command-message>\s*<command-name>(?P<name>.*?)</command-name>"
+    r"(?:\s*<command-args>(?P<args>.*?)</command-args>)?\s*",
+    re.DOTALL,
+)
+
+
+def _slash_command(text: str) -> str:
+    """A slash command is recorded as tagged text naming it twice; show it as typed."""
+    return _SLASH_COMMAND.sub(
+        lambda m: f"{m['name'].strip()} {(m['args'] or '').strip()}".strip(), text
+    ).strip()
 
 
 def _tool(block: dict) -> str:
@@ -54,6 +69,7 @@ def _entries(record: dict) -> abc.Iterator[entry.Entry]:
         for block in _blocks(message.get("content"))
         if block.get("type") == "text"
     ).strip()
+    text = _slash_command(text)
     if not text:  # tool results come back as user records
         return
 
