@@ -256,48 +256,43 @@ def unread_ids(path: pathlib.Path) -> list[str]:
     return [comment for (comment,) in rows]
 
 
-def lemon_of(path: pathlib.Path) -> str:
-    """The lemon (its channel) whose latest reply in *path* the person hasn't read, else one whose
-    row for *path* the inbox shows; "" for neither."""
-    if not _db_path().exists():
-        return ""
-    resolved = str(path.resolve())
-    conn = sqlite3.connect(_db_path(), timeout=30)
-    try:
-        found = (
-            conn.execute(
-                "SELECT lemon FROM unread WHERE path = ? AND lemon != '' ORDER BY at DESC LIMIT 1",
-                (resolved,),
-            ).fetchone()
-            or conn.execute(
-                "SELECT lemon FROM shown WHERE path = ? AND lemon != '' LIMIT 1", (resolved,)
-            ).fetchone()
-        )
-    except sqlite3.OperationalError:  # no table yet
-        return ""
-    finally:
-        conn.close()
-    return found[0] if found else ""
+class Reply(ty.NamedTuple):
+    lemon: str  # its channel
+    comment: str
 
 
-def latest_unread(path: pathlib.Path, lemon: str) -> str | None:
-    """The id of *lemon*'s latest reply in *path* the person hasn't read, or None. A reply
-    whose inbox row the person marked read counts as read, as it does for the next change.
-    It shows no pending rows: a caller only wants a line to open at, which one failing inbox
-    update mustn't hold up."""
+def latest_reply(path: pathlib.Path, lemon: str = "") -> Reply | None:
+    """The latest reply in *path* the person hasn't read, from *lemon*, or with none named from
+    any lemon, or None. A reply whose inbox row the person marked read counts as read, as it
+    does for the next change, for every lemon before one is chosen. It shows no pending rows:
+    a caller only wants a line to open at, which one failing inbox update mustn't hold up."""
     if not _db_path().exists():
         return None
     resolved = str(path.resolve())
+    named = " AND lemon = ?" if lemon else ""
     try:
         with _writing() as conn:
-            _drop_if_dismissed(conn, lemon, resolved)
+            lemons = (
+                [lemon]
+                if lemon
+                else [
+                    row[0]
+                    for row in conn.execute(
+                        "SELECT DISTINCT lemon FROM unread WHERE path = ? AND lemon != ''",
+                        (resolved,),
+                    )
+                ]
+            )
+            for each in lemons:
+                _drop_if_dismissed(conn, each, resolved)
             found = conn.execute(
-                "SELECT comment FROM unread WHERE path = ? AND lemon = ? ORDER BY at DESC LIMIT 1",
-                (resolved, lemon),
+                "SELECT lemon, comment FROM unread WHERE path = ? AND lemon != ''"
+                f"{named} ORDER BY at DESC LIMIT 1",
+                (resolved, *([lemon] if lemon else [])),
             ).fetchone()
     except sqlite3.Error:
         return None
-    return found[0] if found else None
+    return Reply(found[0], found[1]) if found else None
 
 
 def seen(path: pathlib.Path, comment_ids: ty.Iterable[str]) -> None:

@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import typing as ty
 
@@ -528,3 +529,76 @@ def test_an_editor_that_didn_t_answer_is_asked_to_show_last(monkeypatch, tmp_pat
     _editor_open(str(note), "--lemon", "claude:abc")
 
     assert asked == [(stalled, "buffer"), (healthy, "buffer"), (healthy, "show")]
+
+
+def test_a_dismissed_newer_reply_leaves_the_open_to_the_older_replier_s(
+    monkeypatch, tmp_path
+) -> None:
+    note = tmp_path / "notes" / "guide.md"
+    for pid, workspace in ((os.getpid(), "a-session"), (os.getppid(), "b-session")):
+        registry.write(
+            registry.Record(
+                pid=pid,
+                socket="/nowhere.sock",
+                roots=(),
+                location=location.Location("tmux", _SERVER, workspace, pane=f"%{pid}"),
+                started=1.0,
+            )
+        )
+    lemons = {
+        "claude:a": {"front_end": "tmux", "instance": _SERVER, "workspace": "a-session"},
+        "claude:b": {"front_end": "tmux", "instance": _SERVER, "workspace": "b-session"},
+    }
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+    notice.replied(note, "A (Author)", "First", "one", lemon="claude:a")
+    notice.replied(note, "B (Author)", "Second", "two", lemon="claude:b")
+    row = notice.channel(note, "claude:b")
+    subprocess.run([os.environ["PITH_LEMONAID"], "inbox", "read", "--channel", row], check=True)
+    shown: list[tuple[str, str | None]] = []
+
+    def request(record, message, timeout=None):
+        if message["op"] == "show":
+            shown.append((record.location.workspace, message["reply"]))
+        return {"open": False} if message["op"] == "buffer" else {"shown": True}
+
+    monkeypatch.setattr(cli.registry, "request", request)
+    monkeypatch.setattr(cli.location, "here", lambda: location.Location("tmux", _SERVER, "lma"))
+
+    _editor_open(str(note))
+
+    assert shown == [("a-session", "First")]
+
+
+def test_with_every_reply_read_an_open_goes_beside_the_caller(monkeypatch, tmp_path) -> None:
+    note = tmp_path / "notes" / "guide.md"
+    for pid, workspace in ((os.getpid(), "alpha"), (os.getppid(), "beta")):
+        registry.write(
+            registry.Record(
+                pid=pid,
+                socket="/nowhere.sock",
+                roots=(),
+                location=location.Location("tmux", _SERVER, workspace, pane=f"%{pid}"),
+                started=1.0,
+            )
+        )
+    lemons = {
+        "claude:alpha": {"front_end": "tmux", "instance": _SERVER, "workspace": "alpha"},
+        "claude:beta": {"front_end": "tmux", "instance": _SERVER, "workspace": "beta"},
+    }
+    monkeypatch.setenv("FAKE_LEMONS", json.dumps(lemons))
+    monkeypatch.setenv("FAKE_CHANNEL", "claude:beta")  # the calling lemon
+    notice.replied(note, "Alpha (Author)", "First", "one", lemon="claude:alpha")
+    notice.seen(note, ["First"])  # the person read it
+    shown: list[str] = []
+
+    def request(record, message, timeout=None):
+        if message["op"] == "show":
+            shown.append(record.location.workspace)
+        return {"open": False} if message["op"] == "buffer" else {"shown": True}
+
+    monkeypatch.setattr(cli.registry, "request", request)
+    monkeypatch.setattr(cli.location, "here", lambda: location.Location("tmux", _SERVER, "lma"))
+
+    _editor_open(str(note))
+
+    assert shown == ["beta"]
