@@ -3,6 +3,7 @@
 import dataclasses
 import subprocess
 import types
+from pathlib import Path
 
 import pytest
 
@@ -227,6 +228,13 @@ def test_prompt_refuses_a_pane_showing_a_dialog(tmux):
 )
 def test_ready_for_input(screen, ready):
     assert autoresume_tmux.ready_for_input(screen) is ready
+
+
+def test_a_dialog_quoted_in_the_conversation_does_not_block_an_empty_composer():
+    screen = (Path(__file__).parent / "fixtures" / "claude_quoting_trust_dialog.txt").read_text()
+
+    assert "Trust this folder?" in screen
+    assert autoresume_tmux.ready_for_input(screen) is True
 
 
 @pytest.mark.parametrize(
