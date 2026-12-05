@@ -10,6 +10,7 @@ import sys
 import lemonaid.audit.cli
 import lemonaid.brief.cli
 import lemonaid.brief.sweep_service
+import lemonaid.doc_plugins.commands
 import lemonaid.docs.cli
 import lemonaid.front_end.tmux.cli
 import lemonaid.front_end.tmux.label_host
@@ -211,6 +212,7 @@ def main() -> None:
     setup_mark_unread_parser(subparsers)
     for_lemons.setup_parser(subparsers)
     lemonaid.watch.source_cli.add_plugin_commands(subparsers)
+    lemonaid.doc_plugins.commands.add(subparsers)
 
     # Forward `lemonaid claude --flag ...` to the real claude CLI.
     # Argparse can't forward unknown flags through a subparser, so this

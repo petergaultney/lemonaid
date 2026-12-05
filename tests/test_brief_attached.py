@@ -155,6 +155,15 @@ def test_attach_backfills_an_id_and_id_command_reports_it(capsys):
     assert attached_result["lemon_id"] == identity.from_path(path)
 
 
+def test_id_command_names_a_lemon_without_a_brief(capsys):
+    _lemon("claude:bare", "work", "3", 1)
+
+    result = _run(capsys, "id", "--channel", "claude:bare")
+
+    assert result["channel"] == "claude:bare"
+    assert "No brief attached" in result["error"]
+
+
 def test_new_brief_registers_id_and_retries_collision(capsys, monkeypatch):
     values = iter((b"\xbd\xbb", b"\xbd\xbb", b"\0\0"))
     monkeypatch.setattr(store.os, "urandom", lambda size: next(values))

@@ -36,6 +36,7 @@ def test_it_says_hello_then_answers_each_request_in_turn():
         b"lemonaid-doc-plugin 1\n"
         + _answer("Intro the claim and \n")
         + _answer(
+            f"{cli._NOTE}\n"
             f"thread {threads.key(asked)}\n"
             "last Sam\n"
             "waiting\n"
@@ -43,11 +44,13 @@ def test_it_says_hello_then_answers_each_request_in_turn():
             "text Sam:\n"
             "text is this\n"
             "text true?\n"
+            f"text reply: lemonaid relay-comments reply /doc.md {threads.key(asked)}\n"
             f"thread {threads.key(answered)}\n"
             "last Mo (Author)\n"
             "gist Mo (Author): noted\n"
             "text Mo (Author):\n"
             "text noted\n"
+            f"text reply: lemonaid relay-comments reply /doc.md {threads.key(answered)}\n"
         )
     )
 
