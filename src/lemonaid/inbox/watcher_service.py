@@ -3,7 +3,10 @@
 The watcher archives a lemon's row once its pane or harness is gone, marks lemons lost with
 their terminal server, and starts automatic restores. Every view that shows lemons (the inbox,
 the grove, the stand) calls `ensure` as it reads them, which starts the scout host if none
-runs; the host's lock keeps it to one. While this service runs, the host does not exit idle.
+runs; the host's lock keeps it to one. While this service runs, the host does not exit idle,
+except in a home redirected away from the live one (a demo, a test, a worktree's scratch
+database): that host exits once its scouts and other services are idle, and the next view
+that calls `ensure` starts it again.
 """
 
 import json
@@ -15,6 +18,7 @@ from pathlib import Path
 
 from .. import config
 from ..brief import status as brief_status
+from ..home import redirects
 from ..lemon_watchers import stop_unified_watcher
 from ..watch import host_services, registry, scout_start
 from . import session_watcher
@@ -92,7 +96,7 @@ def service() -> host_services.Service:
             started[0] = stamp
             session_watcher.start(config.load_config(), status, _record_detached)
 
-        return 1
+        return 0 if redirects.redirected() else 1
 
     return host_services.Service(tick, stop_unified_watcher, lambda: False)
 

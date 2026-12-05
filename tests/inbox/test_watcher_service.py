@@ -27,6 +27,7 @@ def test_status_reader_reads_a_brief_again_once_it_changes(tmp_path):
 
 
 def test_service_runs_the_watcher_and_keeps_the_host_up_until_it_stops(monkeypatch):
+    monkeypatch.setattr(watcher_service.redirects, "redirected", lambda: False)
     started, stopped = [], []
     monkeypatch.setattr(
         watcher_service.session_watcher, "start", lambda *args: started.append(args)
@@ -43,6 +44,13 @@ def test_service_runs_the_watcher_and_keeps_the_host_up_until_it_stops(monkeypat
     assert not service.pending()
     service.join()
     assert stopped == [True]
+
+
+def test_a_redirected_home_s_watcher_does_not_keep_the_host_up(monkeypatch):
+    monkeypatch.setattr(watcher_service.session_watcher, "start", lambda *args: None)
+    monkeypatch.setattr(watcher_service.redirects, "redirected", lambda: True)
+
+    assert watcher_service.service().tick(threading.Event()) == 0
 
 
 def test_service_restarts_the_watcher_on_the_new_settings_when_the_config_changes(
