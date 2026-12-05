@@ -10,7 +10,7 @@
   --r-s:6px; --r-m:10px; --r-l:16px; --r-pill:999px;
   --t-xs:11px; --t-s:13px; --t-m:15px; --t-l:17px;
   --sans:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono:"SF Mono", Menlo, monospace;
+  --mono:ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
 }
 html, body { margin:0; background:var(--bg); color:var(--text); -webkit-tap-highlight-color:transparent; }
 body { font:var(--t-m)/1.4 var(--sans); }
