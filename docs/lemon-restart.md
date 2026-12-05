@@ -18,7 +18,9 @@ Self-restart normally needs `--force`, because its tool call is part of a turn.
 
 Restart uses the same resume builder as restore and `lemon resume`, including the
 backend's configured `resume_command`. For a direct Codex command, the shared
-builder adds `--no-daemon` so restart retains a dedicated terminal process. The harness restores its conversation,
+builder adds `--no-daemon` so restart retains a dedicated terminal process, unless the
+lemon runs on Codex's shared daemon (`--remote`): its resume keeps `--remote` in place of
+`--no-daemon`, and the model and effort the live process was started with carry over. The harness restores its conversation,
 model, permissions and other native settings. Lemonaid does not reconstruct or
 verify those settings, parse model displays, or replay the old process's flags
 and environment. Put any required launch overrides in the configured resume
@@ -46,9 +48,21 @@ there is no new native-settings database or schema migration.
 
 Restart checks the recorded tmux socket, pane, working directory and process
 ancestry. It refuses dead or ambiguous targets, unrelated terminal jobs, changed
-process generations, and launchers that remain alive after their harness exits. Shared Codex
-app-server sessions cannot identify a dedicated process to stop; use a dedicated
-launch/resume configuration (`--no-daemon`) for restartable Codex lemons.
+process generations, and launchers that remain alive after their harness exits. A Codex
+session that joined the shared app-server by itself cannot identify a dedicated process to
+stop; use `--no-daemon`, or let lemonaid host it there with `--remote unix://` (see
+[Lemons on Codex's shared daemon](codex.md#lemons-on-codexs-shared-daemon)). For a hosted
+lemon, the process stopped is its terminal, never the daemon, and the new terminal counts
+as resumed once it runs with the thread, since a terminal joining a running thread fires no
+hook.
+
+## Onto the shared daemon
+
+`lemonaid lemon restart --onto-daemon <lemon>` restarts a Codex lemon that runs its own
+server (`--no-daemon`) in the same pane on Codex's shared daemon, resuming the same
+thread. Once the old process has stopped, lemonaid loads the thread on the daemon with the
+lemon's writable roots and trust, then types the resume with `--remote unix://`. The inbox
+key `alt+d` does the same for the selected row.
 
 Without `--force`, an observed busy turn or request for input refuses restart.
 Draft text and arbitrary keystrokes are not inspected or preserved. Avoid typing

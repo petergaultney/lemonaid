@@ -61,22 +61,23 @@ def pane_location(socket: str, tty: str) -> dict:
             "-a",
             "-F",
             "#{pane_tty}|#{pane_id}|#{session_name}|#{window_index}|"
-            "#{session_created}|#{start_time}|#{session_id}",
+            "#{session_created}|#{start_time}|#{session_id}|#{socket_path}",
         ],
         socket or None,
     )
     found = [
         parts
         for line in listed.stdout.splitlines()
-        if (parts := line.split("|"))[0] == tty and len(parts) == 7
+        if (parts := line.split("|"))[0] == tty and len(parts) == 8
     ]
     if listed.returncode or len(found) != 1:
         return {"tty": tty}
 
-    _, pane, name, window, created, started, session_id = found[0]
+    _, pane, name, window, created, started, session_id, socket_path = found[0]
     order = [int(created), int(started), int(session_id.removeprefix("$"))]
     return {
         "tty": tty,
+        "tmux_socket": socket_path,
         "tmux_session": name,
         "tmux_window": window,
         "tmux_pane_identity": [pane, order[1]],

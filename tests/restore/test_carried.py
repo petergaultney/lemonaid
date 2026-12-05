@@ -59,3 +59,19 @@ def test_a_codex_resume_line_gains_its_model_before_the_subcommand():
         "resume",
         "T",
     ]
+
+
+def test_a_codex_on_the_shared_daemon_comes_back_there_instead_of_on_its_own_server():
+    recorded = ["codex", "--remote", "unix://", "resume", "T"]
+
+    assert carried.daemon(recorded) == ["--remote", "unix://"]
+    assert carried.daemon(["codex", "--no-daemon"]) == []
+    assert carried.apply(
+        "codex", ["codex", "--no-daemon", "resume", "T"], ["--remote", "unix://"]
+    ) == [
+        "codex",
+        "--remote",
+        "unix://",
+        "resume",
+        "T",
+    ]

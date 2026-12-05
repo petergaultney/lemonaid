@@ -14,6 +14,7 @@ from pathlib import Path
 from ..config import TmuxSessionConfig
 from ..front_end.tmux import navigation
 from ..inbox import db
+from . import hosted
 
 PROMPT_VARIABLE = "LEMONAID_PROMPT"
 
@@ -31,11 +32,20 @@ def codex_writable_roots(config: TmuxSessionConfig) -> list[Path]:
     return [db.get_db_path().parent, navigation.get_state_path(), *config.codex_writable_roots]
 
 
-def _codex_flags(directory: Path, writable: abc.Iterable[Path]) -> list[str]:
+def codex_flags(trusted: Path | None, writable: abc.Iterable[Path]) -> list[str]:
+    """*trusted* is the directory to trust for this launch alone, or None to leave trust
+    to Codex, as on the shared daemon, which saves it when it starts a thread there."""
     roots = list(dict.fromkeys(str(r) for r in writable))
     return [
-        "-c",
-        f'projects={{{json.dumps(str(directory), ensure_ascii=False)}={{trust_level="trusted"}}}}',
+        *(
+            [
+                "-c",
+                f"projects={{{json.dumps(str(trusted), ensure_ascii=False)}"
+                '={trust_level="trusted"}}',
+            ]
+            if trusted
+            else []
+        ),
         "-c",
         "check_for_update_on_startup=false",
         *(
@@ -83,11 +93,15 @@ def unclaimable(line: str) -> str:
     """Why a brief waiting on a window can't reach the lemon *line* starts, or "".
 
     A Codex on the shared app-server reports no pane, so no inbox row says it
-    is the one in the window.
+    is the one in the window, unless lemonaid hosts it there (`hosted.py`).
     """
     words = shlex.split(line)
-    if _is_codex(words) and "--no-daemon" not in words:
-        return f"{line!r} runs Codex on the shared app-server, which can't be matched to its window to claim a brief; add --no-daemon to the template"
+    if _is_codex(words) and "--no-daemon" not in words and not hosted.address(line):
+        return (
+            f"{line!r} runs Codex on the shared app-server, which can't be matched to its "
+            "window to claim a brief; add --no-daemon to the template, or --remote unix:// "
+            "to host it there"
+        )
 
     return ""
 
@@ -114,7 +128,9 @@ def harness_line(
     POSIX shell, fish, and xonsh alike, whatever the prompt contains.
 
     A Codex line also gets *writable* as extra workspace-write sandbox roots; they
-    have no effect under another sandbox mode.
+    have no effect under another sandbox mode. Codex refuses them on a terminal on the
+    shared daemon, whose thread gets them from lemonaid instead (`hosted.py`), and such
+    a terminal ignores the folder trust given here, so it gets none.
 
     A Claude line gets *title* as `--name`, unless the line already names the
     session. Codex has no flag for it; its SessionStart hook names the thread.
@@ -133,10 +149,16 @@ def harness_line(
         line = f"{spelling} --name {shlex.quote(title)} {rest}".strip()
 
     if _is_codex([program]):
+        on_daemon = bool(hosted.address(line))
         line = " ".join(
             [
                 spelling,
-                *(shlex.quote(f) for f in _codex_flags(directory, writable)),
+                *(
+                    shlex.quote(f)
+                    for f in codex_flags(
+                        None if on_daemon else directory, () if on_daemon else writable
+                    )
+                ),
                 rest,
             ]
         ).strip()

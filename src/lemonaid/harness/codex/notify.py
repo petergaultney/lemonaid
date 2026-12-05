@@ -159,8 +159,7 @@ def handle_notification(
     if not name:
         name = _parse_input_messages(data) or get_name_from_cwd(cwd or "")
 
-    # Detect switch-source (which terminal environment this notification came from)
-    switch_source = detect_terminal_switch_source()
+    switch_source, where = location.place(detect_terminal_switch_source(), session_id)
 
     # Build metadata for handler
     metadata: dict[str, str | list[int]] = {}
@@ -184,7 +183,7 @@ def handle_notification(
     if branch:
         metadata["git_branch"] = branch
 
-    metadata.update(location.pane_metadata(switch_source))
+    metadata.update(where)
 
     try:
         channel = full_channel_id("codex", session_id)

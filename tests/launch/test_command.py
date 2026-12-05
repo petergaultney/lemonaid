@@ -145,3 +145,19 @@ def test_a_claude_line_gets_its_docs_flags_and_others_do_not():
     assert claude == f"claude {' '.join(flags)} --model opus"
     assert "--append-system-prompt-file" not in codex
     assert command.is_claude("claude -p") and not command.is_claude("codex")
+
+
+def test_a_terminal_on_the_daemon_is_given_no_writable_roots_or_trust_which_it_ignores():
+    typed, _ = command.harness_line("codex --remote unix:// resume t", Path("/w"), "", [Path("/r")])
+    assert "writable_roots" not in typed
+    assert "projects=" not in typed
+
+    typed, _ = command.harness_line("codex --no-daemon", Path("/w"), "", [Path("/r")])
+    assert "writable_roots" in typed
+    assert 'projects={"/w"={trust_level="trusted"}}' in typed
+
+
+def test_a_hosted_line_can_claim_a_brief_and_a_bare_daemon_line_cannot():
+    assert command.unclaimable("codex --remote unix://") == ""
+    assert command.unclaimable("codex --no-daemon") == ""
+    assert "shared app-server" in command.unclaimable("codex")

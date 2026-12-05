@@ -7,16 +7,20 @@ import json
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from ...config import load_config
 from ...inbox import db
 from ...watch import registry, stopping
+from .. import command, hosted
 from . import native, pane, planning, process, state
 
 
 def _execute(token: str, plan: dict) -> None:
     with db.connect() as conn:
-        current = planning.build(conn, plan["channel"], load_config(), plan["force"])
+        current = planning.build(
+            conn, plan["channel"], load_config(), plan["force"], plan.get("onto_daemon", False)
+        )
         if any(
             current[k] != plan[k] for k in ("source", "pane", "line", "environment", "lemon_id")
         ):
@@ -37,6 +41,10 @@ def _execute(token: str, plan: dict) -> None:
     for waiter in registry.mine(plan["channel"]):
         stopping.stop(waiter, f"restart {token}")
     state.update(token, "starting")
+    if hosted.address(plan["line"]):
+        writable = command.codex_writable_roots(load_config().tmux_session)
+        cwd = Path(plan["cwd"])
+        hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
     replacement = pane.replace(
         target, process.Identity(**plan["root"]), plan["cwd"], plan["line"], plan["environment"]
     )
