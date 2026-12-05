@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ..config import Config
 from ..inbox.db import Notification
-from ..launch import command
+from ..launch import command, hosted
+from ..launch.restart import native
 from ..resume import build_resume_command
 from . import carried
 
@@ -21,6 +22,28 @@ class Launch(ty.NamedTuple):
     environment: dict[str, str]  # for the shell the line is typed into
     prompted: bool  # whether the line starts the lemon on the prompt it was given
     promptable: bool = True  # whether its harness takes a prompt typed into it
+    # For a Codex on the shared daemon, the settings the daemon loads its thread with
+    # (`preload`); a terminal there is refused some of them.
+    daemon_flags: tuple[str, ...] = ()
+
+
+def preload(planned: Launch) -> str:
+    """Load *planned*'s thread on Codex's shared daemon with its settings, if it runs
+    there. Returns why it couldn't, or "".
+
+    A daemon that let the thread go, as it does a minute after its last terminal, would
+    otherwise reload it without the writable roots the terminal can't pass. Call it just
+    before typing the line, once the lemon's old process is gone.
+    """
+    if not hosted.address(planned.line):
+        return ""
+
+    try:
+        hosted.load(planned.line, planned.daemon_flags, Path(planned.cwd))
+    except ValueError as error:
+        return str(error)
+
+    return ""
 
 
 def launch(
@@ -46,14 +69,15 @@ def launch(
 
     cwd, argv = resumable
     harness = notification.channel.partition(":")[0]
+    if harness == "codex" and "--remote" not in flags:
+        flags = [*flags, *carried.daemon(native.recorded_argv(notification.channel))]
     argv = carried.apply(harness, argv, flags)
     if dedicated and command.unclaimable(shlex.join(argv)):
         argv.insert(1, "--no-daemon")
     prompted = bool(prompt) and harness in _PROMPTABLE
+    writable = command.codex_writable_roots(config.tmux_session)
     line, environment = command.harness_line(
-        shlex.join(argv),
-        Path(cwd),
-        prompt if prompted else "",
-        command.codex_writable_roots(config.tmux_session),
+        shlex.join(argv), Path(cwd), prompt if prompted else "", writable
     )
-    return Launch(cwd, line, environment, prompted, harness in _PROMPTABLE)
+    daemon_flags = tuple(command.codex_flags(None, writable)) if hosted.address(line) else ()
+    return Launch(cwd, line, environment, prompted, harness in _PROMPTABLE, daemon_flags)

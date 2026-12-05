@@ -141,7 +141,39 @@ def test_a_resumed_thread_keeps_what_its_row_already_knew(codex):
 
 def test_a_codex_lemon_records_its_launch_token_but_not_the_app_server_s(codex, monkeypatch):
     monkeypatch.setenv("LEMONAID_LAUNCH_TOKEN", "t0k")
-    assert location.pane_metadata("tmux")["launch_token"] == "t0k"
+    assert location.place("tmux", _THREAD)[1]["launch_token"] == "t0k"
 
     monkeypatch.setattr(location.hosting, "under_app_server", lambda: True)
-    assert location.pane_metadata("tmux") == {}
+    monkeypatch.setattr(location.processes, "running", lambda: [])
+    assert location.place("tmux", _THREAD) == ("unknown", {location.DAEMON_KEY: True})
+
+
+def test_a_hook_under_the_daemon_finds_the_terminal_resuming_its_thread(codex, monkeypatch):
+    monkeypatch.setenv("LEMONAID_LAUNCH_TOKEN", "the-daemon-s")
+    monkeypatch.setattr(location.hosting, "under_app_server", lambda: True)
+    monkeypatch.setattr(
+        location.processes,
+        "running",
+        lambda: [
+            location.processes.Running(_THREAD, "", "codex", 10, "then"),  # the daemon
+            location.processes.Running(_THREAD, "ttys004", "codex", 11, "then"),
+            location.processes.Running("other-thread", "ttys005", "codex", 12, "then"),
+        ],
+    )
+    monkeypatch.setattr(
+        location.adapter.tmux.relocation,
+        "pane_location",
+        lambda socket, tty: {"tty": tty, "tmux_session": "work", "tmux_window": "2"},
+    )
+    location.launch_token.record(_THREAD, "t0k")
+
+    assert location.place("unknown", _THREAD) == (
+        "tmux",
+        {
+            "tty": "/dev/ttys004",
+            "tmux_session": "work",
+            "tmux_window": "2",
+            "launch_token": "t0k",
+            location.DAEMON_KEY: True,
+        },
+    )

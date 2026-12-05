@@ -11,7 +11,7 @@ from ...harness.claude import launch_args, trust
 from ...inbox import db
 from ...restore import launch
 from ...resume import build_resume_command
-from .. import command
+from .. import command, hosted
 from ..restart import native, process, state
 from ..restart.planning import idle
 from .destination import Destination
@@ -71,6 +71,7 @@ def build(conn, target: str, destination: Destination, config: Config, force: bo
             "claude_trust on its places root, then move the lemon"
         )
 
+    native.refresh(row.channel)
     recorded = native.binding(row.channel)
     if not recorded or recorded["session_id"] != row.metadata.get("session_id"):
         raise ValueError(
@@ -94,8 +95,13 @@ def build(conn, target: str, destination: Destination, config: Config, force: bo
 
     # The planned line is wrapped in `env`, so check the command the front end will run.
     resumable = build_resume_command(config, row.channel, moved(row, patch).metadata)
-    if resumable and (reason := command.unclaimable(shlex.join(resumable[1]))):
+    if (
+        resumable
+        and not hosted.address(planned.line)
+        and (reason := command.unclaimable(shlex.join(resumable[1])))
+    ):
         raise ValueError(reason)
+    hosted.require_trust(planned.line, Path(planned.cwd))
 
     return {
         "kind": "move",

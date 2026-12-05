@@ -6,12 +6,36 @@ import subprocess
 from pathlib import Path
 
 from ...harness.claude import launch_args
-from ...harness.codex import channels
+from ...harness.codex import channels, processes
 from ...inbox import db
 from ...inbox.channel import channel_id
+from ...lemon_watchers import untracked
 from ...log import get_logger
 from ...messages import recipient
 from . import process, state
+
+
+def _record(channel: str, session: str, source: process.Identity) -> None:
+    state.write(
+        "native-" + state.key(channel) + ".json",
+        {
+            "session_id": session,
+            "identity": dataclasses.asdict(source),
+            "argv": launch_args.argv(source.pid),  # what restore carries over (`restore.carried`)
+        },
+    )
+
+
+def _terminal(thread: str) -> process.Identity | None:
+    """The terminal process showing *thread*, which Codex's shared daemon runs.
+
+    The daemon itself is never recorded as a thread's process: it runs every thread on
+    it, and stopping it to restart one lemon would stop them all.
+    """
+    found = next(
+        (each for each in processes.running() or [] if each.thread == thread and each.tty), None
+    )
+    return None if found is None else process.inspect(found.pid)
 
 
 def _observe(data: dict, harness: str) -> None:
@@ -22,19 +46,36 @@ def _observe(data: dict, harness: str) -> None:
     source = next((entry for entry in ancestors if recipient.is_harness(entry.executable)), None)
     if source is None or (Path(source.executable).name == "codex") != (harness == "codex"):
         return
+    if untracked.is_app_server(launch_args.argv(source.pid)):
+        source = _terminal(session)
+        if source is None:
+            return
     target = channel_id(harness, session) if harness == "claude" else channels.channel(session)
-    state.write(
-        "native-" + state.key(target) + ".json",
-        {
-            "session_id": session,
-            "identity": dataclasses.asdict(source),
-            "argv": launch_args.argv(source.pid),  # what restore carries over (`restore.carried`)
-        },
-    )
+    _record(target, session, source)
 
 
 def binding(channel: str) -> dict | None:
     return state.read("native-" + state.key(channel) + ".json")
+
+
+def refresh(channel: str) -> bool:
+    """Record the terminal now showing Codex *channel*'s thread, if a hook hasn't; whether one
+    does.
+
+    A terminal joining a thread Codex's shared daemon already runs fires no hook to say
+    so, but its command line resumes the thread, which names it.
+    """
+    if not channel.startswith("codex:"):
+        return False
+
+    thread = channels.thread(channel)
+    source = _terminal(thread)
+    if source is None:
+        return False
+
+    if (binding(channel) or {}).get("identity") != dataclasses.asdict(source):
+        _record(channel, thread, source)
+    return True
 
 
 def recorded_argv(channel: str) -> list[str]:
@@ -75,6 +116,15 @@ def replacement(channel: str, original: dict) -> process.Identity | None:
     return source if process.same(source) else None
 
 
+def replaced(channel: str, original: dict) -> process.Identity | None:
+    """`replacement`, or for a Codex terminal that hasn't run a hook, the one showing the thread."""
+    found = replacement(channel, original)
+    if found is None and refresh(channel):
+        return replacement(channel, original)
+
+    return found
+
+
 def resumed(channel: str, original: dict, root_pid: int) -> bool:
-    source = replacement(channel, original)
+    source = replaced(channel, original)
     return source is not None and any(p.pid == root_pid for p in process.ancestry(source.pid))

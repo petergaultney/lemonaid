@@ -207,8 +207,8 @@ lemonaid can't see these cases:
   loaded for 60 seconds, and runs its queued messages where no one sees them. Then it
   unloads the thread. The scout stops when no process runs the thread, and `tell`
   treats the lemon as `dead`.
-- **Codex's daemon** (a launch without `--no-daemon`). The Left Arrow agents view and "Run
-  in background" take the thread out of the pane. The daemon runs its queued messages in
+- **Codex's daemon** (a launch without `--no-daemon`, including a lemon lemonaid hosts there).
+  The Left Arrow agents view and "Run in background" take the thread out of the pane. The daemon runs its queued messages in
   the background, where no one sees them.
 - **The first message after an Esc.** `tell` says `listening`, since Codex does not hold
   the message yet. Later `tell`s, `lma` and the parent see it when it has waited a minute.
@@ -233,6 +233,89 @@ Codex otherwise cuts a hook's text past about 10 KB down to a preview of its sta
 so `lemonaid hooks install --harness codex` sets `"additionalContextLimit": 0` on the
 SessionStart handler, updating one installed by an earlier version. That changes the hook's
 hash: approve it again in Codex's `/hooks` once after upgrading.
+
+## Lemons on Codex's shared daemon
+
+By default each Codex lemon runs with `--no-daemon`: its terminal process runs its own
+Codex server, which holds the thread's only writer, so the Codex app can read the lemon's
+thread but not reply to it. A lemon on Codex's shared daemon (`codex app-server daemon`)
+runs its thread in the daemon instead, and the app, with remote control on, joins the same
+thread: a reply from the app runs as a turn the lemon's terminal shows as it happens.
+
+A launch line opts in with Codex's own `--remote unix://` (or `--remote unix://PATH` for
+another daemon socket), most simply as a preset:
+
+```toml
+[launch.presets.codex-hosted]
+harness = "codex"
+args = ["--remote", "unix://"]
+```
+
+To let the app reach the daemon, turn on remote control once with
+`codex app-server daemon enable-remote-control`, and pair the app if it asks
+(`codex remote-control pair`).
+
+Hooks under the daemon carry the daemon's environment, not the lemon's, so they can't say
+which pane a thread is in. So for such a line, `lemon start` and `place open`:
+
+1. start the daemon if it isn't running, and create the thread there with the line's
+   settings: model, `-c` overrides, sandbox and the writable roots lemonaid gives every
+   Codex lemon, which Codex refuses on a terminal's `--remote` line;
+2. refuse to start the lemon if Codex's config doesn't trust its directory (see Folder
+   trust below);
+3. record the launch token against the thread, and type the line with `resume <thread>`.
+
+A hook under the daemon then finds its pane through the terminal process whose command line
+resumes its thread, and its launch token from that record, so a brief waiting on the window
+attaches as it does for any lemon.
+
+Restart, move and adoption act on the lemon's terminal, never on the daemon, which other
+lemons and the app share:
+
+- `lemonaid lemon restart` resumes the thread on the daemon again, and a hook-less terminal
+  joining it counts as the restart's new process.
+- Restore, `lemon resume` and autoresume bring a hosted lemon back on the daemon, and first
+  load its thread there with its settings, since a daemon that has let the thread go would
+  otherwise reload it without the writable roots its terminal can't pass.
+- `lemonaid lemon move` waits for the daemon to let the thread go, about a minute after
+  the old terminal closes, then loads it in the new directory before the new terminal joins.
+- A brief handoff refuses to start its new lemon on the daemon; hand off to a
+  `--no-daemon` line, then move that lemon onto the daemon.
+
+### Moving running lemons onto the daemon
+
+The inbox marks a Codex lemon that runs its own server with a dim `⊘` beside its model, and
+`lemonaid lemon ls` lists it as `own server` (`--own-server` lists only those). The mark
+comes from the lemon's last hook. `lemonaid lemon restart --onto-daemon LEMON`, or `alt+d`
+on its row in the inbox, restarts it in its own pane on the daemon, resuming the same
+thread, so its conversation and brief carry over. Like any restart, it waits for an idle
+lemon unless given `--force`.
+
+### Folder trust
+
+A terminal on the daemon reads folder trust only from Codex's saved config, so lemonaid
+passes it no trust of its own. Codex saves the trust itself when it starts a thread that
+may write to its folder, which a new lemon on the daemon usually may; it saves none for a
+thread it resumes. lemonaid refuses, before stopping anything, to start, move or restart a
+lemon onto the daemon in a folder whose own entry in Codex's config doesn't trust it, and
+names the folder. Trust it once by running `codex` there and choosing to trust it.
+
+A folder with no entry of its own is left to Codex. If a new lemon's terminal stops at
+Codex's "Trust this folder?" prompt, `lemon start` and `place open` report it, as for
+other startup dialogs. A move, or a restart onto the daemon, into such a folder can
+stop at that prompt after the old terminal has closed; answer it in the pane, and the lemon
+goes on with the same thread.
+
+### Limits
+
+- A thread the daemon holds keeps the settings it was loaded with; a terminal joining it
+  can change only what the terminal sends with each turn, such as the model and effort.
+- A lemon whose terminal closed is dead to lemonaid, though the daemon still holds its
+  thread for about a minute and the app can still reach it until then.
+- `/new`, `/resume` and the agents view switch a terminal to another thread without
+  lemonaid seeing it, as they do on a dedicated server.
+- A daemon's hook looks for the lemon's pane on the tmux server the daemon was started
+  from, or on tmux's default server when the daemon started outside tmux.
 
 ## CLI commands
 

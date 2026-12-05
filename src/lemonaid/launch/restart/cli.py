@@ -10,6 +10,26 @@ from ...inbox import db
 from . import coordinator, planning, state
 
 
+def start(lemon: str, force: bool, onto_daemon: bool, dry_run: bool = False) -> dict:
+    """The restart operation started for *lemon*, as `--status` reports it.
+
+    Raises LookupError, ValueError or OSError when it can't be planned or started.
+    """
+    with db.connect() as conn:
+        plan = planning.build(conn, lemon, load_config(), force, onto_daemon)
+    if dry_run:
+        return {"phase": "dry-run", "plan": plan}
+
+    token = state.reserve(plan)
+    try:
+        coordinator.spawn(token)
+    except OSError as error:
+        state.update(token, "failed", error=str(error))
+        raise
+    events.record("lemon-restart", plan["lemon_id"], "forced" if force else "", token=token)
+    return state.get(token)
+
+
 def _cmd(args: argparse.Namespace) -> None:
     try:
         if args.status:
@@ -17,21 +37,7 @@ def _cmd(args: argparse.Namespace) -> None:
         else:
             if not args.lemon:
                 raise ValueError("Name one lemon, or use --status OPERATION_ID")
-            with db.connect() as conn:
-                plan = planning.build(conn, args.lemon, load_config(), args.force)
-            if args.dry_run:
-                result = {"phase": "dry-run", "plan": plan}
-            else:
-                token = state.reserve(plan)
-                try:
-                    coordinator.spawn(token)
-                except OSError as error:
-                    state.update(token, "failed", error=str(error))
-                    raise
-                events.record(
-                    "lemon-restart", plan["lemon_id"], "forced" if args.force else "", token=token
-                )
-                result = state.get(token)
+            result = start(args.lemon, args.force, args.onto_daemon, args.dry_run)
         result["resume_command"] = result["plan"]["line"]
         if args.json:
             print(json.dumps(result, indent=2))
@@ -61,6 +67,12 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--dry-run",
         action="store_true",
         help="Print the checked resume plan without stopping anything",
+    )
+    parser.add_argument(
+        "--onto-daemon",
+        action="store_true",
+        help="Resume a Codex lemon on Codex's shared daemon (--remote unix://) instead of "
+        "its own --no-daemon process, so the Codex app can join its thread",
     )
     parser.add_argument("--status", metavar="OPERATION_ID")
     parser.add_argument("--json", action="store_true")
