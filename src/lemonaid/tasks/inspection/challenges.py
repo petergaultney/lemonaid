@@ -17,7 +17,7 @@ from collections import abc
 
 from ...messages import receipts, store
 from ..briefs import registration
-from ..model import identities, ledger
+from ..model import identities, ledger, reference
 from . import cases
 
 
@@ -29,9 +29,18 @@ def _covered(conn: sqlite3.Connection, case: ty.Mapping[str, ty.Any]) -> bool:
     )
 
 
-def _body(case: ty.Mapping[str, ty.Any]) -> str:
+def _subject(conn: sqlite3.Connection, subject: str) -> str:
+    """A task subject as its reference (ID, title, brief); any other subject as it is."""
+    task = (
+        ledger.state(conn, subject.removeprefix("task:")) if subject.startswith("task:") else None
+    )
+    return reference.of(task) if task else subject
+
+
+def _body(conn: sqlite3.Connection, case: ty.Mapping[str, ty.Any]) -> str:
     return (
-        f"The task inspector, about {case['subject']} ({case['obligation']}):\n\n{case['reason']}"
+        f"The task inspector, about {_subject(conn, case['subject'])} ({case['obligation']}):"
+        f"\n\n{case['reason']}"
     )
 
 
@@ -90,7 +99,9 @@ def deliver(
             sent = receipts.resend(
                 mailbox,
                 key,
-                functools.partial(store.send, mailbox, _body(case), "lemonaid task inspector", key),
+                functools.partial(
+                    store.send, mailbox, _body(conn, case), "lemonaid task inspector", key
+                ),
             )
         except (ValueError, OSError) as error:
             lines.append(f"telling {target} about {case['subject']} failed: {error}")

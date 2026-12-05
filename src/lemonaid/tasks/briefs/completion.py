@@ -15,7 +15,7 @@ from pathlib import Path
 from ... import pr_url
 from ...brief import identity
 from ...lineage import links
-from ..model import holding, identities, ledger
+from ..model import holding, identities, ledger, reference
 from . import liveness, notices
 
 Task = ty.Mapping[str, ty.Any]
@@ -40,7 +40,7 @@ def checker(conn: sqlite3.Connection, holder_id: str) -> str:
 def _tell_checker(task: Task, holder_id: str) -> str:
     task_id = task["task_id"]
     body = (
-        f"{holder_id} says task:{task_id} ({task['description']}) is done, so you hold it"
+        f"{holder_id} says {reference.of(task)} is done, so you hold it"
         f" now to check. Check the work, then close it with"
         f" `lemonaid task close {task_id} --reason TEXT`, or hand it back with"
         f" `lemonaid task assign {task_id} --to {holder_id} --reason TEXT`."
@@ -154,13 +154,13 @@ def refusal(held: abc.Iterable[Task], why: str = "", reviewing: bool = False) ->
             "Refused: this brief still holds open tasks. Close each one, or give it to its next"
             " holder, then mark the brief done:",
             *(
-                f"- task:{t['task_id']} ({t['description']}): a reviewer keeps its task and"
+                f"- {reference.of(t)}: a reviewer keeps its task and"
                 f" reports through its Status (`outside`, then `approve`); close it with"
                 f" `lemonaid task close {t['task_id']} --reason ...` once the PR merges or"
                 f" closes, or give it back to the PR's author with"
                 f" `lemonaid task assign {t['task_id']} --to AUTHOR --reason ...`"
                 if _a_reviews_pr(t, reviewing)
-                else f"- task:{t['task_id']} ({t['description']}):"
+                else f"- {reference.of(t)}:"
                 f" `lemonaid task close {t['task_id']} --reason ...` or"
                 f" `lemonaid task assign {t['task_id']} --to BRIEF --reason ...`"
                 for t in held

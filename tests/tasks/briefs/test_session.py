@@ -23,7 +23,7 @@ def test_first_start_records_the_start_and_lists_the_tasks(tmp_path):
         resumed = session.started(conn, path, 900.0)
 
         assert ledger.state(conn, task)["attached_at"] == 500.0
-        assert f"- task:{task} (Do the work)" in text and "task assign" in text
+        assert f"- task:{task} (Do the work; brief work.Alpha)" in text and "task assign" in text
         assert resumed == text
 
 

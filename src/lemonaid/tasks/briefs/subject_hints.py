@@ -13,7 +13,7 @@ from pathlib import Path
 from ... import brief
 from ...brief import doc_table, layout, pr, pr_table, status
 from ...inbox import db
-from ..model import holding
+from ..model import holding, reference
 
 
 def _key(url: str) -> str:
@@ -63,7 +63,7 @@ def unattached(conn: sqlite3.Connection, holder: str, url: str) -> str:
         return ""
 
     return "\n".join(
-        f"Hint: your task task:{t['task_id']} ({t['description']}) has no URL. If this is"
+        f"Hint: your task {reference.of(t)} has no URL. If this is"
         f" its subject, run `lemonaid task set-url {t['task_id']} {shlex.quote(url)} --reason TEXT`."
         for t in held
         if not t["subject_url"]

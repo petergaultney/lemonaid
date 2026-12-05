@@ -11,7 +11,7 @@ from pathlib import Path
 
 from ... import brief
 from ...brief import identity
-from ..model import holding, identities, ledger
+from ..model import holding, identities, ledger, reference
 
 
 def started(conn: sqlite3.Connection, path: Path, at: float) -> str:
@@ -35,7 +35,7 @@ def started(conn: sqlite3.Connection, path: Path, at: float) -> str:
         [
             "Your brief holds these open tasks. When you are no longer the one to move next on"
             " one, hand it on with `lemonaid task assign TASK_ID --to BRIEF --reason TEXT`.",
-            *(f"- task:{t['task_id']} ({t['description']})" for t in held),
+            *(f"- {reference.of(t)}" for t in held),
         ]
     )
 
