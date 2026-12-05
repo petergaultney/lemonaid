@@ -110,6 +110,11 @@ const phase = () => (1 - Math.cos(2 * Math.PI * Date.now() / 1000 / PULSE_SECOND
 // Label size against the map's text, per view and screen size; "-" and "+" (or "=", unshifted) change it.
 const DEFAULT_SCALES = {grove: 0.85, block: 0.95};
 let labelScales = {};  // {each screen size: {grove, block}}, kept with the views
+// The text size for a view *f* times its layout's size; the bounds hold against the layout's own label size
+// *ls*, so each press of "+" or "-" changes the text even in a view zoomed far past its layout.
+function textScale(f, ls) {
+  return ls * Math.min(Math.max(f, MIN_TEXT), MAX_TEXT);
+}
 const labelScale = () => (labelScales[sizeKey()] ?? DEFAULT_SCALES)[zoomed ? "block" : "grove"];
 let shown = false;  // the app says when the window is up; nothing animates while it is hidden
 let summonPrefix = "", prefixAt = null;  // tmux's prefix, when it is one character, and when it was last pressed
@@ -938,7 +943,7 @@ function drawLabel(b, t, dx, dy) {
   // text size. Smaller, a tag would cover its neighbors' places, so it shows only its key; larger, the
   // labels stop growing while the trees do, so zooming in opens room between them. Each stays hung
   // from its tree: a tag centered under the trunk, a list as far from it as the layout put it, scaled.
-  const f = view.k / placed.k0, ls = placed.ls, k = Math.min(Math.max(f * ls, MIN_TEXT), MAX_TEXT), keysOnly = f * ls < MIN_TEXT;
+  const f = view.k / placed.k0, ls = placed.ls, k = textScale(f, ls), keysOnly = f < MIN_TEXT;
   const stats = flipped && !zoomed && at.kind === "tag" && !keysOnly && t.stats;  // the flip key, in the grove view
   const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "list" ? selectable(t, at.parts) : at.parts;
   const w = at.kind === "tag" ? (parts.key.length + parts.body.length) * CW * k : at.w * k / ls;
@@ -1014,7 +1019,7 @@ function draw() {
   DATA.blocks.filter(b => !isHouse(b)).forEach(b => b.trees.forEach(t => trees.push({b, t, cx: sx(b.plot.x + shift(b)[0] + t.spot[0]), cy: sy(b.plot.y + shift(b)[1] + t.spot[1])})));
   // Drawn where the drag has it, below; a refresh brings new objects, so it's found by block and key.
   const dragged = T => drag && drag.t && T.b.digit === drag.b.digit && T.t.key === drag.t.key;
-  const k = Math.min(Math.max(view.k / placed.k0 * placed.ls, MIN_TEXT), MAX_TEXT);  // the labels' text size, as drawLabel works it out
+  const k = textScale(view.k / placed.k0, placed.ls);  // the labels' text size, as drawLabel works it out
   DATA.blocks.filter(b => !isHouse(b)).forEach(b => (b.stumps || []).forEach(st => {
     if (drag && drag.st && drag.b.digit === b.digit && drag.st.key === st.key) return;
 
