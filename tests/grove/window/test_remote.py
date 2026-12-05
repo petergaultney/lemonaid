@@ -89,3 +89,12 @@ def test_a_window_the_picker_took_elsewhere_goes_back_to_its_own_grove():
     assert first.loaded == ["http://work.local:8770/grove"]
     assert second.loaded == []
     assert shown == [1]
+
+
+def test_a_remote_window_keeps_each_groves_zoom_in_its_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr(remote.settings, "path", lambda: tmp_path / "grove-window.json")
+    api = remote._GroveApi(["http://a/"], lambda: False, lambda at: None)
+    api.keep_zoom("http://a", {"views": {"1x1": {}}})
+
+    assert api.zoom("http://a") == {"views": {"1x1": {}}}
+    assert api.zoom("http://b") == {}

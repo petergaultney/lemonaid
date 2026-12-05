@@ -236,6 +236,31 @@ _CALLS = frozenset(
 )
 
 
+def _hung_up(connection: socket.socket) -> bool:
+    """Whether the peer has closed *connection*, which a page sends nothing on after its request."""
+    if not select.select([connection], [], [], 0)[0]:
+        return False
+
+    if not isinstance(connection, ssl.SSLSocket):
+        try:
+            return not connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
+
+    timeout = connection.gettimeout()
+    connection.settimeout(
+        0
+    )  # readable may be only part of a TLS record, which a blocking read waits out
+    try:
+        return not connection.recv(1)  # TLS sockets refuse MSG_PEEK
+    except ssl.SSLWantReadError:
+        return False
+    except OSError:
+        return True
+    finally:
+        connection.settimeout(timeout)
+
+
 def _handler(
     calls: api.Api,
     served: abc.Mapping[str, tuple[bytes, str]],
@@ -434,13 +459,7 @@ def _handler(
         def _gone(self) -> bool:
             """Whether the page closed its end of a stream: it sends nothing after asking, so
             anything to read means it hung up."""
-            if not select.select([self.connection], [], [], 0)[0]:
-                return False
-
-            try:
-                return not self.connection.recv(1, socket.MSG_PEEK)
-            except OSError:
-                return True
+            return _hung_up(self.connection)
 
         def _from_the_page(self) -> bool:
             """A call from the served page: JSON, from the page's own origin. A page on another site
