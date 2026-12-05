@@ -103,8 +103,7 @@ def test_a_connection_past_the_limit_is_closed_until_one_ends(monkeypatch):
         assert not _answers(port)
 
         slow.close()
-        time.sleep(0.1)
-        assert _answers(port)
+        assert any(_answers(port) or time.sleep(0.05) for _ in range(100))  # once its thread ends
     finally:
         stop.set()
         thread.join(2)
