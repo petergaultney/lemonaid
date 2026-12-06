@@ -1,4 +1,5 @@
-"""Codex subagents and approval reviewers never displace the session that spawned them.
+"""Codex subagents, approval reviewers and `codex exec` runs never displace the session
+that spawned them.
 
 They run in the parent's terminal, so a row of their own shares the parent's
 tty, and the watcher archives the older of two sessions on one tty: the parent.
@@ -18,6 +19,7 @@ _TTY = "/dev/ttys054"
 _PARENT = "01a0ca2f-b94c-7322-b662-e7f20f7c862f"
 _SUBAGENT = "02b0e8ca-9e01-74d1-99f6-5f302c6cfd7c"
 _GUARDIAN = "03c0e8ca-e160-75d2-8612-69cbd966da4d"
+_EXEC = "05e0e8ca-0000-7000-8000-000000000000"
 
 
 @pytest.fixture
@@ -29,6 +31,7 @@ def sessions(monkeypatch, codex_records) -> None:
     codex_records[_PARENT] = codex_fakes.thread(_PARENT, _CWD)
     codex_records[_SUBAGENT] = codex_fakes.thread(_SUBAGENT, _CWD, parent=_PARENT)
     codex_records[_GUARDIAN] = codex_fakes.thread(_GUARDIAN, _CWD, parent=_SUBAGENT)
+    codex_records[_EXEC] = codex_fakes.thread(_EXEC, _CWD, source="exec")
 
 
 def _turn_complete(thread_id: str) -> None:
@@ -54,12 +57,13 @@ def _watcher_rows() -> list[tuple]:
         ]
 
 
-def test_spawned_threads_leave_the_open_parent_in_the_inbox(sessions, monkeypatch):
+def test_spawned_and_exec_threads_leave_the_open_parent_in_the_inbox(sessions, monkeypatch):
     monkeypatch.setattr(watcher, "is_process_running_on_tty", lambda tty, name: True)
 
     _turn_complete(_PARENT)
     _turn_complete(_SUBAGENT)
     _turn_complete(_GUARDIAN)
+    _turn_complete(_EXEC)
 
     rows = _watcher_rows()
     archived: list[str] = []

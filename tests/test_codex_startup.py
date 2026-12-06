@@ -15,6 +15,7 @@ from tests import codex_fakes
 
 _THREAD = "01a17da7-96d7-7b41-9cb6-c549f2089108"
 _SUBAGENT = "01a17da8-0000-7000-8000-000000000001"
+_EXEC = "01a17da8-0000-7000-8000-000000000002"
 _CWD = "/work/group-bar-status-dots"
 
 
@@ -22,9 +23,11 @@ _CWD = "/work/group-bar-status-dots"
 def codex(tmp_path, monkeypatch, codex_records):
     """Record a thread in the test's Codex; its rollout path for the hook to report."""
 
-    def stored(thread: str, parent: str = "") -> Path:
+    def stored(thread: str, parent: str = "", source: str = "cli") -> Path:
         path = tmp_path / f"rollout-{thread}.jsonl"
-        codex_records[thread] = codex_fakes.thread(thread, _CWD, parent=parent, path=str(path))
+        codex_records[thread] = codex_fakes.thread(
+            thread, _CWD, parent=parent, path=str(path), source=source
+        )
         return path
 
     monkeypatch.setattr(location.hosting, "under_app_server", lambda: False)
@@ -121,6 +124,16 @@ def test_a_spawned_thread_gets_no_row(codex):
 
     with db.connect() as conn:
         assert db.get_by_channel(conn, f"codex:{_SUBAGENT}", unread_only=False) is None
+
+
+def test_a_codex_exec_thread_gets_no_row(codex):
+    """A lemon's one-shot `codex exec` runs in the lemon's pane, and nobody answers it."""
+    rollout = codex(_EXEC, source="exec")
+
+    _start(rollout, _EXEC)
+
+    with db.connect() as conn:
+        assert db.get_by_channel(conn, f"codex:{_EXEC}", unread_only=False) is None
 
 
 def test_a_resumed_thread_keeps_what_its_row_already_knew(codex):

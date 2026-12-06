@@ -50,6 +50,8 @@ for line in sys.stdin:
             continue
         if method == "thread/read":
             result = {"thread": {"id": thread, "cwd": "/work", "name": "Review #1", "updatedAt": 7}}
+            if thread in plan.get("sources", {}):
+                result["thread"]["source"] = plan["sources"][thread]
         else:
             result = {"data": [{}], "nextCursor": None}
     print(json.dumps({"method": "noise/elsewhere", "params": {}}), flush=True)
@@ -97,6 +99,16 @@ def test_codex_answers_and_leaves_out_threads_it_cannot_explain(codex):
         _UNKNOWN: None,
         _NO_ROLLOUT: None,
         _ARCHIVED: _thread(_ARCHIVED, archived=True),
+    }
+
+
+def test_codex_keeps_a_plain_source_but_not_a_subagents(codex):
+    subagent = "01a1f3b9-8daa-76a1-baa0-000000000001"
+    codex(sources={_LIVE: "exec", subagent: {"subAgent": "review"}})
+
+    assert threads.get([_LIVE, subagent]) == {
+        _LIVE: _thread(_LIVE)._replace(source="exec"),
+        subagent: _thread(subagent),
     }
 
 
@@ -206,6 +218,18 @@ def test_the_service_refreshes_early_only_for_a_thread_it_has_not_read(monkeypat
     state.worker.join()
 
     assert refreshed == [{_LIVE, _UNKNOWN}]
+
+
+def test_the_snapshot_leaves_the_file_an_older_lemonaid_reads():
+    """An older lemonaid fails on a record with `source`, and may still run after an upgrade."""
+    older = snapshot._root() / "threads.json"
+    older.parent.mkdir(parents=True, exist_ok=True)
+    older.write_text(json.dumps({_UNKNOWN: None}))
+
+    snapshot.write({_LIVE: _thread(_LIVE)._replace(source="exec")})
+
+    assert json.loads(older.read_text()) == {_UNKNOWN: None}
+    assert snapshot.read() == {_LIVE: _thread(_LIVE)._replace(source="exec")}
 
 
 def test_a_stale_snapshot_answers_nothing(monkeypatch):

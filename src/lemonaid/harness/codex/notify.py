@@ -120,6 +120,10 @@ def handle_notification(
         _log.info("ignored a spawned thread: thread=%s parent=%s", thread.id, thread.parent)
         return
 
+    if thread.source == "exec":
+        _log.info("ignored a one-shot codex exec thread: thread=%s", thread.id)
+        return
+
     known = thread
     session_id = session_id or known.id
     native.observe({"session_id": session_id}, "codex")
