@@ -146,6 +146,15 @@ def warm(name: str, margin: int) -> None:
     _start(name, carried, *_size(client[2], client[3], margin) if client else (200, 50))
 
 
+def warm_ahead(name: str, margin: int) -> None:
+    """`warm`, for a caller that only saves the popup's first opening some time: a tmux that
+    fails or is too slow leaves the resident for that opening to start."""
+    try:
+        warm(name, margin)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        _log.warning("popup %s not started ahead of use: %s", name, error)
+
+
 def opener(name: str) -> str:
     """The client popup *name* was last opened over."""
     return _tmux("show-option", "-t", f"={session_for(name)}:", "-qv", OPENER_OPTION).stdout.strip()

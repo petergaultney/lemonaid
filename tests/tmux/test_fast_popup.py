@@ -118,3 +118,11 @@ def test_starting_the_resident_installs_the_hook_that_keeps_its_popup_on_it(monk
     calls, _ = _fake(monkeypatch, "/dev/ttys1:160:50:main\n")
     fast_popup.warm("grove", 1)
     assert any(c[:3] == ("set-hook", "-g", "client-session-changed[110]") for c in calls)
+
+
+def test_warming_ahead_leaves_a_slow_tmux_for_the_first_opening(monkeypatch):
+    def slow(*args: str) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(["tmux", *args], 2.0)
+
+    monkeypatch.setattr(fast_popup, "_tmux", slow)
+    fast_popup.warm_ahead("grove", 3)
