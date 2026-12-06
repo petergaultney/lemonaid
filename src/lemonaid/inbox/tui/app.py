@@ -290,7 +290,7 @@ class LemonaidApp(CrashLoggedApp):
             self.set_interval(_SIZE_POLL_SECONDS, self._poll_size)
         if os.environ.get("TMUX"):
             self.run_worker(
-                lambda: fast_popup.warm("grove", self.config.tmux_session.popup_margin),
+                lambda: fast_popup.warm_ahead("grove", self.config.tmux_session.popup_margin),
                 thread=True,
                 group="grove-popup",
             )
