@@ -25,7 +25,8 @@ _log = get_logger("codex.startup")
 
 
 def register(data: dict) -> None:
-    """Register the hook's thread as a working (read) row, unless it is a subagent's."""
+    """Register the hook's thread as a working (read) row, unless it is a subagent's or a
+    `codex exec` run's."""
     session_id = data.get("session_id")
     if not isinstance(session_id, str) or not session_id:
         return
@@ -38,6 +39,10 @@ def register(data: dict) -> None:
     thread = answers[session_id]
     if thread is None or thread.parent:
         _log.info("not registering thread %s: unknown to Codex, or a spawned thread", session_id)
+        return
+
+    if thread.source == "exec":
+        _log.info("not registering thread %s: a one-shot codex exec run", session_id)
         return
 
     path = thread.path

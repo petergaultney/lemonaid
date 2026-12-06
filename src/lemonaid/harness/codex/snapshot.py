@@ -3,6 +3,9 @@
 A reader marks each thread it asks about (`interested`), so the service keeps it current.
 The snapshot's mtime is when the service last refreshed it; one older than `STALE` is from
 a service that has stopped, and its answers are not used.
+
+A change to a record's fields needs a new file name. An older lemonaid still running after an
+upgrade builds `stored.Thread(**record)` from its own file, and fails on a key it doesn't know.
 """
 
 import json
@@ -32,7 +35,7 @@ def _root() -> Path:
 
 
 def _path() -> Path:
-    return _root() / "threads.json"
+    return _root() / "threads-v2.json"  # `threads.json` holds records without `source`
 
 
 def _interest() -> Path:
