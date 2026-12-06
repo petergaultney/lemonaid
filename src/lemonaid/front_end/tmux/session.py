@@ -11,7 +11,7 @@ from ...config import TmuxSessionConfig
 from ...harness.claude.projects import find_session_project
 from ...launch import resolve
 from ...log import get_logger
-from . import submit
+from . import new_session, submit
 from .navigation import is_inside_tmux
 
 _log = get_logger("tmux.session")
@@ -19,16 +19,7 @@ _log = get_logger("tmux.session")
 
 def get_base_index() -> int:
     """Get tmux's base-index setting (usually 0 or 1)."""
-    try:
-        result = subprocess.run(
-            ["tmux", "show-option", "-gv", "base-index"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return int(result.stdout.strip())
-    except (subprocess.CalledProcessError, ValueError):
-        return 0  # default
+    return new_session.base_index()
 
 
 def create_session(
@@ -53,71 +44,17 @@ def create_session(
 
     Returns True on success.
     """
-    if directory is None:
-        directory = Path.cwd()
-    directory = str(directory)
+    directory = str(Path.cwd() if directory is None else directory)
+    base_index, why = new_session.build(
+        name,
+        directory,
+        [new_session.Window(i, line, *environments[i : i + 1]) for i, line in enumerate(windows)],
+    )
+    if why:
+        _log.warning("create_session failed: %s", why)
+        return False
 
-    # Create session with first window
     try:
-        first_cmd = windows[0] if windows else ""
-        first_environment = environments[0] if environments else {}
-        subprocess.run(
-            [
-                "tmux",
-                "new-session",
-                "-d",
-                "-s",
-                name,
-                "-c",
-                directory,
-                *launch.window.environment_args(first_environment),
-            ],
-            check=True,
-            capture_output=True,
-        )
-        # new-session's -e sets the session's environment, which every later
-        # window would inherit; the first window's shell already has it.
-        for variable in first_environment:
-            subprocess.run(
-                ["tmux", "set-environment", "-u", "-t", name, variable], capture_output=True
-            )
-
-        # Query base-index after new-session so the server is guaranteed to exist.
-        # On a fresh boot with no tmux server, querying before would fall back to 0
-        # even if ~/.tmux.conf sets base-index to 1.
-        base_index = get_base_index()
-
-        # Send command to first window if specified.
-        # send-keys failures are non-fatal — the session/windows are already created.
-        if first_cmd:
-            subprocess.run(
-                ["tmux", "send-keys", "-t", f"{name}:{base_index}", first_cmd, "Enter"],
-                capture_output=True,
-            )
-
-        # Create remaining windows
-        for i, cmd in enumerate(windows[1:], start=1):
-            environment = environments[i] if i < len(environments) else {}
-            subprocess.run(
-                [
-                    "tmux",
-                    "new-window",
-                    "-t",
-                    name,
-                    "-c",
-                    directory,
-                    *launch.window.environment_args(environment),
-                ],
-                check=True,
-                capture_output=True,
-            )
-            win_idx = base_index + i
-            if cmd:
-                subprocess.run(
-                    ["tmux", "send-keys", "-t", f"{name}:{win_idx}", cmd, "Enter"],
-                    capture_output=True,
-                )
-
         # Select first window
         subprocess.run(
             ["tmux", "select-window", "-t", f"{name}:{base_index}"],

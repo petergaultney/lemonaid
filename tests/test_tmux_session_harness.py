@@ -160,7 +160,7 @@ def test_rename_submits_with_configured_composer_key(monkeypatch, tmp_path):
         attach=False,
     )
 
-    assert ["tmux", "send-keys", "-t", "test:0", "claude", "Enter"] in calls
+    assert ["tmux", "send-keys", "-t", "=test:0", "claude", "Enter"] in calls
     assert ["tmux", "send-keys", "-t", "test:0", "/rename test"] in calls
     assert [
         "tmux",
