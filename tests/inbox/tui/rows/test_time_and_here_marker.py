@@ -34,10 +34,9 @@ def test_a_moment_ago_is_still_today_across_the_hour():
     assert format_timestamp(max(time.time() - 3600, _at(midnight) + 1)).count(":") == 2
 
 
-def test_a_recent_date_keeps_the_live_color():
-    """Yesterday at 23:59 is a date by morning, but has not gone cold."""
-    cell = time_cell(time.time() - 8 * 3600, False)
-    assert cell.style == "green"
+def test_a_read_time_is_text_in_its_freshness_color():
+    cell = time_cell(time.time(), False)
+    assert cell.style == freshness.legible(freshness.RAMP[0])
 
 
 def test_project_colors_make_recent_timing_neutral():
@@ -56,7 +55,7 @@ def test_neutral_timing_keeps_an_unread_time_grey():
 
 
 def test_an_old_date_goes_grey():
-    cell = time_cell(time.time() - 40 * 86400, False)
+    cell = time_cell(time.time() - 40 * 86400, False, history=True)
     assert cell.style == "bright_black"
 
 

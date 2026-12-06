@@ -837,7 +837,8 @@ function otherPage(l, x, right, y) {
   txt(where.length > left ? where.slice(0, Math.max(0, left - 1)) + "…" : where, x + CW * at, y, l.jump_problem ? "#e5534b" : BRANCH, null, 600);
   txt((l.model || "").slice(0, 10), model, y, "#9aa3ad", null, 600);
   const age = l.age.replace(" ago", "");
-  txt(age, right - CW * age.length, y, l.fresh ? l.fresh_ink : "#9aa3ad", l.fresh || null, 600);
+  const bubble = l.unread && l.fresh;
+  txt(age, right - CW * age.length, y, bubble ? l.fresh_ink : l.fresh_text || "#9aa3ad", bubble ? l.fresh : null, 600);
 }
 function drawList(b, t, x, y, w, parts) {
   const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), pad = listPad(RH), edge = mix(b.color || "#8b949e", BG, 0.25);

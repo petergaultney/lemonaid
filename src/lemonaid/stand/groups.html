@@ -30,7 +30,7 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 .sub .br { color:#c678dd; opacity:0.7; }
 .meta { flex:0 0 auto; font-size:var(--t-s); line-height:16px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .meta .ctx { font-weight:600; }
-/* How recently it spoke, on freshness.py's ramp: lime while unread and fresh, deep sea once read or old. */
+/* How recently it spoke, on freshness.py's ramp, lime to deep sea: on a bubble while unread, as plain text once read. */
 .age { flex:0 0 auto; align-self:center; padding:0 7px; border-radius:var(--r-pill); font-size:var(--t-s); line-height:18px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .row.new .age { font-weight:800; }
 .row.new .name { font-weight:700; color:#f4f6fa; }
@@ -137,7 +137,9 @@ const FOLDS = "lemonaid-folds";  // the trees folded or unfolded by hand, by key
 const folds = () => { try { return JSON.parse(localStorage.getItem(FOLDS)) || {}; } catch { return {}; } };
 const byUrgency = (x, y) => rank(x) - rank(y) || y.working - x.working || y.updated - x.updated;
 const ageOf = l => l.age === "just now" ? "now" : l.age.replace(/ ago$/, "");
-const ageCell = l => `<span class="age" style="background:${esc(l.fresh)};color:${esc(l.fresh_ink)}"${l.unread ? ' title="unread"' : ""}>${esc(ageOf(l))}</span>`;
+const ageCell = l => l.unread
+  ? `<span class="age" style="background:${esc(l.fresh)};color:${esc(l.fresh_ink)}" title="unread">${esc(ageOf(l))}</span>`
+  : `<span class="age" style="color:${esc(l.fresh_text)}">${esc(ageOf(l))}</span>`;
 const colorOf = l => STATUS[l.status] || "#9aa3ad";
 
 // The inbox's colors for a context reading (inbox/context_color.py) and a model (provider_color.py).

@@ -33,6 +33,7 @@ def grove(found: abc.Iterable[Block], arrangement: arrange.Arrangement) -> dict[
                             {
                                 **dataclasses.asdict(lemon),
                                 "fresh_ink": lemon.fresh and freshness.ink(lemon.fresh),
+                                "fresh_text": lemon.fresh and freshness.legible(lemon.fresh),
                             }
                             for lemon in tree.lemons
                         ],

@@ -76,7 +76,7 @@ def _lemon(
         cwd=str(n.metadata.get("cwd") or ""),
         age=brief.status.age(max(0.0, now - n.created_at)),
         updated=n.created_at,
-        fresh=freshness.color(now - n.created_at, n.is_unread, half_life),
+        fresh=freshness.color(now - n.created_at, half_life),
         prs=tuple((pr.number, pr.url) for pr in inputs.numbers.get(n.channel, ())),
         grafted_onto=grafted_onto,
         parent=parent,
