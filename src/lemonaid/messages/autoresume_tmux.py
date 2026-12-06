@@ -9,12 +9,15 @@ import time
 
 from ..config import BackendConfig, Config
 from ..front_end import composer, location, tmux
-from ..front_end.tmux import navigation, submit
+from ..front_end.tmux import navigation, new_session, submit
 from ..inbox import db
 from ..launch import window
 from ..lemon_watchers import owners
+from ..log import get_logger
 from ..restore import launch
 from . import wake
+
+_log = get_logger("messages.autoresume_tmux")
 
 _SUBMIT_PAUSE_SECONDS = 1.0  # lets the composer take the typed text before Enter
 
@@ -56,28 +59,50 @@ def ready_for_input(screen: str) -> bool:
     return not window.dialog_in(screen) and composer.draft(screen) == ""
 
 
-def recreate(row: db.Notification, cwd: str) -> tuple[str, str]:
-    """Recreate *row*'s tmux session in *cwd* if it is gone: (what was done, why not).
+def recreate(row: db.Notification, cwd: str, config: Config) -> tuple[str, str, str]:
+    """Recreate *row*'s tmux session in *cwd* if it is gone: (what was done, why not, the
+    pane held for the lemon).
 
-    Its first window is a shell; the lemon is resumed in a window of its own.
+    It gets the default layout's windows, with a shell in the lemon window. The caller
+    passes that shell's pane to `start`, which resumes the lemon there. Without a default
+    layout the session is one shell, no pane is held, and `start` resumes the lemon in a
+    window of its own.
     """
     where = location.of(row.metadata, row.switch_source)
     name = where.workspace
     if where.front_end != "tmux" or not name:
-        return "", ""
+        return "", "", ""
 
     if _tmux(row, "has-session", "-t", f"={name}").returncode == 0:
-        return "", ""
+        return "", "", ""
 
-    made = _tmux(row, "new-session", "-d", "-s", name, "-c", cwd)
-    if made.returncode != 0:
-        return "", f"could not recreate tmux session {name}: {made.stderr.strip()}"
+    socket = row.metadata.get("tmux_socket")
+    slot = new_session.lemon_slot(config.tmux_session)
+    held = [] if slot is None else [new_session.Window(slot)]
+    windows = sorted([*new_session.others(config.tmux_session), *held], key=lambda w: w.slot)
+    base, why = new_session.build(name, cwd, windows, socket)
+    if why:
+        return "", f"could not recreate tmux session {name}: {why}", ""
 
-    return f"recreated tmux session {name}", ""
+    held = "" if slot is None else new_session.pane(f"={name}:{base + slot}", socket)
+    if slot is not None and not held:
+        _log.warning("could not find the lemon window of %s", name)
+
+    return f"recreated tmux session {name}", "", held
 
 
-def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
-    """Resume *row*'s exited harness on *text* in a new window of its tmux session. Returns why not, or ""."""
+def _restarted(row: db.Notification, held: str, cwd: str, environment: list[str]) -> bool:
+    """Whether *held*'s shell started afresh in *cwd* with *environment*."""
+    respawned = _tmux(row, "respawn-pane", "-k", "-t", held, "-c", cwd, *environment)
+    if respawned.returncode != 0:
+        _log.warning("could not start the lemon window %s: %s", held, respawned.stderr.strip())
+
+    return respawned.returncode == 0
+
+
+def start(row: db.Notification, config: Config, text: str = wake.PROMPT, held: str = "") -> str:
+    """Resume *row*'s exited harness on *text* in its tmux session: in *held*, the pane
+    `recreate` left for it in this resume, else in a new window. Returns why not, or ""."""
     session = str(row.metadata.get("tmux_session") or "")
     if not session:
         return "no tmux session is recorded for it"
@@ -85,6 +110,11 @@ def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
     planned = launch.launch(row, config, text)
     if planned is None:
         return "no working directory or resume command is recorded for it"
+
+    environment = window.environment_args(planned.environment)
+    if held and _restarted(row, held, planned.cwd, environment):
+        typed = _tmux(row, "send-keys", "-t", held, planned.line, "Enter")
+        return "" if typed.returncode == 0 else f"could not type the resume into pane {held}"
 
     opened = _tmux(
         row,
@@ -94,7 +124,7 @@ def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
         f"={session}:",
         "-c",
         planned.cwd,
-        *window.environment_args(planned.environment),
+        *environment,
         "-P",
         "-F",
         "#{pane_id}",

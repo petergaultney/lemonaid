@@ -10,6 +10,7 @@ import pytest
 from lemonaid.brief import archive, attached, identity, lemon
 from lemonaid.brief import store as brief_store
 from lemonaid.config import Config, PlaceRoot, PlacesConfig
+from lemonaid.front_end.tmux import new_session
 from lemonaid.inbox import db, transcript
 from lemonaid.messages import autoresume_tmux, recipient, recreate, resume_cli
 from lemonaid.places import audit
@@ -29,7 +30,7 @@ def _caller(monkeypatch):
 def started(monkeypatch) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(
-        autoresume_tmux, "start", lambda row, config, text: calls.append(row.channel) or ""
+        autoresume_tmux, "start", lambda row, config, text, held="": calls.append(row.channel) or ""
     )
     return calls
 
@@ -44,6 +45,7 @@ def tmux(monkeypatch) -> list[list[str]]:
         return subprocess.CompletedProcess(args, 1 if args[0] == "has-session" else 0, "", "")
 
     monkeypatch.setattr(autoresume_tmux.tmux, "run", run)
+    monkeypatch.setattr(new_session.command, "run", run)
     return calls
 
 
@@ -120,10 +122,38 @@ def test_recreate_revives_the_brief_onto_its_session_and_the_tmux_session(
     with db.connect() as conn:
         assert attached.by_channel(conn, [_CHANNEL]) == {_CHANNEL: path}
         assert lemon.brief_of(conn, lemon_id) == path
-    assert ["/tmp/work.sock", "new-session", "-d", "-s", "feat-x", "-c", str(root.path)] in tmux
+    assert [
+        "/tmp/work.sock",
+        "new-session",
+        "-d",
+        "-s",
+        "feat-x",
+        "-c",
+        str(root.path),
+        "-P",
+        "-F",
+        "#{window_id}",
+    ] in tmux
     out = capsys.readouterr().out
     assert "revived tossed.md" in out
     assert "recreated tmux session feat-x" in out
+
+
+def test_the_resume_starts_the_lemon_in_the_pane_its_recreation_held(root, monkeypatch):
+    seen: list[str] = []
+    monkeypatch.setattr(
+        autoresume_tmux,
+        "recreate",
+        lambda row, cwd, config: ("recreated tmux session feat-x", "", "%5"),
+    )
+    monkeypatch.setattr(
+        autoresume_tmux, "start", lambda row, config, text, held="": seen.append(held) or ""
+    )
+    path, lemon_id = _lemon(root.path)
+    _toss(path)
+
+    assert _resume(lemon_id.split(".")[0], "--recreate") == 0
+    assert seen == ["%5"]
 
 
 def test_a_lemon_lost_with_its_terminal_is_left_to_a_running_restore(capsys, started, root, tmux):

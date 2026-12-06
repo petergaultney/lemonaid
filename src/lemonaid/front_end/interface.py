@@ -22,6 +22,16 @@ Metadata = dict[str, ty.Any]
 Revive = abc.Callable[[db.Notification, Config, str], str]  # with the text to send; why not, or ""
 
 
+class Start(ty.Protocol):
+    """Resume a lemon whose harness exited, on the text to send: why not, or "".
+
+    *held* is the pane that this resume's own session recreation left for the lemon, or
+    "". Only tmux recreates a session, so the other front ends ignore it.
+    """
+
+    def __call__(self, row: db.Notification, config: Config, text: str, held: str = "") -> str: ...
+
+
 @dataclasses.dataclass(frozen=True)
 class Terminal:
     name: str  # as inbox rows record it in `switch_source`
@@ -70,7 +80,7 @@ class FrontEnd:
     terminal: Terminal
     open_beside: abc.Callable[[argparse.Namespace, Config], tuple[dict, str]]
     """`lemon start` with no target: the caller's neighbor, as (JSON result, error)."""
-    start: Revive | None  # resume a lemon whose harness exited, where it was
+    start: Start | None  # resume a lemon whose harness exited, where it was
     prompt: Revive | None  # type into a lemon idle at its prompt
     draft: abc.Callable[[db.Notification], str | None] | None = None
     """The text left typed in a lemon's composer, "" when it is empty, None when unreadable."""

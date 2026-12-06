@@ -88,6 +88,28 @@ def test_start_opens_a_window_on_the_recorded_server_and_types_the_resume(tmux, 
     assert "lemonaid claude resume abc12345-full" in tmux.calls[1][6]
 
 
+def test_start_resumes_in_the_pane_recreate_held_for_it(tmux, tmp_path):
+    why = autoresume_tmux.start(
+        _row(tmux_session="work", cwd=str(tmp_path), session_id="abc12345-full"),
+        Config(),
+        held="%4",
+    )
+
+    assert why == ""
+    commands = [call[3] for call in tmux.calls]
+    assert "new-window" not in commands
+    assert tmux.calls[0][3:8] == ["respawn-pane", "-k", "-t", "%4", "-c"]
+    assert tmux.calls[1][3:6] == ["send-keys", "-t", "%4"]
+
+
+def test_start_without_a_held_pane_never_restarts_an_existing_window(tmux, tmp_path):
+    autoresume_tmux.start(
+        _row(tmux_session="work", cwd=str(tmp_path), session_id="abc12345-full"), Config()
+    )
+
+    assert "respawn-pane" not in [call[3] for call in tmux.calls]
+
+
 def test_start_without_a_recorded_session_says_so():
     assert autoresume_tmux.start(_row(cwd="/tmp"), Config()) == "no tmux session is recorded for it"
 

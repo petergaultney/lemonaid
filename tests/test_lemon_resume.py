@@ -24,7 +24,9 @@ def _caller(monkeypatch):
 def started(monkeypatch) -> list[tuple[str, str]]:
     calls: list[tuple[str, str]] = []
     monkeypatch.setattr(
-        autoresume_tmux, "start", lambda row, config, text: calls.append(("start", text)) or ""
+        autoresume_tmux,
+        "start",
+        lambda row, config, text, held="": calls.append(("start", text)) or "",
     )
     monkeypatch.setattr(
         autoresume_tmux, "prompt", lambda row, config, text: calls.append(("prompt", text)) or ""

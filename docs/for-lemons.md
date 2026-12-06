@@ -448,8 +448,11 @@ plain `lemon resume` can't bring that lemon back. Add `--recreate` to put those 
   key the places log last opened or tossed it with. When the log names no place holding the
   directory, or the hooks put the key somewhere else, it refuses (exit 1) instead of
   resuming in a parent directory.
-- A missing tmux session is recreated under its recorded name, on its recorded server, with
-  a shell window; the lemon is resumed in a window of its own. No fresh lemon starts there.
+- A missing tmux session is recreated under its recorded name, on its recorded server. It
+  gets the default layout's other windows, and the lemon is resumed in the layout's lemon
+  window ([tmux](tmux.md#bringing-lemons-back-to-work)). Without a default layout, its first
+  window is a shell and the lemon is resumed in a window of its own. No fresh lemon starts
+  there.
 - A missing WezTerm workspace comes back as a new window under its recorded name, in its
   recorded WezTerm instance, holding only the resumed lemon.
 

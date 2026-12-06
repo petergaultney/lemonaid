@@ -135,7 +135,7 @@ def test_prompt_never_types_into_a_terminal_another_lemon_runs_in(wezterm):
 
 
 def test_bring_back_sends_a_wezterm_lemon_through_wezterm(monkeypatch):
-    monkeypatch.setattr(autoresume_wezterm, "start", lambda row, config, text: "started")
+    monkeypatch.setattr(autoresume_wezterm, "start", lambda row, config, text, held="": "started")
 
     assert revive.bring_back(_row(), True, Config(), "hi") == "started"
 

@@ -15,8 +15,11 @@ from ..resume import build_resume_command
 from . import wake
 
 
-def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
-    """Resume *row*'s session on *text* in a new, unfocused workspace. Returns why not, or ""."""
+def start(row: db.Notification, config: Config, text: str = wake.PROMPT, held: str = "") -> str:
+    """Resume *row*'s session on *text* in a new, unfocused workspace. Returns why not, or "".
+
+    *held* is always "": lemonaid recreates no cmux workspace before a start.
+    """
     resumable = build_resume_command(config, row.channel, row.metadata)
     if resumable is None:
         return "no working directory or resume command is recorded for it"

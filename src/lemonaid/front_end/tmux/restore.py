@@ -9,6 +9,7 @@ lost lemon in a window, opens it and types the line that resumes it, for restore
 import subprocess
 from collections import abc
 
+from ...config import load_config
 from ...inbox import db
 from ...launch import window as launch_window
 from ...log import get_logger
@@ -17,6 +18,7 @@ from . import (
     home,
     inspect,
     keep_indices,
+    new_session,
     own_pane,
     placement,
     readiness,
@@ -160,9 +162,11 @@ def open_window(
     environment: abc.Mapping[str, str],
     start: bool = True,
     argv: abc.Sequence[str] = (),
+    made: abc.MutableMapping[str, str] | None = None,
 ) -> tuple[str, str]:
     """Open *spot*'s window in *cwd*, running *argv* rather than a shell when given: (the
-    window id it made, why not or "").
+    window id it made, why not or ""). A session it creates is added to *made*, by its
+    tmux id, with *cwd*.
 
     Without *start*, a missing session is made only on a server that runs: tmux's `-N`
     refuses to start one, however the server went away since anyone checked.
@@ -179,7 +183,6 @@ def open_window(
 
     spot: placement.Spot = to.at
     environment_args = launch_window.environment_args(dict(environment))
-    new = ("-P", "-F", "#{window_id}")
     if _exists(spot.session):
         made, why = _output(
             "tmux",
@@ -189,14 +192,16 @@ def open_window(
             f"={spot.session}:{spot.index}",
             "-c",
             cwd,
-            *new,
+            "-P",
+            "-F",
+            "#{window_id}",
             *environment_args,
             *argv,
         )
         return made, why
 
     width, height = _client_size()
-    made, why = _output(
+    printed, why = _output(
         "tmux",
         *(() if start else ("-N",)),
         "new-session",
@@ -209,24 +214,30 @@ def open_window(
         width,
         "-y",
         height,
-        *new,
+        "-P",
+        "-F",
+        "#{window_id} #{session_id}",
         *environment_args,
         *argv,
     )
     if why:
         return "", f"could not create its session: {why}"
 
+    window, _, session_id = printed.partition(" ")
+    if made is not None and session_id:
+        made[session_id] = cwd
+
     # tmux refuses to move a window onto its own index, which is where base-index puts
     # it when the two agree.
     if _first_index(spot.session) != spot.index and (
         why := keep_indices.run(
-            made, "move-window", "-s", made, "-t", f"={spot.session}:{spot.index}"
+            window, "move-window", "-s", window, "-t", f"={spot.session}:{spot.index}"
         )
     ):
-        close_window(made)
+        close_window(window)
         return "", why
 
-    return made, ""
+    return window, ""
 
 
 def type_line(window: str, line: str) -> str:
@@ -238,14 +249,45 @@ def up() -> bool:
     return isinstance(server.started(None), int)
 
 
+def reserve_with_layouts(
+    reserve: abc.Callable[[abc.Sequence[tuple[run.Spot, str, str]]], None],
+    made: abc.Mapping[str, str],
+    others: abc.Callable[[], abc.Sequence[new_session.Window]],
+) -> abc.Callable[[abc.Sequence[tuple[run.Spot, str, str]]], None]:
+    """*reserve*, then the default layout's other windows in each session it made.
+
+    *made* is what `open_window` records as it creates a session: its tmux id, and the cwd
+    of the lemon whose window created it. The id names the session restore made, so a
+    session that another command makes under the same name meanwhile gets no windows.
+    They open after every lemon window is reserved, so a lemon keeps its recorded index
+    and a layout window that wants it moves aside (`new_session.settle`).
+    """
+
+    def reserving(spots: abc.Sequence[tuple[run.Spot, str, str]]) -> None:
+        before = set(made)
+        reserve(spots)
+        fresh = {session: cwd for session, cwd in made.items() if session not in before}
+        if not fresh:
+            return
+
+        windows = others()
+        for session, cwd in fresh.items():
+            new_session.add(session, cwd, windows)
+
+    return reserving
+
+
 def terminal(start: bool) -> run.Terminal:
+    made: dict[str, str] = {}  # each session restore creates, by tmux id: its first cwd
     reserving = restore_reserve.windows(
-        lambda to, cwd, environment, argv: open_window(to, cwd, environment, start, argv),
+        lambda to, cwd, environment, argv: open_window(to, cwd, environment, start, argv, made),
         close_window,
     )
     return run.Terminal(
         place,
-        reserving.reserve,
+        reserve_with_layouts(
+            reserving.reserve, made, lambda: new_session.others(load_config().tmux_session)
+        ),
         reserving.release,
         reserving.open,
         type_line,

@@ -154,7 +154,7 @@ harness = "codex"
 args = ["--no-daemon", "-c", 'model_reasoning_effort="low"']
 ```
 
-`windows` is a nonempty array of shell commands; an empty string opens a shell. `lemon_window` is a zero-based index, defaulting to `0`, whose command is replaced by the selected lemon. New shapes use that slot for restored sessions too, independently of the legacy `resume_window` and `harness_window` settings.
+`windows` is a nonempty array of shell commands; an empty string opens a shell. `lemon_window` is a zero-based index, defaulting to `0`, whose command is replaced by the selected lemon. New shapes use that slot for restored sessions too, independently of the legacy `resume_window` and `harness_window` settings. The default layout's other windows also open in a session that `lemonaid restore`, `lemon resume --recreate` or `tell --wake` recreates ([tmux.md](tmux.md#bringing-lemons-back-to-work)).
 
 Presets and shapes are the way to configure launches. A shape says where the lemon goes, a preset says what runs, and `[launch] default` and `shape` pick both when you name neither. Add a preset for each model or effort level you use, and pick it per launch with `--preset`.
 

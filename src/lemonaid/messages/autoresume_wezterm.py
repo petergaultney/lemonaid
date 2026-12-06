@@ -35,8 +35,11 @@ def _spawn_args(
     return spawn.spawn_args([*where, *workspace_args], cwd, environment)
 
 
-def start(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
-    """Resume *row*'s exited harness on *text* in a new tab of its workspace. Returns why not, or ""."""
+def start(row: db.Notification, config: Config, text: str = wake.PROMPT, held: str = "") -> str:
+    """Resume *row*'s exited harness on *text* in a new tab of its workspace. Returns why not, or "".
+
+    *held* is always "": lemonaid recreates no WezTerm workspace before a start.
+    """
     workspace = str(row.metadata.get("wezterm_workspace") or "")
     if not workspace:
         return "no WezTerm workspace is recorded for it"

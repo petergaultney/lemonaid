@@ -9,6 +9,7 @@ import signal
 import subprocess
 import time
 from collections import abc
+from pathlib import Path
 
 from lemonaid.brief import attached, identity
 from lemonaid.config import load_config
@@ -198,3 +199,17 @@ def test_telling_a_dead_lemon_never_types_into_the_lemon_on_its_old_tty(world):
     assert resumed["pane"] != b["pane"]
     assert "mailbox" in resumed["prompt"]
     assert world.running("B") == b
+
+
+def test_a_session_restore_makes_gets_the_default_layouts_shell_after_its_lemons(world):
+    Path(os.environ["LEMONAID_CONFIG"]).write_text(
+        '[tmux-session.templates]\ndefault = ["claude", ""]\n'
+    )
+    crash(world)
+
+    restore_all(world)
+
+    lemons = {window(world.running(name)["pane"]) for name in [*WHERE, "OLD"]}  # type: ignore[index]
+    assert lemons == {"work:1", "work:2", "work:3", "side:3"}
+    windows = set(tmux("list-windows", "-a", "-F", "#{session_name}:#{window_index}").split())
+    assert windows - lemons == {"work:4", "side:2"}  # its layout slot, or the lowest free one

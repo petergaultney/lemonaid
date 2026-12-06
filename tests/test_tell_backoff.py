@@ -31,7 +31,7 @@ def _sender(monkeypatch):
 def started(monkeypatch) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(
-        autoresume_tmux, "start", lambda row, config, text: calls.append("start") or ""
+        autoresume_tmux, "start", lambda row, config, text, held="": calls.append("start") or ""
     )
     return calls
 

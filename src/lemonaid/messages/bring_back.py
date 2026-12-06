@@ -151,7 +151,11 @@ def _back_to_attic(found: brief.attached.Attachment, lemon_id: str) -> None:
         _log.warning("Could not return %s's brief to the attic: %s", lemon_id, error)
 
 
-def _recreated(lemon_id: str, row: db.Notification, brief_path: Path, config: Config) -> list[str]:
+def _recreated(
+    lemon_id: str, row: db.Notification, brief_path: Path, config: Config
+) -> tuple[list[str], str]:
+    """What recreating *row*'s directory and tmux session did, and the pane the session
+    holds for the lemon ("" when none). Raises Refused."""
     cwd = str(row.metadata.get("cwd") or "")
     if why := recreate.directory_problem(cwd, config, audit.entries(0)):
         raise _refusal(lemon_id, Problem(why, row, True), brief_path, permanent=True)
@@ -160,11 +164,11 @@ def _recreated(lemon_id: str, row: db.Notification, brief_path: Path, config: Co
     if why:  # its place's hooks failed, which a retry may not
         raise _refusal(lemon_id, Problem(why, row, True), brief_path, permanent=False)
 
-    made_session, why = autoresume_tmux.recreate(row, cwd)
+    made_session, why, held = autoresume_tmux.recreate(row, cwd, config)
     if why:
         raise Refused(f"could not resume {lemon_id}: {why}")
 
-    return [line for line in (made_directory, made_session) if line]
+    return [line for line in (made_directory, made_session) if line], held
 
 
 def _resume(
@@ -209,11 +213,13 @@ def _resume(
     if dead and transcript.transcript_missing(row):
         raise _refusal(lemon_id, Problem(_TRANSCRIPT_GONE, row, False), found.path, True)
 
+    held = ""
     if dead and recreating:
-        done.extend(_recreated(lemon_id, row, found.path, config))
+        made, held = _recreated(lemon_id, row, found.path, config)
+        done.extend(made)
     with db.connect() as conn:
         warning = brief.name_clash.warn(conn, lemon_id)
-    outcome = revive.revive(row, mailbox, dead, config, text)
+    outcome = revive.revive(row, mailbox, dead, config, text, held)
     if outcome.kind == revive.STARTING:
         return Resumed(lemon_id, [*done, f"{lemon_id} is already being started."], warning)
 
