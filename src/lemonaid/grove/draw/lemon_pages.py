@@ -22,14 +22,17 @@ _ASKING = ("blocked", "alert", "merge", "approve")
 
 def _age(canvas: Canvas, end: int, y: int, lemon: Lemon, panel: str) -> None:
     age = "now" if lemon.age == "just now" else lemon.age.removesuffix(" ago")
-    fill = lemon.fresh or panel
+    if lemon.unread and lemon.fresh:
+        text(canvas, end + 1 - len(age), y, age, freshness.ink(lemon.fresh), lemon.fresh)
+        return
+
     text(
         canvas,
         end + 1 - len(age),
         y,
         age,
-        freshness.ink(fill) if lemon.fresh else colors.IDLE,
-        fill,
+        freshness.legible(lemon.fresh) if lemon.fresh else colors.IDLE,
+        panel,
     )
 
 
