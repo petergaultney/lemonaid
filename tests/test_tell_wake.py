@@ -41,7 +41,7 @@ def _world(tmp_path, monkeypatch):
 def started(monkeypatch) -> list[str]:
     calls: list[str] = []
     monkeypatch.setattr(
-        autoresume_tmux, "start", lambda row, config, text: calls.append(row.channel) or ""
+        autoresume_tmux, "start", lambda row, config, text, held="": calls.append(row.channel) or ""
     )
     return calls
 

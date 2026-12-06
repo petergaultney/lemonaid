@@ -1,0 +1,3 @@
+# Minor
+
+A tmux session that `lemonaid restore`, `lemon resume --recreate` or `tell --wake` recreates now gets the default layout's other windows (the `[launch] shape`, or the legacy `default` template), as `place open` and the inbox's history resume already do. Restore opens them after every lemon window, so each lemon keeps its recorded index. Each layout window goes at its layout position, unless a lemon is there, and then at the session's lowest free index. A resumed lemon starts in the layout's lemon window, also in a one-window layout. A session that still runs keeps its windows as they are. Without a default layout, nothing changes.

@@ -1,14 +1,29 @@
-"""Making a tmux session with a window for each line of a layout.
+"""The windows of a tmux session lemonaid makes, and opening them.
 
-A window's slot is its index less tmux's `base-index`, which `build` reads only once the
-session exists, so a server it started has read its config.
+lemonaid makes a session in three ways: `place open` and the inbox's history resume
+(`session.create_session`), `lemon resume --recreate` and `tell --wake`
+(`autoresume_tmux.recreate`), and `lemonaid restore` (`restore`). Each one takes its windows
+from the default layout (the `[launch] shape`, or the legacy `default` template) and places
+them by the same rule, `settle`, so a session looks the same however lemonaid made it.
+
+A window's slot is its index less tmux's `base-index`. A layout window wants the slot of
+its position in the layout. It gets that slot unless a lemon already holds it, as a lemon
+that restore put back at its recorded index can, and then it gets the lowest free slot.
+
+A session that is made before its lemon starts, as `autoresume_tmux.recreate` makes one,
+holds the lemon window as a shell, so the lemon window is never empty in the meantime,
+even in a one-window layout. The maker passes that shell's pane to the start that follows
+it. A later start never looks for the shell, because a person may be using it by then.
 """
 
+import itertools
 import subprocess
 import types
 import typing as ty
 from collections import abc
 
+from ...config import TmuxSessionConfig
+from ...launch import resolve
 from ...launch import window as launch_window
 from ...log import get_logger
 from . import command
@@ -23,6 +38,37 @@ class Window(ty.NamedTuple):
     slot: int  # its index less the server's base-index
     line: str = ""  # what to type into its shell; "" leaves a shell
     environment: abc.Mapping[str, str] = _NO_ENVIRONMENT  # what its shell starts with
+
+
+def others(config: TmuxSessionConfig) -> list[Window]:
+    """The default layout's windows other than its lemon window, in layout order; none
+    without a default layout."""
+    try:
+        resolved = resolve.resolve(config)
+    except ValueError:
+        return []
+
+    return [
+        Window(position, line)
+        for position, line in enumerate(resolved.windows)
+        if position != resolved.lemon_window
+    ]
+
+
+def lemon_slot(config: TmuxSessionConfig) -> int | None:
+    """The default layout's lemon window, or None without a default layout."""
+    try:
+        return resolve.resolve(config).lemon_window
+    except ValueError:
+        return None
+
+
+def settle(windows: abc.Sequence[Window], held: abc.Set[int]) -> list[Window]:
+    """*windows*, each in its own slot unless *held* takes it, and then in the lowest slot
+    that neither *held* nor another window takes."""
+    taken = set(held) | {w.slot for w in windows if w.slot not in held}
+    free = (s for s in itertools.count() if s not in taken)
+    return [w if w.slot not in held else w._replace(slot=next(free)) for w in windows]
 
 
 def _tmux(socket: str | None, *args: str) -> tuple[str, str]:
@@ -51,7 +97,8 @@ def _type(target: str, line: str, socket: str | None) -> None:
 
 
 def _open(session: str, cwd: str, window: Window, base: int, socket: str | None) -> str:
-    """Open *window* in *session*, in *cwd*: why not, or "".
+    """Open *window* in *session*, a tmux target such as `=name` or a session id, in
+    *cwd*: why not, or "".
 
     Like the session's first window, it starts a shell and the line is typed into it, so
     the shell stays when the line's program exits. tmux refuses an index that is taken.
@@ -61,7 +108,7 @@ def _open(session: str, cwd: str, window: Window, base: int, socket: str | None)
         "new-window",
         "-d",
         "-t",
-        f"={session}:{base + window.slot}",
+        f"{session}:{base + window.slot}",
         "-c",
         cwd,
         *launch_window.environment_args(window.environment),
@@ -115,7 +162,25 @@ def build(
 
     _type(target, first.line, socket)
     for window in rest:
-        if why := _open(name, cwd, window, base, socket):
+        if why := _open(f"={name}", cwd, window, base, socket):
             return base, why
 
     return base, ""
+
+
+def add(session: str, cwd: str, windows: abc.Sequence[Window], socket: str | None = None) -> None:
+    """Open *windows* in the running *session*, a tmux target such as a session id, in
+    *cwd*, placed by `settle` around the windows it has now. A window that can't be
+    opened is logged and skipped."""
+    base = base_index(socket)
+    shown, _ = _tmux(socket, "list-windows", "-t", session, "-F", "#{window_index}")
+    held = {int(index) - base for index in shown.split() if index.isdigit()}
+    for window in settle(windows, held):
+        if why := _open(session, cwd, window, base, socket):
+            _log.warning("could not open a layout window in %s: %s", session, why)
+
+
+def pane(window: str, socket: str | None = None) -> str:
+    """The id of *window*'s first pane, or "" when tmux can't name it."""
+    shown, _ = _tmux(socket, "list-panes", "-t", window, "-F", "#{pane_id}")
+    return next(iter(shown.split()), "")

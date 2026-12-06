@@ -754,6 +754,15 @@ recorded in the same window, it gets the next free index and its row records whe
 went. A missing session is recreated; a running one gains the windows it lacks and
 nothing in it is touched.
 
+A session restore recreates also gets the default layout's other windows (the
+`[launch] shape`, or the legacy `default` template; see
+[config](config.md#independent-session-shapes-and-lemon-presets)), as `place open` makes
+them. They open after every lemon window, so each lemon keeps its recorded index. Each
+layout window goes at its layout position, unless a lemon is there, and then at the
+session's lowest free index. `lemon resume --recreate` and `tell --wake` recreate a
+missing session the same way, and resume the lemon in the layout's lemon window. A plain
+`tell` recreates no session: its message waits until `tell --wake` brings the lemon back.
+
 Each lemon is resumed with the model and effort it was started with: lemonaid records a
 harness's own arguments when its session starts, and puts `--model` and `--effort`
 (Codex: `-m` and the `model_reasoning_effort` override) back on the resume line unless

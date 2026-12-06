@@ -28,12 +28,19 @@ class Outcome(ty.NamedTuple):
     why: str = ""  # for FAILED
 
 
-def bring_back(row: db.Notification, start: bool, config: Config, text: str) -> str:
-    """Resume (*start*) or prompt *row*'s lemon on *text*. Returns why not, or ""."""
+def bring_back(row: db.Notification, start: bool, config: Config, text: str, held: str = "") -> str:
+    """Resume (*start*) or prompt *row*'s lemon on *text*. Returns why not, or "".
+
+    A resume starts the lemon in *held*, the pane its session recreation left for it, if
+    there is one.
+    """
     terminal = location.of(row.metadata, row.switch_source).front_end
     found = pick.named(terminal)
-    if found and (revive := found.start if start else found.prompt):
-        return revive(row, config, text)
+    if found and start and found.start:
+        return found.start(row, config, text, held)
+
+    if found and not start and found.prompt:
+        return found.prompt(row, config, text)
 
     by_hand = wake.resume_line(row, config)
     return (
@@ -66,7 +73,9 @@ def _taken(row: db.Notification) -> str:
     return ""
 
 
-def _revive(row: db.Notification, mailbox: Path, dead: bool, config: Config, text: str) -> Outcome:
+def _revive(
+    row: db.Notification, mailbox: Path, dead: bool, config: Config, text: str, held: str
+) -> Outcome:
     """Resume *row*'s lemon if *dead*, else prompt it, unless the start log says not to.
 
     A lemon found dead soon after its last start counts that start as failed.
@@ -83,7 +92,7 @@ def _revive(row: db.Notification, mailbox: Path, dead: bool, config: Config, tex
     ):
         return Outcome(CRASH_LOOPING)
 
-    if why := bring_back(row, dead, config, text):
+    if why := bring_back(row, dead, config, text, held):
         return Outcome(FAILED, why)
 
     resume_log.record(mailbox)
@@ -92,7 +101,14 @@ def _revive(row: db.Notification, mailbox: Path, dead: bool, config: Config, tex
     return Outcome(STARTED)
 
 
-def revive(row: db.Notification, mailbox: Path, dead: bool, config: Config, text: str) -> Outcome:
+def revive(
+    row: db.Notification, mailbox: Path, dead: bool, config: Config, text: str, held: str = ""
+) -> Outcome:
+    """Resume *row*'s lemon if *dead*, else prompt it, unless the start log says not to.
+
+    *held* is the pane that the caller's session recreation left for the lemon, or "".
+    A refused start leaves it a plain shell, and no later start takes it.
+    """
     with start_lock.held(row.channel), state.admission(row.channel) as allowed:
         if not allowed:
             return Outcome(STARTING, "restart in progress")
@@ -106,4 +122,4 @@ def revive(row: db.Notification, mailbox: Path, dead: bool, config: Config, text
                 state.inspection(row.channel),
             )
 
-        return _revive(row, mailbox, dead, config, text)
+        return _revive(row, mailbox, dead, config, text, held)
