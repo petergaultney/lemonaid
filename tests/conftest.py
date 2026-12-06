@@ -12,6 +12,7 @@ import pytest  # noqa: E402
 
 from lemonaid.harness.claude import notify, print_mode, session_socket  # noqa: E402
 from lemonaid.harness.codex import app_server as codex_app_server  # noqa: E402
+from lemonaid.harness.codex import invocation as codex_invocation  # noqa: E402
 from lemonaid.harness.codex import processes as codex_processes  # noqa: E402
 from lemonaid.harness.codex import queued as codex_queued  # noqa: E402
 from lemonaid.harness.codex import threads as codex_threads  # noqa: E402
@@ -70,6 +71,12 @@ def _off_the_developers_tmux():
 
     if _TMUX_GUARD and (refused := tmux_guard.take(_TMUX_GUARD)):
         pytest.fail(f"ran tmux against the developer's own server:\n{refused}")
+
+
+@pytest.fixture(autouse=True)
+def _not_under_codex(monkeypatch):
+    """Hooks under test must not see whatever `codex` is running the suite."""
+    monkeypatch.setattr(codex_invocation, "command", lambda: [])
 
 
 @pytest.fixture(autouse=True)

@@ -7,24 +7,30 @@ import pytest
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
-from lemonaid.harness.codex import location, notify, startup
+from lemonaid.harness.claude import launch_args
+from lemonaid.harness.codex import invocation, location, notify, startup
 from lemonaid.hooks import session_start
 from lemonaid.inbox import db
+from lemonaid.launch.restart import process
 from lemonaid.watch import codex_scout
 from tests import codex_fakes
 
 _THREAD = "01a17da7-96d7-7b41-9cb6-c549f2089108"
 _SUBAGENT = "01a17da8-0000-7000-8000-000000000001"
+_EXEC = "01a17da8-0000-7000-8000-000000000002"
 _CWD = "/work/group-bar-status-dots"
+_COMMAND = invocation.command  # conftest stubs it for every test
 
 
 @pytest.fixture
 def codex(tmp_path, monkeypatch, codex_records):
     """Record a thread in the test's Codex; its rollout path for the hook to report."""
 
-    def stored(thread: str, parent: str = "") -> Path:
+    def stored(thread: str, parent: str = "", source: str = "cli") -> Path:
         path = tmp_path / f"rollout-{thread}.jsonl"
-        codex_records[thread] = codex_fakes.thread(thread, _CWD, parent=parent, path=str(path))
+        codex_records[thread] = codex_fakes.thread(
+            thread, _CWD, parent=parent, path=str(path), source=source
+        )
         return path
 
     monkeypatch.setattr(location.hosting, "under_app_server", lambda: False)
@@ -121,6 +127,72 @@ def test_a_spawned_thread_gets_no_row(codex):
 
     with db.connect() as conn:
         assert db.get_by_channel(conn, f"codex:{_SUBAGENT}", unread_only=False) is None
+
+
+def _status(thread: str) -> str | None:
+    with db.connect() as conn:
+        row = db.get_by_channel(conn, f"codex:{thread}", unread_only=False)
+    return row.status if row else None
+
+
+def _run_hooks_under(monkeypatch, command: list[str]) -> None:
+    """Put a process that runs *command* above the hooks; a shell for []."""
+    above = process.Identity(
+        2, 1, "ttys055", "Mon Dec  7 09:00:00 2026", command[0] if command else "/bin/zsh"
+    )
+    monkeypatch.setattr(invocation, "command", _COMMAND)
+    monkeypatch.setattr(process, "ancestry", lambda pid: [above])
+    monkeypatch.setattr(launch_args, "argv", lambda pid: command)
+
+
+@pytest.mark.parametrize(
+    ("command", "interactive"),
+    [
+        ([], False),  # no `codex` above the hook: the thread's origin decides
+        (["codex", "exec", "-o", "/tmp/out", "Review the doc"], False),
+        (["codex", "-m", "gpt-6", "e", "resume", _EXEC, "And the tests?"], False),
+        (
+            ["codex", "-c", "check_for_update_on_startup=false", "--no-daemon", "resume", _EXEC],
+            True,
+        ),
+        (["codex", "app-server", "--listen", "unix://"], True),  # the shared daemon
+        (["codex", "--no-daemon", "resume", _EXEC, "exec"], True),  # a prompt, not a subcommand
+        (["codex", "-C", "exec", "resume", _EXEC], True),  # a directory named `exec`
+        (["codex", "--model=gpt-6", "exec", "Review the doc"], False),
+        (["codex", "--image", "a.png", "b.png", "-m", "gpt-6", "exec", "resume", _EXEC], False),
+        (["codex", "--image=a.png", "b.png", "-m", "gpt-6", "exec", "resume", _EXEC], False),
+        (["codex", "-ia.png", "b.png", "exec", "resume", _EXEC], False),  # `b.png` is a prompt
+        (["codex", "--image", "a.png", "exec", "--no-daemon", "resume", _EXEC], True),  # images
+        (["codex", "--image", "resume", "-m", "gpt-6", "exec", "resume", _EXEC], False),
+        (["codex", "--no-daemon", "Go on", "resume", _EXEC], True),
+        (["/usr/local/bin/codex-aarch64-apple-darwin", "--no-daemon", "resume", _EXEC], True),
+        (["codex", "--no-daemon", "-i", "a.png", "-", "exec", "-C", ".", "resume", _EXEC], True),
+        (["codex", "-i", "a.png", "--", "exec"], True),  # `exec` is a prompt after `--`
+    ],
+    ids=[
+        *("no-codex", "exec", "exec-alias-resume", "terminal-resume", "daemon"),
+        *("prompt-exec", "directory-exec", "attached-value-exec", "two-images-exec"),
+        *("attached-long-images-exec", "attached-short-images-exec"),
+        *("image-named-exec-resume", "image-named-resume-exec"),
+        *("prompt-then-resume", "release-binary-resume", "stdin-image-named-exec-resume"),
+        "images-end-at-double-dash",
+    ],
+)
+def test_an_exec_thread_gets_a_row_only_when_a_terminal_runs_it(
+    codex, monkeypatch, command, interactive
+):
+    """A lemon's one-shot `codex exec` runs in the lemon's pane, and nobody answers it. Codex
+    keeps the source `exec` after `codex resume` opens the thread in a terminal."""
+    rollout = codex(_EXEC, source="exec")
+    _run_hooks_under(monkeypatch, command)
+
+    _start(rollout, _EXEC)
+    started = _status(_EXEC)
+    notify.handle_notification(
+        json.dumps({"type": "agent-turn-complete", "thread-id": _EXEC, "cwd": _CWD})
+    )
+
+    assert (started, _status(_EXEC)) == (("read", "unread") if interactive else (None, None))
 
 
 def test_a_resumed_thread_keeps_what_its_row_already_knew(codex):

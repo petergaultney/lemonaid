@@ -31,6 +31,7 @@ class Thread(ty.NamedTuple):
     path: str  # Codex marks it unstable; for logs and humans, never for lookups
     updated_at: int  # Unix seconds
     archived: bool
+    source: str = ""  # a plain session source such as "cli" or "exec"; "" for a subagent's
 
     @property
     def resumable(self) -> bool:
@@ -48,6 +49,7 @@ def _thread(record: dict[str, ty.Any], archived: bool) -> Thread:
         path=record.get("path") or "",
         updated_at=int(record.get("updatedAt") or 0),
         archived=archived,
+        source=source if isinstance(source := record.get("source"), str) else "",
     )
 
 

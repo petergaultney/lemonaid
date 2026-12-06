@@ -20,7 +20,7 @@ from ...lemon_watchers import (
     shorten_path,
 )
 from ...log import get_logger
-from . import channels, location, permissions, thread_name, threads, turns
+from . import channels, invocation, location, permissions, thread_name, threads, turns
 from .utils import extract_session_id_from_filename
 
 _log = get_logger("codex.notify")
@@ -118,6 +118,10 @@ def handle_notification(
 
     if thread.parent:
         _log.info("ignored a spawned thread: thread=%s parent=%s", thread.id, thread.parent)
+        return
+
+    if thread.source == "exec" and invocation.headless(invocation.command()):
+        _log.info("ignored a one-shot codex exec thread: thread=%s", thread.id)
         return
 
     known = thread

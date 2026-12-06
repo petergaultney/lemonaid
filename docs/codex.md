@@ -92,7 +92,9 @@ notification's thread (see [What lemonaid asks Codex](#what-lemonaid-asks-codex)
 and ignores one Codex doesn't know before opening the inbox database, so recap rows never
 appear and recaps do not change the lemon's unread state. Notifications with a thread ID
 never fall back to another conversation in the same directory. Threads Codex records with a
-parent (subagents and approval reviewers) are also ignored.
+parent (subagents and approval reviewers) are also ignored, and so is a one-shot `codex exec`
+run. Codex records how a thread started, so a thread with source `exec` still gets a row when
+the `codex` command that runs its hooks is not `codex exec`, as after `codex resume`.
 
 ### 3. Allow brief and message commands under the automatic approval reviewer
 
@@ -163,8 +165,9 @@ and why the hooks aren't synchronous.
 lemonaid reads none of Codex's own files to learn about threads. The scout host keeps one
 private `codex app-server` on stdio (never Codex's shared daemon) and writes what Codex has
 stored about every thread lemonaid has asked about to
-`~/.local/state/lemonaid/codex/threads.json`: whether it exists or is archived, its directory,
-title, parent and rollout path. It re-reads them each minute, and sooner for a thread it
+`~/.local/state/lemonaid/codex/threads-v2.json`: whether it exists or is archived, its
+directory, title, parent, rollout path and source, such as `cli` or `exec`. It re-reads
+them each minute, and sooner for a thread it
 hasn't read. Hooks, the inbox and commands read that file. A thread not in it yet is asked
 of a short-lived app-server, which also starts the scout host. With no Codex to ask, a thread
 counts as unknown, never as gone. The handoff ready marker and typed phrases come from
