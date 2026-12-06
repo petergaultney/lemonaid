@@ -19,13 +19,14 @@ from ...lemon_watchers import (
     shorten_path,
 )
 from ...log import get_logger
-from . import channels, location, threads
+from . import channels, invocation, location, threads
 
 _log = get_logger("codex.startup")
 
 
 def register(data: dict) -> None:
-    """Register the hook's thread as a working (read) row, unless it is a subagent's."""
+    """Register the hook's thread as a working (read) row, unless it is a subagent's or runs
+    headless, as a `codex exec` run does."""
     session_id = data.get("session_id")
     if not isinstance(session_id, str) or not session_id:
         return
@@ -38,6 +39,10 @@ def register(data: dict) -> None:
     thread = answers[session_id]
     if thread is None or thread.parent:
         _log.info("not registering thread %s: unknown to Codex, or a spawned thread", session_id)
+        return
+
+    if thread.source == "exec" and invocation.headless(invocation.command()):
+        _log.info("not registering thread %s: a one-shot codex exec run", session_id)
         return
 
     path = thread.path

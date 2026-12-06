@@ -15,8 +15,9 @@ def thread(
     name: str = "",
     updated_at: int = 0,
     archived: bool = False,
+    source: str = "cli",
 ) -> stored.Thread:
-    return stored.Thread(thread_id, cwd, name, "", parent, path, updated_at, archived)
+    return stored.Thread(thread_id, cwd, name, "", parent, path, updated_at, archived, source)
 
 
 class Records(dict[str, stored.Thread | None]):
