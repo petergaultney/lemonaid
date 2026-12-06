@@ -5,11 +5,12 @@ import argparse
 import collections
 import datetime as dt
 import sys
+import time
 from pathlib import Path
 
 from ..config import load_config
 from ..inbox import snooze_time
-from . import checks, end_of_turn, patterns, report, snapshot, transcripts
+from . import checks, commands, end_of_turn, patterns, report, snapshot, transcripts
 
 
 def _pattern_file(given: str) -> Path:
@@ -60,9 +61,16 @@ def _chosen(source: Path, ids: list[str]) -> list[patterns.Pattern]:
         print(f"{listed}\nThose patterns are left out.", file=sys.stderr)
     chosen = [pattern for pattern in parsed.patterns if not ids or pattern.id in ids]
     for pattern in chosen:
-        if problem := checks.regex_problem(pattern.regex):
-            sys.exit(f"{pattern.id}: {problem}")
+        for key, regex in (("regex", pattern.regex), ("after_command", pattern.after_command)):
+            if regex and (problem := checks.regex_problem(regex)):
+                sys.exit(f"{pattern.id}: {key} {problem}")
     return chosen
+
+
+def _deadline() -> float:
+    """The hook's budget for one message. Replay gives the command gate and the message
+    search one each, so a slow gate never stops a pattern's replay."""
+    return time.monotonic() + end_of_turn.BUDGET
 
 
 def _replay(a: argparse.Namespace) -> None:
@@ -73,11 +81,22 @@ def _replay(a: argparse.Namespace) -> None:
     chosen = _chosen(_pattern_file(a.file), a.ids)
     since = dt.datetime.now().astimezone() - dt.timedelta(seconds=seconds)
     running, found, stopped, scanned = list(chosen), [], {}, 0
+    opened: dict[Path, set[str]] = collections.defaultdict(set)  # by transcript
     for said in transcripts.turn_ends(since):
         scanned += 1
+        session = opened[said.transcript]
+        closed = [each for each in running if each.after_command and each.id not in session]
+        if closed and said.ran:
+            session.update(
+                commands.opened(closed, said.ran, end_of_turn.SEARCH_SECONDS, _deadline())
+            )
         text = end_of_turn.capped(said.text)
-        checked = end_of_turn.matches(running, text, said.cwd)
-        found.extend((said, pattern, match, text) for pattern, match in checked.found)
+        checked = end_of_turn.matches(running, text, said.cwd, _deadline())
+        found.extend(
+            (said, pattern, match, text)
+            for pattern, match in checked.found
+            if commands.met(pattern, session)
+        )
         for pattern in checked.too_slow:
             stopped[pattern.id] = said
             running.remove(pattern)
