@@ -133,3 +133,17 @@ test("leaving the grove goes to the window's own Python when it has a way, and b
     assert.deepEqual([await api.to_terminal(), back], expected);
   }
 });
+
+test("on the server's own machine a browser opens the lemon's page and a desktop window switches the terminal", async () => {
+  for (const [native, expected] of [[null, ["api/jump"]], [{open_link: () => {}}, ["api/switch"]]]) {
+    const {window, asked, shown, location} = browser("127.0.0.1", {lemon: "a"});
+    if (native) {
+      window.pywebview = {api: native};  // what pywebview puts there in a desktop window
+      shown.pywebviewready({stopImmediatePropagation: () => {}});
+    }
+
+    await window.pywebview.api.jump("x");
+    assert.deepEqual(asked, expected);
+    assert.equal(location.href, native ? "" : "lemon?channel=a");
+  }
+});

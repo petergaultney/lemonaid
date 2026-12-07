@@ -33,7 +33,7 @@ The server keeps each file at `attachments/<id>/<name>` under lemonaid's state d
 
 With the `openclaw` extra installed (`uv tool install 'lemonaid-inbox[openclaw]'`), `stand serve` keeps one connection open to the OpenClaw gateway on the same machine, so an OpenClaw lemon's page reads and sends in tens of milliseconds rather than the second each `openclaw gateway call` takes. It signs in as a device of its own, which the gateway pairs without asking because it connects over loopback; its key is `openclaw-device.pem` in lemonaid's state directory. Without the extra, or when the connection fails, it uses the CLI.
 
-A browser on the server itself (`localhost`) switches the terminal instead, as the grove window does.
+A browser on the server itself (`localhost`) gets the same page, since a browser tab doesn't sit over the terminal. Only a desktop grove window (`lemonaid grove window`, or `grove window remote` pointed at this machine) showing the served grove switches the terminal instead.
 
 #### Known gaps
 
