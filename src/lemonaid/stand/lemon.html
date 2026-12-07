@@ -189,7 +189,7 @@ textarea::placeholder { color:#6b7484; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
-<header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveHome()" title="back to the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
+<header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
 <section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></section>
 <div id="divider" title="drag to size the brief"></div>
@@ -674,7 +674,9 @@ $("text").addEventListener("keydown", event => {
 const showTab = tab => {
   document.body.className = `${tab}-tab`;
   for (const each of document.querySelectorAll(".tabs button[data-tab]")) each.classList.toggle("on", each.dataset.tab === tab);
+  window.groveLastTab(tab);
 };
+if (new URLSearchParams(location.search).get("tab") === "brief") showTab("brief");
 for (const button of document.querySelectorAll(".tabs button[data-tab]")) button.addEventListener("click", () => {
   showTab(button.dataset.tab);
   if (button.dataset.tab === "chat") { toBox(); toEnd(); }
