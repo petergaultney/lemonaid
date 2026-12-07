@@ -15,12 +15,12 @@ class Pace:
     projected_range: tuple[float, float] | None  # low and high, if past weeks went the same way
 
 
-def _start(s: samples.Sample) -> float:
+def window_start(s: samples.Sample) -> float:
     return s.resets_at - s.window_minutes * 60
 
 
 def clock_elapsed_percent(s: samples.Sample, now: float) -> float:
-    return (now - _start(s)) / (s.window_minutes * 60) * 100
+    return (now - window_start(s)) / (s.window_minutes * 60) * 100
 
 
 def elapsed_percent(s: samples.Sample, now: float) -> float:
@@ -28,14 +28,14 @@ def elapsed_percent(s: samples.Sample, now: float) -> float:
     if not s.curve:
         return clock_elapsed_percent(s, now)
 
-    return weekly.share(s.curve.weights, _start(s), now, s.curve.tz) * 100
+    return weekly.share(s.curve.weights, window_start(s), now, s.curve.tz) * 100
 
 
 def _time_at(s: samples.Sample, percent: float) -> float:
     if not s.curve:
-        return _start(s) + percent / 100 * s.window_minutes * 60
+        return window_start(s) + percent / 100 * s.window_minutes * 60
 
-    return weekly.time_at_share(s.curve.weights, _start(s), percent / 100, s.curve.tz)
+    return weekly.time_at_share(s.curve.weights, window_start(s), percent / 100, s.curve.tz)
 
 
 def _projected_range(s: samples.Sample, now: float) -> tuple[float, float] | None:
@@ -45,7 +45,7 @@ def _projected_range(s: samples.Sample, now: float) -> tuple[float, float] | Non
     projections = [
         s.used_percent / share
         for week in s.curve.weeks
-        if (share := weekly.share(week, _start(s), now, s.curve.tz)) > 0
+        if (share := weekly.share(week, window_start(s), now, s.curve.tz)) > 0
     ]
 
     return (min(projections), max(projections)) if projections else None

@@ -1,10 +1,12 @@
 """`U` opens the usage view over the inbox; the header shows the overall pace."""
 
 import asyncio
+import dataclasses
+import datetime as dt
 import threading
 import time
 
-from textual.widgets import DataTable
+from textual.widgets import DataTable, Static
 from textual.widgets._header import HeaderTitle
 
 from lemonaid import config as config_mod
@@ -13,8 +15,9 @@ from lemonaid.inbox.tui import app as app_mod
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.views import usage_view
 from lemonaid.inbox.tui.views.usage_screen import UsageScreen
-from lemonaid.usage import samples
+from lemonaid.usage import samples, weekly
 
+from ....usage.shared import WEEK_S
 from ..shared import until
 
 
@@ -113,5 +116,36 @@ def test_a_header_without_its_title_skips_the_redraw(monkeypatch):
             app._show_usage(usage_view.read_samples(app.config.usage))
             await pilot.pause()
             assert app.is_running
+
+    asyncio.run(check())
+
+
+def test_a_typical_week_adds_its_columns_and_a_chart(monkeypatch):
+    cfg = config_mod.load_config()
+    cfg = dataclasses.replace(cfg, usage=dataclasses.replace(cfg.usage, weekly_curve=True))
+    monkeypatch.setattr(app_mod, "load_config", lambda: cfg)
+    even = tuple([1 / 168] * 168)  # any hour of the week, so the chart doesn't depend on today
+    current = {
+        "claude seven_day": samples.Sample(
+            30, int(time.time() + WEEK_S * 3 / 4), 10080, weekly.Curve(even, (even,), dt.UTC)
+        )
+    }
+    monkeypatch.setattr(usage_view, "read_samples", lambda config: current)
+
+    async def check() -> None:
+        app = LemonaidApp()
+        async with app.run_test(size=(140, 50)) as pilot:
+            await pilot.press("U")
+            await until(pilot, lambda: isinstance(app.screen, UsageScreen))
+            table = app.screen.query_one(DataTable)
+            await until(pilot, lambda: table.row_count == 1)
+            charts = str(app.screen.query_one("#usage_charts", Static).render())
+
+            assert [str(c.label) for c in table.columns.values()][4:7] == [
+                "Wk pace",
+                "Wk elapsed",
+                "Wk projected",
+            ]
+            assert "claude seven_day" in charts and "typical week" in charts
 
     asyncio.run(check())

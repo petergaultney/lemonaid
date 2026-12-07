@@ -94,18 +94,18 @@ test("a usage reply that comes after the box was dismissed leaves it closed", as
 
   const first = vm.runInContext("showUsage()", page);
   vm.runInContext("hideUsage()", page);
-  replies[0]([]);
+  replies[0]({weeklyCurve: false, rows: [], charts: []});
   await first;
   assert.equal(box.style.display, "none", "the first answer reopened a dismissed box");
 
   const opened = vm.runInContext("showUsage()", page);
-  replies[1]([]);
+  replies[1]({weeklyCurve: false, rows: [], charts: []});
   await opened;
   assert.equal(box.style.display, "block");
   const timers = page.timers;
   const refresh = vm.runInContext("showUsage()", page);  // the 30-second refresh
   vm.runInContext("hideUsage()", page);
-  replies[2]([]);
+  replies[2]({weeklyCurve: false, rows: [], charts: []});
   await refresh;
   assert.equal(box.style.display, "none", "a refresh's answer reopened a dismissed box");
   assert.equal(page.timers, timers, "a refresh's answer restarted the timer after dismissal");

@@ -20,8 +20,13 @@ _COLUMNS = (
     ("Pace", 7),
     ("Used", 7),
     ("Elapsed", 8),
-    ("Resets", 30),
 )
+_WEEK_COLUMNS = (
+    ("Wk pace", 8),
+    ("Wk elapsed", 10),
+    ("Wk projected", 16),
+)
+_RESETS = ("Resets", 30)
 
 
 def read_samples(config: settings.UsageConfig) -> dict[str, samples.Sample]:
@@ -79,9 +84,29 @@ class UsageHeader(Header):
         self._redraw()
 
 
-def setup_table(usage_table: DataTable) -> None:
-    for label, width in _COLUMNS:
+def setup_table(usage_table: DataTable, weekly_curve: bool) -> None:
+    """The typical-week columns sit beside the clock's when `weekly_curve` is on."""
+    for label, width in (*_COLUMNS, *(_WEEK_COLUMNS if weekly_curve else ()), _RESETS):
         usage_table.add_column(label, width=width)
+
+
+def _pace(ratio: float | None, config: settings.UsageConfig) -> Text:
+    return Text("-" if ratio is None else f"{ratio:.2f}x", style=_rgb(ratio, config))
+
+
+def _projected(week: table.Week) -> Text:
+    if week.projected_percent is None:
+        return Text(table.projected_cell(week), style="dim")
+
+    r, g, b = color.projection_rgb(week.projected_percent)
+    return Text(table.projected_cell(week), style=f"rgb({r},{g},{b})")
+
+
+def _week_cells(week: table.Week | None, config: settings.UsageConfig) -> tuple[Text | str, ...]:
+    if week is None:
+        return ("", "", "")
+
+    return (_pace(week.pace, config), table.percent_cell(week.elapsed_percent), _projected(week))
 
 
 @preserve_scroll
@@ -91,9 +116,10 @@ def fill_table(usage_table: DataTable, rows: list[table.Row], config: settings.U
         used = color.used_rgb(r.used_percent)
         usage_table.add_row(
             r.window,
-            Text("-" if r.pace is None else f"{r.pace:.2f}x", style=_rgb(r.pace, config)),
+            _pace(r.pace, config),
             Text(f"{r.used_percent:g}%", style=f"rgb({used[0]},{used[1]},{used[2]})"),
-            table.elapsed_cell(r),
+            table.percent_cell(r.elapsed_percent),
+            *(_week_cells(r.week, config) if config.weekly_curve else ()),
             r.resets,
             key=r.window,
         )

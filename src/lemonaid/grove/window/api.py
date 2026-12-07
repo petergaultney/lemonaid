@@ -177,8 +177,8 @@ class Api:
             "summoned": True,  # each summon opens on the whole grove
         }
 
-    def usage(self) -> list[dict]:
-        return usage.rows(self._shared.config)
+    def usage(self) -> dict:
+        return usage.view(self._shared.config)
 
     def stump_refusal(self, digit: str, key: str, dx: int, dy: int) -> str:
         grove = self._shared.grove
