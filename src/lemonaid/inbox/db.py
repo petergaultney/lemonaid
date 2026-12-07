@@ -431,6 +431,7 @@ def _reconcile_name(
 # the location that `tmux restore` needs after a crash.
 _STICKY_METADATA = (
     "place_teardown",
+    "tty",  # the watcher archives a dead pane's row by its tty; a row without one is never archived
     "tmux_session",
     "tmux_window",
     "tmux_socket",
