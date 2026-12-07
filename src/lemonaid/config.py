@@ -568,7 +568,7 @@ def _unfocused_dim(raw: object) -> str:
 # close it, search, show help, back out or, in select mode, undo a step of the choice.
 _GROVE_KEYS = {".", " ", "/", "?", "space", "escape", "enter", "tab", "backspace"}
 
-_PATHS_KEY = "`"  # the grove window shows and hides its paths with it, so the flip key can't be it
+_PATHS_KEY = "\\"  # the grove window shows and hides its paths with it, so the flip key can't be it
 
 
 def _grove_flip_key(raw: object) -> str:

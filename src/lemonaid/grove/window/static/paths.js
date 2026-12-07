@@ -3,7 +3,7 @@
 
 // Footpaths from the tree a lemon's parent stands on to the tree the lemon stands on, drawn under
 // labels and crowns; between blocks, stepping stones. `grove_window_paths` in the config is the
-// default until "`" turns them on or off in a window or browser, which then keeps its own choice.
+// default until "\" turns them on or off in a window or browser, which then keeps its own choice.
 let pathsDefault = false, pathsKept = null, lastTrees = [];
 const showPaths = () => pathsKept ?? pathsDefault;
 function pathEdges(trees) {
