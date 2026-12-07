@@ -12,9 +12,12 @@ def script_json(value: object) -> str:
     return json.dumps(value).replace("<", "\\u003c")
 
 
+def static_text(name: str) -> str:
+    return resources.files(__package__).joinpath("static", name).read_text()
+
+
 def html() -> str:
-    static = resources.files(__package__).joinpath("static")
-    page = static.joinpath("page.html").read_text()
+    page = static_text("page.html")
 
     # pywebview loads the page from a string, which has nowhere to fetch a relative script from.
-    return _INCLUDE.sub(lambda m: f"<script>\n{static.joinpath(m[1]).read_text()}</script>", page)
+    return _INCLUDE.sub(lambda m: f"<script>\n{static_text(m[1])}</script>", page)
