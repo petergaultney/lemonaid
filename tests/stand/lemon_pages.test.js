@@ -17,6 +17,8 @@ const element = () => {
     getAttribute(name) { return this.attributes[name] ?? null; },
     setAttribute(name, value) { this.attributes[name] = value; },
     removeAttribute(name) { delete this.attributes[name]; },
+    cloneNode() { return {...element(), attributes: {...this.attributes}, hidden: this.hidden}; },
+    replaceWith(next) { this.replacedBy = next; },
     replaceChildren(...children) { this.children = children; },
   };
 };
@@ -33,7 +35,8 @@ const page = (search = "") => {
   vm.runInNewContext(script, context);
   const pane = {...element(), clientWidth: 400}, chips = element(), frame = element(), tab = element(), told = [];
   const pages = context.grovePages("claude:abc", pane, chips, frame, tab, (token, changed) => told.push(`${token}:${changed}`));
-  return {pages, pane, chips, frame, tab, told, context, resized: () => observed.forEach(run => run())};
+  const live = () => { let each = frame; while (each.replacedBy) each = each.replacedBy; return each; };
+  return {pages, pane, chips, frame, live, tab, told, context, resized: () => observed.forEach(run => run())};
 };
 
 const listed = [{name: "cost", title: "Cost by week", token: "t1", changed: "5", new: true}, {name: "form", title: "Form", token: "t2", changed: "7", new: true}];
@@ -48,32 +51,45 @@ test("without pages there are no chips and the brief stays", () => {
 });
 
 test("a chip shows its page in the brief's place, and the brief chip goes back", () => {
-  const {pages, chips, pane, frame, context} = page();
+  const {pages, chips, pane, live, context} = page();
   pages.show(listed);
   assert.deepEqual(chips.children.map(c => c.textContent), ["brief", "cost", "form"]);
 
   chips.children[2].click();
-  assert.equal(frame.getAttribute("src"), "p/t2/?v=7");
+  assert.equal(live().getAttribute("src"), "p/t2/?v=7");
   assert.equal(pane.classList.contains("paged"), true);
   assert.equal(context.localStorage.kept["lemonaid-page:claude:abc"], "form");
 
   chips.children[0].click();
   assert.equal(pane.classList.contains("paged"), false);
-  assert.equal(frame.hidden, true);
+  assert.equal(live().hidden, true);
 });
 
 test("the address picks a page, a replaced page loads again, and a hidden pane waits to load it", () => {
-  const {pages, pane, frame, resized} = page("?page=cost");
+  const {pages, pane, live, resized} = page("?page=cost");
   pane.clientWidth = 0;
   pages.show(listed);
-  assert.equal(frame.getAttribute("src"), null);
+  assert.equal(live().getAttribute("src"), null);
 
   pane.clientWidth = 400;
   resized();
-  assert.equal(frame.getAttribute("src"), "p/t1/?v=5");
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
 
   pages.show([{...listed[0], changed: "6"}, listed[1]]);
-  assert.equal(frame.getAttribute("src"), "p/t1/?v=6");
+  assert.equal(live().getAttribute("src"), "p/t1/?v=6");
+});
+
+test("switching pages replaces the frame, since a changed src on a loaded frame adds back-history entries", () => {
+  const {pages, chips, frame, live} = page();
+  pages.show(listed);
+  chips.children[1].click();
+  assert.equal(frame.getAttribute("src"), "p/t1/?v=5");
+  assert.equal(frame.replacedBy, undefined);  // the first load reuses the frame
+
+  chips.children[2].click();
+  assert.equal(frame.getAttribute("src"), "p/t1/?v=5");
+  assert.equal(live().getAttribute("src"), "p/t2/?v=7");
+  assert.notEqual(live(), frame);
 });
 
 test("a page no device has opened is marked new until this one opens it, which tells the stand", () => {

@@ -50,3 +50,51 @@ test("in a browser, the canvas opens the picker rather than calling the server",
 test("a browser's phone page opens the picker", async () => {
   assert.deepEqual(await pressG("/groups", () => ({})), ["picker"]);
 });
+
+// Presses the lemonaid button on a lemon opened from the grove; *leave* runs after history.back() and may fire pagehide.
+function pressHome(leave) {
+  const calls = [], timers = [], heard = {};
+  const store = {getItem: () => null, setItem: () => {}};
+  const context = {
+    location: {pathname: "/lemon", search: "", href: "http://h/lemon", origin: "http://h"}, localStorage: store, sessionStorage: store,
+    document: {referrer: "http://h/grove", addEventListener() {}},
+    history: {length: 3, back: () => calls.push("back")},
+    addEventListener: (kind, run) => { heard[kind] = run; },
+    setTimeout: run => timers.push(run) && timers.length - 1, clearTimeout: id => { timers[id] = null; },
+    URL, Event: class {}, CustomEvent: class {},
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(prefix, context);
+  context.groveHome();
+  leave(heard);
+  timers.forEach(run => run && run());
+  return {calls, href: context.location.href};
+}
+
+test("the home button goes to the grove itself when history back leaves the lemon standing", () => {
+  const {calls, href} = pressHome(() => {});
+  assert.deepEqual(calls, ["back"]);
+  assert.equal(href, "http://h/");
+});
+
+test("the home button's fallback does not fire after the page has been left", () => {
+  const {href} = pressHome(heard => heard.pagehide());
+  assert.equal(href, "http://h/lemon");
+});
+
+test("the grove goes back to the brief tab a lemon was last showing", () => {
+  const kept = {};
+  const context = {
+    location: {pathname: "/lemon", search: "?channel=claude:abc", href: "http://h/lemon?channel=claude:abc", origin: "http://h"},
+    localStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }}, sessionStorage: {getItem: () => null, setItem() {}},
+    document: {referrer: "", addEventListener() {}}, URLSearchParams, URL, Event: class {}, CustomEvent: class {},
+  };
+  context.window = context;
+  vm.createContext(context);
+  vm.runInContext(prefix, context);
+  context.groveLastTab("brief");
+  context.groveBack();
+
+  assert.equal(context.location.href, "http://h/lemon?channel=claude%3Aabc&tab=brief");
+});

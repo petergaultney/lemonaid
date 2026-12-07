@@ -11,16 +11,26 @@
   // The lemon page last shown in this browser, for the grove to go back to.
   const lastKey = "lemonaid-last-lemon";
   const onLemon = location.pathname.endsWith("/lemon");
+  // `tab` (brief or chat, on a phone) is kept with it, so the grove goes back to the brief or page being read.
+  window.groveLastTab = tab => {
+    const search = new URLSearchParams(location.search);
+    search.set("tab", tab);
+    try { localStorage.setItem(lastKey, `?${search}`); } catch {}
+  };
   if (onLemon) { try { localStorage.setItem(lastKey, location.search); } catch {} }
   window.groveHome = () => {
     // The desktop grove page reads this when it comes back, to show the whole grove rather than the
     // block it was left in.
     try { sessionStorage.setItem("lemonaid-grove-home", "1"); sessionStorage.setItem("lemonaid-grove-zoomed", ""); } catch {}
     // Back, when this page was opened from the grove, so the browser shows that page as it was
-    // rather than loading it again.
+    // rather than loading it again; to the grove itself if that leaves this page standing.
+    const toGrove = () => { location.href = new URL("./", location.href).href; };
     const from = document.referrer ? new URL(document.referrer) : null;
-    if (from && from.origin === location.origin && !from.pathname.endsWith("/lemon") && history.length > 1) history.back();
-    else location.href = new URL("./", location.href).href;
+    if (from && from.origin === location.origin && !from.pathname.endsWith("/lemon") && history.length > 1) {
+      history.back();
+      const fallback = setTimeout(toGrove, 400);
+      addEventListener("pagehide", () => clearTimeout(fallback), {once: true});  // a restore from the back/forward cache must not resume it
+    } else toGrove();
   };
   window.groveBack = () => {
     let last = null;

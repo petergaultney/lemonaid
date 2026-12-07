@@ -5,7 +5,8 @@
 // A page whose current version no device has opened (the stand's `new`) is marked on its chip and
 // on *tab* (the phone's brief button), which also counts the pages; *opened*(token, changed) tells
 // the stand when this browser opens one.
-window.grovePages = (channel, pane, chips, frame, tab, opened) => {
+window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
+  let frame = firstFrame;
   const key = `lemonaid-page:${channel}`;
   const asked = new URLSearchParams(location.search).get("page");
   let chosen = asked ?? (() => { try { return localStorage.getItem(key) || ""; } catch { return ""; } })();
@@ -25,7 +26,15 @@ window.grovePages = (channel, pane, chips, frame, tab, opened) => {
     waiting = pane.clientWidth ? "" : src;
     if (waiting) return;
 
-    if (frame.getAttribute("src") !== src) frame.setAttribute("src", src);
+    if (frame.getAttribute("src") !== src) {
+      if (frame.getAttribute("src") === null) frame.setAttribute("src", src);
+      else {  // changing a loaded frame's src adds a back-history entry; a new frame's first load doesn't
+        const next = frame.cloneNode(false);
+        next.setAttribute("src", src);
+        frame.replaceWith(next);
+        frame = next;
+      }
+    }
     if (!fresh(page)) return;
 
     shown.add(`${page.name}:${page.changed}`);
