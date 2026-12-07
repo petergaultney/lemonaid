@@ -1,7 +1,9 @@
 """Each window's tab label, as `window_status` formats it, for the label client to store.
 
-A window's label depends only on its active pane's paths, command, title and pid, so the
-client lists those for every window and relabels a window only when they change.
+A window's label depends on its active pane's paths, command, title and pid, so the
+client lists those for every window and relabels a window when they change. With
+`[tmux-window] lemon_label` set it also depends on the lemon in that pane, which
+`pane_lemons` finds by the pane's ID and its server's start time.
 """
 
 import typing as ty
@@ -21,7 +23,7 @@ CHANGES = (
 # Tab-separated, the title last because it may hold tabs.
 FIELDS = (
     "#{window_id}\t#{pane_path}\t#{pane_current_path}\t#{pane_current_command}"
-    "\t#{pane_pid}\t#{pane_title}"
+    "\t#{pane_pid}\t#{pane_id}\t#{start_time}\t#{pane_title}"
 )
 
 
@@ -31,15 +33,21 @@ class Window(ty.NamedTuple):
     pane_current_path: str
     command: str
     pane_pid: str
+    pane_id: str
+    server_start: str  # as a lemon's hook records it beside the pane ID
     title: str
 
 
 def parse(line: str) -> Window | None:
-    parts = line.split("\t", 5)
-    return Window(*parts) if len(parts) == 6 and parts[0].startswith("@") else None
+    parts = line.split("\t", 7)
+    return Window(*parts) if len(parts) == 8 and parts[0].startswith("@") else None
 
 
-def labels(window: Window, named_processes: abc.Collection[str]) -> tuple[str, str]:
+def labels(
+    window: Window,
+    named_processes: abc.Collection[str],
+    labeller: abc.Callable[[str], str | None] | None = None,
+) -> tuple[str, str]:
     """The label for a window that isn't current, and for one that is."""
 
     def label(active: bool) -> str:
@@ -50,6 +58,7 @@ def labels(window: Window, named_processes: abc.Collection[str]) -> tuple[str, s
             active,
             window.pane_pid or None,
             named_processes=named_processes,
+            labeller=labeller,
         )
 
     return label(False), label(True)

@@ -4,8 +4,10 @@ import datetime as dt
 import functools
 import os
 import re
+import string
 import sys
 import tomllib
+import unicodedata
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
@@ -59,6 +61,9 @@ def get_default_config() -> str:
 [tmux-window]
 # Apps hidden behind an interpreter whose names should replace the directory.
 named_processes = []
+# Label the tab of a Claude or Codex lemon with a brief, from its name, slug, model,
+# model_short, emoji and harness.
+# lemon_label = "🍋 {name} ({model_short})"
 
 [wezterm]
 # How to resolve pane from notification metadata
@@ -118,6 +123,9 @@ class TmuxWindowConfig:
     # Entrypoints hidden behind an interpreter process. Once found in the pane
     # process tree, these replace the directory with the configured name.
     named_processes: tuple[str, ...] = ()
+    # A template for the label of a tab whose active pane holds a lemon with a brief;
+    # "" keeps every tab's usual label.
+    lemon_label: str = ""
 
 
 @dataclass
@@ -523,6 +531,46 @@ def load_config(config_path: Path | None = None) -> Config:
     return _parse_config(data)
 
 
+LEMON_LABEL_FIELDS = ("name", "slug", "model", "model_short", "emoji", "harness")
+
+
+def lemon_label_problem(template: str) -> str | None:
+    """Why *template* can't be a `lemon_label`, or None when it can.
+
+    A field inside a format spec (`{name:{slug}}`) is refused: its spec would be another
+    field's value, which formats here as "" and fails on a real lemon. With every spec
+    fixed, formatting the template with "" for each field proves it formats with any
+    strings, so rendering a lemon's label can't raise.
+
+    A control character is refused too: the label client sends the label in a one-line
+    tmux command, which a line break would split in two.
+    """
+    if any(unicodedata.category(char) == "Cc" for char in template):
+        return "it has a control character, such as a line break"
+    formatter = string.Formatter()
+    try:
+        for _, field, spec, _ in formatter.parse(template):
+            if field is None:
+                continue
+            if field not in LEMON_LABEL_FIELDS:
+                return f"{{{field}}} is not one of {{{'}, {'.join(LEMON_LABEL_FIELDS)}}}"
+            if spec and any(inner is not None for _, inner, _, _ in formatter.parse(spec)):
+                return f"{{{field}:{spec}}} has a field inside its format spec"
+        formatter.format(template, **dict.fromkeys(LEMON_LABEL_FIELDS, ""))
+    except ValueError as error:
+        return str(error)
+    return None
+
+
+def _lemon_label(raw: object) -> str:
+    if not isinstance(raw, str):
+        problem = "it is not a string"
+    elif not (problem := lemon_label_problem(raw)):
+        return raw
+    print(f"Warning: [tmux-window] lemon_label is ignored: {problem}", file=sys.stderr)
+    return ""
+
+
 def _card_fields(raw: object) -> tuple[str, ...]:
     """`[tui] card_fields`, reporting and skipping any name it doesn't know."""
     default = TuiConfig.card_fields
@@ -783,6 +831,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
         )
         if isinstance(named_processes, list)
         else (),
+        lemon_label=_lemon_label(tmux_window_data.get("lemon_label", "")),
     )
 
     tui_data = data.get("tui", {})
