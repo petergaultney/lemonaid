@@ -80,6 +80,13 @@ def test_the_lemon_page_gets_the_scripts_it_calls_before_its_own():
     assert page.index("window.groveReadNews = ") < page.index("window.groveReadNews()")
 
 
+def test_the_settings_page_gets_the_usage_chart_before_its_own_scripts():
+    page = pages.settings(web_config.WebConfig(), pages.Grove())
+
+    assert page.index("function usageChartSvg") < page.index("window.groveUsage = ")
+    assert page.index("window.groveUsage = ") < page.index("window.groveUsage.html(")
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node to parse the pages' scripts")
 def test_every_served_pages_scripts_parse(tmp_path):
     served = pages.served(web_config.WebConfig(), pages.Grove())

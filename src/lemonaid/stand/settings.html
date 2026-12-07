@@ -33,10 +33,14 @@ form input { min-height:40px; padding:0 var(--s2); border:1px solid var(--line);
 form button { margin:0; }
 #grove-said { margin:var(--s2) var(--s1) 0; color:var(--danger); font-size:var(--t-s); }
 #grove-said:empty { display:none; }
+.use { padding:10px var(--s3); font-size:var(--t-s); font-variant-numeric:tabular-nums; }
+.use svg { display:block; margin:4px 0; }
 </style>
 </head><body>
 <header><h1>settings</h1></header>
 <main>
+  <h2>usage</h2>
+  <div class="card" id="usage"></div>
   <h2>notifications</h2>
   <div class="card"><label><input type="checkbox" id="on"><span>On for this device<br><span class="sub">The server tells this phone when a lemon has something new to say, even with the app closed. Opening the lemon's page reads it.</span></span></label></div>
   <button id="test" disabled>Send a test</button>
@@ -120,6 +124,16 @@ $("test").addEventListener("click", async () => {
   try { say(sub ? await call("push_test", sub.endpoint) : "this device isn't on"); } catch (error) { say(String(error.message || error), true); }
 });
 start().catch(error => say(String(error.message || error), true));
+
+const drawUsage = async () => {
+  try {
+    $("usage").innerHTML = window.groveUsage.html(await call("usage"), $("usage").clientWidth - 24);
+  } catch (error) {
+    $("usage").innerHTML = `<div class="use sub">${String(error.message || error).replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"})[c])}</div>`;
+  }
+};
+drawUsage();
+setInterval(drawUsage, 30000);
 
 // The groves this browser switches between (groves.js): tap one to switch, or Edit to rename or
 // recolor it, this one included, whose edit its server keeps for every device. Holding the lemonaid icon on any page opens the same switch.

@@ -79,12 +79,24 @@ def canvas(keys: web_config.WebConfig, grove: Grove) -> str:
     return _first(f"{shim}\n{_keys(keys, grove)}", page.html(), grove)
 
 
-def _phone(keys: web_config.WebConfig, grove: Grove, name: str, own: tuple[str, ...] = ()) -> str:
+def _phone(
+    keys: web_config.WebConfig,
+    grove: Grove,
+    name: str,
+    own: tuple[str, ...] = (),
+    window_own: tuple[str, ...] = (),
+) -> str:
     """A page made for a phone, which edits a lemon in a sheet of its own (`edit.js`) and keeps
-    conversations to draw at once (`talks.js`), and runs its *own* scripts before its body's. The
+    conversations to draw at once (`talks.js`), and runs its *own* scripts, after the grove window's
+    *window_own* ones it shares, before its body's. The
     phone pages' shared look (`phone.css`) comes before the page's own styles, which refine it."""
     here = resources.files(__package__)
-    scripts = "\n".join(here.joinpath(each).read_text() for each in ("edit.js", "talks.js", *own))
+    scripts = "\n".join(
+        [
+            *(page.static_text(each) for each in window_own),
+            *(here.joinpath(each).read_text() for each in ("edit.js", "talks.js", *own)),
+        ]
+    )
     body = (
         here.joinpath(name)
         .read_text()
@@ -121,7 +133,7 @@ def vaults(keys: web_config.WebConfig, grove: Grove) -> str:
 
 
 def settings(keys: web_config.WebConfig, grove: Grove) -> str:
-    return _phone(keys, grove, "settings.html", ("bar.js",))
+    return _phone(keys, grove, "settings.html", ("bar.js", "usage.js"), ("usage_chart.js",))
 
 
 def _manifest(grove: Grove) -> bytes:
