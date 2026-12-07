@@ -19,6 +19,7 @@ canvas { position:absolute; top:22px; left:0; touch-action:pinch-zoom; }  /* a f
 #usage h1, #help h1 { font-size:13px; margin:0 0 6px; text-align:center; color:#f2d94e; }
 #usage td, #usage th { padding:1px 10px 1px 0; text-align:left; white-space:nowrap; }
 #usage th { color:#7c8696; font-weight:600; }
+#usage .chart { margin-top:10px; } #usage .legend { font-size:11px; color:#7c8696; }
 #help th { color:#f2d94e; text-align:left; padding:1px 14px 1px 0; white-space:nowrap; } #help td { white-space:nowrap; }
 #menu, #dialog { position:fixed; display:none; background:rgb(22 27 36); border:1px solid #3a4250; z-index:5; font-weight:500; min-width:180px; }
 #dialog { left:50%; top:40%; transform:translate(-50%,-50%); border:2px solid #f2d94e; padding:8px 12px; min-width:340px; }
@@ -49,6 +50,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 <div id="dialog"></div>
 <div id="groves-panel"></div>
 <script src="layout.js"></script>
+<script src="usage_chart.js"></script>
 <script src="keys.js"></script>
 <script>
 window.onerror = (m, src, line, col) => { try { window.pywebview.api.log(`error ${m} at ${line}:${col}`); } catch (_) {} };
@@ -1196,12 +1198,16 @@ const isFlipKey = e => e.key === flipKey || e.key.toLowerCase() === flipKey.toLo
 const usageOpen = () => document.getElementById("usage").style.display === "block";
 async function showUsage() {
   const box = document.getElementById("usage"), esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
-  const asked = ++usageAsked, rows = await window.pywebview.api.usage();
+  const asked = ++usageAsked, view = await window.pywebview.api.usage();
   if (asked !== usageAsked) return;  // dismissed, or asked again, while Python answered
 
-  box.innerHTML = "<h1>Usage</h1>" + (rows.length ? "<table><tr><th>Window</th><th>Pace</th><th>Used</th><th>Elapsed</th><th>Resets</th></tr>" +
-    rows.map(r => `<tr><td>${esc(r.window)}</td><td style="color:${r.paceColor || "#7c8696"}">${esc(r.pace)}</td><td style="color:${r.usedColor}">${esc(r.used)}</td><td>${esc(r.elapsed)}</td><td>${esc(r.resets)}</td></tr>`).join("") +
-    "</table>" : "<div>No usage recorded yet.</div>");
+  const week = view.weeklyCurve, cell = (text, color) => `<td style="color:${color || "#7c8696"}">${esc(text)}</td>`;
+  const weekCells = w => !week ? "" : !w ? "<td></td><td></td><td></td>" : cell(w.pace.text, w.pace.color) + `<td>${esc(w.elapsed)}</td>` + cell(w.projected, w.projectedColor);
+  box.innerHTML = "<h1>Usage</h1>" + (view.rows.length ? "<table><tr><th>Window</th><th>Pace</th><th>Used</th><th>Elapsed</th>" +
+    (week ? "<th>Wk pace</th><th>Wk elapsed</th><th>Wk projected</th>" : "") + "<th>Resets</th></tr>" +
+    view.rows.map(r => `<tr><td>${esc(r.window)}</td>${cell(r.pace, r.paceColor)}${cell(r.used, r.usedColor)}<td>${esc(r.elapsed)}</td>${weekCells(r.week)}<td>${esc(r.resets)}</td></tr>`).join("") +
+    "</table>" : "<div>No usage recorded yet.</div>") +
+    view.charts.map(c => `<div class="chart"><div>${esc(c.window)}</div>${usageChartSvg(c, 560, 150)}<div class="legend">${usageChartLegend(c)}</div></div>`).join("");
   box.style.display = "block";
   clearTimeout(usageTimer); usageTimer = setTimeout(() => usageOpen() && showUsage(), 30000);
 }

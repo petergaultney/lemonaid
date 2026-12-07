@@ -1,16 +1,18 @@
-"""The usage view: each limit window's pace, projection and reset, as a modal over the inbox or a brief."""
+"""The usage view: each limit window's pace, projection and reset, as a modal over the inbox or a brief,
+with a chart of each window judged against a typical week."""
 
 import time
 
+from rich.text import Text
 from textual.app import ComposeResult
-from textual.containers import Vertical
+from textual.containers import VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import DataTable, Label
+from textual.widgets import DataTable, Label, Static
 
 from ....config import Config
-from ....usage import table
+from ....usage import projection, samples, table
 from ..tables.scroll_position import StableTable
-from . import usage_view
+from . import usage_chart, usage_view
 
 
 class UsageScreen(ModalScreen[None]):
@@ -19,7 +21,7 @@ class UsageScreen(ModalScreen[None]):
         align: center middle;
     }
 
-    UsageScreen > Vertical {
+    UsageScreen > VerticalScroll {
         width: 100%;
         height: auto;
         max-height: 100%;
@@ -38,6 +40,13 @@ class UsageScreen(ModalScreen[None]):
         height: auto;
         max-height: 85vh;  /* scrolls itself, leaving room for the title and border */
     }
+
+    UsageScreen #usage_charts {
+        height: auto;
+        padding: 1 0 0 0;
+        text-wrap: nowrap;  /* wrapping strips each line's leading spaces, which place the chart */
+        text-overflow: clip;
+    }
     """
 
     def __init__(self, config: Config) -> None:
@@ -47,12 +56,13 @@ class UsageScreen(ModalScreen[None]):
             self._bindings.bind(key, "dismiss", "Close", show=False)
 
     def compose(self) -> ComposeResult:
-        with Vertical():
+        with VerticalScroll():
             yield Label("Usage", classes="title")
             yield StableTable(id="usage_modal_table", cursor_type="none")
+            yield Static(id="usage_charts")
 
     def on_mount(self) -> None:
-        usage_view.setup_table(self.query_one(DataTable))
+        usage_view.setup_table(self.query_one(DataTable), self._config.usage.weekly_curve)
         self._load()
         self.set_interval(self._config.usage.poll_seconds, self._load)
 
@@ -63,10 +73,22 @@ class UsageScreen(ModalScreen[None]):
 
         self.run_worker(read, thread=True, group="usage-modal", exclusive=True)
 
-    def _fill(self, current: dict) -> None:
+    def _charts(self, current: dict[str, samples.Sample], now: float) -> Text:
+        width = (self.query_one("#usage_charts").content_size.width or self.app.size.width) - 4
+        charts = [
+            usage_chart.render(key, p, width)
+            for key, s in current.items()
+            if (p := projection.projection(s, now, self._config.usage))
+        ]
+
+        return Text("\n\n", no_wrap=True, overflow="crop").join(charts)
+
+    def _fill(self, current: dict[str, samples.Sample]) -> None:
         if self.is_mounted:
+            now = time.time()
             usage_view.fill_table(
                 self.query_one(DataTable),
-                table.rows(current, time.time(), self._config.usage),
+                table.rows(current, now, self._config.usage),
                 self._config.usage,
             )
+            self.query_one("#usage_charts", Static).update(self._charts(current, now))

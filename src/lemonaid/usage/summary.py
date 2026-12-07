@@ -1,11 +1,21 @@
-"""One line per limit window: usage, pace, projection, and reset."""
+"""One line per limit window: usage, pace, projection, and reset. A window judged against a typical
+week also shows the clock's pace and projection."""
+
+import dataclasses
 
 from . import color, pace, samples, settings
 
 
+def _clock(s: samples.Sample) -> samples.Sample:
+    return dataclasses.replace(s, curve=None)
+
+
 def _used(s: samples.Sample, now: float, config: settings.UsageConfig, use_color: bool) -> str:
     ratio = color.pace_ratio(s, now, config)
-    text = f"{s.used_percent:g}% used" + (f" (pace {ratio:.2f}x)" if ratio is not None else "")
+    clock = color.pace_ratio(_clock(s), now, config) if s.curve else None
+    text = f"{s.used_percent:g}% used"
+    if ratio is not None:
+        text += f" (pace {ratio:.2f}x" + (f", clock {clock:.2f}x)" if clock is not None else ")")
     if not use_color:
         return text
 
@@ -22,9 +32,14 @@ def _projection(
         return ""
 
     text = f"projected {p.projected_percent:.0f}% at reset"
+    notes = []
     if p.projected_range:
         low, high = p.projected_range
-        text += f" (past weeks {low:.0f}-{high:.0f}%)"
+        notes.append(f"past weeks {low:.0f}-{high:.0f}%")
+    if s.curve and (clock := pace.pace(_clock(s), now, config)):
+        notes.append(f"clock {clock.projected_percent:.0f}%")
+    if notes:
+        text += f" ({', '.join(notes)})"
     if p.projected_percent > 100:
         text += f", runs out {pace.clock(p.runout_at)}"
 
