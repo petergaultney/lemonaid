@@ -2,8 +2,8 @@
 
 The page and its calls into Python are the grove window's (`window/api.py`). What a browser on
 another machine can't use is left out: placing the window, and switching a terminal on the server.
-Jumping to a lemon opens its own page instead (`lemon.py`), except for a browser on the server
-itself, which can switch the terminal as the window does. Each page hears when the grove changed
+Jumping to a lemon opens its own page instead (`lemon.py`), except in a desktop window on the
+server itself, which switches the terminal as the local window does. Each page hears when the grove changed
 over its own open stream (`changes.py`), where the window has Python push it.
 """
 
