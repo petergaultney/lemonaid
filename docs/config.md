@@ -1032,6 +1032,8 @@ Thresholds for [`lemonaid usage --watch`](usage.md).
 | `overall_pace` | `true` | Show one overall pace figure after `lma`'s header title, colored by `pace_color_ratios`, for example `usage 1.12x`. Shown only when at least one window has a usable pace. |
 | `overall_min_window_minutes` | `1440` | Windows shorter than this (the five-hour windows of Claude and Codex by default) don't count toward the overall pace. Windows already past their reset are skipped too. |
 | `weights` | `{}` | Relative subscription weight per harness (`claude`, `codex`) in the overall pace. A harness not listed counts as 1. Positive numbers. |
+| `weekly_curve` | `false` | Judge each 7-day window against a typical week learned from your Claude and Codex transcripts instead of the clock. See [Typical week](usage.md#typical-week). |
+| `curve_weeks` | `8` | How many weeks of history the typical week is learned from, 2 to 26. |
 
 The overall pace is `used / elapsed` as in the summary, 1.0 meaning exactly on track. Each harness contributes its worst (highest-pace) window, and those are averaged using `weights`. A harness with no window past `pace_min_elapsed_percent` or `pace_min_used_percent` is left out of the average rather than counted as 0.
 

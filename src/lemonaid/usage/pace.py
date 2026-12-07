@@ -1,9 +1,10 @@
-"""Pace of usage against the straight line to a window's reset."""
+"""Pace of usage against the straight line to a window's reset, or, for a window with a typical
+week, against how that week usually goes."""
 
 import datetime
 from dataclasses import dataclass
 
-from . import samples, settings
+from . import samples, settings, weekly
 
 
 @dataclass(frozen=True)
@@ -11,12 +12,43 @@ class Pace:
     elapsed_percent: float
     projected_percent: float  # at reset, if the rate so far continues
     runout_at: float  # epoch seconds when usage would reach 100%
+    projected_range: tuple[float, float] | None  # low and high, if past weeks went the same way
+
+
+def _start(s: samples.Sample) -> float:
+    return s.resets_at - s.window_minutes * 60
+
+
+def clock_elapsed_percent(s: samples.Sample, now: float) -> float:
+    return (now - _start(s)) / (s.window_minutes * 60) * 100
 
 
 def elapsed_percent(s: samples.Sample, now: float) -> float:
-    length = s.window_minutes * 60
+    """The share of the window's usage a typical week has spent by now, or else of its time."""
+    if not s.curve:
+        return clock_elapsed_percent(s, now)
 
-    return (now - (s.resets_at - length)) / length * 100
+    return weekly.share(s.curve.weights, _start(s), now, s.curve.tz) * 100
+
+
+def _time_at(s: samples.Sample, percent: float) -> float:
+    if not s.curve:
+        return _start(s) + percent / 100 * s.window_minutes * 60
+
+    return weekly.time_at_share(s.curve.weights, _start(s), percent / 100, s.curve.tz)
+
+
+def _projected_range(s: samples.Sample, now: float) -> tuple[float, float] | None:
+    if not s.curve:
+        return None
+
+    projections = [
+        s.used_percent / share
+        for week in s.curve.weeks
+        if (share := weekly.share(week, _start(s), now, s.curve.tz)) > 0
+    ]
+
+    return (min(projections), max(projections)) if projections else None
 
 
 def ready(s: samples.Sample, elapsed: float, config: settings.UsageConfig) -> bool:
@@ -32,13 +64,20 @@ def pace(s: samples.Sample, now: float, config: settings.UsageConfig) -> Pace | 
     if not ready(s, elapsed, config) or s.used_percent <= 0:
         return None
 
-    length = s.window_minutes * 60
-
     return Pace(
         elapsed,
         s.used_percent / elapsed * 100,
-        s.resets_at - length + 100 / s.used_percent * elapsed / 100 * length,
+        _time_at(s, 100 / s.used_percent * elapsed),
+        _projected_range(s, now),
     )
+
+
+def elapsed_label(s: samples.Sample) -> str:
+    return "typical-week elapsed" if s.curve else "elapsed"
+
+
+def _of_window(s: samples.Sample) -> str:
+    return "of a typical week" if s.curve else "of window"
 
 
 def clock(epoch: float) -> str:
@@ -64,12 +103,12 @@ def describe(s: samples.Sample, now: float, config: settings.UsageConfig) -> str
     """Elapsed share plus projection (or run-out time)."""
     p = pace(s, now, config)
     if not p:
-        return f"elapsed {elapsed_percent(s, now):.0f}%"
+        return f"{elapsed_label(s)} {elapsed_percent(s, now):.0f}%"
 
     if p.projected_percent > 100:
-        return f"elapsed {p.elapsed_percent:.0f}%, runs out {clock(p.runout_at)}"
+        return f"{elapsed_label(s)} {p.elapsed_percent:.0f}%, runs out {clock(p.runout_at)}"
 
-    return f"elapsed {p.elapsed_percent:.0f}%, projected {p.projected_percent:.0f}% at reset"
+    return f"{elapsed_label(s)} {p.elapsed_percent:.0f}%, projected {p.projected_percent:.0f}% at reset"
 
 
 def over_message(key: str, s: samples.Sample, p: Pace) -> str:
@@ -77,12 +116,12 @@ def over_message(key: str, s: samples.Sample, p: Pace) -> str:
 
     return (
         f"{key}: on track to run out {clock(p.runout_at)}, {hours:.1f}h before reset "
-        f"(used {s.used_percent:g}% at {p.elapsed_percent:.0f}% of window)"
+        f"(used {s.used_percent:g}% at {p.elapsed_percent:.0f}% {_of_window(s)})"
     )
 
 
 def recovered_message(key: str, s: samples.Sample, p: Pace) -> str:
     return (
         f"{key}: back on pace, projected {p.projected_percent:.0f}% at reset "
-        f"(used {s.used_percent:g}% at {p.elapsed_percent:.0f}% of window)"
+        f"(used {s.used_percent:g}% at {p.elapsed_percent:.0f}% {_of_window(s)})"
     )

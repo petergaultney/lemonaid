@@ -19,6 +19,8 @@ class UsageConfig:
     overall_pace: bool = True
     overall_min_window_minutes: float = 1440
     weights: Mapping[str, float] = field(default_factory=dict)
+    weekly_curve: bool = False
+    curve_weeks: float = 8
     pace_color_ratios: tuple[float, float, float, float] = (
         0.85,
         1.05,
@@ -118,4 +120,6 @@ def parse(data: dict) -> UsageConfig:
         ),
         overall_pace=_flag(data, "overall_pace", defaults.overall_pace),
         weights=_weights(data),
+        weekly_curve=_flag(data, "weekly_curve", defaults.weekly_curve),
+        curve_weeks=_number(data, "curve_weeks", defaults.curve_weeks, 2, 26),
     )

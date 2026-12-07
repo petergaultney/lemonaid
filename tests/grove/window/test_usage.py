@@ -10,7 +10,7 @@ def test_usage_rows_carry_the_inbox_figures_and_colors_worst_pace_first(monkeypa
     monkeypatch.setattr(
         samples,
         "current_samples",
-        lambda: {
+        lambda config: {
             "claude five_hour": samples.Sample(10, NOW + five * 60 // 2, five),
             "claude seven_day": samples.Sample(60, NOW + week * 60 // 2, week),
         },
@@ -24,7 +24,7 @@ def test_usage_rows_carry_the_inbox_figures_and_colors_worst_pace_first(monkeypa
 
 
 def test_unreadable_usage_shows_no_rows(monkeypatch):
-    def broken():
+    def broken(config):
         raise OSError("gone")
 
     monkeypatch.setattr(samples, "current_samples", broken)

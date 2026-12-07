@@ -10,18 +10,20 @@ and `NO_COLOR` is unset. Claude data comes from the statusLine command,
 """
 
 import argparse
+import dataclasses
+import datetime as dt
 import os
 import sys
 import time
 
 from .. import config
-from . import alerts, samples, settings, state, summary
+from . import alerts, backtest, curve_report, curves, samples, settings, state, summary, weekly
 
 
 def _watch(thresholds: settings.UsageConfig) -> int:
     while True:
         new_state, lines = alerts.crossings(
-            state.load(), samples.current_samples(), time.time(), thresholds
+            state.load(), samples.current_samples(thresholds), time.time(), thresholds
         )
         state.save(new_state)
         if lines:
@@ -36,12 +38,51 @@ def _use_color(a: argparse.Namespace) -> bool:
     return not a.no_color and sys.stdout.isatty() and "NO_COLOR" not in os.environ
 
 
+def _next_monday(now: float) -> float:
+    today = dt.date.fromtimestamp(now)
+
+    return dt.datetime.combine(
+        today + dt.timedelta(days=7 - today.weekday()), dt.time()
+    ).timestamp()
+
+
+def _curve(thresholds: settings.UsageConfig) -> int:
+    now = time.time()
+    resets = {
+        key.split()[0]: s.resets_at
+        for key, s in samples.current_samples(
+            dataclasses.replace(thresholds, weekly_curve=False)
+        ).items()
+        if s.window_minutes == samples.WEEK_MINUTES
+    }
+    first, today = curves.span(thresholds.curve_weeks, now)
+    start_of_today = dt.datetime.combine(today, dt.time()).timestamp()
+    for harness, hours in sorted(curves.hours(now).items()):
+        history = weekly.history(hours, first, today, None)
+        starts = backtest.past_starts(
+            resets.get(harness, _next_monday(now)),
+            max(min(hours, default=now), dt.datetime.combine(first, dt.time()).timestamp()),
+            start_of_today,
+        )
+        scores = [
+            s
+            for start in starts
+            if (s := backtest.score(hours, start, first, today, None, history.off))
+        ]
+        print("\n".join(curve_report.lines(harness, history, scores)))
+
+    return 0
+
+
 def run(a: argparse.Namespace) -> int:
     thresholds = config.load_config().usage
+    if a.curve:
+        return _curve(thresholds)
+
     if a.watch:
         return _watch(thresholds)
 
-    current = samples.current_samples()
+    current = samples.current_samples(thresholds)
     if not current:
         print(
             "no usage data yet (needs a Claude session with lemonaid-claude-statusline, or a Codex that can be asked)"
@@ -64,5 +105,11 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument("--no-color", action="store_true", help="never color the summary")
     parser.add_argument(
         "--watch", action="store_true", help="block until the next alert, print it, and exit"
+    )
+    parser.add_argument(
+        "--curve",
+        action="store_true",
+        help="print each harness's typical week from its transcripts, and how well it would have "
+        "predicted past 7-day windows",
     )
     parser.set_defaults(func=run)

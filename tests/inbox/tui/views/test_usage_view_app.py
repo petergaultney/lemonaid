@@ -28,7 +28,7 @@ def _half_used(monkeypatch) -> None:
         "claude seven_day": samples.Sample(60, half_over, week_minutes),
         "codex primary": samples.Sample(10, half_over, week_minutes),
     }
-    monkeypatch.setattr(usage_view, "read_samples", lambda: current)
+    monkeypatch.setattr(usage_view, "read_samples", lambda config: current)
 
 
 def test_header_shows_pace_after_the_subtitle(monkeypatch):
@@ -86,8 +86,9 @@ def test_the_grove_name_refresh_reads_the_screen_only_on_the_app_thread(monkeypa
         monkeypatch.setattr(
             LemonaidApp,
             name,
-            lambda self, *args, real=real: queried_from.append(threading.current_thread())
-            or real(self, *args),
+            lambda self, *args, real=real: (
+                queried_from.append(threading.current_thread()) or real(self, *args)
+            ),
         )
 
     async def check() -> None:
@@ -109,7 +110,7 @@ def test_a_header_without_its_title_skips_the_redraw(monkeypatch):
             header = app.query_one(usage_view.UsageHeader)
             await header.query_one(HeaderTitle).remove()
             header.show_grove(grove_name.GroveName("Ada", "#336699"))
-            app._show_usage(usage_view.read_samples())
+            app._show_usage(usage_view.read_samples(app.config.usage))
             await pilot.pause()
             assert app.is_running
 

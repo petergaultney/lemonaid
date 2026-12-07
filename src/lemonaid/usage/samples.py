@@ -1,16 +1,19 @@
 """Current usage of each provider's limit windows, as {window name: Sample}."""
 
+import dataclasses
 import json
 import os
 import tempfile
+import time
 from collections import abc
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..harness.codex import limits
-from . import paths
+from . import curves, paths, settings, weekly
 
 _CLAUDE_WINDOW_MINUTES = {"five_hour": 300, "seven_day": 10080}
+WEEK_MINUTES = 10080
 
 
 @dataclass(frozen=True)
@@ -18,6 +21,7 @@ class Sample:
     used_percent: float
     resets_at: int  # epoch seconds
     window_minutes: int
+    curve: weekly.Curve | None = None  # the harness's typical week, for a 7-day window
 
 
 def claude_limits_file() -> Path:
@@ -60,8 +64,23 @@ def codex_samples(windows: abc.Iterable[limits.Window]) -> dict[str, Sample]:
     }
 
 
-def current_samples() -> dict[str, Sample]:
+def with_curves(
+    current: abc.Mapping[str, Sample], by_harness: abc.Mapping[str, weekly.Curve]
+) -> dict[str, Sample]:
+    """Each 7-day window gets its harness's curve, named by the key's first word."""
     return {
-        **claude_samples(claude_limits_file()),
-        **codex_samples(limits.windows()),
+        key: dataclasses.replace(s, curve=by_harness.get(key.split()[0]))
+        if s.window_minutes == WEEK_MINUTES
+        else s
+        for key, s in current.items()
     }
+
+
+def current_samples(config: settings.UsageConfig) -> dict[str, Sample]:
+    return with_curves(
+        {
+            **claude_samples(claude_limits_file()),
+            **codex_samples(limits.windows()),
+        },
+        curves.curves(config, time.time()),
+    )

@@ -58,7 +58,7 @@ class UsageScreen(ModalScreen[None]):
 
     def _load(self) -> None:
         def read() -> None:
-            current = usage_view.read_samples()
+            current = usage_view.read_samples(self._config.usage)
             self.app.call_from_thread(self._fill, current)
 
         self.run_worker(read, thread=True, group="usage-modal", exclusive=True)

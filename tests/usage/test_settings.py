@@ -60,3 +60,8 @@ def test_overall_options(capsys):
     assert settings.parse({"overall_pace": "no"}).overall_pace is True
     assert "overall_pace" in capsys.readouterr().err
     assert settings.parse({"overall_min_window_minutes": 60}).overall_min_window_minutes == 60
+
+
+def test_the_weekly_curve_is_off_until_asked_for():
+    assert not settings.parse({}).weekly_curve
+    assert settings.parse({"weekly_curve": True, "curve_weeks": 4}).curve_weeks == 4

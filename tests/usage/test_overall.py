@@ -1,4 +1,8 @@
-from lemonaid.usage import overall, samples, settings
+import datetime as dt
+
+import pytest
+
+from lemonaid.usage import overall, samples, settings, weekly
 
 from .shared import MID, WINDOW_S, sample
 
@@ -47,3 +51,21 @@ def test_short_windows_do_not_count():
 
 def test_window_past_its_reset_is_skipped():
     assert overall.overall({"claude a": sample(10)}, WINDOW_S * 2, _CONFIG) is None
+
+
+def test_a_window_past_its_reset_is_left_out_even_while_its_typical_week_is_quiet():
+    reset = dt.datetime(2026, 11, 7, tzinfo=dt.UTC).timestamp()  # a Saturday
+    four_days = tuple(  # exact in binary, so the curve reads exactly 100% after reset
+        1 / 32 if d < 4 and 9 <= h < 17 else 0 for d in range(7) for h in range(24)
+    )
+    stale = samples.Sample(80, int(reset), 10080, weekly.Curve(four_days, (), dt.UTC))
+    now = reset + 12 * 3600
+    fresh = samples.Sample(30, int(now + 3.5 * 86400), 10080)  # half elapsed
+
+    result = overall.overall(
+        {"claude seven_day": stale, "codex primary": fresh}, now, settings.UsageConfig()
+    )
+
+    assert result
+    assert [w.window for w in result.windows] == ["codex primary"]
+    assert result.pace == pytest.approx(0.6)
