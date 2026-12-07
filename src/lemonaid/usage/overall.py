@@ -27,7 +27,7 @@ def window_paces(
         WindowPace(key, key.split()[0], ratio)
         for key, s in current.items()
         if s.window_minutes >= config.overall_min_window_minutes
-        and pace.elapsed_percent(s, now) <= 100
+        and pace.clock_elapsed_percent(s, now) <= 100
         and (ratio := color.pace_ratio(s, now, config)) is not None
     )
 

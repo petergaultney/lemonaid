@@ -18,7 +18,7 @@ def test_view_refill_keeps_visible_row(monkeypatch, tmp_path, mode):
     current = {
         f"window-{i:02}": samples.Sample(50, int(time.time()) + 3600, 120) for i in range(45)
     }
-    monkeypatch.setattr(usage_view, "read_samples", lambda: current)
+    monkeypatch.setattr(usage_view, "read_samples", lambda config: current)
     with db.connect() as conn:
         for row in rows[:40]:
             if mode == "history":

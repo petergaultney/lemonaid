@@ -250,7 +250,7 @@ class LemonaidApp(CrashLoggedApp):
             return
 
         def load() -> None:
-            self.call_from_thread(self._show_usage, usage_view.read_samples())
+            self.call_from_thread(self._show_usage, usage_view.read_samples(self.config.usage))
 
         self.run_worker(load, thread=True, group="usage", exclusive=True)
 

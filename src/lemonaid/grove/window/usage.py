@@ -18,7 +18,7 @@ def _hex(rgb: tuple[int, int, int]) -> str:
 def rows(config: Config, now: float | None = None) -> list[dict]:
     """Empty, with a log line, when the usage files can't be read."""
     try:
-        current = samples.current_samples()
+        current = samples.current_samples(config.usage)
     except (OSError, ValueError, KeyError, TypeError):
         _log.warning("could not read usage", exc_info=True)
         return []
@@ -33,7 +33,7 @@ def rows(config: Config, now: float | None = None) -> list[dict]:
             else _hex(color.pace_rgb(r.pace, usage.pace_color_ratios)),
             "used": f"{r.used_percent:g}%",
             "usedColor": _hex(color.used_rgb(r.used_percent)),
-            "elapsed": f"{r.elapsed_percent:.0f}%",
+            "elapsed": table.elapsed_cell(r),
             "resets": r.resets,
         }
         for r in table.rows(current, now or time.time(), usage)

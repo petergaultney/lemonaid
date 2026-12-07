@@ -22,10 +22,19 @@ def _projection(
         return ""
 
     text = f"projected {p.projected_percent:.0f}% at reset"
+    if p.projected_range:
+        low, high = p.projected_range
+        text += f" (past weeks {low:.0f}-{high:.0f}%)"
     if p.projected_percent > 100:
         text += f", runs out {pace.clock(p.runout_at)}"
 
     return color.paint(text, color.projection_rgb(p.projected_percent)) if use_color else text
+
+
+def _elapsed(s: samples.Sample, now: float) -> str:
+    text = f"{pace.elapsed_label(s)} {pace.elapsed_percent(s, now):.0f}%"
+
+    return f"{text} (clock {pace.clock_elapsed_percent(s, now):.0f}%)" if s.curve else text
 
 
 def lines(
@@ -39,7 +48,7 @@ def lines(
             part
             for part in (
                 f"{key}: {_used(s, now, config, use_color)}",
-                f"elapsed {pace.elapsed_percent(s, now):.0f}%",
+                _elapsed(s, now),
                 _projection(s, now, config, use_color),
                 f"resets {pace.resets(s, now)}",
             )

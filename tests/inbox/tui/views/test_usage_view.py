@@ -1,15 +1,15 @@
 from lemonaid import grove_name
 from lemonaid.inbox.tui.views import usage_view
-from lemonaid.usage import samples
+from lemonaid.usage import samples, settings
 
 
 def test_unreadable_usage_reads_as_empty(monkeypatch):
-    def boom() -> dict:
+    def boom(config) -> dict:
         raise ValueError("corrupt")
 
     monkeypatch.setattr(samples, "current_samples", boom)
 
-    assert usage_view.read_samples() == {}
+    assert usage_view.read_samples(settings.UsageConfig()) == {}
 
 
 def test_the_header_names_a_grove_given_a_name_or_a_color_in_that_color():

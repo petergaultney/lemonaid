@@ -24,10 +24,10 @@ _COLUMNS = (
 )
 
 
-def read_samples() -> dict[str, samples.Sample]:
+def read_samples(config: settings.UsageConfig) -> dict[str, samples.Sample]:
     """Empty, with a log line, when the usage files can't be read."""
     try:
-        return samples.current_samples()
+        return samples.current_samples(config)
     except (OSError, ValueError, KeyError, TypeError):
         _log.warning("could not read usage", exc_info=True)
 
@@ -93,7 +93,7 @@ def fill_table(usage_table: DataTable, rows: list[table.Row], config: settings.U
             r.window,
             Text("-" if r.pace is None else f"{r.pace:.2f}x", style=_rgb(r.pace, config)),
             Text(f"{r.used_percent:g}%", style=f"rgb({used[0]},{used[1]},{used[2]})"),
-            f"{r.elapsed_percent:.0f}%",
+            table.elapsed_cell(r),
             r.resets,
             key=r.window,
         )
