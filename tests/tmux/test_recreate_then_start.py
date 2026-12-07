@@ -47,8 +47,10 @@ def _windows(socket: str) -> list[str]:
     return shown.stdout.split()
 
 
-def _running(socket: str, index: str) -> str:
-    """What window *index* of feat-x runs, once it runs something other than its shell."""
+def _running(socket: str, index: str, command: str) -> str:
+    """What window *index* of feat-x runs, once that is *command*: on its way there, a shell's
+    startup may run others (`locale`, say)."""
+    shown = ""
     for _ in range(50):
         shown = subprocess.run(
             [
@@ -64,10 +66,10 @@ def _running(socket: str, index: str) -> str:
             capture_output=True,
             text=True,
         ).stdout.strip()
-        if shown != "sh":
+        if shown == command:
             return shown
         time.sleep(0.1)
-    return "sh"
+    return shown
 
 
 def _shape(lines: tuple[str, ...], lemon_window: int) -> TmuxSessionConfig:
@@ -108,7 +110,7 @@ def test_the_lemon_resumes_in_the_layouts_lemon_window(
     assert autoresume_tmux.start(row, config, held=held) == ""
 
     assert _windows(socket) == windows
-    assert _running(socket, lemon) == "sleep"
+    assert _running(socket, lemon, "sleep") == "sleep"
 
 
 def test_a_start_after_a_refused_one_leaves_the_shell_it_held_alone(socket, tmp_path, monkeypatch):
@@ -134,11 +136,11 @@ def test_a_start_after_a_refused_one_leaves_the_shell_it_held_alone(socket, tmp_
         ["tmux", "-S", socket, "send-keys", "-t", held, "exec tail -f /dev/null", "Enter"],
         check=True,
     )
-    assert _running(socket, "1") == "tail"
+    assert _running(socket, "1", "tail") == "tail"
 
     other = dataclasses.replace(row, id=2, channel="claude:def67890")
     assert autoresume_tmux.start(other, config) == ""
 
     assert _windows(socket) == ["1", "2", "3"]
-    assert _running(socket, "1") == "tail"
-    assert _running(socket, "3") == "sleep"
+    assert _running(socket, "1", "tail") == "tail"
+    assert _running(socket, "3", "sleep") == "sleep"
