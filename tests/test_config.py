@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.config import KeybindingsConfig, _parse_config
+from lemonaid.config import KeybindingsConfig, _parse_config, lemon_label_problem
 from lemonaid.inbox.tui.bindings import build_bindings
 
 
@@ -103,6 +103,62 @@ def test_parse_named_tmux_window_processes():
 
 def test_named_tmux_window_processes_default_to_empty():
     assert _parse_config({}).tmux_window.named_processes == ()
+
+
+def _lemon_label(value: object) -> str:
+    return _parse_config({"tmux-window": {"lemon_label": value}}).tmux_window.lemon_label
+
+
+def test_the_lemon_label_template_defaults_to_empty():
+    assert _parse_config({}).tmux_window.lemon_label == ""
+
+
+_VALID_LEMON_LABELS = [
+    "",
+    "🍋 {name} ({model_short})",
+    "{emoji}{name} · {slug} · {model} · {harness}",
+    "{name!r}",
+    "{name:>12}",
+    "{slug:.15}",
+    "{{literal braces}} {name}",
+    "#[bold]{name}",
+]
+
+_INVALID_LEMON_LABELS = [
+    "{nope}",
+    "{name.upper}",
+    "{name[0]}",
+    "{}",
+    "{0}",
+    "{name",
+    "name}",
+    "{name!x}",
+    "{name:d}",
+    "{name:{slug}}",
+    "#{session_name}",
+    "{name}\n{slug}",
+    "{name:\n>12}",
+]
+
+
+@pytest.mark.parametrize("template", _VALID_LEMON_LABELS)
+def test_a_valid_lemon_label_is_kept(template, capsys):
+    assert lemon_label_problem(template) is None
+    assert _lemon_label(template) == template
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("template", _INVALID_LEMON_LABELS)
+def test_an_invalid_lemon_label_is_ignored_with_a_warning(template, capsys):
+    assert lemon_label_problem(template)
+    assert _lemon_label(template) == ""
+    assert "Warning: [tmux-window] lemon_label is ignored" in capsys.readouterr().err
+
+
+def test_a_lemon_label_that_is_not_a_string_is_ignored(capsys):
+    for value in (True, 3, ["{name}"]):
+        assert _lemon_label(value) == ""
+    assert capsys.readouterr().err.count("it is not a string") == 3
 
 
 def test_harness_window_defaults_to_resume_window_at_use_time():

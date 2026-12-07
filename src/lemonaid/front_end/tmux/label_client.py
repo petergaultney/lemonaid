@@ -97,18 +97,15 @@ def _serve(session: label_session.Session) -> None:
         elif line.startswith("%session-changed ") and not attached:
             attached = True
             _subscribe(session)
-        elif line.startswith(f"%subscription-changed {window_labels.SUBSCRIPTION} "):
-            session.ask("windows")
-        elif (
-            attached
-            and session.socket
-            and line.startswith(
-                (f"%subscription-changed {pane_state.SUBSCRIPTION} ", *pane_state.NOTIFICATIONS)
-            )
-        ):
-            session.ask("panes")
         elif line.startswith("%exit"):
             return
+        elif attached:
+            for listing in sorted(
+                label_session.listings_for(
+                    line, bool(session.socket), bool(session.window_config.lemon_label)
+                )
+            ):
+                session.ask(listing)
 
 
 def _label(socket: str, stop: threading.Event, errors: ty.IO[str]) -> int:

@@ -496,7 +496,7 @@ Note: Due to tmux timing issues, the submit key may not be delivered automatical
 
 Lemonaid colors each tmux tab by its directory or program, with deterministic colors based on directory names. Each directory gets a consistent color, making it easy to visually identify windows at a glance.
 
-The scout host keeps every window's label in two window options: `@lemonaid_label`, and `@lemonaid_label_current` for the current window. It runs one tmux control-mode client per server, attached to its own `_lma_labels` session, and relabels a window only when its active pane's path, command, title or pid changes. The status line reads the options, so drawing it starts no process. `lemonaid tmux labels` registers the server and starts the host if none runs. Run it from your tmux config so the labels return whenever tmux starts. A window with no label yet shows its command. The same client also keeps a listing of the server's clients and panes, which the inbox reads to tell which panes you are looking at instead of running `tmux` each second.
+The scout host keeps every window's label in two window options: `@lemonaid_label`, and `@lemonaid_label_current` for the current window. It runs one tmux control-mode client per server, attached to its own `_lma_labels` session, and relabels a window only when its active pane's path, command, title or pid changes. With a [lemon label](#lemon-labels), it also relabels a window whose lemon or template differs the next time it lists the windows. The status line reads the options, so drawing it starts no process. `lemonaid tmux labels` registers the server and starts the host if none runs. Run it from your tmux config so the labels return whenever tmux starts. A window with no label yet shows its command. The same client also keeps a listing of the server's clients and panes, which the inbox reads to tell which panes you are looking at instead of running `tmux` each second.
 
 ### tmux.conf setup
 
@@ -519,6 +519,34 @@ set -g status-left '#[bg=#5865F2,fg=#FFFFFF,bold] #{session_name} #[default]'
 ```
 
 `lemonaid-tmux-window-status` and `lemonaid-tmux-session-name` still format one tab or session name when run through `#()`, as older configs do. Each call starts Python, about 47 ms of CPU, for every visible tab at every status interval.
+
+### Lemon labels
+
+A tab running Claude or Codex reads `claude` or `codex`, so several lemons in one repo look the same. To label each such tab with its lemon instead, give a template:
+
+```toml
+[tmux-window]
+lemon_label = "🍋 {name} ({model_short})"
+```
+
+which shows `🍋 SkullHen (Opus 5.5)`. The template can use these fields:
+
+| Field | Example | What it is |
+|---|---|---|
+| `{name}` | `SkullHen` | The name half of the lemon's Lemon-ID (`SkullHen.billing-retries`, see [briefs](briefs.md)) |
+| `{slug}` | `billing-retries` | The other half |
+| `{model}` | `claude-opus-5-5` | The model its inbox row records |
+| `{model_short}` | `Opus 5.5` | The short model name the inbox shows; empty for a model lemonaid doesn't recognize |
+| `{emoji}` | `🦊` | The emoji set for it with `lemonaid inbox emoji`; empty when none is |
+| `{harness}` | `claude` | `claude` or `codex` |
+
+The template is a Python format string. A field can take a format spec, such as `{slug:.15}` to cut the slug to 15 characters; how wide the tab gets is up to you. `{{` and `}}` write literal braces. An empty field leaves the text around it in place, so `"{emoji} {name}"` starts with a space for a lemon with no emoji. tmux formats (`#{...}`) can't be used, though styles such as `#[bold]` can. A template with any other field, a control character such as a line break, or one that doesn't parse, is ignored. Any `lemonaid` command that reads the config, such as `lemonaid config show`, then prints a `Warning:` line on stderr saying why.
+
+The label client finds the lemon by the pane its hook recorded, so the label does not depend on the pane's title. A tab uses the template only when its active pane runs Claude or Codex and that session has a brief whose ID has a name. A lemon with no brief, or an older brief ID with no name, keeps its usual label, and so does a template that comes out blank, such as `{emoji}` for a lemon with no emoji. The label's color comes from a hash of the lemon's name, as a directory's does, so two lemons can share one. The model is empty until a new lemon's first reply.
+
+The label client checks the lemons only when it lists the windows. A label gains its lemon after the brief is attached, at the next switch of window, session or a window's active pane, or change to the title, path or command of a window's active pane; until then the tab keeps its usual label. It loses its lemon the same way after the brief is detached, and within about a second when the harness exits. A newly set template shows at the next change to the title, path or command of a window's active pane, because with no template set, switching windows or sessions lists nothing. Restarting the scout host applies any change at once.
+
+opencode lemons keep their `opencode` label, because their hook records no tmux pane. The `lemonaid-tmux-window-status` command run through `#()` never shows lemon labels.
 
 ### Shell integration
 
