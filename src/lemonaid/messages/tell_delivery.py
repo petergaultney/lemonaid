@@ -106,11 +106,11 @@ def _pending_copy(to: Recipient, mailbox: Path, body: str, sender: str) -> Path 
     )
 
 
-def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
+def deliver(to: Recipient, body: str, sender: str, wake_it: bool, urgent: bool = False) -> Delivery:
     """Queue *body* for *to*, and start or prompt it as `tell` does. Raises ValueError."""
     mailbox = store.mailbox_for_id(to.lemon_id)
     path = (wake_it and _pending_copy(to, mailbox, body, sender)) or store.send(
-        mailbox, body, sender
+        mailbox, body, sender, urgent=urgent
     )
     if to.archived:
         if wake_it:

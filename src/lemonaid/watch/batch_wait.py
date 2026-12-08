@@ -11,7 +11,7 @@ from .. import po_box
 from ..brief import identity, po_box_switch
 from ..config import load_config
 from ..log import get_logger
-from ..messages import store
+from ..messages import receipts, steered, store
 from . import (
     clip,
     delivery,
@@ -68,6 +68,29 @@ def _headline(labels: list[str]) -> str:
 
 def _source(message: Path, mailbox: Path) -> str:
     return "mailbox" if message.parent == mailbox else "po-box"
+
+
+def _steered_mail(messages: list[tuple[Path, str]], mailbox: Path) -> tuple[str, ...]:
+    """The IDs of every mailbox message in a batch that holds urgent mail, which goes into
+    a running turn whole; () when none is urgent."""
+    mail = [(path, body) for path, body in messages if _source(path, mailbox) == "mailbox"]
+    if not any(store.urgent(body) for _, body in mail):
+        return ()
+
+    return tuple(receipts.message_id(path) for path, _ in mail)
+
+
+def _unhanded(messages: list[tuple[Path, str]], mailbox: Path) -> list[tuple[Path, str]]:
+    """*messages* less the mail an earlier batch already steered (`steered.handed`), which
+    is moved to done/ instead: its claim failed after the handoff."""
+    handed = {
+        path
+        for path, _ in messages
+        if _source(path, mailbox) == "mailbox" and steered.handed(receipts.message_id(path))
+    }
+    for path in handed:
+        store.mark_done(path)
+    return [(path, body) for path, body in messages if path not in handed]
 
 
 def _reconcile(
@@ -228,7 +251,7 @@ def wait(
                 return True
 
             with store.receive_lock(mailbox, wait=False) as held:
-                messages = _messages(mailbox, boxes) if held else []
+                messages = _unhanded(_messages(mailbox, boxes), mailbox) if held else []
                 names = tuple(p.name for p, _ in messages)
                 if names != last_messages:
                     last_messages, since = names, time.monotonic()
@@ -282,6 +305,7 @@ def wait(
                             ),
                             sum(p.events for p in pending) + len(messages),
                             any(p.comments for p in pending),
+                            _steered_mail(messages, mailbox),
                         )
                     )
                     for message, _ in messages:

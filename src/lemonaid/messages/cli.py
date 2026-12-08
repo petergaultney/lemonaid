@@ -20,6 +20,7 @@ from . import (
     dead_letters,
     mailbox_command,
     receipts,
+    service,
     service_cli,
     store,
     tell_delivery,
@@ -116,7 +117,7 @@ def _report(delivery: tell_delivery.Delivery, sender: str, lemon_id: str, prefix
         dead_letters.record(sender, lemon_id, delivery.state, delivery.line, delivery.message)
 
 
-def _wake_parent(lemon_id: str, message: str, sender: str) -> None:
+def _wake_parent(lemon_id: str, message: str, sender: str, urgent: bool) -> None:
     """Send *message* to the nearest lemon above *lemon_id* that reads it or can be woken."""
     with db.connect() as conn:
         above = [
@@ -125,7 +126,7 @@ def _wake_parent(lemon_id: str, message: str, sender: str) -> None:
     body = f"This was meant for {lemon_id}, which can't be woken.\n\n{message}"
     for to in above:
         try:
-            delivery = tell_delivery.deliver(to, body, sender, wake_it=True)
+            delivery = tell_delivery.deliver(to, body, sender, wake_it=True, urgent=urgent)
         except ValueError as error:
             _fail(str(error))
         _report(delivery, sender, to.lemon_id, f"{to.lemon_id}: ")
@@ -168,11 +169,11 @@ def cmd_tell(args: argparse.Namespace) -> None:
         sender = _sender(conn, args.channel or "")
     text = sys.stdin.read() if message == "-" else message
     if args.wake_parent:
-        _wake_parent(to.lemon_id, text, sender)
+        _wake_parent(to.lemon_id, text, sender, args.urgent)
         return
 
     try:
-        delivery = tell_delivery.deliver(to, text, sender, wake_it=args.wake)
+        delivery = tell_delivery.deliver(to, text, sender, wake_it=args.wake, urgent=args.urgent)
     except ValueError as error:
         _fail(str(error))
     _report(delivery, sender, to.lemon_id)
@@ -258,7 +259,11 @@ def _receive(args: argparse.Namespace, wait: bool) -> None:
                     still_attached,
                     args.timeout,
                     find=(
-                        (lambda mailbox: codex_delivery.deliver_next(mailbox, codex_thread))
+                        (
+                            lambda mailbox: codex_delivery.deliver_next(
+                                mailbox, codex_thread, service.ensure_running
+                            )
+                        )
                         if codex_thread
                         else lambda mailbox: _take_and_print(mailbox, channel, boxes)
                     ),
@@ -323,6 +328,12 @@ def add_tell_parser(subparsers: argparse._SubParsersAction) -> None:
         "it if needed; for a target that can't be woken itself",
     )
     parser.add_argument("--channel", help="Sender channel, overriding self detection")
+    parser.add_argument(
+        "--urgent",
+        action="store_true",
+        help="Mark the message urgent: a busy Codex lemon on the shared daemon gets it in its "
+        "running turn, with [codex] steer_urgent_mail on",
+    )
     parser.add_argument(
         "target",
         nargs="?",
