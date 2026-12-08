@@ -117,6 +117,24 @@ def test_manual_command_uses_configured_harness_line(setup, monkeypatch):
     assert "## Handoff" in command
 
 
+def test_a_manual_claude_command_ends_its_options_before_the_prompt(setup, monkeypatch):
+    conn, path = setup
+    row = _requested(conn, path)
+    monkeypatch.setattr(handoff_launch, "configured_line", lambda *_: "claude --optional")
+    report = handoff_coordinator.advance(conn, row["token"])
+
+    assert shlex.split(report["start_command"])[-3:] == ["--optional", "--", report["start_prompt"]]
+
+
+def test_a_manual_compound_line_gets_no_separator_before_the_prompt(setup, monkeypatch):
+    conn, path = setup
+    row = _requested(conn, path)
+    monkeypatch.setattr(handoff_launch, "configured_line", lambda *_: "claude --version && codex")
+    report = handoff_coordinator.advance(conn, row["token"])
+
+    assert "--" not in shlex.split(report["start_command"].rsplit("&&", 1)[-1])
+
+
 def test_manual_command_passes_handoff_prompt_as_argument(setup, monkeypatch):
     conn, path = setup
     row = _requested(conn, path)
