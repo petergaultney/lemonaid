@@ -103,7 +103,13 @@ def beside(args: argparse.Namespace) -> tuple[dict, str]:
     if agent is None:
         return {}, f"OpenClaw lists no agent {agent_id!r}"
 
-    given, error = handoff.prepare(args.brief, args.parent, args.name, tuple(args.group))
+    given, error = handoff.prepare(
+        args.brief,
+        args.parent,
+        args.name,
+        tuple(args.group),
+        semantic_name=getattr(args, "semantic_name", False),
+    )
     if error:
         return {}, error
 

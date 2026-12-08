@@ -36,13 +36,17 @@ def headings(text: str) -> list[str]:
     return [found["text"] for _, found in _lines(text) if found]
 
 
-def section(text: str, heading: str) -> str | None:
+def section(text: str, heading: str, *, heading_level: int | None = None) -> str | None:
     """The body under the first heading named *heading* (case ignored), or None when absent."""
     body: list[str] | None = None
     level = 0
     for line, found in _lines(text):
         if body is None:
-            if found and found["text"].casefold() == heading.casefold():
+            if (
+                found
+                and found["text"].casefold() == heading.casefold()
+                and (heading_level is None or len(found["hashes"]) == heading_level)
+            ):
                 body, level = [], len(found["hashes"])
             continue
 

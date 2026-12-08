@@ -292,6 +292,10 @@ class BriefConfig:
     # Shell command printing a new lemon's name, the part of its Lemon-ID after
     # the dot. Unset names it with a random two-word WordyBin.
     name: str = ""
+    # Local command taking a child brief's title and Goal and returning candidate pairs.
+    child_name_command: tuple[str, ...] = ()
+    # Exact Brief-IDs of callers eligible to use the command for their own children.
+    child_name_callers: tuple[str, ...] = ()
     # Days a lemon's brief can sit idle, with no session live, before its name
     # may go to a new lemon. 0 never frees a name.
     name_idle_days: int = 14
@@ -791,6 +795,13 @@ def _snooze_presets(raw: object) -> tuple[str, ...]:
     return presets or InboxConfig.snooze_presets
 
 
+def _string_array(raw: object) -> tuple[str, ...]:
+    if isinstance(raw, list) and all(isinstance(item, str) and item.strip() for item in raw):
+        return tuple(raw)
+
+    return ()
+
+
 def _parse_config(data: dict[str, Any]) -> Config:
     """Parse config dict into Config object."""
     handlers = data.get("handlers", {})
@@ -905,6 +916,8 @@ def _parse_config(data: dict[str, Any]) -> Config:
         pr_state=brief_data.get("pr_state", ""),
         pr_url=brief_data.get("pr_url", ""),
         name=brief_data.get("name", ""),
+        child_name_command=_string_array(brief_data.get("child_name_command")),
+        child_name_callers=_string_array(brief_data.get("child_name_callers")),
         name_idle_days=_idle_days(brief_data.get("name_idle_days", 14)),
         archive_idle_days=_idle_days(brief_data.get("archive_idle_days", 14), "archive_idle_days"),
         archive_sweep_max=_count(
