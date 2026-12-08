@@ -31,11 +31,13 @@ def test_a_gone_trees_letter_goes_to_a_live_tree_without_one():
     assert spots["gone"]["letter"] == ""
 
 
-def test_a_tree_past_the_supply_stays_keyless_until_a_letter_frees():
+def test_a_tree_past_the_letters_gets_a_comma_letter():
     keys = [f"t{i}" for i in range(len(labels.LETTERS))]
     spots = {key: {"letter": ""} for key in keys}
     letters.settle([_tree(key) for key in keys], spots, _short(*keys))
-    assert [spots[key]["letter"] for key in keys].count("") == 1
+    held = [spots[key]["letter"] for key in keys]
+    assert "" not in held and len(set(held)) == len(keys)
+    assert held.count(",a") == 1
 
 
 def test_a_lead_after_a_keyless_tree_still_frees_its_letter_in_one_pass():

@@ -54,15 +54,21 @@ def without_group(group: str, name: str) -> str:
 
 
 LETTERS = "abcdefghijklmnoprstuvwxyz"  # a tree's letter, never q, which quits; a dot before it opens its other lemons
+SPILL = ","  # prefixes a tree letter once the single letters are held: `,a`
+
+
+def is_letter(letter: str) -> bool:
+    return letter in LETTERS or (len(letter) == 2 and letter[0] == SPILL and letter[1] in LETTERS)
 
 
 def pick_letter(label: str, taken: abc.Container[str]) -> str:
     """The first free letter from *label*'s words' initials, then its other letters, then a-z;
-    always lowercase, since a dot and a lowercase letter open a tree's other lemons.
+    always lowercase, since a dot and a lowercase letter open a tree's other lemons. Once the
+    single letters are held, the first free comma letter (`,a`); "" when those are held too.
     """
     lowered = label.lower()
     initials = [word[0] for word in lowered.split()]
     for char in [*initials, *lowered, *LETTERS]:
         if char in LETTERS and char != LEAD_LETTER and char not in taken:
             return char
-    return ""
+    return next((SPILL + c for c in LETTERS if SPILL + c not in taken), "")
