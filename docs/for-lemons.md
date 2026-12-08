@@ -333,7 +333,7 @@ Tokens after `--` keep their order and boundaries, including repeated options, e
 
 `presets show` prints `lemon`, `shape`, `lemon_window` (zero-based), resolved `windows`, `command`, `environment` and `directory`. The command includes Codex's trust, update and writable-root overrides. `place open --dry-run` and `lemon start --dry-run` print the same fields plus a note that the current directory is used, without directory hooks, tmux queries or brief attachment. Use `presets show --directory PATH` to resolve for the eventual working directory.
 
-`--prompt TEXT` reaches the lemon command as one positional argument through its window environment. All startup options affect only creation. If a session already exists, `open` switches to it without starting another harness or sending the prompt.
+`--prompt TEXT` reaches the lemon command as one positional argument through its window environment. A lemon command that is one command (no operator such as `&&`, `;`, `|` or `>`, and no newline) and whose program is `claude` gets `--` before the prompt, unless it already passes `--`, so that a flag with an optional value can't take the prompt as its value. All startup options affect only creation. If a session already exists, `open` switches to it without starting another harness or sending the prompt.
 
 With `--brief` and no `--prompt`, a new lemon's first prompt is `<title>. Your task file is
 <path>; read it all and do the work.` An explicit `--prompt` replaces it. `lemon start --brief`
