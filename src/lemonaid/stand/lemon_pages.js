@@ -84,6 +84,20 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     load(`p/${page.token}/?v=${page.changed}`, page);  // a new `changed` is a replaced page: load it again
   };
   return {
+    // Whether a plain click in the chat is on a link to the root of one of this lemon's pages, which it
+    // then shows in place of the brief. Any other destination, or a modified click, goes on as a link.
+    follow: event => {
+      const link = event.target.closest && event.target.closest("#log a[href]");
+      if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+
+      const url = new URL(link.href, location.href);
+      const found = url.pathname.match(/^\/p\/([0-9a-f]{32})\/$/);
+      const page = found && !url.search && !url.hash && pages.find(p => p.token === found[1]);
+      if (!page) return false;
+
+      choose(page.name);
+      return true;
+    },
     show: list => {
       const next = JSON.stringify(list || []);
       if (next === drawnList) return;

@@ -115,3 +115,39 @@ test("a page no device has opened is marked new until this one opens it, which t
   pages.show([]);
   assert.equal(tab.getAttribute("data-pages"), null);
 });
+
+const token = "0123456789abcdef0123456789abcdef";
+
+const click = (href, extra = {}) => ({target: {closest: () => ({href})}, defaultPrevented: false, button: 0, ...extra});
+
+const withPage = () => {
+  const made = page();
+  made.context.location.href = "https://grove.example/lemon";
+  made.context.URL = URL;
+  made.pages.show([{name: "cost", title: "Cost", token, changed: "1", new: false}]);
+  return made;
+};
+
+test("a plain click on the root of one of the lemon's pages shows it in the frame", () => {
+  const {pages, frame} = withPage();
+
+  assert.equal(pages.follow(click(`https://grove.example/p/${token}/`)), true);
+  assert.match(frame.getAttribute("src"), new RegExp(`^p/${token}/`));
+});
+
+test("a link to a page's other file, query or fragment, or another lemon's page, is left to the browser", () => {
+  const {pages} = withPage();
+
+  for (const href of [`https://grove.example/p/${token}/b.html`, `https://grove.example/p/${token}/?r=w`,
+    `https://grove.example/p/${token}/#x`, `https://grove.example/p/${"f".repeat(32)}/`]) {
+    assert.equal(pages.follow(click(href)), false, href);
+  }
+});
+
+test("a modified click on a page link is left to the browser", () => {
+  const {pages} = withPage();
+
+  for (const extra of [{metaKey: true}, {ctrlKey: true}, {shiftKey: true}, {altKey: true}, {button: 1}]) {
+    assert.equal(pages.follow(click(`https://grove.example/p/${token}/`, extra)), false);
+  }
+});
