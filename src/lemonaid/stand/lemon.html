@@ -414,6 +414,15 @@ document.addEventListener("mouseover", event => {
 let shownView = null;
 const lemonPages = window.grovePages(channel, $("brief"), $("pagechips"), $("pageframe"), document.querySelector(".tabs button[data-tab=brief]"),
   (token, changed) => call("page_seen", [token, changed]).catch(() => {}));
+// A chat link to one of this lemon's pages opens it in the brief's frame rather than as a new page, which an
+// installed phone app shows as a fresh app window with a splash screen and a back button that leaves the lemon.
+window.addEventListener("click", event => {
+  if (!lemonPages.follow(event)) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  document.dispatchEvent(new Event("grove-brief"));
+}, true);
 $("edit").addEventListener("click", () => window.groveEdit(
   {channel, name: shownView.name, pinned: shownView.pinned, unread: shownView.unread},
   done => done.gone ? window.groveHome() : refresh(),
