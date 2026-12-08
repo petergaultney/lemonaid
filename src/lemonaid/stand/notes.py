@@ -20,14 +20,19 @@ _SLOW_SECONDS = 1.0
 _lock = threading.Lock()
 
 
-def path() -> Path:
+CONNECTIONS = (
+    "web-grove-connections.jsonl"  # kept apart so its volume doesn't push the page notes out
+)
+
+
+def path(name: str = "web-grove.jsonl") -> Path:
     state = Path(os.environ.get("LEMONAID_STATE_DIR") or "~/.local/state/lemonaid").expanduser()
-    return state / "logs" / "web-grove.jsonl"
+    return state / "logs" / name
 
 
-def write(event: dict, client: str) -> None:
+def write(event: dict, client: str, name: str = "web-grove.jsonl") -> None:
     line = json.dumps({"at": round(time.time(), 3), "client": client, **event}, default=str)
-    found = path()
+    found = path(name)
     with _lock:
         found.parent.mkdir(parents=True, exist_ok=True)
         if found.exists() and found.stat().st_size > _MAX_BYTES:

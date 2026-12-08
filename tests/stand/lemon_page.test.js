@@ -11,3 +11,9 @@ test("what you sent is rendered with its line breaks, and a lemon's text is not"
   assert.ok(page.includes('rich(said.text, e.role === "user")'));
   assert.ok(page.includes("rich(p.text, true)"));
 });
+
+test("a refresh's reads have a deadline and a send does not, so a stalled read releases the refresh guard", () => {
+  assert.match(page, /const signal = read \? AbortSignal\.timeout\(READ_SECONDS \* 1000\) : undefined;/);
+  assert.ok(page.includes('timedRead("talk", [channel])'));
+  assert.ok(!page.includes('call("talk", [channel])'));
+});

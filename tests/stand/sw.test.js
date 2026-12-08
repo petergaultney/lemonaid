@@ -57,3 +57,47 @@ test("the worker keeps each library the lemon page loads under the hash the page
   assert.equal(tags.length, 2);
   for (const [, src, integrity] of tags) assert.ok(script.includes(`"${src}": "${integrity}"`), src);
 });
+
+const navigation = (kept, fetching, broken = {}) => {
+  const handlers = {}, store = new Map(kept ? [[`${SCOPE}groups`, "kept page"]] : []);
+  const caches = {
+    keys: async () => [],
+    open: async () => {
+      if (broken.open) throw new Error("no cache");
+      return {match: async url => store.get(url), put: async (url, r) => { if (broken.put) throw new Error("full"); store.set(url, r); }};
+    },
+  };
+  const self = {addEventListener: (name, handler) => { handlers[name] = handler; }, registration: {scope: SCOPE}, clients: {}};
+  const quick = {timeout: () => AbortSignal.abort(new Error("timed out"))};  // the deadline, already passed
+  vm.runInNewContext(script, {self, URL, caches, console, AbortSignal: quick, fetch: fetching, location: {origin: new URL(SCOPE).origin}});
+  return async () => {
+    let answered;
+    handlers.fetch({request: {method: "GET", url: `${SCOPE}groups`, mode: "navigate"}, respondWith: p => { answered = p; }});
+    return answered;
+  };
+};
+const silent = async (_url, {signal}) => { signal.throwIfAborted(); await new Promise(() => {}); };
+
+test("a page the server doesn't answer for is shown from what was kept, after a wait", async () => {
+  const get = navigation(true, silent);
+  assert.equal(await get(), "kept page");
+});
+
+test("a page with nothing kept has no deadline on its fetch", async () => {
+  let given;
+  const get = navigation(false, async (_url, options) => { given = options.signal; return {ok: false}; });
+  await get();
+  assert.equal(given, undefined);
+});
+
+const fresh = {ok: true, type: "basic", redirected: false, clone() { return this; }};
+
+test("a cache that can't be opened is a miss, and the network's page is still shown", async () => {
+  const get = navigation(false, async () => fresh, {open: true});
+  assert.equal(await get(), fresh);
+});
+
+test("a page the network answered is shown even when the cache can't take it", async () => {
+  const get = navigation(true, async () => fresh, {put: true});
+  assert.equal(await get(), fresh);
+});

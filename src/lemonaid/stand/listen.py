@@ -10,6 +10,7 @@ import time
 from collections import abc
 
 from ..log import get_logger
+from . import connections
 from .pairing import gate
 
 _log = get_logger("stand")
@@ -31,7 +32,7 @@ class _Server(http.server.ThreadingHTTPServer):
     ) -> None:
         super().__init__(address, handler)
         self._tls = tls
-        self._open: set[socket.socket] = set()
+        self._open: dict[socket.socket, int] = {}  # each open connection's id (`connections`)
         self._open_lock = threading.Lock()
         self._stopped = False
         self._slots = threading.BoundedSemaphore(CONNECTIONS)
@@ -60,6 +61,10 @@ class _Server(http.server.ThreadingHTTPServer):
                 with contextlib.suppress(OSError):
                     connection.shutdown(socket.SHUT_RDWR)
 
+    def connection_id(self, connection: socket.socket) -> int:
+        with self._open_lock:
+            return self._open.get(connection, 0)
+
     def _wrapped(self, request: socket.socket) -> socket.socket | None:
         if self._tls is None:
             return request
@@ -70,23 +75,34 @@ class _Server(http.server.ThreadingHTTPServer):
             _log.info("can't start TLS: %s", error)
             return None
 
-    def _shaken(self, connection: socket.socket, client: str) -> bool:
+    def _shaken(self, connection: socket.socket, client: str, number: int) -> bool:
         """The TLS handshake happens here, in the request's own thread, so a slow or broken one
         doesn't hold up the next connection."""
         if not isinstance(connection, ssl.SSLSocket):
             return True
 
+        began = time.monotonic()
         connection.settimeout(HANDSHAKE_SECONDS)
         try:
             connection.do_handshake()
         except OSError as error:  # ssl.SSLError is one
             _log.info("a TLS handshake from %s failed: %s", client, error)
+            connections.note(
+                number,
+                "tls-failed",
+                client,
+                ms=round((time.monotonic() - began) * 1000),
+                error=str(error),
+            )
             return False
 
         connection.settimeout(None)
+        connections.note(number, "tls", client, ms=round((time.monotonic() - began) * 1000))
         return True
 
     def finish_request(self, request: socket.socket, client_address: tuple) -> None:  # type: ignore[override]
+        number, accepted, client = connections.new_id(), time.monotonic(), client_address[0]
+        connections.note(number, "admitted", client, port=client_address[1])
         connection = self._wrapped(request)
         if connection is None:
             return
@@ -94,13 +110,16 @@ class _Server(http.server.ThreadingHTTPServer):
         with self._open_lock:
             admitted = not self._stopped
             if admitted:
-                self._open.add(connection)  # before the handshake, so hang_up ends that too
+                self._open[connection] = number  # before the handshake, so hang_up ends that too
         try:
-            if admitted and self._shaken(connection, client_address[0]):
+            if admitted and self._shaken(connection, client, number):
                 super().finish_request(connection, client_address)
         finally:
+            connections.note(
+                number, "closed", client, ms=round((time.monotonic() - accepted) * 1000)
+            )
             with self._open_lock:
-                self._open.discard(connection)
+                self._open.pop(connection, None)
             if connection is not request:
                 connection.close()  # socketserver closes only the socket it accepted
 
