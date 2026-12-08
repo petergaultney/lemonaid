@@ -54,7 +54,7 @@ def message_key(case: ty.Mapping[str, ty.Any]) -> str:
 
 def _due(case: ty.Mapping[str, ty.Any], receipt: str, interval: float, now: float) -> bool:
     """Unreceived for *interval* since it was last sent, or since it opened if never sent."""
-    if receipt.startswith("delivered"):
+    if receipts.received(receipt):
         return False
 
     last = case["opened_at"] if case["notified_at"] is None else case["notified_at"]

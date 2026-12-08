@@ -55,6 +55,7 @@ class _Harness(ty.NamedTuple):
     session: session_socket.Session | None
     sources: tuple[tuple[Path, ...], tuple[int, ...]] = ((), ())  # whose changes wake the scout
     latest_turn: turns.Turns | None = None  # holds batches while the lemon is mid-turn
+    queued: bool = False  # delivery only queues the batch for the lemon's next turn
     edits_by_turn: bool = False  # no hook records its own edits, so its turns' changes count
 
 
@@ -65,7 +66,14 @@ def _harness(registration: scout_roster.Registration) -> _Harness | str:
             return problem
 
         alive, pids = codex_scout.liveness(thread)
-        return _Harness(codex_scout.to_thread(thread), alive, f"codex-{thread}", None, ((), pids))
+        return _Harness(
+            codex_scout.to_thread(thread),
+            alive,
+            f"codex-{thread}",
+            None,
+            ((), pids),
+            queued=True,
+        )
 
     if registration.channel.startswith(sessions.PREFIX):
         found = openclaw_scout.harness(registration.channel)
@@ -187,6 +195,7 @@ def run(
                     ),
                     latest_turn=harness.latest_turn,
                     edits_by_turn=harness.edits_by_turn,
+                    queued=harness.queued,
                 )
     except waiter.AlreadyArmed as error:
         _log.info("scout for %s waits: %s", lemon_id, error)

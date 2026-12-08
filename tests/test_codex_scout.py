@@ -12,9 +12,11 @@ from lemonaid.watch import (
     batch_wait,
     codex_scout,
     delivery,
+    hosted_scout,
     push_scout,
     registry,
     scout_failures,
+    scout_roster,
     wait_cli,
     wait_state,
     wait_status,
@@ -296,3 +298,14 @@ def test_a_scout_that_keeps_failing_reports_why(tmp_path, monkeypatch, capsys):
         " (2 attempts in a row since "
     )
     assert scout_failures.delay("task.IndexElf", 30) == 60
+
+
+def test_the_hosted_scout_marks_a_codex_threads_mail_as_queued(monkeypatch):
+    monkeypatch.setattr(delivery, "codex_setup_problem", lambda executable="codex": "")
+    monkeypatch.setattr(delivery, "codex_executable", lambda thread: "codex")
+    monkeypatch.setattr(codex_scout, "liveness", lambda thread: (lambda: True, ()))
+    registration = scout_roster.Registration("Barn.deck", "codex:t", "t", "/srv", "", "tok")
+
+    found = hosted_scout._harness(registration)
+
+    assert not isinstance(found, str) and found.queued

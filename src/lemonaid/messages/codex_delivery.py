@@ -100,4 +100,4 @@ def _deliver_next(
         if date_line:
             daily_date.mark(seen, now, day_starts)
         with while_current() as current:
-            return (store.mark_done(found[0]), found[1]) if current else None
+            return (store.mark_done(found[0], queued=True), found[1]) if current else None
