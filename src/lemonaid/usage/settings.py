@@ -11,6 +11,7 @@ _RECOVERED_FRACTION = 0.9
 @dataclass(frozen=True)
 class UsageConfig:
     step_percent: float = 20
+    step_min_percent: float = 0
     pace_over_percent: float = 100
     pace_recovered_percent: float = 90
     pace_min_elapsed_percent: float = 5
@@ -101,6 +102,7 @@ def parse(data: dict) -> UsageConfig:
 
     return UsageConfig(
         step_percent=_number(data, "step_percent", defaults.step_percent, 1, 100),
+        step_min_percent=_number(data, "step_min_percent", defaults.step_min_percent, 0, 100),
         pace_over_percent=over,
         pace_recovered_percent=recovered,
         pace_min_elapsed_percent=_number(

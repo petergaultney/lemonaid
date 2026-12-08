@@ -90,3 +90,15 @@ def test_lower_reading_after_higher_does_not_rearm_or_regress_state():
 
     _, lines = alerts.crossings(state, {"c": sample(80)}, MID, DEFAULT)
     assert [line for line in lines if "crossed" in line] == []
+
+
+def test_step_min_percent_alerts_only_at_steps_at_or_above_it():
+    config = settings.UsageConfig(step_percent=20, step_min_percent=60)
+    state, _ = alerts.crossings({}, {"c": sample(5)}, MID, config)
+
+    crossed = []
+    for used in (25, 45, 61, 85, 100):
+        state, lines = alerts.crossings(state, {"c": sample(used)}, MID, config)
+        crossed += [line for line in lines if "crossed" in line]
+
+    assert [line.split("crossed ")[1].split("%")[0] for line in crossed] == ["60", "80", "100"]

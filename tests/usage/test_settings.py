@@ -65,3 +65,9 @@ def test_overall_options(capsys):
 def test_the_weekly_curve_is_off_until_asked_for():
     assert not settings.parse({}).weekly_curve
     assert settings.parse({"weekly_curve": True, "curve_weeks": 4}).curve_weeks == 4
+
+
+def test_min_percent_outside_0_to_100_is_rejected(capsys):
+    assert settings.parse({"step_min_percent": 60}).step_min_percent == 60
+    assert settings.parse({"step_min_percent": 150}).step_min_percent == 0
+    assert "step_min_percent" in capsys.readouterr().err

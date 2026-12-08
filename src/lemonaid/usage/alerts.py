@@ -5,8 +5,11 @@ from . import pace, samples, settings
 _RESET_JITTER_S = 300
 
 
-def _step(used_percent: float, step_percent: float) -> float:
-    return min(100, used_percent // step_percent * step_percent)
+def _step(used_percent: float, step_percent: float, step_min_percent: float) -> float:
+    """The highest multiple of *step_percent* that *used_percent* has reached, or 0 if that multiple
+    is below *step_min_percent*."""
+    step = min(100, used_percent // step_percent * step_percent)
+    return step if step >= step_min_percent else 0
 
 
 def crossings(
@@ -25,7 +28,8 @@ def crossings(
     """
     state, lines = {}, []
     for key, s in current.items():
-        step, prev = _step(s.used_percent, config.step_percent), alerted.get(key)
+        step = _step(s.used_percent, config.step_percent, config.step_min_percent)
+        prev = alerted.get(key)
         reset = prev is None or abs(prev["resets_at"] - s.resets_at) > _RESET_JITTER_S
         over = False if reset else prev.get("over", False)
         if reset:
