@@ -17,11 +17,12 @@ web = [
     "pywebview>=6.2",
     "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
 ]
-# Following Slack threads and channels (`lemonaid slack signin`, `lemonaid watch slack`), macOS only:
+# Following Slack threads and channels (`lemonaid slack signin`, `lemonaid watch slack`), macOS sign-in only:
 # the sign-in window, and the socket that wakes their followers.
 slack = [
     "pywebview>=6.2",
     "websockets>=15",
+    "keyring>=25",
 ]
 # Talking to an OpenClaw gateway over one held connection (the web grove's lemon pages), rather
 # than a CLI process per call.
@@ -53,6 +54,7 @@ Issues = "https://github.com/petergaultney/lemonaid/issues"
 [dependency-groups]
 dev = [
     "cryptography>=42",
+    "keyring>=25",
     "lemonaid-inbox[lsp,pair]",
     "pre-commit",
     "pytest",

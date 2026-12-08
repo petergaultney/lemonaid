@@ -4,7 +4,7 @@ A lemon can follow a Slack thread or channel the way it follows a PR: list `lemo
 
 Slack is a [watch source](source-plugins.md): a plugin, `lemonaid-slack`, that lemonaid runs and talks to only through that protocol. It ships with lemonaid and is configured by default, so nothing needs setting up beyond signing in.
 
-This is macOS only for now, and needs the `slack` extra:
+Signing in is macOS only for now (a Linux host can use a session copied from a Mac, [below](#using-a-session-on-a-linux-host)). Both need the `slack` extra:
 
 ```bash
 uv tool install 'lemonaid-inbox[slack]'
@@ -23,12 +23,22 @@ The window is lemonaid's, and it says so:
 
 The window keeps its web data in a WebKit store of its own, apart from the grove window's and every other app's. A second sign-in therefore usually finds you still signed in and closes at once.
 
-The session (the web client's token and its `d` cookie) is kept only in the macOS Keychain, as the `lemonaid-slack` item. lemonaid never logs or prints either. The session can do anything you can do in Slack; lemonaid calls only `auth.test`, `conversations.replies`, `conversations.history`, `users.info` and `users.getPresence`. Slack lists it among your sessions as Safari on macOS.
+The session (the web client's token and its `d` cookie) is kept in the macOS Keychain as the `lemonaid-slack` item, on Linux in the Secret Service when a desktop keyring answers, and otherwise in `session.json` under lemonaid's Slack state directory, readable only by you (mode 0600). lemonaid refuses to read that file if others can read it, and says to `chmod 600` it. lemonaid never logs either secret, and prints them only when you run `lemonaid slack export`. The session can do anything you can do in Slack; lemonaid calls only `auth.test`, `conversations.replies`, `conversations.history`, `users.info` and `users.getPresence`. Slack lists it among your sessions as Safari on macOS.
 
 ```bash
 lemonaid slack status    # who lemonaid reads Slack as, and whether its socket is up
-lemonaid slack signout   # remove the session from the Keychain
+lemonaid slack signout   # remove the session
 ```
+
+### Using a session on a Linux host
+
+Sign-in opens a native window, so it runs on a Mac only. To follow Slack from a Linux host, sign in on the Mac, then pipe the session across:
+
+```bash
+lemonaid slack export | ssh <host> lemonaid slack import
+```
+
+`export` prints the session as JSON, so send it only through a pipe to a host you trust, never into a chat or a log. `import` saves it where `status` on that host reads it. The `slack` extra installs `keyring`, which `import` and the host use to reach the Secret Service; a host with none keeps the session in the private file. When the session expires, sign in on the Mac again and repeat the command.
 
 `signout` forgets the session, and the socket closes within a second; a new sign-in likewise replaces the session the socket uses. Slack keeps the old session until it expires; end it in Slack's own list of your sessions to end it now.
 

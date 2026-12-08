@@ -155,6 +155,7 @@ def test_one_process_holds_the_socket_while_it_follows_anything_and_push_is_on(m
 
 @pytest.mark.parametrize("change", ["removed", "replaced"])
 def test_an_open_socket_closes_once_the_saved_session_is_removed_or_replaced(monkeypatch, change):
+    monkeypatch.setattr(session, "_MAC", True)
     monkeypatch.setattr(session, "_run", Keychain())
     session.save(SESSION)
     used: list[session.Session] = []
