@@ -14,6 +14,7 @@ from ..brief import identity
 from ..harness.codex import channels, processes
 from ..launch.restart import process
 from ..log import LOG_PATH, get_logger
+from ..messages import codex_urgent, service
 from . import batch_text, codex_waiter, delivery, process_exit, push_scout
 
 _log = get_logger("watch.codex_scout")
@@ -71,14 +72,30 @@ def liveness(thread: str) -> tuple[abc.Callable[[], bool], tuple[int, ...]]:
     return still, (owner.pid,) if owner else ()
 
 
-def to_thread(thread: str) -> delivery.Deliver:
-    queue = delivery.queue_text(thread, "lemonaid watch", lambda m: batch_text.compose(m, _NEXT))
+def _hand_over(thread: str, text: str, urgent: tuple[str, ...], queue: delivery.Deliver) -> None:
+    """*queue* *text*, or with urgent mail in it, steer it into the running turn
+    (`codex_urgent`)."""
+    if not urgent:
+        queue(text)
+        return
+
+    try:
+        codex_urgent.deliver(thread, text, urgent, queue, service.ensure_running)
+    except RuntimeError as error:
+        raise delivery.Failed(str(error)) from error
+
+
+def to_thread(thread: str, rearm: str = "") -> delivery.Deliver:
+    """Each batch into *thread*, ending with *rearm* for a one-shot watcher the lemon
+    rearms, else saying the scout delivers the next one."""
+    queue = delivery.queue_text(thread, "lemonaid watch", lambda text: text)
 
     def deliver(message: str) -> None:
         if not thread_alive(thread):
             raise delivery.Failed(f"no live Codex process owns thread {thread}")
 
-        queue(message)
+        text = batch_text.compose(message, "" if rearm else _NEXT, rearm)
+        _hand_over(thread, text, delivery.urgent_in(message), queue)
 
     return deliver
 

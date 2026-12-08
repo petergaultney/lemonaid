@@ -105,6 +105,7 @@ see [doc-delivery.md](doc-delivery.md).
 | Key | Default | Description |
 |-----|---------|-------------|
 | `context_doc` | `""` | The older name for [`[docs] classic`](#docs), read when that is unset. |
+| `steer_urgent_mail` | `false` | Put mail sent with `tell --urgent` into a busy Codex lemon's running turn, for a lemon on Codex's shared daemon. See [codex.md](codex.md#urgent-mail-into-a-running-turn). |
 
 ## `[wezterm]`
 
