@@ -552,12 +552,26 @@ See [keybindings.md](keybindings.md) for the other keys and conflict warnings.
 | `pr_state` | `""` | Shell command that prints a PR's state for `{ref}`; unset shows PR numbers without a state. |
 | `pr_url` | `""` | Shell command that prints a PR's URL for `{ref}`, so `brief pr add` takes a number; unset, it needs the URL. |
 | `name` | `""` | Shell command that prints a new lemon's name; unset uses a random two-word WordyBin. |
+| `child_name_command` | `[]` | Local command as an array of arguments for `--semantic-name`. |
+| `child_name_callers` | `[]` | Exact Brief-IDs allowed to use `--semantic-name` for their own children. |
 | `name_idle_days` | `14` | Days a lemon's brief can sit idle, with no live session, before a new lemon may take its name; `0` never frees one. |
 | `archive_idle_days` | `14` | Days a brief can go unused before the scout host's daily sweep moves it and its mailbox to `~/.lemons/attic/YYYY-MM/`; `0` never sweeps. In use means a live session or harness, a Status that waits on someone (`blocked`, `alert`, `merge`, `approve`, `outside`, `running`), or within the window: created, Status changed, session activity, attached, or a message in its mailbox. `place toss` archives the briefs of the lemons it ends at once. Only a brief the database records is ever archived, so a run against a database that has never recorded those briefs moves none. |
 | `archive_sweep_max` | `20` | The most briefs one daily sweep may move. A sweep that finds more moves none and says so in the inbox, with the command that lists them; `0` never limits it. |
 | `vaults` | `[]` | Obsidian vault directories; a bare `.md` path under one opens in Obsidian. |
 | `responsible_parties` | `[]` | Who a new top-level brief's `responsible-parties` names; unset is the account's full name. A child copies its parent's. |
 | `statuses` | the defaults below | The Status words lemons may set; see [Brief statuses](#brief-statuses). |
+
+A lead can opt in with `lemonaid lemon start --brief FILE --parent self --semantic-name`
+or `lemonaid place open KEY --brief FILE --parent self --semantic-name`. The flag
+also works on `lemonaid brief new --child --semantic-name TITLE`, which uses the Goal
+from its rendered template when there is one. A saved Brief-ID is reused. Existing
+name hints take precedence. Without the flag, ordinary naming rules apply.
+
+The command receives a JSON object with `title` and `goal` on stdin and prints one
+eight-letter pair per line, most preferred first. Lemonaid skips held names and
+uses its usual allocator when no candidate is available or the command fails.
+Point the command at a trusted local program and keep private model files outside
+the checkout.
 
 The brief popup and sidebar run `pr_state` for each `PR #N` or pull-request URL
 in a brief (up to three), in the lemon's place, so a bare number resolves against
