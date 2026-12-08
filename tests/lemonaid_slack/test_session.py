@@ -12,6 +12,7 @@ from .shared import COOKIE, SESSION, TOKEN, Keychain
 @pytest.fixture
 def keychain(monkeypatch):
     fake = Keychain()
+    monkeypatch.setattr(session, "_MAC", True)
     monkeypatch.setattr(session, "_run", fake)
     return fake
 
@@ -49,6 +50,7 @@ def _failing(returncode: int, stderr: str):
 
 
 def test_a_locked_keychain_is_named_with_its_fix(monkeypatch):
+    monkeypatch.setattr(session, "_MAC", True)
     monkeypatch.setattr(session, "_run", _failing(36, "User interaction is not allowed."))
 
     with pytest.raises(session.KeychainError, match="unlock-keychain"):
@@ -57,6 +59,7 @@ def test_a_locked_keychain_is_named_with_its_fix(monkeypatch):
 
 def test_another_failure_reports_its_status_and_stderr_without_the_secret(monkeypatch):
     value = json.dumps(dataclasses.asdict(SESSION)).encode().hex()
+    monkeypatch.setattr(session, "_MAC", True)
     monkeypatch.setattr(session, "_run", _failing(1, f"boom\nbad value {value}"))
 
     with pytest.raises(session.KeychainError) as caught:
@@ -71,6 +74,7 @@ def test_the_interactive_status_trailer_is_not_the_reported_cause(monkeypatch):
         "security: SecKeychainItemCreateFromContent (<default>): The specified keychain "
         "could not be found.\nadd-generic-password: returned -25294\n"
     )
+    monkeypatch.setattr(session, "_MAC", True)
     monkeypatch.setattr(session, "_run", _failing(1, stderr))
 
     with pytest.raises(session.KeychainError, match="could not be found"):

@@ -45,6 +45,7 @@ def test_the_first_token_slack_accepts_becomes_the_session(monkeypatch):
 
 def test_keeping_a_session_ends_the_pause_a_refused_one_caused(monkeypatch):
     keychain = Keychain()
+    monkeypatch.setattr(session, "_MAC", True)
     monkeypatch.setattr(session, "_run", keychain)
     monkeypatch.setattr(api, "call", lambda current, method, **params: {"ok": True, "user": "sam"})
     [old] = [signin.capture(["xoxc-old"], COOKIE, "", "https://acme.slack.com/")]

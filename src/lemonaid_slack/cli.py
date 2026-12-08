@@ -13,7 +13,10 @@ _EXTRA = "uv tool install 'lemonaid-inbox[slack]'"
 
 def _cmd_signin(args: argparse.Namespace) -> None:
     if sys.platform != "darwin":
-        sys.exit("Slack sign-in runs on macOS only, for now")
+        sys.exit(
+            "Slack sign-in runs on macOS only, for now. Sign in on a Mac, then copy the session:"
+            " lemonaid slack export | ssh <host> lemonaid slack import"
+        )
 
     saved = session.load()
     workspace = (
@@ -68,9 +71,28 @@ def _cmd_signout(_args: argparse.Namespace) -> None:
         return
 
     print(
-        "Removed lemonaid's Slack session from the Keychain. Slack still lists it among your"
+        "Removed lemonaid's Slack session. Slack still lists it among your"
         " sessions until it expires; sign it out there to end it now."
     )
+
+
+def _cmd_export(_args: argparse.Namespace) -> None:
+    try:
+        print(session.export())
+    except session.KeychainError as error:
+        sys.exit(str(error))
+
+
+def _cmd_import(_args: argparse.Namespace) -> None:
+    if sys.stdin.isatty():
+        sys.exit("Pipe the session in: lemonaid slack export | ssh <host> lemonaid slack import")
+
+    try:
+        imported = session.import_(sys.stdin.read())
+    except session.KeychainError as error:
+        sys.exit(str(error))
+
+    print(f"Saved the Slack session for {imported.user} on {imported.team}")
 
 
 def main() -> None:
@@ -81,7 +103,7 @@ def main() -> None:
         prog="lemonaid slack", description="Sign in to Slack so lemons can follow threads"
     )
     commands = parser.add_subparsers(
-        dest="slack_command", required=True, metavar="{signin,status,signout}"
+        dest="slack_command", required=True, metavar="{signin,status,signout,export,import}"
     )
     signin = commands.add_parser(
         "signin",
@@ -100,8 +122,14 @@ def main() -> None:
     commands.add_parser("status", help="Who lemonaid reads Slack as, and its socket").set_defaults(
         func=_cmd_status
     )
+    commands.add_parser("signout", help="Remove lemonaid's Slack session").set_defaults(
+        func=_cmd_signout
+    )
     commands.add_parser(
-        "signout", help="Remove lemonaid's Slack session from the Keychain"
-    ).set_defaults(func=_cmd_signout)
+        "export", help="Print the session as JSON, to pipe into `import` on another host"
+    ).set_defaults(func=_cmd_export)
+    commands.add_parser(
+        "import", help="Save a session piped in from `export` on another host"
+    ).set_defaults(func=_cmd_import)
     args = parser.parse_args()
     args.func(args)

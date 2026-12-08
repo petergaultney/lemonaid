@@ -23,6 +23,7 @@ from lemonaid.messages import service  # noqa: E402
 from lemonaid.watch import restart, scout_start  # noqa: E402
 from lemonaid_slack import api as slack_api  # noqa: E402
 from lemonaid_slack import session as slack_session  # noqa: E402
+from lemonaid_slack import session_linux as slack_session_linux  # noqa: E402
 from tests import codex_fakes, tmux_guard  # noqa: E402
 
 # The per-test fixtures below are monkeypatches, and `monkeypatch.undo()` in a test
@@ -309,4 +310,12 @@ def _no_real_slack(monkeypatch):
     Tests of either stub `session._run` or `api._open` themselves (tests/slack/shared.py).
     """
     monkeypatch.setattr(slack_session, "_run", _offline)
+    monkeypatch.setattr(slack_session, "_MAC", False)
+    monkeypatch.setattr(
+        slack_session_linux,
+        "keyring",
+        types.SimpleNamespace(
+            get_password=_offline, set_password=_offline, delete_password=_offline
+        ),
+    )
     monkeypatch.setattr(slack_api, "_open", _offline)
