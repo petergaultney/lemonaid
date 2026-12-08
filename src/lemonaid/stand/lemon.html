@@ -205,8 +205,12 @@ const channel = new URLSearchParams(location.search).get("channel") || "";
 // The page's own elements, found once before any rendered content can carry the same ids.
 const own = Object.fromEntries([...document.querySelectorAll("[id]")].map(element => [element.id, element]));
 const $ = id => own[id];
-const call = async (name, args) => {
-  const r = await fetch(`api/${name}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(args)});
+// A read the page repeats gives up after READ_SECONDS, so one the server never answers can't hold
+// the next refresh off. A send has no limit: it may be slow on a weak network and still arrive.
+const READ_SECONDS = 20;
+const call = async (name, args, {read = false} = {}) => {
+  const signal = read ? AbortSignal.timeout(READ_SECONDS * 1000) : undefined;
+  const r = await fetch(`api/${name}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(args), signal});
   if (!r.ok) throw new Error(`${name}: HTTP ${r.status} ${await r.text()}`);
   return r.json();
 };
@@ -537,18 +541,27 @@ $("log").addEventListener("load", resized, true);  // images don't bubble; captu
 let timed = false;
 let stale = "";  // what a failed refresh put in the message line, cleared by the next to succeed
 let talkAt = 0;  // when the conversation shown was read
+const timedRead = (name, args) => {
+  const began = performance.now();
+  const settled = outcome => window.groveNote && window.groveNote("read", {call: name, ms: Math.round(performance.now() - began), outcome});
+  return call(name, args, {read: true}).then(
+    answer => { settled("ok"); return answer; },
+    error => { settled(error && error.name === "TimeoutError" ? "timeout" : String(error)); throw error; },
+  );
+};
 const refresh = async () => {
   if (busy) return;
   busy = true;
+  if (window.groveNote) window.groveNote("refresh", {visible: document.visibilityState});
   const at = {};
   const shown = [
-    call("lemon", [channel, briefColumns()]).then(v => {
+    timedRead("lemon", [channel, briefColumns()]).then(v => {
       at.view = performance.now(); showView(v);
       window.groveTalks.keepView(channel, v);
       if (!v.error) slash.warm();
     }),
-    shownView?.how === "mail" ? null : call("draft", [channel]).then(showDraft),
-    call("talk", [channel]).then(c => {
+    shownView?.how === "mail" ? null : timedRead("draft", [channel]).then(showDraft),
+    timedRead("talk", [channel]).then(c => {
       at.talk = performance.now(); showTalk(c); at.drawn = performance.now();
       talkAt = Date.now();
       window.groveTalks.keep(channel, c);
@@ -558,7 +571,7 @@ const refresh = async () => {
   const failed = (await Promise.allSettled(shown)).find(result => result.status === "rejected");
   busy = false;
   if (failed) {
-    stale = !(failed.reason instanceof TypeError) ? String(failed.reason)  // TypeError: a request nothing answered
+    stale = !(failed.reason instanceof TypeError || failed.reason?.name === "TimeoutError") ? String(failed.reason)  // a request nothing answered
       : talkAt ? window.groveTalks.offline(talkAt)
       : "Can't reach the grove; trying again";
     $("said").textContent = stale;

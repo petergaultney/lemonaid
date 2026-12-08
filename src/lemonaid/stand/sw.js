@@ -11,6 +11,7 @@ const LIBRARIES = {
   "https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js": "sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==",
   "https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js": "sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==",
 };
+const NAVIGATION_SECONDS = 8;  // long for a slow phone, short enough that the kept page shows before the person gives up
 const own = url => new URL(url, self.registration.scope);
 const keep = async (key, request) => {
   const r = await fetch(request);
@@ -47,10 +48,26 @@ self.addEventListener("fetch", e => {
   const key = path === "" ? "groups" : path;
   if (!OWN.includes(key)) return;
 
-  e.respondWith(fetch(e.request).then(async r => {
-    if (r.ok && r.type === "basic" && !r.redirected && path === key) await (await caches.open(PAGES)).put(own(key).href, r.clone());
+  e.respondWith((async () => {
+    let pages = null, kept = null;
+    try {
+      pages = await caches.open(PAGES);
+      kept = await pages.match(own(key).href, {ignoreVary: true});
+    } catch (error) { console.warn("lemonaid: cache unavailable", error); }  // a cache miss, not a failed page
+    const signal = kept && e.request.mode === "navigate" ? AbortSignal.timeout(NAVIGATION_SECONDS * 1000) : undefined;
+    let r;
+    try {
+      r = await fetch(e.request, {signal});
+    } catch (error) {
+      if (kept) return kept;
+
+      throw error;
+    }
+    if (pages && r.ok && r.type === "basic" && !r.redirected && path === key) {
+      try { await pages.put(own(key).href, r.clone()); } catch (error) { console.warn("lemonaid: cache write failed", error); }
+    }
     return r;
-  }).catch(async error => (await (await caches.open(PAGES)).match(own(key).href, {ignoreVary: true})) || Promise.reject(error)));
+  })());
 });
 
 // Every push must show a notification, or the browser may show its own or drop the subscription.

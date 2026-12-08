@@ -34,6 +34,7 @@ from . import (
     brief_page,
     changes,
     commands,
+    connections,
     drafts,
     group_edit,
     lemon,
@@ -273,7 +274,7 @@ def _handler(
     *page_policy* is the CSP a lemon's page runs under, and *page_saved* hears what a page saved
     with `notify` (`sandbox`)."""
 
-    class Handler(http.server.BaseHTTPRequestHandler):
+    class Handler(connections.Traced):
         protocol_version = "HTTP/1.1"  # a page's calls share one connection, not one each
         timeout = _QUIET_SECONDS  # a connection that sends nothing for this long is closed
         _set_cookie = ""  # what this request's answer gives the browser to keep
