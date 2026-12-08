@@ -4,6 +4,7 @@ with a chart of each window judged against a typical week."""
 import time
 
 from rich.text import Text
+from textual import events
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
 from textual.screen import ModalScreen
@@ -60,6 +61,13 @@ class UsageScreen(ModalScreen[None]):
             yield Label("Usage", classes="title")
             yield StableTable(id="usage_modal_table", cursor_type="none")
             yield Static(id="usage_charts")
+
+    def on_click(self, event: events.Click) -> None:
+        if event.widget and self.query_one(VerticalScroll) in event.widget.ancestors_with_self:
+            return
+
+        event.stop()
+        self.dismiss()
 
     def on_mount(self) -> None:
         usage_view.setup_table(self.query_one(DataTable), self._config.usage.weekly_curve)
