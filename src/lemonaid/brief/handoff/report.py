@@ -43,10 +43,11 @@ def build(row) -> dict:
             Path(row["source_command"]),
             writable=command.codex_writable_roots(load_config().tmux_session),
         )
+        separator = "-- " if command.is_claude(typed) and not command.passes(typed, "--") else ""
         report["start_command"] = (
             f"cd {shlex.quote(row['source_command'])} && "
             f"export LEMONAID_HANDOFF_TOKEN={shlex.quote(row['token'])} && "
-            f"{typed} "
+            f"{typed} {separator}"
             f"{shlex.quote(prompt)}"
         )
     return report
