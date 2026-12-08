@@ -28,6 +28,6 @@ def deliver(channel, output):
         with state.admission(channel) as allowed:
             if not allowed:
                 raise ValueError("Restart holds delivery; changes remain pending")
-            output(message)
+            return output(message)
 
     return call

@@ -4,6 +4,7 @@ import argparse
 import functools
 import os
 import sys
+from collections import abc
 from pathlib import Path
 
 from ..brief import attached, identity, lemon
@@ -15,7 +16,6 @@ from ..launch.restart import gates
 from ..messages import store, waiter
 from . import (
     attachment,
-    batch_text,
     batch_wait,
     codex_scout,
     cursors,
@@ -85,22 +85,16 @@ def run(args: argparse.Namespace) -> int:
         return 3
     output = gates.deliver(
         channel,
-        delivery.queue_text(
-            thread,
-            "lemonaid watch",
-            lambda m: batch_text.compose(
-                m, then="Then rearm `lemonaid watch --self --codex-thread`."
-            ),
-        )
+        codex_scout.to_thread(thread, "Then rearm `lemonaid watch --self --codex-thread`.")
         if thread
         else delivery.to_stdout,
     )
     wait_state.clear_delivery(lemon_id)
 
-    def deliver(message: str) -> None:
+    def deliver(message: str) -> abc.Callable[[], None] | None:
         if thread:
             wait_state.mark_delivering(lemon_id)
-        output(message)
+        return output(message)
 
     def still() -> bool:
         return attachment.holds(path, channel, lambda: False)

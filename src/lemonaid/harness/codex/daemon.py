@@ -36,6 +36,10 @@ class Unreachable(Exception):
     pass
 
 
+class Refused(Unreachable):
+    """The daemon answered the request with an error, so it did nothing."""
+
+
 class Untrusted(Exception):
     pass
 
@@ -76,25 +80,38 @@ class Connection:
         self._ws.send(json.dumps({"method": "initialized"}))
 
     def ask(self, method: str, params: dict[str, ty.Any]) -> dict[str, ty.Any]:
+        """The daemon's result; Refused when it answered with an error, Unreachable when the
+        request may have been sent but no answer came."""
         self._ids += 1
-        self._ws.send(json.dumps({"id": self._ids, "method": method, "params": params}))
-        while True:  # notifications the daemon sends every client are skipped
-            reply = json.loads(self._ws.recv(timeout=_TIMEOUT))
-            if reply.get("id") != self._ids:
-                continue
-            if "error" in reply:
-                raise Unreachable(f"{method}: {reply['error'].get('message', reply['error'])}")
+        try:
+            self._ws.send(json.dumps({"id": self._ids, "method": method, "params": params}))
+            while True:  # notifications the daemon sends every client are skipped
+                reply = json.loads(self._ws.recv(timeout=_TIMEOUT))
+                if reply.get("id") == self._ids:
+                    break
+        except (OSError, TimeoutError, websocket_errors.WebSocketException) as error:
+            raise Unreachable(f"{method}: the Codex daemon did not answer: {error}") from error
 
-            return reply["result"]
+        if "error" in reply:
+            raise Refused(f"{method}: {reply['error'].get('message', reply['error'])}")
+
+        return reply["result"]
 
     def close(self) -> None:
         self._ws.close()
 
 
 @contextlib.contextmanager
-def connected(address: str) -> abc.Iterator[Connection]:
+def connected(address: str, start: bool = True) -> abc.Iterator[Connection]:
+    """A connection to the daemon at *address*, starting the daemon first if *start*.
+
+    Raises Unreachable, or Refused when the daemon answers a request with an error.
+    """
     socket = socket_path(address)
     if not socket.exists():
+        if not start:
+            raise Unreachable(f"the Codex daemon isn't running at {socket}")
+
         _start()
 
     try:

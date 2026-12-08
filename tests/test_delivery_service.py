@@ -11,10 +11,12 @@ import pytest
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.harness.codex import notify as codex_notify
+from lemonaid.harness.codex import steering
 from lemonaid.inbox import db
-from lemonaid.messages import cli, service, store, waiter
+from lemonaid.messages import cli, codex_steer, service, store, waiter
 from lemonaid.messages.service import ensure_running as real_ensure_running
 from tests import codex_fakes
+from tests.codex_steer.shared import settles_as, steering_answers
 
 _FAKE_CODEX = """#!/bin/sh
 printf '%s\\n' "$@" >> "$FAKE_CODEX_ARGS"
@@ -238,8 +240,8 @@ def test_a_brief_moved_while_the_queue_runs_stays_pending_for_the_new_thread(
     store.send(mailbox, "In flight.", "claude:sender")
     real_queue = service.codex_delivery._queue
 
-    def queue_then_reattach(thread: str, path: Path, message: str) -> None:
-        real_queue(thread, path, message)
+    def queue_then_reattach(thread: str, text: str) -> None:
+        real_queue(thread, text)
         with db.connect() as conn:
             db.add(
                 conn,
@@ -298,3 +300,33 @@ def test_a_reattach_waits_for_the_final_check_and_move(fake_codex, monkeypatch):
     assert len(list((mailbox / "done").glob("*.md"))) == 1
     with db.connect() as conn:
         assert attached.by_channel(conn, ["codex:02b1e9df-new-thread"])
+
+
+@pytest.mark.parametrize(
+    ("missed", "queued"),
+    [(False, []), (True, ["01a0d8ce-long-thread-id"])],
+    ids=["read", "missed"],
+)
+def test_steered_mail_stays_pending_until_its_turn_reads_it_or_it_is_queued(
+    fake_codex, monkeypatch, missed, queued
+):
+    sent = steering_answers(monkeypatch)
+    settles_as(
+        monkeypatch,
+        steering.Settled.RUNNING,
+        steering.Settled.OUT if missed else steering.Settled.IN,
+    )
+    monkeypatch.setattr(codex_steer, "CHECK_EVERY", 0.0)
+    mailbox = _lemon("recipient", "codex:01a0d8ce-long-thread-id", "01a0d8ce-long-thread-id")
+    path = store.send(mailbox, "Memory is low.", "claude:sender")
+
+    service._pass({}, retry=0.0)
+    service._pass({}, retry=0.0)
+
+    assert path.exists() and len(sent) == 1 and _queued_threads(fake_codex) == []
+
+    service._pass({}, retry=0.0)
+
+    assert store.peek_next(mailbox) is None and len(sent) == 1
+    assert _queued_threads(fake_codex) == queued
+    assert codex_steer.held(path.stem) is None

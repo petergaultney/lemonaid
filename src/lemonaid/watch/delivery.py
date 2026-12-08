@@ -23,7 +23,8 @@ from ..log import get_logger
 _log = get_logger("watch.delivery")
 LISTED_WITHIN = 2.0  # a scout host's Codex scouts look at once, so one listing serves them all
 
-Deliver = ty.Callable[[str], None]
+# A delivery may return a wait to run with the mailbox unlocked, before its mail is claimed.
+Deliver = ty.Callable[[str], abc.Callable[[], None] | None]
 
 
 class Failed(Exception):
@@ -32,17 +33,23 @@ class Failed(Exception):
 
 class Labeled(str):
     """An event message with the few words its source gives for a one-line summary of the batch,
-    how many events it holds, and whether any is a comment."""
+    how many events it holds, whether any is a comment, and whether it holds mailbox mail."""
 
     label: str
     events: int
     comments: bool
+    mail: bool
 
     def __new__(
-        cls, message: str, label: str, events: int = 1, comments: bool = False
+        cls,
+        message: str,
+        label: str,
+        events: int = 1,
+        comments: bool = False,
+        mail: bool = False,
     ) -> "Labeled":
         found = super().__new__(cls, message)
-        found.label, found.events, found.comments = label, events, comments
+        found.label, found.events, found.comments, found.mail = label, events, comments, mail
         return found
 
 
@@ -56,6 +63,10 @@ def events_in(message: str) -> int:
 
 def has_comments(message: str) -> bool:
     return message.comments if isinstance(message, Labeled) else False
+
+
+def has_mail(message: str) -> bool:
+    return message.mail if isinstance(message, Labeled) else False
 
 
 def to_stdout(message: str) -> None:

@@ -10,10 +10,12 @@ import time
 from collections import abc
 from pathlib import Path
 
+from .. import slots
 from ..brief import identity
 from ..harness.codex import channels, processes
 from ..launch.restart import process
 from ..log import LOG_PATH, get_logger
+from ..messages import codex_steer
 from . import batch_text, codex_waiter, delivery, process_exit, push_scout
 
 _log = get_logger("watch.codex_scout")
@@ -71,14 +73,36 @@ def liveness(thread: str) -> tuple[abc.Callable[[], bool], tuple[int, ...]]:
     return still, (owner.pid,) if owner else ()
 
 
-def to_thread(thread: str) -> delivery.Deliver:
-    queue = delivery.queue_text(thread, "lemonaid watch", lambda m: batch_text.compose(m, _NEXT))
+def _pause(seconds: float) -> None:
+    with slots.yielded():
+        time.sleep(seconds)
 
-    def deliver(message: str) -> None:
+
+def _hand_over(
+    thread: str, text: str, mail: bool, queue: delivery.Deliver
+) -> abc.Callable[[], None] | None:
+    """*queue* *text*, or with mail in it, steer it into the running turn. A steer returns
+    the wait for that turn to read it or for its text to be queued (`codex_steer`), which
+    the batch runs before claiming its mail."""
+    if not mail:
+        queue(text)
+        return None
+
+    steered = codex_steer.steer(thread, text, queue)
+    return None if steered is None else lambda: codex_steer.wait(steered, queue, _pause)
+
+
+def to_thread(thread: str, rearm: str = "") -> delivery.Deliver:
+    """Each batch into *thread*, ending with *rearm* for a one-shot watcher the lemon
+    rearms, else saying the scout delivers the next one."""
+    queue = delivery.queue_text(thread, "lemonaid watch", lambda text: text)
+
+    def deliver(message: str) -> abc.Callable[[], None] | None:
         if not thread_alive(thread):
             raise delivery.Failed(f"no live Codex process owns Codex thread {thread}")
 
-        queue(message)
+        text = batch_text.compose(message, "" if rearm else _NEXT, rearm)
+        return _hand_over(thread, text, delivery.has_mail(message), queue)
 
     return deliver
 
