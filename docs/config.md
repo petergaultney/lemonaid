@@ -1022,7 +1022,8 @@ Thresholds for [`lemonaid usage --watch`](usage.md).
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `step_percent` | `20` | Alert each time usage crosses a multiple of this in any limit window. |
+| `step_percent` | `20` | Alert each time usage crosses a multiple of this in any limit window, at or above `step_min_percent`. |
+| `step_min_percent` | `0` | Give step alerts only at multiples of `step_percent` at or above this. With `step_percent = 20` and `step_min_percent = 60`, it alerts at 60, 80 and 100. |
 | `pace_over_percent` | `100` | Alert when the pace projects usage past this percentage at the window's reset. |
 | `pace_recovered_percent` | 90% of `pace_over_percent` | After an over-pace alert, alert again when the projection falls under this. Must not exceed `pace_over_percent`. |
 | `pace_min_elapsed_percent` | `5` | Show no pace, and skip pace alerts, until this share of the window has elapsed, unless usage has passed `pace_min_used_percent`. |
