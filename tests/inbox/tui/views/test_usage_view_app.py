@@ -81,6 +81,32 @@ def test_backspace_closes_the_usage_modal(monkeypatch):
     asyncio.run(check())
 
 
+def test_clicking_outside_the_usage_modal_dismisses_it(monkeypatch):
+    _half_used(monkeypatch)
+    clicks = []
+    monkeypatch.setattr(
+        LemonaidApp, "on_click", lambda self, event: clicks.append(event), raising=False
+    )
+
+    async def check() -> None:
+        app = LemonaidApp()
+        async with app.run_test(size=(120, 30)) as pilot:
+            await pilot.press("U")
+            await until(pilot, lambda: isinstance(app.screen, UsageScreen))
+            modal = app.screen
+            table = modal.query_one(DataTable)
+            await pilot.click(table)
+            assert isinstance(app.screen, UsageScreen)
+
+            clicks.clear()
+            await pilot.click(offset=(0, 0))
+            await until(pilot, lambda: not isinstance(app.screen, UsageScreen))
+            assert app.is_running
+            assert clicks == []
+
+    asyncio.run(check())
+
+
 def test_the_grove_name_refresh_reads_the_screen_only_on_the_app_thread(monkeypatch):
     monkeypatch.setattr(grove_name, "current", lambda: grove_name.GroveName("Ada", "#336699"))
     queried_from = []
