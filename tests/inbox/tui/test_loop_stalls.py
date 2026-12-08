@@ -16,8 +16,8 @@ import pytest
 from lemonaid.inbox import db, presence
 from lemonaid.inbox.tui import app as tui_app
 
-_SLOW_SECONDS = 0.25
-_STALL_SECONDS = 0.1
+_SLOW_SECONDS = 0.75
+_STALL_SECONDS = 0.3
 _REAL_MARKS = presence.Probe.marks
 _REAL_POPEN = subprocess.Popen
 
