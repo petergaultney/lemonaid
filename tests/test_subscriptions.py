@@ -1,5 +1,8 @@
+import os
+import time
+
 from lemonaid.brief import doc_table
-from lemonaid.watch import briefs_cli, subscriptions
+from lemonaid.watch import briefs_cli, scout_pollers, subscriptions
 
 from .wait import shared
 
@@ -190,3 +193,39 @@ def test_a_watching_only_author_subscription_gets_comments_by_default(tmp_path):
     prs = [s for s in subscriptions.read(text, tmp_path) if s.kind == "pr"]
 
     assert [(s.role, s.comments) for s in prs] == [("author", True)]
+
+
+def test_a_docs_row_counts_a_reply_signed_with_the_bare_brief_name_as_the_lemons_own(tmp_path):
+    doc = tmp_path / "design.md"
+    doc.write_text(
+        '{{authorId="human" author="Human">>question<<}}'
+        '{{authorId="lemon" author="IndexElf">>answer<<}}'
+    )
+    os.utime(doc, (time.time() - 60, time.time() - 60))
+    text = doc_table.add("# task\n\nBrief-ID: task.IndexElf\n", doc, "Design")
+    spec = next(spec for spec in subscriptions.read(text, tmp_path) if spec.kind == "doc")
+    sent = []
+
+    poll = scout_pollers.open_poller(spec, tmp_path / "cursors", "", sent.append, ())
+    poll()
+
+    assert sent == []
+
+
+def test_a_docs_row_adds_the_bare_brief_name_to_a_watch_line_for_the_same_doc(tmp_path):
+    doc = tmp_path / "design.md"
+    text = doc_table.add("# task\n\nBrief-ID: task.IndexElf\n", doc, "Design")
+    text += f"\n## Watching\n\n- `lemonaid watch doc --wait {doc} --me 'IndexElf (Author)' --legacy Claude`\n"
+    [spec] = [spec for spec in subscriptions.read(text, tmp_path) if spec.kind == "doc"]
+
+    assert spec.me == "IndexElf (Author)"
+    assert spec.legacy == ("Claude", "IndexElf")
+
+
+def test_a_review_cell_counts_the_bare_brief_name_as_the_lemons_own(tmp_path):
+    doc = tmp_path / "review.md"
+    text = _with_pr_row(shared.BRIEF, "https://github.com/o/r/pull/12", f"[doc]({doc})")
+
+    [spec] = [s for s in subscriptions.read(text, tmp_path) if s.kind == "doc"]
+
+    assert spec.legacy == ("IndexElf",)

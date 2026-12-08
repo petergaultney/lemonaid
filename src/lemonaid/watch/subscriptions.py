@@ -202,7 +202,10 @@ def report(
     except ValueError as error:
         parent = owner
         problems.append(str(error))
-    me = f"{identity.brief_name(parent) or parent} (Author)"
+    name = identity.brief_name(parent) or parent
+    me = f"{name} (Author)"
+    # A reply signed with the bare Brief-ID name is the lemon's own too.
+    bare = (name,) if name else ()
     specs: dict[tuple[str, tuple[str, ...]], Subscription] = {}
     reviews: dict[tuple[str, ...], Path] = {}
     for command in waiters.commands(text):
@@ -229,7 +232,9 @@ def report(
                     key = ("doc", (str(path.resolve()),))
                     old = specs.get(key, Subscription("doc", key[1], me, interval=1, quiet=20))
                     # reviewers write findings and verdicts in the body, so a Docs row can't turn edits off
-                    specs[key] = dataclasses.replace(old, edits=True)
+                    specs[key] = dataclasses.replace(
+                        old, legacy=tuple(dict.fromkeys((*old.legacy, *bare))), edits=True
+                    )
         elif section.heading.lower() == "docs":
             problems.extend(doc_table.parse(section.body)[1])
         elif section.heading.lower() == "lemons":
@@ -238,7 +243,9 @@ def report(
         key = ("doc", (str(row.path),))
         old = specs.get(key, Subscription("doc", key[1], me, interval=1, quiet=20))
         specs[key] = dataclasses.replace(
-            old, edits=old.edits or row.watch == doc_table.Watch.ALL_EDITS
+            old,
+            legacy=tuple(dict.fromkeys((*old.legacy, *bare))),
+            edits=old.edits or row.watch == doc_table.Watch.ALL_EDITS,
         )
     for found in pr_mentions.nudged(text) if link_nudge else ():
         key = ("pr", found)
