@@ -7,7 +7,7 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import po_box, slots
+from .. import po_box, po_box_config, slots
 from ..brief import identity, po_box_switch
 from ..config import get_config_path, load_config
 from ..log import get_logger
@@ -163,6 +163,42 @@ def _collect(
     return arrived
 
 
+def _claim(
+    messages: list[tuple[Path, str, Path | None]],
+    pending: list[scouts.Pending],
+    running: dict[tuple, scouts.Scout],
+    mailbox: Path,
+    settings: po_box_config.PoBoxConfig,
+    root: Path,
+) -> bool:
+    """Mark a delivered batch's messages read and its events delivered. A message another
+    receiver took while a steered batch waited for its turn is skipped."""
+    for message, body, kept in messages:
+        if not message.exists():
+            continue
+
+        if kept is None:
+            store.mark_done(message)
+        else:
+            try:
+                po_box.inbox.claim(message, mailbox, settings.keep_read_days, body, kept)
+            except OSError as error:
+                _log.warning("delivered %s but can't mark it read: %s", message, error)
+    for event in pending:
+        if event.source == "brief":
+            subscription_state.remember(root, event.message)
+        event.delivered = True
+        event.acknowledged.set()
+    # Let detectors finish writing their delivered cursors before releasing the waiter.
+    for scout in running.values():
+        scout.stop()
+    deadline = time.monotonic() + 35
+    with slots.yielded():
+        for scout in running.values():
+            scout.thread.join(timeout=max(0, deadline - time.monotonic()))
+    return False
+
+
 def wait(
     path: Path,
     mailbox: Path,
@@ -261,6 +297,7 @@ def wait(
             if restart_requested():
                 return True
 
+            settle = None
             with store.receive_lock(mailbox, wait=False) as held:
                 messages = (
                     _messages(mailbox, boxes, judge, settings.keep_held_days, policy)
@@ -294,7 +331,7 @@ def wait(
                             ]
                         ),
                     )
-                    deliver(
+                    settle = deliver(
                         delivery.Labeled(
                             "\n\n".join(
                                 clip.share(
@@ -320,33 +357,17 @@ def wait(
                             ),
                             sum(p.events for p in pending) + len(messages),
                             any(p.comments for p in pending),
+                            any(_source(m, mailbox) == "mailbox" for m, _, _ in messages),
                         )
                     )
-                    for message, body, kept in messages:
-                        if kept is None:
-                            store.mark_done(message)
-                        else:
-                            try:
-                                po_box.inbox.claim(
-                                    message, mailbox, settings.keep_read_days, body, kept
-                                )
-                            except OSError as error:
-                                _log.warning(
-                                    "delivered %s but can't mark it read: %s", message, error
-                                )
-                    for event in pending:
-                        if event.source == "brief":
-                            subscription_state.remember(root, event.message)
-                        event.delivered = True
-                        event.acknowledged.set()
-                    # Let detectors finish writing their delivered cursors before releasing the waiter.
-                    for scout in running.values():
-                        scout.stop()
-                    deadline = time.monotonic() + 35
-                    with slots.yielded():
-                        for scout in running.values():
-                            scout.thread.join(timeout=max(0, deadline - time.monotonic()))
-                    return False
+                    if settle is None:
+                        return _claim(messages, pending, running, mailbox, settings, root)
+
+            if settle is not None:
+                settle()  # outside the lock, so the turn can still read its own mailbox
+                with store.receive_lock(mailbox):
+                    return _claim(messages, pending, running, mailbox, settings, root)
+
             with slots.yielded():
                 wake.wait(waits.sleep_for(pacing, interval, busy))
             wake.clear()

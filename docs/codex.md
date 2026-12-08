@@ -339,6 +339,27 @@ stopping anything. Codex may trust such a folder through its repository, which l
 can't see. Trust the folder itself so the lemon goes on unattended, or pass
 `--interactive` to go ahead and answer any prompt in the lemon's new terminal.
 
+### Mail into a running turn
+
+`codex queue` holds a message until the lemon's turn ends, which can be many minutes into a
+long turn. Mail for a busy lemon on the daemon goes into its running turn with Codex's
+`turn/steer` instead, and the lemon
+reads it at the turn's next model request. So does a `lemonaid watch` batch that holds
+mail. Only the server that runs a turn can steer it, so a lemon on its own server
+(`--no-daemon`) still gets its mail through the queue.
+
+- lemonaid finds the daemon from the lemon's terminal, whose command line names its socket
+  and thread. It never starts the daemon to steer.
+- An idle thread, a refused steer (the turn ended between the check and the steer), or a
+  daemon it can't reach gets the queue, as without the switch.
+- Codex drops steered input if the turn ends before its next model request, by an
+  interrupt for example, and records it only once the turn reads it. So a steered message
+  stays pending, and lemonaid checks the thread's turns for it every 10 seconds. It moves
+  the message to done once a turn records it, and queues it once the turn and every turn
+  since ended without it, or when it can't tell.
+- Delivery is at least once: a steer whose answer was lost, or a delivery stopped
+  mid-steer, can leave the lemon with the same message twice, but never with none.
+
 ### Limits
 
 - A thread the daemon holds keeps the settings it was loaded with; a terminal joining it

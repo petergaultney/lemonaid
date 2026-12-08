@@ -127,7 +127,10 @@ def _deliver_all(mailbox: Path, thread: str) -> None:
             return
 
         delivered = codex_delivery.deliver_next(
-            mailbox, thread, lambda: _while_current(mailbox, thread)
+            mailbox,
+            thread,
+            lambda: None,  # this service settles the steers it leaves pending
+            lambda: _while_current(mailbox, thread),
         )
         if delivered is None:
             return

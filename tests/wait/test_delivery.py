@@ -266,3 +266,43 @@ def test_a_notice_names_its_kept_file_when_an_earlier_claim_in_the_batch_expires
     [notice] = [text for path, text, _ in messages if path.name == "b.md"]
     named = card.inbox / po_box.inbox.READ / "b.copy-1.md"
     assert notice.endswith(f"It is at {named}.\n") and named.read_bytes() == b"\xff not text"
+
+
+def test_a_batch_says_whether_it_holds_mailbox_mail(tmp_path):
+    sent = []
+    _path, mailbox, _root, stop, thread, errors = shared.start(tmp_path, shared.BRIEF, sent.append)
+    try:
+        store.send(mailbox, "Memory is low.", "other.IndexElf")
+        thread.join(5)
+        assert not thread.is_alive() and not errors
+        assert [delivery.has_mail(each) for each in sent] == [True]
+        assert not delivery.has_mail(delivery.Labeled("batch", "a PR event"))
+    finally:
+        stop.set()
+        thread.join(5)
+
+
+def test_a_steered_batch_waits_with_its_mailbox_unlocked_before_claiming_its_mail(tmp_path):
+    seen = []
+
+    def deliver(message):
+        def settle():
+            with store.receive_lock(mailbox, wait=False) as held:
+                pass
+            taken = store.take_next(mailbox) if held else None  # the turn reads its mailbox
+            seen.append((held, store.peek_next(mailbox) is not None, taken is not None))
+
+        return settle
+
+    mailbox = store.mailbox_for_id("task.IndexElf")
+    store.send(mailbox, "Memory is low.", "other.IndexElf")
+    store.send(mailbox, "When you can.", "other.IndexElf")
+    _path, _mailbox, _root, stop, thread, errors = shared.start(tmp_path, shared.BRIEF, deliver)
+    try:
+        thread.join(5)
+        assert not thread.is_alive() and not errors
+        assert seen == [(True, True, True)]
+        assert store.peek_next(mailbox) is None and len(list((mailbox / "done").glob("*.md"))) == 2
+    finally:
+        stop.set()
+        thread.join(5)

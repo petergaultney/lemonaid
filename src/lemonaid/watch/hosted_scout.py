@@ -150,10 +150,11 @@ def run(
             scout_failures.clear(lemon_id)
         return not stopping() and harness.alive() and attachment.holds(path, channel, harness.alive)
 
-    def output(message: str) -> None:
+    def output(message: str) -> abc.Callable[[], None] | None:
         with slots.yielded():
-            harness.output(message)
+            settle = harness.output(message)
         scout_failures.clear(lemon_id)
+        return settle
 
     wait_state.lock_path(lemon_id).parent.mkdir(parents=True, exist_ok=True)
     lock = waiter_lock.acquire(wait_state.lock_path(lemon_id), grace=5)  # an old scout exits

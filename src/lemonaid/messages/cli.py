@@ -21,6 +21,7 @@ from . import (
     dead_letters,
     mailbox_command,
     receipts,
+    service,
     service_cli,
     store,
     tell_delivery,
@@ -308,7 +309,11 @@ def _receive(args: argparse.Namespace, wait: bool) -> None:
                     still_attached,
                     args.timeout,
                     find=(
-                        (lambda mailbox: codex_delivery.deliver_next(mailbox, codex_thread))
+                        (
+                            lambda mailbox: codex_delivery.deliver_next(
+                                mailbox, codex_thread, service.ensure_running
+                            )
+                        )
                         if codex_thread
                         else lambda mailbox: _take_and_print(mailbox, channel, boxes)
                     ),

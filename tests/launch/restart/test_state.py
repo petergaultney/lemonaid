@@ -43,7 +43,7 @@ def test_pending_delivery_is_not_consumed_during_cutover(tmp_path):
     mailbox = tmp_path / "mailbox"
     pending = store.send(mailbox, "keep me", "test")
     state.reserve(shared.plan())
-    assert codex_delivery.deliver_next(mailbox, shared.SESSION) is None
+    assert codex_delivery.deliver_next(mailbox, shared.SESSION, lambda: None) is None
     assert pending.exists()
 
 
