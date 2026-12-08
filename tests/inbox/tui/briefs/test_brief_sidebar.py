@@ -422,6 +422,24 @@ def test_the_usage_key_opens_usage_over_the_brief_and_closes_it(tmp_path):
     asyncio.run(check())
 
 
+def test_clicking_outside_usage_over_the_brief_dismisses_it(tmp_path):
+    async def check() -> None:
+        app = LemonaidApp(scratch_mode=True)
+        async with app.run_test(size=(60, 30)) as pilot:
+            app._set_brief_view(_target(tmp_path))
+            await pilot.pause()
+            await pilot.press(app.config.tui.keybindings.usage_view)
+            await pilot.pause()
+            assert isinstance(app.screen, UsageScreen)
+
+            await pilot.click(offset=(0, 0))
+            await pilot.pause()
+            assert not isinstance(app.screen, UsageScreen)
+            assert app.query_one(ContentSwitcher).current == "brief_view"
+
+    asyncio.run(check())
+
+
 def test_a_window_with_no_lemon_keeps_the_brief_shown_but_not_as_its_own(monkeypatch, tmp_path):
     _two_lemons(tmp_path)
     shown = _target(tmp_path)

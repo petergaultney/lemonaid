@@ -79,15 +79,43 @@ test("a list's other page keeps PRs and branch clear of the model, however long"
 function usage() {
   const replies = [];
   const box = {style: {display: "none"}, innerHTML: ""};
+  const backdrop = {style: {display: "none"}, listeners: {}, addEventListener: (name, handler) => { backdrop.listeners[name] = handler; }};
   const page = {
     usageAsked: 0, usageTimer: 0, timers: 0, setTimeout: () => ++page.timers, clearTimeout: () => {},
-    document: {getElementById: () => box},
+    document: {getElementById: id => id === "usage" ? box : backdrop},
     window: {pywebview: {api: {usage: () => new Promise(resolve => replies.push(resolve))}}},
   };
   vm.createContext(page);
-  vm.runInContext(`const usageOpen = () => document.getElementById("usage").style.display === "block";\n${source("showUsage")}\n${source("hideUsage")}`, page);
-  return {page, box, replies};
+  vm.runInContext(`const usageOpen = () => document.getElementById("usage").style.display === "block";\n${source("showUsage")}\n${source("hideUsage")}\n${source("dismissUsage")}\n${source("setupUsageBackdrop")}\nsetupUsageBackdrop(document.getElementById("usage-backdrop"));`, page);
+  return {page, box, backdrop, replies};
 }
+
+test("clicking or right-clicking the usage backdrop dismisses it before grove controls", async () => {
+  const {page, box, backdrop, replies} = usage();
+  const opening = vm.runInContext("showUsage()", page);
+  replies[0]({weeklyCurve: false, rows: [], charts: []});
+  await opening;
+  assert.equal(backdrop.style.display, "block");
+  assert.deepEqual(Object.keys(backdrop.listeners).sort(), ["click", "contextmenu"]);
+  const click = {prevented: false, preventDefault() { this.prevented = true; }};
+
+  backdrop.listeners.click(click);
+
+  assert.equal(box.style.display, "none");
+  assert.equal(backdrop.style.display, "none");
+  assert.equal(click.prevented, true);
+
+  const reopened = vm.runInContext("showUsage()", page);
+  replies[1]({weeklyCurve: false, rows: [], charts: []});
+  await reopened;
+  const contextmenu = {prevented: false, preventDefault() { this.prevented = true; }};
+
+  backdrop.listeners.contextmenu(contextmenu);
+
+  assert.equal(box.style.display, "none");
+  assert.equal(backdrop.style.display, "none");
+  assert.equal(contextmenu.prevented, true);
+});
 
 test("a usage reply that comes after the box was dismissed leaves it closed", async () => {
   const {page, box, replies} = usage();
