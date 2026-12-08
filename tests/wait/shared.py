@@ -21,6 +21,7 @@ def start(
     latest_turn=None,
     writer="",
     edits_by_turn=False,
+    queued=False,
 ):
     path = tmp_path / "brief.md"
     path.write_text(text)
@@ -45,6 +46,7 @@ def start(
                 notes=lambda: notes or {},
                 latest_turn=latest_turn,
                 edits_by_turn=edits_by_turn,
+                queued=queued,
             )
         except delivery.Failed as error:
             errors.append(error)

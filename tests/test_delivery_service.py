@@ -69,7 +69,7 @@ def test_pending_messages_are_queued_into_the_full_thread_and_moved_to_done(fake
 
     assert _queued_threads(fake_codex) == ["01a0d8ce-long-thread-id"] * 2
     assert not list(mailbox.glob("*.md"))
-    assert len(list((mailbox / "done").glob("*.md"))) == 2
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 2
 
 
 def test_restarting_the_service_delivers_nothing_twice(fake_codex):
@@ -101,7 +101,7 @@ def test_failed_queue_leaves_the_message_pending_and_is_retried(fake_codex, monk
 
     monkeypatch.setenv("FAKE_CODEX_EXIT", "0")
     assert not service._pass(retry_at, retry=0.0)
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
 
 
 def test_claude_and_archived_codex_lemons_are_left_alone(fake_codex):
@@ -260,7 +260,7 @@ def test_a_brief_moved_while_the_queue_runs_stays_pending_for_the_new_thread(
     service._pass({}, retry=0.0)
 
     assert _queued_threads(fake_codex) == ["01a0d8ce-long-thread-id", "02b1e9df-new-thread"]
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
 
 
 def test_a_reattach_waits_for_the_final_check_and_move(fake_codex, monkeypatch):
@@ -281,13 +281,13 @@ def test_a_reattach_waits_for_the_final_check_and_move(fake_codex, monkeypatch):
                 conn, "codex:02b1e9df-new-thread", brief_store.briefs_dir() / "recipient.md"
             )
 
-    def mark_done_during_reattach(path: Path) -> Path:
+    def mark_done_during_reattach(path: Path, queued: bool = False) -> Path:
         thread = threading.Thread(target=attach_new_session)
         thread.start()
         reattach.append(thread)
         thread.join(0.3)
         assert thread.is_alive(), "the reattach did not wait for the move"
-        return real_mark_done(path)
+        return real_mark_done(path, queued)
 
     monkeypatch.setattr(store, "mark_done", mark_done_during_reattach)
     service._pass({}, retry=0.0)
@@ -295,6 +295,6 @@ def test_a_reattach_waits_for_the_final_check_and_move(fake_codex, monkeypatch):
 
     assert not reattach[0].is_alive()
     assert _queued_threads(fake_codex) == ["01a0d8ce-long-thread-id"]
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
     with db.connect() as conn:
         assert attached.by_channel(conn, ["codex:02b1e9df-new-thread"])
