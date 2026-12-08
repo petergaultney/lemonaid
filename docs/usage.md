@@ -26,7 +26,7 @@ Example line: `codex primary (10080min): 77% used (pace 2.85x), elapsed 27%, pro
 
 Pace alerts are skipped until `pace_min_elapsed_percent` (5 by default) of the window has passed, or usage has passed `pace_min_used_percent` (also 5 by default). A window already over pace when first seen alerts at once.
 
-Which alerts have fired is kept in `usage/alerted.json` under the state directory, so restarts don't repeat them. Delete it to start over.
+Which alerts have fired is kept in `usage/alerted.json` under the state directory, so restarts don't repeat them. Every watcher reads and writes this one record on each poll, so when several run at once, an alert usually fires in only one of them. Two watchers that poll at the same moment can both fire it. Delete it to start over.
 
 Thresholds are set in [`[usage]`](config.md#usage).
 
