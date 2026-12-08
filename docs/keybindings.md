@@ -291,7 +291,7 @@ question still wakes it. See `docs/for-lemons.md`.
 Every row shows its lemon's key in [the grove](grove.md) before the session name, as `5s`: the
 group's block digit, then its tree's letter, then a dot and the letter (`5.s1`) for the tree's second lemon,
 `5.s2` for its third, and so on. Each group header shows its block's digit.
-A lemon keeps its key as the list reorders, and `l` is always a group's lead.
+A lemon keeps its key as the list reorders, and `l` is always a group's lead. A group with more trees than letters gives the rest a comma and a letter (`5,a`, and `5.,a1` for that tree's second lemon).
 
 Typing a digit opens a bar at the bottom that takes the rest of the key, listing the block's
 trees, and switches to the lemon it names, exactly as selecting it would. `Escape` cancels.

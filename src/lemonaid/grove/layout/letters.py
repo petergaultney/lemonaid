@@ -30,7 +30,7 @@ def settle(trees: abc.Sequence[Tree], spots: dict[str, Any], short: abc.Mapping[
         letter = spot["letter"]
         if (
             not letter
-            or letter not in labels.LETTERS
+            or not labels.is_letter(letter)
             or letter in held
             or letter == labels.LEAD_LETTER
         ):

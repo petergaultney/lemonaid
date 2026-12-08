@@ -94,11 +94,11 @@ def _prompt(
             " · enter jumps · ↑↓ choose · esc cancels",
             colors.TEXT,
         )
-    if block and where.dot:
+    if block and (where.dot or where.comma):
         return _Prompt(
             "type the tree's letter · esc or backspace backs out",
             colors.TEXT,
-            f"{block.digit}.",
+            f"{block.digit}{'.' * where.dot}{',' * where.comma}",
             block.color,
             _label(block),
         )
@@ -119,7 +119,7 @@ def _prompt(
         ]
         more = f"  (another digit: {', '.join(longer)})" if longer else ""
         return _Prompt(
-            f"a letter jumps to a tree's first lemon, l the lead's, a dot, a letter and a place the others · {selects}, to see and edit{more}",
+            f"a letter jumps to a tree's first lemon, l the lead's, a comma and a letter a tree past the 25th, a dot, a letter and a place the others · {selects}, to see and edit{more}",
             colors.TEXT,
             block.digit,
             block.color,

@@ -10,6 +10,7 @@ from collections import abc
 
 from ..draw import lemon_list
 from ..layout.arrange import Arrangement
+from ..layout.labels import SPILL
 from ..model import Block, Lemon, Tree
 
 
@@ -18,6 +19,7 @@ class Where:
     block: str = ""  # the zoomed-in block's digit
     digits: str = ""  # digits typed toward a block number
     dot: bool = False  # a `.` typed, waiting for the letter of a tree to pick lemons on
+    comma: bool = False  # a `,` typed, waiting for the letter of a tree that has one
     tree: str = ""  # the letter of a tree whose lemons are being picked by number
     number: str = ""  # digits typed toward one of that tree's lemons
     search: str | None = None  # the search text while searching
@@ -82,6 +84,12 @@ def at_rest(where: Where) -> bool:
     return dataclasses.replace(where, pan=(0.0, 0.0)) == Where()
 
 
+def _has_spill(block: Block, arrangement: Arrangement) -> bool:
+    return any(
+        arrangement.trees[(block.name, tree.key)].letter.startswith(SPILL) for tree in block.trees
+    )
+
+
 def _block(blocks: abc.Sequence[Block], digit: str) -> Block | None:
     return next((b for b in blocks if b.digit == digit), None)
 
@@ -114,7 +122,7 @@ def _number_step(where: Where, key: str, tree: Tree) -> tuple[Where, str]:
 
 
 def _dotted_step(where: Where, key: str, zoomed: Block, arrangement: Arrangement) -> Where:
-    tree = tree_at(zoomed, arrangement, key) if len(key) == 1 and key.islower() else None
+    tree = tree_at(zoomed, arrangement, key)
     if tree is None:
         return dataclasses.replace(where, dot=False, note="a dot takes a tree's letter")
     if len(tree.lemons) < 2:
@@ -131,14 +139,14 @@ def step(
 
     where = dataclasses.replace(where, note="")
     if key == "escape":
-        if where.tree or where.dot:
-            return dataclasses.replace(where, dot=False, tree="", number=""), ""
+        if where.tree or where.dot or where.comma:
+            return dataclasses.replace(where, dot=False, comma=False, tree="", number=""), ""
         return Where(pan=where.pan), ""
     if key == "slash" or key == "/":
         return Where(search=""), ""
     if key == "backspace":
-        if where.tree or where.dot or where.number:  # the whole typed key, not a character
-            return dataclasses.replace(where, dot=False, tree="", number=""), ""
+        if where.tree or where.dot or where.comma or where.number:  # the whole typed key
+            return dataclasses.replace(where, dot=False, comma=False, tree="", number=""), ""
         return Where(pan=where.pan), ""
 
     zoomed = _block(blocks, where.block)
@@ -146,6 +154,16 @@ def step(
         if not zoomed:
             return dataclasses.replace(where, note="type a block number first, or / to search"), ""
         return dataclasses.replace(where, dot=True, tree="", number="", digits=""), ""
+
+    if key == "," and zoomed and not where.tree and not where.comma:
+        return dataclasses.replace(where, comma=True, digits=""), ""
+
+    if where.comma:
+        where = dataclasses.replace(where, comma=False)
+        if not (len(key) == 1 and key.islower()):
+            return dataclasses.replace(where, dot=False, note="a comma takes a tree's letter"), ""
+
+        key = SPILL + key
 
     if where.dot and zoomed:
         return _dotted_step(where, key, zoomed, arrangement), ""
@@ -167,7 +185,7 @@ def step(
         tree = tree_at(zoomed, arrangement, where.tree)
         return _number_step(where, key, tree) if tree else (Where(), "")
 
-    if len(key) == 1 and key.isalpha():
+    if (len(key) == 1 and key.isalpha()) or key.startswith(SPILL):
         if not zoomed:
             return dataclasses.replace(where, note="type a block number first, or / to search"), ""
         if key.isupper():
@@ -190,6 +208,7 @@ def typing(where: Where) -> bool:
     return (
         where.search is not None
         or where.dot
+        or where.comma
         or bool(where.tree)
         or bool(where.editing)
         or where.whole
@@ -201,7 +220,7 @@ def uses(where: Where, key: str, blocks: abc.Sequence[Block], arrangement: Arran
     if where.search is not None or key in ("escape", "slash", "/", "backspace") or key.isdigit():
         return True
 
-    if where.dot:
+    if where.dot or where.comma:
         return len(key) == 1
 
     if where.tree and where.number:  # the letter after a lemon's `0`
@@ -209,7 +228,13 @@ def uses(where: Where, key: str, blocks: abc.Sequence[Block], arrangement: Arran
 
     zoomed = _block(blocks, where.block)
     return bool(
-        zoomed and len(key) == 1 and (key == "." or tree_at(zoomed, arrangement, key) is not None)
+        zoomed
+        and len(key) == 1
+        and (
+            key == "."
+            or tree_at(zoomed, arrangement, key) is not None
+            or (key == SPILL and _has_spill(zoomed, arrangement))
+        )
     )
 
 

@@ -445,6 +445,9 @@ class GroveScreen(ModalScreen[str]):
             )
             self._redraw()
         else:
+            self._where = dataclasses.replace(
+                self._where, dot=False, comma=False, tree="", number=""
+            )
             self._press(target[1])
 
     def on_mouse_down(self, event: events.MouseDown) -> None:

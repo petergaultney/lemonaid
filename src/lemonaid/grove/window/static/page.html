@@ -166,7 +166,8 @@ let summoned = true;
 const zoomedKey = "lemonaid-grove-zoomed";
 const keptZoom = d => { try { const z = sessionStorage.getItem(zoomedKey); return d.blocks.some(b => b.digit === z) ? z : null; } catch { return null; } };
 // A `/` search under way, {text, found, chosen}, and a `.` typed in a block toward a lemon's place, {letter, num}.
-let search = null, dot = null, searchAsked = 0;  // searchAsked: the last search Python was asked for; navigating keeps its answer wanted
+// `spill`: the block's digit where a `,` was typed, toward the letter of a tree with a comma letter.
+let search = null, dot = null, spill = null, searchAsked = 0;  // searchAsked: the last search Python was asked for; navigating keeps its answer wanted
 // `Tab`'s select mode: {mode: "" | "." | "$", letter, num}, what's typed toward a choice, and the view it began in
 let selecting = null, selectFrom = null;
 let listMarks = [];  // what drawList drew that a click reaches, a lemon's row or a PR, in the list's own pixels
@@ -1101,7 +1102,7 @@ function status() {
   const esc = s => s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
   document.getElementById("attention").innerHTML = (DATA.attention || []).map(([text, color, fill, bold]) =>
     `<span style="color:${color};background:${fill};font-weight:${bold ? 800 : 500}">${esc(text)}</span>`).join("");
-  document.getElementById("hint").textContent = zoomed ? `letter jumps · .s1 other lemons · / search · right-click or tab edits · ${flipKey} other page · ? keys · esc back` : `digit zooms · click jumps · / search · right-click or tab edits · drag a block or its edge · ? keys · esc closes`;
+  document.getElementById("hint").textContent = zoomed ? `letter jumps · , and a letter past the 25th · .s1 other lemons · / search · right-click or tab edits · ${flipKey} other page · ? keys · esc back` : `digit zooms · click jumps · / search · right-click or tab edits · drag a block or its edge · ? keys · esc closes`;
   const b = zoomed && DATA.blocks.find(b => b.digit === zoomed), where = document.getElementById("where");
   where.style.color = "";
   document.body.classList.toggle("selecting", !!selecting);
@@ -1110,7 +1111,8 @@ function status() {
     : selecting.mode === "$" ? `select > ${zoomed} $ · a tree's letter, for the whole tree`
     : selecting.mode === "." ? `select > ${zoomed} .${selecting.letter || ""}${selecting.num || ""} · ${selecting.letter ? "the lemon's place: 1 for the second" : "a tree's letter"}`
     : `select > ${zoomed} · a letter for its first lemon · .s1 another · $ and a letter the whole tree · # the block · tab leaves`;
-  else if (dot) where.textContent = `> ${zoomed} .${dot.letter}${dot.num}   ${dot.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
+  else if (spill) where.textContent = `> ${zoomed} ,   a tree's letter, for a tree past the 25th`;
+  else if (dot) where.textContent = `> ${zoomed} .${dot.comma ? "," : ""}${dot.letter}${dot.num}   ${dot.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
   else where.textContent = b ? `> ${b.digit} · ${b.group || b.home || (isHouse(b) ? "packhouse" : "no group")}` : "> type a block number";
   document.getElementById("legend").innerHTML = ["alert", "blocked", "running", "merge", "outside"].map(s => `<span style="color:${STATUS[s]}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
 }
@@ -1263,11 +1265,13 @@ function dotKey(e) {
   dot = null;
   if (e.key === "Escape" || e.key === "Backspace") return status();
   if (!was.letter) {
+    if (e.key === "," && !was.comma) { dot = {letter: "", num: "", comma: zoomed}; return status(); }
     if (e.key === ".") { view = homeView(DATA.blocks, zoomed, screen()); keepView(); return draw(); }
-    const t = b?.trees.find(t => t.letter === e.key);
+    if (e.metaKey || e.ctrlKey) return status();
+    const letter = (was.comma ? "," : "") + e.key, t = was.comma && was.comma !== zoomed ? null : b?.trees.find(t => t.letter === letter);
     if (!t) { status(); return said("a dot takes a tree's letter"); }
     if (t.lemons.length < 2) { status(); return said("that tree has one lemon: its letter alone jumps to it"); }
-    dot = {letter: e.key, num: ""};
+    dot = {letter, num: ""};
     return status();
   }
   const t = b?.trees.find(t => t.letter === was.letter), num = was.num + e.key, i = lemonIndex(num);
@@ -1309,6 +1313,15 @@ function onKey(e) {
   document.getElementById("msg").textContent = "";
   if (e.key === "Escape" && (drag || moving)) { drag = press = moving = null; note(""); return draw(); }
   if (dot) return dotKey(e);
+  if (spill) {
+    const from = spill;
+    spill = null;
+    status();
+    if (e.key === "Escape" || e.key === "Backspace" || e.metaKey || e.ctrlKey || from !== zoomed) return;
+
+    const t = DATA.blocks.find(b => b.digit === zoomed)?.trees.find(t => t.letter === "," + e.key);
+    return t ? jumpTo(t.lemons[0]) : (document.getElementById("msg").textContent = `no tree ${zoomed},${e.key}`);
+  }
   if (e.key === "Escape" || e.key === "Backspace") return back();
   if (e.key === "/") { openSearch(); return draw(); }
   if (e.key === "?") return showHelp();
@@ -1326,6 +1339,7 @@ function onKey(e) {
 
     return;
   }
+  if (e.key === "," && zoomed && DATA.blocks.find(b => b.digit === zoomed)?.trees.some(t => t.letter.startsWith(","))) { spill = zoomed; return status(); }
   if (e.key === "." && zoomed) { dot = {letter: "", num: ""}; return status(); }
   if (e.key === ".") { view = homeView(DATA.blocks, zoomed, screen()); keepView(); return draw(); }  // back to this view's fit
   if (/^[0-9]$/.test(e.key)) { typed = (typed + e.key).slice(-2); return zoomTo(DATA.blocks.some(b => b.digit === typed) ? typed : e.key); }

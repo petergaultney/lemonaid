@@ -1,4 +1,4 @@
-from lemonaid.grove.layout.labels import pick_letter
+from lemonaid.grove.layout.labels import LETTERS, pick_letter
 
 
 def test_prefers_word_initials_then_other_letters():
@@ -18,3 +18,9 @@ def test_a_capitalized_name_still_gets_a_lowercase_letter():
 
 def test_only_plain_letters_are_given():
     assert pick_letter("été 2026", set()) == "t"
+
+
+def test_past_the_letters_a_comma_letter_is_given():
+    assert pick_letter("anything", set(LETTERS)) == ",a"
+    assert pick_letter("anything", {*LETTERS, ",a"}) == ",b"
+    assert pick_letter("anything", {*LETTERS, *(f",{c}" for c in LETTERS)}) == ""

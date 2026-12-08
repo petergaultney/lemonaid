@@ -14,7 +14,9 @@ _SIGN_TEXT = "#0b0e13"  # on a block's color, as on the grove's block signs
 
 
 def _typed(block: Block, where: keys.Where) -> str:
-    return block.digit + (f".{where.tree}{where.number}" if where.tree else "." * where.dot)
+    return block.digit + (
+        f".{where.tree}{where.number}" if where.tree else "." * where.dot + "," * where.comma
+    )
 
 
 def _line(where: keys.Where, grove: Grove) -> Text:
@@ -25,7 +27,7 @@ def _line(where: keys.Where, grove: Grove) -> Text:
     if block is None:
         return Text("type a block number · esc closes")
 
-    if where.dot:
+    if where.dot or where.comma:
         hint = "the tree's letter"
     elif where.tree:
         hint = f"the lemon's {'letter' if where.number else 'place on the tree'}"
