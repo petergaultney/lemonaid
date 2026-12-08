@@ -75,6 +75,14 @@ def _is_claude(words: list[str]) -> bool:
     return bool(words) and Path(words[0]).name == "claude"
 
 
+def prompt_needs_separator(line: str) -> bool:
+    """Whether a prompt appended to *line* needs `--` before it: *line* is one
+    command, its program is `claude`, and it passes no `--` yet. After `--`,
+    Claude reads the prompt as the prompt, never as the value of a flag with an
+    optional value before it."""
+    return _is_simple(line) and is_claude(line) and not passes(line, "--")
+
+
 def _names_session(words: list[str]) -> bool:
     return any(w in ("-n", "--name") or w.startswith("--name=") for w in words)
 
@@ -148,9 +156,6 @@ def harness_line(
     # The shell expands the argument before `env` drops the variable, so the
     # harness's own children never see it. A compound line (`a && b`) would only
     # have its first command wrapped, so it is left as is.
-    simple = _is_simple(line)
-    wrapped = f"env -u {PROMPT_VARIABLE} {line}" if simple else line
-    # After `--`, Claude reads the prompt as the prompt, never as the value of
-    # a flag with an optional value before it.
-    separator = " --" if simple and _is_claude([program]) and not passes(rest, "--") else ""
+    wrapped = f"env -u {PROMPT_VARIABLE} {line}" if _is_simple(line) else line
+    separator = " --" if prompt_needs_separator(line) else ""
     return f'{wrapped}{separator} "${PROMPT_VARIABLE}"', {PROMPT_VARIABLE: prompt}
