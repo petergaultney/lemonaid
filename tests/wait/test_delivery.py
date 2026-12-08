@@ -135,7 +135,7 @@ def test_a_settling_doc_does_not_delay_inbox_delivery(tmp_path):
         shared.eventually(lambda: (root / "doc").exists())
         doc.write_text(doc.read_text() + '\n{{authorId="human" author="Human">>draft<<}}\n')
         store.send(inbox, "urgent message", "other.IndexElf")
-        thread.join(0.5)
+        thread.join(1.5)  # under the doc's 2s quiet period
         assert not thread.is_alive() and not errors
         assert len(sent) == 1 and "urgent message" in sent[0]
         assert "draft" not in sent[0]

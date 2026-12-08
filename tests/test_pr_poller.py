@@ -204,7 +204,7 @@ def test_a_head_read_from_github_is_never_followed_by_an_older_snapshot(github):
 
 def test_slow_github_reads_never_make_the_live_poller_look_dead(github, monkeypatch):
     monkeypatch.setattr(pr_poller, "_BEAT", 0.01)
-    monkeypatch.setattr(pr_poller, "_STALE", 0.1)
+    monkeypatch.setattr(pr_poller, "_STALE", 0.3)
     monkeypatch.setattr(pr_poller, "_BEHIND", 60)
     pr_poller.interested(*_KEY, "lemon-a")
     pr_poller._cycle(time.time())
@@ -215,7 +215,7 @@ def test_slow_github_reads_never_make_the_live_poller_look_dead(github, monkeypa
     seen = []
 
     def slow_fingerprints(keys):
-        time.sleep(0.3)  # three times the heartbeat's lifetime
+        time.sleep(0.9)  # three times the heartbeat's lifetime
         seen.append(pr_poller.read(*_KEY))
         return {}
 

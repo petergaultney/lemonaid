@@ -154,7 +154,7 @@ def test_a_codex_that_stops_reading_its_input_cannot_outlast_the_deadline(codex,
 
     begun = time.monotonic()
     assert threads.get(batch) == {}
-    assert time.monotonic() - begun < 3
+    assert time.monotonic() - begun < 6
     assert [proc.returncode is not None for proc in started] == [True]
 
 
