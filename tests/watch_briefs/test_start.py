@@ -36,7 +36,7 @@ def test_a_child_idle_with_its_brief_untouched_is_reported_once(family, monkeypa
     clock = [0.0]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
     w = _watch(parent, state_dir)  # deaf: no waiter yet
-    monkeypatch.setattr(lemon_liveness.waiter, "is_armed", lambda mailbox: True)
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: True)
     assert _poll(w) == []
     clock[0] = 61.0
     assert _poll(w) == [
@@ -52,7 +52,7 @@ def test_a_child_that_edited_its_brief_is_not_reported(family, monkeypatch):
     clock = [0.0]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
     w = _watch(parent, state_dir)
-    monkeypatch.setattr(lemon_liveness.waiter, "is_armed", lambda mailbox: True)
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: True)
     child_path.write_text(child_path.read_text() + "\nTook it up.\n")
     clock[0] = 61.0
     assert _poll(w) == []
@@ -62,7 +62,7 @@ def test_a_brief_handed_to_a_listening_successor_is_not_reported(family, monkeyp
     parent, _, child_path, state_dir = family
     clock = [0.0]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(lemon_liveness.waiter, "is_armed", lambda mailbox: True)
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: True)
     child_path.write_text(child_path.read_text().replace("## Now\n", "## Now\n\nTook it up.\n"))
     os.utime(child_path, (0, 0))
     w = _watch(parent, state_dir)

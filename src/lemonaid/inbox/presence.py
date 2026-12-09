@@ -17,7 +17,7 @@ from collections import abc
 from .. import handlers
 from ..lemon_watchers import tty_processes
 from ..log import get_logger
-from ..messages import recipient, store, waiter
+from ..messages import recipient, store
 from . import db
 
 _log = get_logger("inbox.presence")
@@ -48,10 +48,10 @@ def _alive(row: db.Notification, ttys: frozenset[str] | None, listed_at: float) 
     return tty in ttys
 
 
-def _armed(lemon_id: str) -> bool | None:
+def _armed(lemon_id: str, host_up: bool) -> bool | None:
     """None when the ID names no mailbox lemonaid can check."""
     try:
-        return waiter.is_armed(store.mailbox_for_id(lemon_id))
+        return recipient.armed(store.mailbox_for_id(lemon_id), host_up)
     except ValueError:
         return None
 
@@ -138,18 +138,19 @@ class Probe:
         self, rows: abc.Iterable[db.Notification], lemon_ids: abc.Mapping[str, str], now: float
     ) -> dict[str, str]:
         """`deaf` or `dead` for each row of *rows* in *lemon_ids* that is one, by channel."""
+        host_up = recipient.scout_host_up()
         candidates = [
-            (row, armed)
+            (row, lemon_id, armed)
             for row in rows
             if (lemon_id := lemon_ids.get(row.channel)) is not None
-            and (armed := _armed(lemon_id)) is not None
+            and (armed := _armed(lemon_id, host_up)) is not None
         ]
         if now - self._listing.at >= _TTL_SECONDS:
-            self._relist([row for row, _ in candidates], now)
+            self._relist([row for row, _, _ in candidates], now)
 
         found = {}
         deaf_since = {}
-        for row, armed in candidates:
+        for row, lemon_id, armed in candidates:
             state = recipient.classify(
                 row.channel,
                 row,
@@ -158,6 +159,7 @@ class Probe:
                 now,
                 self._listing.parked.get(row.channel, ""),
                 self._listing.unrun.get(row.channel, ""),
+                recipient.scout_failure(lemon_id),
             )
             if state.state == recipient.DEAF:
                 deaf_since[row.channel] = self._deaf_since.get(row.channel, now)

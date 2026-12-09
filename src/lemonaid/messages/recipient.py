@@ -254,15 +254,20 @@ def scout_failure(lemon_id: str) -> str:
     return scout_failures.describe(failure) if failure else ""
 
 
-def _scout_listening(lemon_id: str) -> bool:
-    """Whether the scout host serves *lemon_id*'s scout, including while the host restarts.
+def scout_host_up() -> bool:
+    return bool(scout_roster.host_pid() or scout_roster.host_coming())
 
-    A restarting host releases every scout's lock for a few seconds, so the lock alone
-    would call a lemon with a registered scout deaf.
+
+def armed(mailbox: Path, host_up: bool) -> bool:
+    """Whether a waiter holds *mailbox*'s lock, or the scout host, up per *host_up*
+    (`scout_host_up`), serves its lemon's scout.
+
+    A registered scout counts without its lock: the host releases every lock while it
+    restarts, and a laptop that slept leaves every scout's last poll stale until it next
+    wakes, so the lock alone would call each such lemon deaf at once. A scout that keeps
+    failing is caught by `scout_failure` instead.
     """
-    return scout_roster.read(lemon_id) is not None and bool(
-        scout_roster.host_pid() or scout_roster.host_coming()
-    )
+    return waiter.is_armed(mailbox) or (host_up and scout_roster.read(mailbox.name) is not None)
 
 
 def probe(channel: str, row: db.Notification | None, mailbox: Path) -> State:
@@ -273,7 +278,7 @@ def probe(channel: str, row: db.Notification | None, mailbox: Path) -> State:
         channel,
         row,
         harness_alive(row) if row is not None else False,
-        waiter.is_armed(mailbox) or _scout_listening(mailbox.name),
+        armed(mailbox, scout_host_up()),
         time.time(),
         parked_jobs().get(channel, "") if channel.startswith("claude:") else "",
         unrun_codex().get(channel, "") if channel.startswith("codex:") else "",

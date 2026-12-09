@@ -7,7 +7,7 @@ from lemonaid.brief import archive, lemon_table
 from lemonaid.harness.claude import session_socket
 from lemonaid.inbox import db
 from lemonaid.restore import auto
-from lemonaid.watch import briefs_events, briefs_orphans, lemon_liveness
+from lemonaid.watch import briefs_events, briefs_orphans, lemon_liveness, scout_roster
 
 from .shared import lemon, link
 
@@ -158,7 +158,7 @@ def test_a_deaf_lemon_is_reported_once_after_it_stays_deaf(grove, monkeypatch):
     _, child, child_path, _, _, _ = grove
     clock, armed = [0.0], [True]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(lemon_liveness.waiter, "is_armed", lambda mailbox: armed[0])
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: armed[0])
     w = _watch(grove)
     armed[0] = False
     assert _poll(w) == []
@@ -170,6 +170,24 @@ def test_a_deaf_lemon_is_reported_once_after_it_stays_deaf(grove, monkeypatch):
     assert sent.endswith(f"Status: none ({child_path})")
     clock[0] = 120.0
     assert _poll(w) == []
+
+
+def test_a_lemon_whose_registered_scout_the_host_serves_is_not_deaf(grove, monkeypatch):
+    """As after the laptop sleeps, when every scout's last poll is stale until it next wakes."""
+    _, child, _, _, _, _ = grove
+    clock = [0.0]
+    monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: False)
+    monkeypatch.setattr(lemon_liveness.recipient, "scout_host_up", lambda: True)
+    scout_roster.register(child, "codex:child", "child", "")
+    w = _watch(grove)
+    clock[0] = 61.0
+    assert _poll(w) == []
+
+    scout_roster.remove(child)
+    assert _poll(w) == []
+    clock[0] = 122.0
+    assert _poll(w)[0].startswith(f"{child}: it is idle with no mailbox waiter")
 
 
 def _listed(parked_job: str) -> None:
@@ -195,7 +213,7 @@ def test_a_parked_lemon_is_reported_once_as_deaf_although_its_scout_holds_the_lo
     link(child, parent)
     clock = [0.0]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(lemon_liveness.waiter, "is_armed", lambda mailbox: True)
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: True)
     _listed("")
     w = _watch(grove)
     assert _poll(w) == []
@@ -216,7 +234,7 @@ def test_a_codex_lemon_whose_messages_codex_holds_is_reported_once_as_deaf(grove
     _, child, child_path, _, _, _ = grove
     clock, held = [0.0], [{}]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(lemon_liveness.waiter, "is_armed", lambda mailbox: True)
+    monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: True)
     monkeypatch.setattr(lemon_liveness.recipient, "unrun_codex", lambda: held[0])
     w = _watch(grove)
     assert _poll(w) == []

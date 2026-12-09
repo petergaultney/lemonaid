@@ -18,11 +18,12 @@ _owner = processes.owner
 _AUTHOR = "01a1f6f1-0000-7000-8000-000000000000"
 _REVIEWER = "01a1f6f1-0000-7000-8000-000000000001"
 _RESUMED = "01a182a4-4cc5-7a20-991d-97b6f61e0743"
-_STARTED = "Mon Nov 16 18:27:18 2026"
+_STARTED = "Mon Nov 16 18:27:18 2026"  # as `ps` writes it in UTC
+_STAMP = process_table.start_stamp(_STARTED)
 _CODEX = "/opt/codex/bin/codex"
 
 
-def _record(pid: int, thread: str, tty: str, started: str = _STARTED, at: float = 0.0) -> None:
+def _record(pid: int, thread: str, tty: str, started: str = _STAMP, at: float = 0.0) -> None:
     """A hook in *thread* recorded the Codex process *pid*."""
     name = f"native-{state.key(f'codex:{thread}')}.json"
     state.write(
@@ -78,6 +79,22 @@ def test_a_process_that_has_restarted_or_exited_runs_nothing(monkeypatch):
     assert _open_threads() == set()
 
 
+def test_a_process_recorded_in_local_time_still_runs_its_thread(monkeypatch):
+    _record(
+        11, _AUTHOR, "ttys001", time.strftime("%a %b %d %H:%M:%S %Y", time.localtime(int(_STAMP)))
+    )
+    _ps(monkeypatch, f"11 S+ ttys001 {_STARTED} {_CODEX}")
+
+    assert _thread_ttys() == {_AUTHOR: {"/dev/ttys001"}}
+
+
+def test_a_process_that_took_a_recorded_pid_runs_the_thread_it_resumed(monkeypatch):
+    _record(11, _AUTHOR, "ttys001")
+    _ps(monkeypatch, f"11 S+ ttys001 Mon Nov 16 18:42:18 2026 {_CODEX} resume {_RESUMED}")
+
+    assert _thread_ttys() == {_RESUMED: {"/dev/ttys001"}}
+
+
 def test_the_thread_a_process_reported_last_is_the_one_it_runs(monkeypatch):
     _record(11, _AUTHOR, "ttys001", at=1_795_000_000)
     _record(11, _REVIEWER, "ttys001", at=1_795_000_100)  # after /clear
@@ -91,7 +108,7 @@ def test_a_terminal_process_has_switched_once_it_reports_another_thread(monkeypa
     _ps(monkeypatch, f"11 S+ ttys001 {_STARTED} {_CODEX}")
     found = _owner(_AUTHOR)
 
-    assert found == processes.Running(_AUTHOR, "ttys001", _CODEX, 11, _STARTED)
+    assert found == processes.Running(_AUTHOR, "ttys001", _CODEX, 11, _STAMP)
     assert not processes.switched(found)
     _record(11, _REVIEWER, "ttys001", at=1_795_000_100)  # after /clear
     assert processes.switched(found)

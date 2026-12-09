@@ -7,6 +7,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from ... import process_table
+
 SHELLS = frozenset({"sh", "bash", "zsh", "fish", "xonsh", "nu", "dash"})
 
 
@@ -37,12 +39,15 @@ def inspect(pid: int) -> Identity | None:
         text=True,
         timeout=3,
         check=False,
+        env=process_table.in_utc(),
     )
     fields = result.stdout.strip().split(None, 8)
     if result.returncode or len(fields) != 9 or fields[7].startswith("Z"):
         return None
 
-    return Identity(pid, int(fields[0]), fields[1], " ".join(fields[2:7]), fields[8])
+    return Identity(
+        pid, int(fields[0]), fields[1], process_table.start_stamp(" ".join(fields[2:7])), fields[8]
+    )
 
 
 def ancestry(pid: int) -> list[Identity]:
@@ -58,7 +63,12 @@ def ancestry(pid: int) -> list[Identity]:
 
 
 def same(identity: Identity) -> bool:
-    return inspect(identity.pid) == identity
+    found = inspect(identity.pid)
+    return (
+        found is not None
+        and dataclasses.replace(found, started=identity.started) == identity
+        and process_table.same_start(identity.started, found.started)
+    )
 
 
 def terminate(identity: Identity, timeout: float = 10) -> None:

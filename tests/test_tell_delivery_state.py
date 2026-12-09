@@ -415,7 +415,7 @@ def test_a_claude_whose_scout_host_is_restarting_is_listening(monkeypatch):
         "claude:restarting",
         row,
         True,
-        recipient._scout_listening(lemon_id),
+        recipient.armed(store.mailbox_for_id(lemon_id), recipient.scout_host_up()),
         time.time() + 3600,
     )
 
@@ -428,4 +428,4 @@ def test_a_registered_scout_with_no_host_is_not_listening(monkeypatch):
     monkeypatch.setattr(scout_roster, "host_pid", lambda: 0)
     monkeypatch.setattr(scout_roster, "host_coming", lambda: False)
 
-    assert not recipient._scout_listening(lemon_id)
+    assert not recipient.armed(store.mailbox_for_id(lemon_id), recipient.scout_host_up())
