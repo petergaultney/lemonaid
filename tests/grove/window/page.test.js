@@ -487,6 +487,27 @@ test("label text follows the label size even in a view zoomed far past its layou
   assert.equal(at(1, 0.85), 0.85);
 });
 
+test("the packhouse's label text is its own size at any zoom", () => {
+  const context = {MIN_TEXT: 0.62, MAX_TEXT: 1};
+  vm.createContext(context);
+  vm.runInContext(source("textScale"), context);
+
+  for (const f of [0.1, 1, 5]) assert.equal(vm.runInContext(`textScale(${f}, 2.5, true)`, context), 2.5);
+});
+
+test("the packhouse's text shrinks until its bays fit the window's height", () => {
+  const context = {CW: 8, RH: 16, LIST_COLS: 40};
+  vm.createContext(context);
+  vm.runInContext(source("houseBays") + source("houseText") + page.match(/const baySlots = [^\n]*/)[0], context);
+  const bottom = k => vm.runInContext(`(() => { const b = houseBays(${k}, 1200, 1280); return Math.ceil(6 / b.cols) * 16 * ${k} * 7.5 + 16 * 1.6; })()`, context);
+  const k = vm.runInContext("houseText(2.5, 1200, 640, 6, 1280)", context);
+
+  assert.ok(bottom(2.5) > 640, "the full size would not fit");
+  assert.ok(k < 2.5 && bottom(k) <= 640, "the text is cut back until it does");
+  assert.equal(vm.runInContext("houseText(1, 1200, 640, 1, 1280)", context), 1);
+  assert.equal(vm.runInContext("baySlots([{bay: 3}, {}])", context), 4, "a sparse saved bay still takes its place in the grid");
+});
+
 test("the packhouse's label size is its own once changed, else the shared block size", () => {
   const context = {
     DEFAULT_SCALES: {grove: 0.85, block: 0.95}, zoomed: "0", sizeKey: () => "s",

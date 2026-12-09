@@ -119,7 +119,10 @@ const scaleKey = () => !zoomed ? "grove" : isHouse(DATA.blocks.find(b => b.digit
 const labelScale = () => { const here = labelScales[sizeKey()] ?? DEFAULT_SCALES, key = scaleKey(); return here[key] ?? here[key === "packhouse" ? "block" : key]; };
 // The text size for a view *f* times its layout's size; the bounds hold against the layout's own label size
 // *ls*, so each press of "+" or "-" changes the text even in a view zoomed far past its layout.
-function textScale(f, ls) {
+// Inside the packhouse the bays fill the window whatever the zoom, so the text is only its own size.
+function textScale(f, ls, fixed = false) {
+  if (fixed) return ls;
+
   return ls * Math.min(Math.max(f, MIN_TEXT), MAX_TEXT);
 }
 let shown = false;  // the app says when the window is up; nothing animates while it is hidden
@@ -876,9 +879,30 @@ function drawList(b, t, x, y, w, parts) {
 // The packhouse, when it's on, holds the lemons in no group; when it's off they are an ordinary block 0.
 const isHouse = b => b.plot.texture === "house";
 
-function drawHouse(b, P, k) {
-  const p = b.plot, inside_ = zoomed === b.digit, cw = CW * k, rh = RH * k;
+const LIST_COLS = 40;  // the narrowest a lemon list reads: its fixed columns and a few letters of name
+
+// The bays' width in grove units and how many fit across, for text size *k* in a house *w* wide.
+function houseBays(k, w, screenW) {
+  const cw = CW * k, across = Math.min(Math.max(LIST_COLS, Math.min(60, Math.floor(screenW * 0.3 / cw))) * CW, (w - 4 * cw) / k);
+  return {across, cols: Math.max(1, Math.floor((w - 2 * cw) / (across * k + 2 * cw)))};
+}
+
+// The bay positions a house's trees occupy: one past the highest saved bay number, or their count.
+const baySlots = trees => Math.max(0, ...[...trees].sort((a, c) => (a.bay ?? 0) - (c.bay ?? 0)).map((t, i) => (t.bay ?? i) + 1));
+
+// The largest text size up to *k0* at which a house's bays still fit its height, never below its smallest.
+function houseText(k0, w, h, n, screenW) {
+  const fits = k => Math.ceil(n / houseBays(k, w, screenW).cols) * RH * k * 7.5 + RH * 1.6 <= h;
+  let k = Math.min(k0, w / ((LIST_COLS + 4) * CW));
+  while (k > 0.5 && !fits(k)) k *= 0.95;
+
+  return k;
+}
+
+function drawHouse(b, P, k0) {
+  const p = b.plot, inside_ = zoomed === b.digit;
   const x = inside_ ? 3 * CW : sx(p.x), y = inside_ ? RH : sy(p.y), w = inside_ ? W() - 6 * CW : (p.w) * view.k, h = inside_ ? H() - 2 * RH : p.h * view.k * YS;
+  const k = inside_ ? houseText(k0, w, h, baySlots(b.trees), W()) : k0, cw = CW * k, rh = RH * k;  // inside, text no larger than the bays fit in
   const q = 3, eave = Math.round(RH * 0.55 / q) * q;  // a roof of shingles, staggered row by row
   ctx.fillStyle = mix(ROOF, BG, 0.35); ctx.fillRect(Math.round(x - CW), Math.round(y), Math.round(w + 2 * CW), eave);
   ctx.fillStyle = ROOF;
@@ -904,7 +928,7 @@ function drawHouse(b, P, k) {
     });
     return;
   }
-  const across = Math.max(34, Math.min(60, Math.floor(W() * 0.3 / cw))) * CW, cols = Math.max(1, Math.floor((w - 2 * cw) / (across * k + 2 * cw)));
+  const {across, cols} = houseBays(k, w, W());
   trees.forEach((t, i) => {
     const bay = t.bay ?? i, bx = x + 2 * cw + (bay % cols) * (across * k + 2 * cw), by = y + RH * 1.6 + Math.floor(bay / cols) * (rh * 7.5);
     ctx.save(); ctx.translate(bx, by); ctx.scale(k, k);
@@ -951,7 +975,7 @@ function drawLabel(b, t, dx, dy) {
   // text size. Smaller, a tag would cover its neighbors' places, so it shows only its key; larger, the
   // labels stop growing while the trees do, so zooming in opens room between them. Each stays hung
   // from its tree: a tag centered under the trunk, a list as far from it as the layout put it, scaled.
-  const f = view.k / placed.k0, ls = placed.ls, k = textScale(f, ls), keysOnly = f < MIN_TEXT;
+  const f = view.k / placed.k0, ls = placed.ls, k = textScale(f, ls, scaleKey() === "packhouse"), keysOnly = f < MIN_TEXT;
   const stats = flipped && !zoomed && at.kind === "tag" && !keysOnly && t.stats;  // the flip key, in the grove view
   const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "list" ? selectable(t, at.parts) : at.parts;
   const w = at.kind === "tag" ? (parts.key.length + parts.body.length) * CW * k : at.w * k / ls;
@@ -1027,7 +1051,7 @@ function draw() {
   DATA.blocks.filter(b => !isHouse(b)).forEach(b => b.trees.forEach(t => trees.push({b, t, cx: sx(b.plot.x + shift(b)[0] + t.spot[0]), cy: sy(b.plot.y + shift(b)[1] + t.spot[1])})));
   // Drawn where the drag has it, below; a refresh brings new objects, so it's found by block and key.
   const dragged = T => drag && drag.t && T.b.digit === drag.b.digit && T.t.key === drag.t.key;
-  const k = textScale(view.k / placed.k0, placed.ls);  // the labels' text size, as drawLabel works it out
+  const k = textScale(view.k / placed.k0, placed.ls, scaleKey() === "packhouse");  // the labels' text size, as drawLabel works it out
   DATA.blocks.filter(b => !isHouse(b)).forEach(b => (b.stumps || []).forEach(st => {
     if (drag && drag.st && drag.b.digit === b.digit && drag.st.key === st.key) return;
 
@@ -1328,7 +1352,7 @@ function onKey(e) {
   if (e.key === "\\") { pathsKept = !showPaths(); keepSettings(); return draw(); }
   if (e.key === "-" || e.key === "+" || e.key === "=") {
     const k = scaleKey(), here = labelScales[sizeKey()] ??= {...DEFAULT_SCALES};
-    here[k] = Math.max(0.5, Math.min(1.3, labelScale() + (e.key === "-" ? -0.06 : 0.06)));
+    here[k] = Math.max(0.5, Math.min(k === "packhouse" ? 2.5 : 1.3, labelScale() + (e.key === "-" ? -0.06 : 0.06)));
     keepSettings();
     layouts = {}; return draw();
   }
