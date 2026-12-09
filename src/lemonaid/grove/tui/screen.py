@@ -198,8 +198,12 @@ class GroveScreen(ModalScreen[str]):
             self._redraw()
 
     def hold(self, held: bool) -> None:
-        """Stop pulsing while nobody can see the grove; on showing again, catch up."""
+        """Stop pulsing while nobody can see the grove; on showing again, catch up. Before the
+        screen mounts, it only notes *held*, which mounting starts the pulse from."""
         self._held = held
+        if not self.is_mounted:
+            return
+
         if held:
             self._pulse_timer.pause()
             self._show()
