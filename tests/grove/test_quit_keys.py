@@ -7,6 +7,7 @@ from lemonaid.grove.tui import keys, quitting
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.rename_dialog import RenameDialog
 
+from .shared import opened
 from .test_frame import GROVE
 
 LETTER = GROVE.arrangement.trees[("relay", "git-sync-wedge")].letter
@@ -36,6 +37,7 @@ def _run(
             leave=(lambda: hidden.append(True)) if leave else None,
         )
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             if where:
                 app.screen._where = where
             await pilot.press(*presses)
@@ -71,6 +73,7 @@ def test_an_edits_dialog_takes_q_and_capital_q_as_text():
             leave=lambda: None,
         )
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("tab", "2", LETTER, "r")
             await pilot.pause()
             await pilot.press("q", "Q")

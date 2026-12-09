@@ -1,7 +1,14 @@
-"""Builders for grove models."""
+"""Builders for grove models, and a wait for the grove app's screen."""
+
+import time
+
+from textual.app import App
+from textual.pilot import Pilot
+from textual.screen import Screen
 
 from lemonaid.grove.layout import terrain
 from lemonaid.grove.model import WORLD_WIDTH, Block, Lemon, Tree
+from lemonaid.grove.tui.screen import GroveScreen
 
 NOW = 1_800_000_000.0
 DAY = 86400.0
@@ -52,3 +59,16 @@ def stream_saved(plots: dict, trees: dict | None = None) -> dict:
 
 def stream_ground() -> terrain.Covered:
     return terrain.covered((), tuple((x, y) for x, y in STREAM))
+
+
+async def opened(app: App, pilot: Pilot, replacing: Screen | None = None) -> None:
+    """Wait for *app* to show a mounted grove other than *replacing*: it reads the grove and
+    pushes the screen from a worker, so a key pressed before then reaches no grove."""
+    deadline = time.monotonic() + 5
+    while (
+        not isinstance(app.screen, GroveScreen)
+        or app.screen is replacing
+        or not app.screen.is_mounted
+    ):
+        assert time.monotonic() < deadline, "the grove never opened"
+        await pilot.pause(0.01)

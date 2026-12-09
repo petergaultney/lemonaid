@@ -7,6 +7,7 @@ from lemonaid.grove.tui import drop, garden, keys
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.frame import render
 
+from .shared import opened
 from .test_frame import GROVE
 
 _SIZE = (160, 48)
@@ -91,6 +92,7 @@ def test_a_drag_is_red_only_while_it_would_be_refused(monkeypatch):
         app = GroveApp(lambda: GROVE, 60.0, None)
         frames = []
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
             await pilot.press("1")
             await pilot.pause()
             for onto in (True, False):

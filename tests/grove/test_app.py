@@ -7,6 +7,7 @@ from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.grove_map import GroveMap
 from lemonaid.grove.tui.screen import GroveScreen
 
+from .shared import opened
 from .test_frame import GROVE
 
 
@@ -16,9 +17,10 @@ def test_a_grove_that_hides_keeps_running_with_a_fresh_one_held_for_next_time():
     async def run() -> tuple[bool, bool, bool]:
         app = GroveApp(lambda: GROVE, 60.0, lambda _: "", leave=lambda: hidden.append(True))
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             first = app.screen
             await pilot.press("escape")
-            await pilot.pause()
+            await opened(app, pilot, replacing=first)
             held = app.screen._held
             await pilot.press("1")
             await pilot.pause()
@@ -43,6 +45,7 @@ def test_a_grove_started_held_reads_nothing_until_it_is_shown():
     async def run() -> tuple[int, int]:
         app = GroveApp(load, 0.05, lambda _: "", leave=lambda: None, start_held=True)
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.pause(0.3)
             while_held = len(loads)
             app.post_message(events.AppFocus())
@@ -86,6 +89,7 @@ def test_an_edit_that_finishes_after_its_grove_closed_changes_no_screen():
             leave=lambda: None,
         )
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("tab", "2", letter, "a")
             await pilot.pause()
             await pilot.press("space")
@@ -110,9 +114,10 @@ def test_the_grove_and_its_view_are_read_off_the_event_loop():
             lambda: read(GROVE), 60.0, None, leave=lambda: None, pan=lambda: read((0.0, 0.0))
         )
         async with app.run_test(size=(160, 48)) as pilot:
-            await pilot.pause()
+            await opened(app, pilot)
+            first = app.screen
             await pilot.press("escape")  # hides it, and a fresh grove waits, held
-            await pilot.pause()
+            await opened(app, pilot, replacing=first)
             return isinstance(app.screen, GroveScreen)
 
     assert asyncio.run(run())
@@ -125,6 +130,7 @@ def test_select_mode_chooses_without_closing_and_enter_jumps():
     async def run() -> tuple[str, bool, str]:
         app = GroveApp(lambda: GROVE, 60.0, None)
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("tab", "2", letter)
             await pilot.pause()
             chosen = app.screen._where.selected_lemon
@@ -143,6 +149,7 @@ def test_an_edit_letter_in_select_mode_asks_for_its_edit():
     async def run() -> None:
         app = GroveApp(lambda: GROVE, 60.0, lambda _app, target, _done: asked.append(target))
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("tab", "2", letter, "p")
             await pilot.pause()
 
@@ -160,6 +167,7 @@ def test_a_click_on_a_tree_in_select_mode_chooses_it_and_edits_nothing():
     async def run() -> str:
         app = GroveApp(lambda: GROVE, 60.0, lambda _app, target, _done: asked.append(target))
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("tab", "1", first)
             await pilot.pause()
             grove_map = app.screen.query_one(GroveMap)
@@ -211,7 +219,7 @@ def test_a_zoom_asked_for_on_a_shown_grove_zooms_it():
     async def run() -> str:
         app = GroveApp(lambda: GROVE, 60.0, None, zoom_to=lambda: "2")
         async with app.run_test(size=(160, 48)) as pilot:
-            await pilot.pause()
+            await opened(app, pilot)
             app.on_app_focus(events.AppFocus())
             await app.workers.wait_for_complete()
             await pilot.pause()

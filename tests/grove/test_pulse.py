@@ -11,7 +11,7 @@ from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.frame import render
 from lemonaid.grove.tui.keys import Where
 
-from .shared import lemon, tree
+from .shared import lemon, opened, tree
 from .test_frame import GROVE
 
 WORKING = dataclasses.replace(
@@ -61,6 +61,7 @@ def test_a_working_lemon_keeps_changing_color_even_in_a_grove_shown_again(monkey
     async def run() -> tuple[bool, bool, bool]:
         app = GroveApp(lambda: WORKING, 60.0, None, lambda _: "", leave=lambda: None)
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
 
             async def changes() -> bool:
                 seen = []
@@ -72,8 +73,9 @@ def test_a_working_lemon_keeps_changing_color_even_in_a_grove_shown_again(monkey
                 return seen[0] != seen[1] != seen[2]
 
             first = await changes()
+            shown = app.screen
             await pilot.press("escape")  # hidden, and a fresh grove waits, held
-            await pilot.pause()
+            await opened(app, pilot, replacing=shown)
             clock[0] = pulse.PERIOD / 2  # the darkest, but a held grove stays at rest
             app.screen._show()
             held_at_rest = app.screen.query_one("GroveMap").picture is app.screen._ends[False].rest
