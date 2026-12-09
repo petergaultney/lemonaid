@@ -32,11 +32,11 @@ class Running(ty.NamedTuple):
     tty: str  # "" under the shared daemon
     executable: str
     pid: int
-    started: str  # as `ps` writes it
+    started: str  # a `process_table.start_stamp`
 
 
 class _Live(ty.NamedTuple):
-    started: str  # as `ps` writes it
+    started: str  # a `process_table.start_stamp`
     tty: str
     argv: list[str]
 
@@ -99,7 +99,7 @@ def _recorded(since: float) -> list[tuple[float, str, process.Identity]]:
 
 def _epoch(started: str) -> float:
     try:
-        return time.mktime(time.strptime(started, "%a %b %d %H:%M:%S %Y"))
+        return float(started)
     except ValueError:
         return 0.0
 
@@ -120,7 +120,7 @@ def _running() -> list[Running] | None:
     reported: dict[int, list[tuple[str, str]]] = {}  # pid: [(thread, executable)], oldest first
     for _, thread, identity in recorded:
         found = live.get(identity.pid)
-        if found is not None and found.started == identity.started:
+        if found is not None and process_table.same_start(identity.started, found.started):
             reported.setdefault(identity.pid, []).append((thread, identity.executable))
 
     result = []
@@ -165,7 +165,7 @@ def switched(found: Running) -> bool:
     reported = [
         (when, thread)
         for when, thread, identity in _recorded(_epoch(found.started))
-        if (identity.pid, identity.started) == (found.pid, found.started)
+        if identity.pid == found.pid and process_table.same_start(identity.started, found.started)
     ]
     return bool(reported) and max(reported)[1] != found.thread
 

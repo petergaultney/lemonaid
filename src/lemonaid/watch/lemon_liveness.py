@@ -20,7 +20,7 @@ from ..brief import attached, lemon, now_edit
 from ..inbox import ended
 from ..launch.restart import state
 from ..log import get_logger
-from ..messages import recipient, store, waiter
+from ..messages import recipient, store
 from ..restore import auto
 from . import briefs_orphans, cursors
 
@@ -77,6 +77,7 @@ def _problem(
     parked: abc.Callable[[], abc.Mapping[str, str]],
     unrun: abc.Callable[[], abc.Mapping[str, str]],
     restoring: abc.Callable[[], bool],
+    host_up: abc.Callable[[], bool],
 ) -> Problem | None:
     """A parked lemon is reported as deaf, with the reason in its detail."""
     row = entry.notification
@@ -113,10 +114,11 @@ def _problem(
         entry.channel,
         row,
         alive,
-        waiter.is_armed(store.mailbox_for_id(lemon_id)),
+        recipient.armed(store.mailbox_for_id(lemon_id), host_up()),
         time.time(),
         parked().get(entry.channel, ""),
         unrun().get(entry.channel, ""),
+        recipient.scout_failure(lemon_id),
     )
     if found_state.state in (recipient.DEAF, recipient.PARKED):
         return Problem("deaf", "", found_state.detail)
@@ -144,6 +146,7 @@ def probe(
     parked = functools.cache(recipient.parked_jobs)
     unrun = functools.cache(recipient.unrun_codex)
     restoring = functools.cache(auto.running)
+    host_up = functools.cache(recipient.scout_host_up)
     attached.claim_pending(conn)
     paths = {lemon_id: lemon.brief_of(conn, lemon_id) for lemon_id in statuses}
     by_path = {
@@ -160,7 +163,9 @@ def probe(
         elif entry is None:
             found[lemon_id] = Problem("gone", "", "no session is attached to its brief")
         else:
-            found[lemon_id] = _problem(entry, lemon_id, status, sessions, parked, unrun, restoring)
+            found[lemon_id] = _problem(
+                entry, lemon_id, status, sessions, parked, unrun, restoring, host_up
+            )
     return found
 
 

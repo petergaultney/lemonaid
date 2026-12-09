@@ -205,4 +205,8 @@ def run(
     finally:
         wait_state.clear_delivery(lemon_id)
         lock.close()
-    return "stopped" if stopping() else "ended"
+    if stopping():
+        return "stopped"
+
+    _log.info("scout for %s ended: its harness or its brief's attachment is gone", lemon_id)
+    return "ended"

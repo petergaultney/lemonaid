@@ -5,14 +5,17 @@ listings that overlap wait on one another: five at once take two seconds each. D
 numbers cost nothing, so on macOS it lists those and they are named here from `/dev`.
 """
 
+import calendar
 import ctypes
 import functools
 import os
 import stat
 import subprocess
 import sys
+import time
 
 _WORDS = {"lstart": 5}  # columns ps writes as several words: "Mon Nov 23 11:19:05 2026"
+_LSTART = "%a %b %d %H:%M:%S %Y"
 
 
 @functools.cache
@@ -25,6 +28,20 @@ def sandboxed() -> bool:
     check = ctypes.CDLL("/usr/lib/libSystem.B.dylib").sandbox_check
     check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
     return check(os.getpid(), None, 0) == 1
+
+
+def in_utc() -> dict[str, str]:
+    """An environment for `ps` in which it writes `lstart` in UTC."""
+    return {**os.environ, "TZ": "UTC0"}
+
+
+def start_stamp(lstart: str) -> str:
+    """Epoch seconds for an `lstart` `ps` wrote in UTC (`in_utc`), which a time zone change
+    leaves alone; *lstart* itself when it isn't one."""
+    try:
+        return str(calendar.timegm(time.strptime(lstart, _LSTART)))
+    except ValueError:
+        return lstart
 
 
 def _terminal_names() -> dict[int, str]:
@@ -53,7 +70,8 @@ def _tty_name(tdev: str, names: dict[int, str]) -> str:
 
 def listing(*columns: str, timeout: float | None) -> list[list[str]]:
     """Each process's `ps -A -ww -o` *columns*, the last split off whole, with its terminal
-    as `ps -t` names it (`ttys004`, `pts/3`, `??`) in the place of a `tty` column.
+    as `ps -t` names it (`ttys004`, `pts/3`, `??`) in the place of a `tty` column, and its
+    `lstart` as a `start_stamp`.
 
     Raises `OSError` or `subprocess.SubprocessError` when `ps` can't say, and
     `PermissionError` without running it in a sandbox.
@@ -64,7 +82,11 @@ def listing(*columns: str, timeout: float | None) -> list[list[str]]:
     tty_column = "tdev" if sys.platform == "darwin" else "tty"
     spec = ",".join(f"{tty_column if c == 'tty' else c}=" for c in columns)
     result = subprocess.run(
-        ["ps", "-A", "-ww", "-o", spec], capture_output=True, text=True, timeout=timeout
+        ["ps", "-A", "-ww", "-o", spec],
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env=in_utc(),
     )
     result.check_returncode()
 
@@ -78,9 +100,32 @@ def listing(*columns: str, timeout: float | None) -> list[list[str]]:
             continue
 
         row, at = [], 0
-        for column, count in zip(columns[:-1], words, strict=True):
-            value = " ".join(fields[at : at + count])
-            row.append(_tty_name(value, names) if column == "tty" and by_device else value)
+        for count in words:
+            row.append(" ".join(fields[at : at + count]))
             at += count
-        found.append([*row, fields[-1].strip()])
+        found.append(
+            [
+                _tty_name(value, names)
+                if column == "tty" and by_device
+                else start_stamp(value)
+                if column == "lstart"
+                else value
+                for column, value in zip(columns, [*row, fields[-1].strip()], strict=True)
+            ]
+        )
     return found
+
+
+def same_start(recorded: str, found: str) -> bool:
+    """Whether a start recorded earlier is *found*, a `start_stamp` read now.
+
+    A record written before starts were read in UTC holds `ps`'s local time, so it matches
+    only while the clock keeps the time zone it was written in.
+    """
+    if recorded == found:
+        return True
+
+    try:
+        return time.strptime(recorded, _LSTART)[:6] == time.localtime(int(found))[:6]
+    except ValueError:
+        return False

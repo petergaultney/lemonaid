@@ -27,6 +27,20 @@ def test_sigterm_only_exact_child_generation():
             owned.wait(timeout=3)
 
 
+def test_a_pid_taken_by_a_process_started_a_quarter_hour_later_is_another_generation():
+    child = subprocess.Popen(["sleep", "30"])
+    try:
+        identity = process.inspect(child.pid)
+        assert identity is not None
+        later = dataclasses.replace(identity, started=str(int(identity.started) - 900))
+        with pytest.raises(ValueError, match="generation changed"):
+            process.terminate(later)
+        assert child.poll() is None
+    finally:
+        child.terminate()
+        child.wait(timeout=3)
+
+
 def test_sigterm_timeout_never_escalates_to_sigkill():
     child = subprocess.Popen(
         [
