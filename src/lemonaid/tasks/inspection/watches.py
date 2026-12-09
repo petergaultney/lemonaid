@@ -13,7 +13,7 @@ from ...lemon_facts import facts
 from ..checker import protocol
 from ..checker.session import Ask
 from ..model import identities, ledger
-from . import brief_facts, cases, lemon_watches, live, pr_facts
+from . import brief_facts, cases, lemon_watches, live, pr_facts, pr_owners
 
 KINDS = frozenset({"task", "lemon", "lineage", "pr", "brief", "file"})
 
@@ -55,7 +55,9 @@ def facts_for(
     seen: ty.Mapping[str, facts.Facts],
     pr: abc.Callable[[tuple[str, str]], ty.Any],
     now: float,
+    watched: ty.Mapping[str, ty.Mapping[str, pr_owners.Key]],
 ) -> list[live.Fact]:
+    """*watched* is `pr_owners.authored`, read once per pass."""
     found: list[live.Fact] = []
     for kind, key in dict.fromkeys(watches):
         match kind:
@@ -71,6 +73,7 @@ def facts_for(
                 found += pr_facts.facts(key, now, pr)
             case "brief":
                 found += brief_facts.facts(conn, key, now, live.vaults())
+                found += pr_owners.facts(conn, key, now, watched, pr)
             case "file":
                 found += brief_facts.file(key, now)
     return found

@@ -18,7 +18,7 @@ from ..briefs import registration
 from ..checker import corpus, protocol, replay
 from ..checker.session import Ask
 from ..model import ledger
-from . import cases, live, memory, task_input, watches
+from . import cases, live, memory, pr_owners, task_input, watches
 
 
 def _text(
@@ -67,6 +67,7 @@ def _judge(
     context: ty.Mapping[str, str],
     ask: Ask,
     remembered: memory.Memory,
+    watched: ty.Mapping[str, ty.Mapping[str, pr_owners.Key]],
 ) -> list[protocol.Record] | None:
     """The checker's findings for *lemon_id*'s brief; None when nothing it was shown has
     changed and its last findings still hold. Raises what *ask* raises."""
@@ -74,7 +75,7 @@ def _judge(
     parent = _helper(conn, lemon_id)
     bare = _text(now, context, lemon_id, parent, [], [])
     declared = memory.watches(remembered, subject, bare, ask, watches.declared)
-    found = watches.facts_for(conn, declared, seen, pr, now)
+    found = watches.facts_for(conn, declared, seen, pr, now, watched)
     open_cases = task_input.case_records(conn, subject)
     text = _text(now, context, lemon_id, parent, found, open_cases)
     if memory.unchanged(remembered, subject, text, now):
@@ -94,6 +95,7 @@ def check(
     context: ty.Mapping[str, str],
     ask: Ask,
     remembered: memory.Memory,
+    watched: ty.Mapping[str, ty.Mapping[str, pr_owners.Key]],
 ) -> tuple[list[dict[str, ty.Any]], list[tuple[str, str]]]:
     """The cases opened for briefs with no task, and the briefs the checker failed on."""
     opened, failures = [], []
@@ -105,7 +107,7 @@ def check(
         records: list[protocol.Record] = [("ok", lemon_id, "covered")]
         if not registration.disposition(conn, lemon_id):
             try:
-                judged = _judge(conn, lemon_id, seen, pr, now, context, ask, remembered)
+                judged = _judge(conn, lemon_id, seen, pr, now, context, ask, remembered, watched)
             except (
                 protocol.ProtocolError,
                 watches.Unsupported,

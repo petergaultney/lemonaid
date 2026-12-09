@@ -109,12 +109,16 @@ A checker sees only the facts it declares it watches. Beyond a PR's `state`, `dr
 - `brief ID signing_names`: every name the brief's lemon has signed comments with, current first, space-separated. A rerolled Brief-ID adds a name.
 - `brief ID status_since` and `brief ID needs_since`: when lemonaid first saw the current Status and the current `Needs` text, from the brief's modification time when it saw them.
 - `brief ID needs_links`: each local file the brief's `Needs` links to, one per line, as `PATH` or `PATH#HEADING`. An `obsidian://` link resolves through `[brief] vaults`; a web link is left out.
+- `brief ID owned_prs`: each PR the brief owns, one URL per line: one an open task it specified names, or one its brief watches as the PR's author, the role `watch --self --status` reports. A PR it watches as a parent or because its brief links to it isn't its own, and holding a task doesn't make its PR the holder's, so a task an author hands its parent stays the author's. A PR the scout host's snapshot shows merged or closed is left out; one with no snapshot stays in.
+- `brief ID others_prs`: one line per PR the scout host's snapshot shows open that the brief doesn't own, on a task it holds or observes or that one of its children specified: the URL, then its owners' Lemon-IDs, space-separated.
+- `brief ID held` and `brief ID held_checking`: the IDs of the open tasks the brief holds, and those of them awaiting its completion check.
 - For each file in `needs_links`, and for any watched `file`: `exists` (`true` or `false`), `modified_at`, `headings` (its Markdown headings, one per line, Relay comments removed), `sha256`, and `captured`.
 
 The default checker builds these rules on them, each a `status-claim` challenge to the holder once it has idled past its grace:
 
 - `merge` while the PR conflicts with its base, or while an unresolved review thread's last word is someone else's: signed by another lemon, or unsigned from another account. An unsigned comment from the user's own account could be the holder's or the user's, so it never counts.
 - `approve` once the user's own latest review approved the PR.
+- `merge` on a brief that owns no open PR while another lemon's PR is known from `others_prs`, such as a parent whose children's PRs are ready. The message names each PR and its owners, and goes out on the first task the brief holds that isn't awaiting its completion check, so the brief gets one. A brief that owns any open PR isn't judged by this rule.
 - `blocked` or `alert` with no `Needs`, or with a `Needs` link to a file that doesn't exist or a heading that file doesn't have. A file edited within `policy.file_quiet` (60 seconds) isn't judged yet, and the rule never reads what a linked section says.
 
 ### Composing a checker from the default rules
