@@ -23,6 +23,7 @@ _BRIEF_FIELDS = (
     "needs",
     "waiting_on",
     "held",
+    "held_checking",
     "signing_names",
     "status_since",
     "needs_since",
@@ -81,7 +82,8 @@ def file(key: str, now: float) -> list[live.Fact]:
 def facts(
     conn: sqlite3.Connection, key: str, now: float, vaults: abc.Collection[Path]
 ) -> list[live.Fact]:
-    """`status`, `needs`, `waiting_on` and `held` (the IDs of the tasks it holds);
+    """`status`, `needs`, `waiting_on`, `held` (the IDs of the tasks it holds) and
+    `held_checking` (those of them awaiting its completion check);
     `signing_names`, the names its lemon has signed comments with, current first;
     `status_since` and `needs_since`, when lemonaid first saw the current Status and Needs;
     and `needs_links`, one linked local file per line, with the facts for each file."""
@@ -100,6 +102,7 @@ def facts(
         return [live.fact("brief", key, field, "", now, "unavailable") for field in _BRIEF_FIELDS]
 
     parts = status.split(text)
+    held = holding.held_by(conn, key)
     said = brief.now.parse(parts.now)
     links = _links(said.needs, vaults, path.parent)
     [status_at] = status_since.observe(conn, {path: (parts.status, modified)}).values()
@@ -108,8 +111,13 @@ def facts(
         live.fact("brief", key, "status", parts.status, now),
         live.fact("brief", key, "needs", said.needs, now),
         live.fact("brief", key, "waiting_on", said.waiting_on, now),
+        live.fact("brief", key, "held", " ".join(t["task_id"] for t in held), now),
         live.fact(
-            "brief", key, "held", " ".join(t["task_id"] for t in holding.held_by(conn, key)), now
+            "brief",
+            key,
+            "held_checking",
+            " ".join(t["task_id"] for t in held if t["lifecycle"] == "check"),
+            now,
         ),
         live.fact("brief", key, "signing_names", names, now, "known" if names else "unknown"),
         live.fact("brief", key, "status_since", live.stamp(status_at), now),
