@@ -28,13 +28,20 @@ def settle(trees: abc.Sequence[Tree], spots: dict[str, Any], short: abc.Mapping[
         spot = spots[tree.key]
 
         letter = spot["letter"]
+        taken = held | _live_letters(spots, live, spot)
         if (
             not letter
             or not labels.is_letter(letter)
             or letter in held
             or letter == labels.LEAD_LETTER
         ):
-            letter = labels.pick_letter(short[tree.key], held | _live_letters(spots, live, spot))
+            letter = labels.pick_letter(short[tree.key], taken)
+        elif letter.startswith(labels.SPILL):
+            picked = labels.pick_letter(short[tree.key], taken)
+            if len(picked) == 1:  # a single letter freed
+                letter = picked
+
+        if letter != spot["letter"]:
             spot["letter"] = letter
             for other in spots.values():
                 if letter and other is not spot and other["letter"] == letter:

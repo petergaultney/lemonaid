@@ -45,3 +45,25 @@ def test_a_lead_after_a_keyless_tree_still_frees_its_letter_in_one_pass():
     spots = {"hat": {"letter": ""}, "boss": {"letter": "h"}}
     letters.settle(trees, spots, _short("hat", "boss"))
     assert spots["hat"]["letter"] == "h"
+
+
+def test_a_comma_tree_moves_to_a_single_letter_that_frees():
+    spots = {"a": {"letter": ",b"}, "b": {"letter": "b"}}
+    letters.settle([_tree("a"), _tree("b")], spots, _short("a", "b"))
+    assert spots["a"]["letter"] == "a"
+    assert spots["b"]["letter"] == "b"
+
+
+def test_a_comma_tree_keeps_its_letter_while_every_single_letter_is_held():
+    assignable = [letter for letter in labels.LETTERS if letter != labels.LEAD_LETTER]
+    keys = [f"t{i}" for i in range(len(assignable))]
+    spots = {key: {"letter": letter} for key, letter in zip(keys, assignable, strict=True)}
+    spots["extra"] = {"letter": ",b"}
+    letters.settle([*map(_tree, keys), _tree("extra")], spots, _short(*keys, "extra"))
+    assert spots["extra"]["letter"] == ",b"
+
+
+def test_a_single_letter_tree_never_moves():
+    spots = {"a": {"letter": "z"}}
+    letters.settle([_tree("a")], spots, _short("a"))
+    assert spots["a"]["letter"] == "z"
