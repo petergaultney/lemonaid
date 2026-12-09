@@ -47,21 +47,28 @@ def _name(host: str) -> str:
         return ""
 
 
+def outside(gate: Gate, peer: str) -> bool:
+    """Whether *peer* is an address *gate* doesn't answer, which the listener checks before TLS."""
+    if gate.network is None:
+        return False
+
+    try:
+        address = ipaddress.ip_address(peer)
+    except ValueError:
+        return True
+
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return address not in gate.network
+
+
 def refusal(gate: Gate, host: str, peer: str) -> str:
     """Why a request to *host* from *peer* isn't answered at all, or ""."""
     if gate.hosts and _name(host) not in gate.hosts:
         return "not a name this grove is served at"
 
-    if gate.network is not None:
-        try:
-            address = ipaddress.ip_address(peer)
-        except ValueError:
-            return "not from the local network"
-
-        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
-            address = address.ipv4_mapped
-        if address not in gate.network:
-            return "not from the local network"
+    if outside(gate, peer):
+        return "not from the local network"
 
     return ""
 

@@ -16,6 +16,7 @@ from . import store
 
 _FILE = "home.json"
 _MAC = re.compile(r"\b([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})\b", re.IGNORECASE)
+_ANDROID = b"ANDROID_METERED"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -23,6 +24,8 @@ class Spot:
     address: str
     network: ipaddress.IPv4Network
     router: str  # the default gateway's MAC address, as aa:bb:cc:dd:ee:ff
+    gateway: str  # the default gateway's address
+    hotspot: bool  # whether the gateway is an Android phone sharing its connection
 
 
 def _run(*command: str, given: str = "") -> str:
@@ -48,9 +51,21 @@ def mac(text: str) -> str:
     return ":".join(f"{int(b, 16):02x}" for b in found.group(1).split(":")) if found else ""
 
 
-def macos_spot(global_ipv4: str, service_ipv4: str) -> Spot | None:
+def vendor_option(packet: str) -> bytes:
+    """The vendor-specific option (43) in what `ipconfig getpacket` shows, which `scutil` leaves
+    out of the lease it records."""
+    found = re.search(r"^vendor_specific \(opaque\): ?\n((?:[0-9a-f]{4}  .*\n)+)", packet, re.M)
+    if not found:
+        return b""
+
+    rows = (line[6:55].split() for line in found.group(1).splitlines())
+    return bytes(int(byte, 16) for row in rows for byte in row)
+
+
+def macos_spot(global_ipv4: str, service_ipv4: str, packet: str) -> Spot | None:
     """Where the machine is, from what `scutil` shows for `State:/Network/Global/IPv4` and for the
-    primary service's IPv4 state, which names the router's MAC once the system has resolved it."""
+    primary service's IPv4 state, which names the router's MAC once the system has resolved it, and
+    from the DHCP lease `ipconfig getpacket` shows for the primary interface."""
     router = _entry(global_ipv4, "Router")
     address, mask = _entry(service_ipv4, "Addresses"), _entry(service_ipv4, "SubnetMasks")
     resolved = _entry(service_ipv4, "ARPResolvedIPAddress") == router
@@ -59,7 +74,8 @@ def macos_spot(global_ipv4: str, service_ipv4: str) -> Spot | None:
         return None
 
     interface = ipaddress.IPv4Interface(f"{address}/{mask}")
-    return Spot(str(interface.ip), interface.network, hardware)
+    hotspot = vendor_option(packet) == _ANDROID
+    return Spot(str(interface.ip), interface.network, hardware, router, hotspot)
 
 
 def linux_route(route: str) -> tuple[str, str]:
@@ -90,7 +106,7 @@ def _spot(gateway: str, interface: ipaddress.IPv4Interface | None, neighbor: str
             _nudge(gateway)
         return None
 
-    return Spot(str(interface.ip), interface.network, router)
+    return Spot(str(interface.ip), interface.network, router, gateway, False)
 
 
 def here() -> Spot | None:
@@ -103,7 +119,8 @@ def here() -> Spot | None:
             return None
 
         shown = _run("scutil", given=f"show State:/Network/Service/{service}/IPv4\n")
-        return macos_spot(global_ipv4, shown)
+        packet = _run("ipconfig", "getpacket", _entry(global_ipv4, "PrimaryInterface"))
+        return macos_spot(global_ipv4, shown, packet)
 
     gateway, name = linux_route(_run("ip", "-4", "route", "show", "default"))
     if not (gateway and name):
@@ -119,11 +136,18 @@ def local_name() -> str:
     return f"{name or socket.gethostname().split('.')[0]}.local"
 
 
-def home() -> str:
-    """The home router's MAC address, as `stand pair` recorded it, or ""."""
-    return str(store.read(_FILE).get("router", ""))
+def _routers(found: dict) -> frozenset[str]:
+    return frozenset(found.get("routers", [])) | ({found["router"]} if "router" in found else set())
 
 
-def record_home(router: str) -> None:
+def home() -> frozenset[str]:
+    """The MAC addresses of the routers `stand pair` recorded as home."""
+    return _routers(store.read(_FILE))
+
+
+def record_home(router: str, keep_others: bool) -> None:
+    """Records *router* as home, beside the routers already recorded or in their place."""
     with store.changing(_FILE) as found:
-        found["router"] = router
+        kept = _routers(found) if keep_others else frozenset()
+        found.pop("router", None)  # the single router of earlier versions
+        found["routers"] = sorted(kept | {router})

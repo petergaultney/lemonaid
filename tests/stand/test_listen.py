@@ -157,6 +157,26 @@ def test_with_a_certificate_it_speaks_https_and_a_broken_handshake_spoils_nothin
         thread.join(2)
 
 
+def test_a_peer_outside_the_gates_network_gets_no_tls_handshake(tmp_path):
+    cert, key = _certificate(tmp_path)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
+    phone_only = gate.Gate(network=ipaddress.IPv4Network("10.66.12.1/32"))
+    port = _free_port()
+    _, seen, stop, thread = _running(lambda: ("127.0.0.1", phone_only), port, tls)
+    try:
+        assert seen.wait(2)
+        trusting = ssl.create_default_context(cafile=str(cert))
+        with (
+            pytest.raises(OSError),
+            socket.create_connection(("127.0.0.1", port), timeout=2) as plain,
+        ):
+            trusting.wrap_socket(plain, server_hostname="127.0.0.1")
+    finally:
+        stop.set()
+        thread.join(2)
+
+
 def test_leaving_a_place_ends_the_connections_opened_there():
     port, here = _free_port(), {"place": ("127.0.0.1", gate.OPEN)}
     _, seen, stop, thread = _running(lambda: here["place"], port)
@@ -214,7 +234,7 @@ def test_a_connection_that_arrives_after_hanging_up_is_not_served():
         def handle(self):
             served.append(True)
 
-    server = listen._Server(("127.0.0.1", 0), _Noting, None)
+    server = listen._Server(("127.0.0.1", 0), _Noting, None, gate.OPEN)
     ours, theirs = socket.socketpair()
     try:
         server.hang_up()
