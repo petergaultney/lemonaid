@@ -92,11 +92,11 @@ class Session:
             self.labelled = {}  # every label may change, as when the template is edited
             self.window_config = config
         lemons = pane_lemons.read(self.socket) if config.lemon_label else {}
+        windows = [listed for listed in map(window_labels.parse, lines) if listed]
         listed: Labelled = {
-            w.window_id: (w, lemons.get((w.pane_id, w.server_start)))
-            for w in map(window_labels.parse, lines)
-            if w
+            w.window_id: (w, lemons.get((w.pane_id, w.server_start))) for w, _ in windows
         }
+        lemon_marks = {w.window_id: lemon_mark for w, lemon_mark in windows}
         commands: list[str] = []
         for window_id in stale(self.labelled, listed):
             window, lemon = listed[window_id]
@@ -105,7 +105,9 @@ class Session:
             )
             labels = window_labels.labels(window, config.named_processes, labeller)
             shown_lemon = lemon.name if lemon and labels.from_labeller else ""
-            commands.extend(window_labels.set_commands(window_id, labels, shown_lemon))
+            commands.extend(
+                window_labels.set_commands(window_id, labels, shown_lemon, lemon_marks[window_id])
+            )
         self.labelled = listed
         for command in commands:
             self.send(command)

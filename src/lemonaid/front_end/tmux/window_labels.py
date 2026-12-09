@@ -24,7 +24,7 @@ CHANGES = (
 # Tab-separated, the title last because it may hold tabs.
 FIELDS = (
     "#{window_id}\t#{pane_path}\t#{pane_current_path}\t#{pane_current_command}"
-    "\t#{pane_pid}\t#{pane_id}\t#{start_time}\t#{pane_title}"
+    f"\t#{{pane_pid}}\t#{{pane_id}}\t#{{start_time}}\t#{{{LEMON}}}\t#{{pane_title}}"
 )
 
 
@@ -39,9 +39,17 @@ class Window(ty.NamedTuple):
     title: str
 
 
-def parse(line: str) -> Window | None:
-    parts = line.split("\t", 7)
-    return Window(*parts) if len(parts) == 8 and parts[0].startswith("@") else None
+class Listed(ty.NamedTuple):
+    window: Window
+    lemon_mark: str  # its `LEMON` as listed; "" when unset
+
+
+def parse(line: str) -> Listed | None:
+    parts = line.split("\t", 8)
+    if len(parts) != 9 or not parts[0].startswith("@"):
+        return None
+    *inputs, lemon_mark, title = parts
+    return Listed(Window(*inputs, title), lemon_mark)
 
 
 class Labels(ty.NamedTuple):
@@ -84,16 +92,20 @@ def quoted(value: str) -> str:
     return "'" + value.replace("'", "'\\''") + "'"
 
 
-def set_commands(window_id: str, labels: Labels, lemon_name: str) -> tuple[str, str, str]:
-    """One command each, since a control client gets one response per command. An empty
-    *lemon_name* unsets `LEMON`."""
-    lemon = (
-        f"set-option -w -t {window_id} {LEMON} {quoted(lemon_name)}"
-        if lemon_name
-        else f"set-option -w -u -t {window_id} {LEMON}"
-    )
-    return (
+def set_commands(window_id: str, labels: Labels, lemon_name: str, lemon_mark: str) -> list[str]:
+    """One command each, since a control client gets one response per command. `LEMON` goes
+    from *lemon_mark* to *lemon_name*, "" unsetting it, and is written only when they differ.
+
+    tmux can draw the tabs between any two commands, so a lemon's mark is set after its
+    labels and unset before them. A tab between the two then shows a format's own fallback,
+    never lemonaid's usual label under a lemon's mark.
+    """
+    labels_commands = [
         f"set-option -w -t {window_id} {LABEL} {quoted(labels.inactive)}",
         f"set-option -w -t {window_id} {CURRENT_LABEL} {quoted(labels.active)}",
-        lemon,
-    )
+    ]
+    if lemon_name == lemon_mark:
+        return labels_commands
+    if lemon_name:
+        return [*labels_commands, f"set-option -w -t {window_id} {LEMON} {quoted(lemon_name)}"]
+    return [f"set-option -w -u -t {window_id} {LEMON}", *labels_commands]
