@@ -104,7 +104,8 @@ class Session:
                 functools.partial(lemon_label.label, config.lemon_label, lemon) if lemon else None
             )
             labels = window_labels.labels(window, config.named_processes, labeller)
-            commands.extend(window_labels.set_commands(window_id, *labels))
+            shown_lemon = lemon.name if lemon and labels.from_labeller else ""
+            commands.extend(window_labels.set_commands(window_id, labels, shown_lemon))
         self.labelled = listed
         for command in commands:
             self.send(command)

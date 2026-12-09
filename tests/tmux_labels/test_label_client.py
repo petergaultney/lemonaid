@@ -93,7 +93,7 @@ def test_a_listing_queued_behind_label_writes_still_reaches_relabelling(server, 
     shared.until(lambda: session.listing)  # attached, and its own first listing is out
     window = window_labels.Window("@0", "", "/tmp", "sleep", "1", "%0", "1", "")
 
-    session.relabel(["\t".join(window)])  # two option writes for the window
+    session.relabel(["\t".join(window)])  # three option writes for the window
     session.listing.clear()
     session.ask("windows")
     session.send("detach-client")
@@ -195,12 +195,14 @@ def test_a_lemons_window_is_labelled_from_the_template(server, tmp_path):
     _attach_brief("codex:a", "CoverFun.tab-labels")
     stop, client = _client(socket)
     try:
-        shared.until(lambda: "CoverFun" in _label(tmux, target))
+        shared.until(lambda: _label(tmux, target, window_labels.LEMON))  # set after the labels
 
         assert "🍋 CoverFun (Opus 5.5)" in _label(tmux, target)
         assert "codex" not in _label(tmux, target)
         assert "CoverFun" in _label(tmux, target, window_labels.CURRENT_LABEL)
         assert "CoverFun" not in _label(tmux, "work:0")
+        assert _label(tmux, target, window_labels.LEMON) == "CoverFun"
+        assert _label(tmux, "work:0", window_labels.LEMON) == ""
     finally:
         stop.set()
         client.join(10)
@@ -219,6 +221,7 @@ def test_a_lemons_window_keeps_its_usual_label_with_no_template(server, tmp_path
         time.sleep(1.5)  # longer than tmux takes to report a change
 
         assert "codex" in _label(tmux, target) and "CoverFun" not in _label(tmux, target)
+        assert _label(tmux, target, window_labels.LEMON) == ""
     finally:
         stop.set()
         client.join(10)
@@ -236,9 +239,12 @@ def test_a_lemon_with_no_brief_keeps_its_usual_label_and_others_are_still_labell
     _attach_brief("claude:b", "SkullHen.other")
     stop, client = _client(socket)
     try:
-        shared.until(lambda: "SkullHen" in _label(tmux, named))
+        shared.until(lambda: _label(tmux, named, window_labels.LEMON))  # set after the labels
 
+        assert "SkullHen" in _label(tmux, named)
         assert "claude" in _label(tmux, briefless) and "🍋" not in _label(tmux, briefless)
+        assert _label(tmux, briefless, window_labels.LEMON) == ""
+        assert _label(tmux, named, window_labels.LEMON) == "SkullHen"
         assert client.is_alive()
     finally:
         stop.set()
@@ -259,8 +265,11 @@ def test_a_brief_attached_to_a_labelled_window_shows_at_the_next_window_switch(s
         time.sleep(1.5)  # nothing about the pane changed, so tmux reports nothing
         assert "CoverFun" not in _label(tmux, target)
 
+        assert _label(tmux, target, window_labels.LEMON) == ""
+
         tmux("select-window", "-t", target)
-        shared.until(lambda: "🍋 CoverFun" in _label(tmux, target))
+        shared.until(lambda: _label(tmux, target, window_labels.LEMON) == "CoverFun")
+        assert "🍋 CoverFun" in _label(tmux, target)
     finally:
         stop.set()
         client.join(10)
@@ -279,6 +288,60 @@ def test_an_edited_template_relabels_at_the_next_listing(server, tmp_path):
         _configure("claude", "{name} on {harness}")
         tmux("select-window", "-t", target)
         shared.until(lambda: "CoverFun on claude" in _label(tmux, target))
+    finally:
+        stop.set()
+        client.join(10)
+
+
+def test_a_detached_brief_clears_the_lemon_with_its_label_at_the_next_window_switch(
+    server, tmp_path
+):
+    socket, tmux = server
+    _configure("claude", "🍋 {name}")
+    target, pane = _harness_window(tmux, tmp_path, "claude")
+    _record("claude:a", pane, socket)
+    _attach_brief("claude:a", "CoverFun.tab-labels")
+    stop, client = _client(socket)
+    try:
+        shared.until(lambda: _label(tmux, target, window_labels.LEMON) == "CoverFun")
+
+        with db.connect() as conn:
+            attached.detach(conn, "claude:a")
+        tmux("select-window", "-t", target)
+        shared.until(lambda: _label(tmux, target, window_labels.LEMON) == "")
+
+        assert "🍋" not in _label(tmux, target) and "claude" in _label(tmux, target)
+    finally:
+        stop.set()
+        client.join(10)
+
+
+def test_a_lemon_set_by_an_earlier_client_is_cleared_once_its_window_has_no_lemon(server):
+    socket, tmux = server
+    _configure("claude", "")
+    tmux("set-option", "-w", "-t", "work:0", window_labels.LEMON, "CoverFun")
+    stop, client = _client(socket)
+    try:
+        shared.until(lambda: _label(tmux, "work:0", window_labels.LEMON) == "")
+
+        assert _label(tmux, "work:0")
+    finally:
+        stop.set()
+        client.join(10)
+
+
+def test_a_lemon_whose_template_comes_out_blank_is_not_marked(server, tmp_path):
+    socket, tmux = server
+    _configure("claude", "{emoji}")
+    target, pane = _harness_window(tmux, tmp_path, "claude")
+    _record("claude:a", pane, socket)
+    _attach_brief("claude:a", "CoverFun.tab-labels")
+    tmux("set-option", "-w", "-t", target, window_labels.LEMON, "stale")
+    stop, client = _client(socket)
+    try:
+        shared.until(lambda: _label(tmux, target, window_labels.LEMON) == "")
+
+        assert "claude" in _label(tmux, target)
     finally:
         stop.set()
         client.join(10)

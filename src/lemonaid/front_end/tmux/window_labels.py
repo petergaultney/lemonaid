@@ -14,6 +14,7 @@ from ... import window_status
 SUBSCRIPTION = "lemonaid-labels"
 LABEL = "@lemonaid_label"
 CURRENT_LABEL = "@lemonaid_label_current"  # the active window's variant
+LEMON = "@lemonaid_lemon"  # the lemon's name while the labels are its lemon label; unset otherwise
 
 # Changes whenever any window's label inputs do; only its changing matters.
 CHANGES = (
@@ -43,12 +44,25 @@ def parse(line: str) -> Window | None:
     return Window(*parts) if len(parts) == 8 and parts[0].startswith("@") else None
 
 
+class Labels(ty.NamedTuple):
+    inactive: str  # for a window that isn't current
+    active: str  # for one that is
+    from_labeller: bool  # whether the labeller supplied them
+
+
 def labels(
     window: Window,
     named_processes: abc.Collection[str],
     labeller: abc.Callable[[str], str | None] | None = None,
-) -> tuple[str, str]:
-    """The label for a window that isn't current, and for one that is."""
+) -> Labels:
+    supplied: set[str] = set()  # what *labeller* gave, to tell whether a label is its
+
+    def recorded(harness: str) -> str | None:
+        assert labeller is not None
+        text = labeller(harness)
+        if text:
+            supplied.add(text)
+        return text
 
     def label(active: bool) -> str:
         return window_status.format_window(
@@ -58,10 +72,11 @@ def labels(
             active,
             window.pane_pid or None,
             named_processes=named_processes,
-            labeller=labeller,
+            labeller=recorded if labeller else None,
         )
 
-    return label(False), label(True)
+    inactive, active = label(False), label(True)
+    return Labels(inactive, active, inactive in supplied or active in supplied)
 
 
 def quoted(value: str) -> str:
@@ -69,9 +84,16 @@ def quoted(value: str) -> str:
     return "'" + value.replace("'", "'\\''") + "'"
 
 
-def set_commands(window_id: str, inactive: str, active: str) -> tuple[str, str]:
-    """One command each, since a control client gets one response per command."""
+def set_commands(window_id: str, labels: Labels, lemon_name: str) -> tuple[str, str, str]:
+    """One command each, since a control client gets one response per command. An empty
+    *lemon_name* unsets `LEMON`."""
+    lemon = (
+        f"set-option -w -t {window_id} {LEMON} {quoted(lemon_name)}"
+        if lemon_name
+        else f"set-option -w -u -t {window_id} {LEMON}"
+    )
     return (
-        f"set-option -w -t {window_id} {LABEL} {quoted(inactive)}",
-        f"set-option -w -t {window_id} {CURRENT_LABEL} {quoted(active)}",
+        f"set-option -w -t {window_id} {LABEL} {quoted(labels.inactive)}",
+        f"set-option -w -t {window_id} {CURRENT_LABEL} {quoted(labels.active)}",
+        lemon,
     )
