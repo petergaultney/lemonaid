@@ -33,7 +33,6 @@ SWITCH_NOTIFICATIONS = (
 
 
 def listings_for(line: str, keeps_panes: bool, labels_lemons: bool) -> set[Listing]:
-    """The listings a *line* of tmux's control output calls for."""
     if line.startswith(f"%subscription-changed {window_labels.SUBSCRIPTION} "):
         return {"windows"}
 
@@ -48,7 +47,6 @@ def listings_for(line: str, keeps_panes: bool, labels_lemons: bool) -> set[Listi
 
 
 def stale(labelled: Labelled, listed: Labelled) -> list[str]:
-    """The windows in *listed* whose label inputs or lemon differ from when they were *labelled*."""
     return [window_id for window_id, now in listed.items() if labelled.get(window_id) != now]
 
 

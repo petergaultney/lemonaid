@@ -45,6 +45,5 @@ def render(template: str, lemon: Lemon, harness: str) -> str | None:
 
 
 def label(template: str, lemon: Lemon, harness: str) -> str | None:
-    """`render` in the color of the lemon's name, as a whole tab label."""
     text = render(template, lemon, harness)
     return f"#[fg={get_color(lemon.name)}]{text}#[fg=default]" if text else None
