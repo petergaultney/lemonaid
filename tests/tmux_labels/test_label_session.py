@@ -136,3 +136,15 @@ def test_an_unmarked_window_with_no_template_gets_only_its_labels(monkeypatch):
         window_labels.LABEL,
         window_labels.CURRENT_LABEL,
     ]
+
+
+def test_a_lemon_replaced_by_another_is_unmarked_before_it_is_relabelled(monkeypatch):
+    lemons = {("%7", "1794836709"): _lemon("SkullHen")}
+    session = _session(monkeypatch, "🍋 {name}", lemons)
+
+    session.relabel([_listing("@2", "CoverFun")])  # its brief was replaced
+
+    lines = session.process.stdin.lines
+    assert lines[0] == "set-option -w -u -t @2 @lemonaid_lemon"
+    assert "🍋 SkullHen" in lines[1] and "🍋 SkullHen" in lines[2]
+    assert lines[3] == "set-option -w -t @2 @lemonaid_lemon 'SkullHen'"

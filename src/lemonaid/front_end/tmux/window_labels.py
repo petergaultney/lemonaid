@@ -96,9 +96,9 @@ def set_commands(window_id: str, labels: Labels, lemon_name: str, lemon_mark: st
     """One command each, since a control client gets one response per command. `LEMON` goes
     from *lemon_mark* to *lemon_name*, "" unsetting it, and is written only when they differ.
 
-    tmux can draw the tabs between any two commands, so a lemon's mark is set after its
-    labels and unset before them. A tab between the two then shows a format's own fallback,
-    never lemonaid's usual label under a lemon's mark.
+    tmux can draw the tabs between any two commands, so an old mark is unset before the
+    labels change and a new one set after. A tab drawn between them shows a format's own
+    fallback, never labels under another lemon's mark or none.
     """
     labels_commands = [
         f"set-option -w -t {window_id} {LABEL} {quoted(labels.inactive)}",
@@ -106,6 +106,8 @@ def set_commands(window_id: str, labels: Labels, lemon_name: str, lemon_mark: st
     ]
     if lemon_name == lemon_mark:
         return labels_commands
-    if lemon_name:
-        return [*labels_commands, f"set-option -w -t {window_id} {LEMON} {quoted(lemon_name)}"]
-    return [f"set-option -w -u -t {window_id} {LEMON}", *labels_commands]
+    return [
+        *([f"set-option -w -u -t {window_id} {LEMON}"] if lemon_mark else []),
+        *labels_commands,
+        *([f"set-option -w -t {window_id} {LEMON} {quoted(lemon_name)}"] if lemon_name else []),
+    ]

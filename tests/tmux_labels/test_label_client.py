@@ -306,9 +306,11 @@ def test_a_detached_brief_clears_the_lemon_with_its_label_at_the_next_window_swi
         with db.connect() as conn:
             attached.detach(conn, "claude:a")
         tmux("select-window", "-t", target)
-        shared.until(lambda: _label(tmux, target, window_labels.LEMON) == "")
+        shared.until(
+            lambda: "claude" in _label(tmux, target) and "🍋" not in _label(tmux, target)
+        )  # the mark is unset before the labels change
 
-        assert "🍋" not in _label(tmux, target) and "claude" in _label(tmux, target)
+        assert _label(tmux, target, window_labels.LEMON) == ""
     finally:
         stop.set()
         client.join(10)
@@ -320,9 +322,9 @@ def test_a_lemon_set_by_an_earlier_client_is_cleared_once_its_window_has_no_lemo
     tmux("set-option", "-w", "-t", "work:0", window_labels.LEMON, "CoverFun")
     stop, client = _client(socket)
     try:
-        shared.until(lambda: _label(tmux, "work:0", window_labels.LEMON) == "")
+        shared.until(lambda: _label(tmux, "work:0"))  # the mark is unset before the labels
 
-        assert _label(tmux, "work:0")
+        assert _label(tmux, "work:0", window_labels.LEMON) == ""
     finally:
         stop.set()
         client.join(10)
@@ -337,9 +339,9 @@ def test_a_lemon_whose_template_comes_out_blank_is_not_marked(server, tmp_path):
     tmux("set-option", "-w", "-t", target, window_labels.LEMON, "stale")
     stop, client = _client(socket)
     try:
-        shared.until(lambda: _label(tmux, target, window_labels.LEMON) == "")
+        shared.until(lambda: "claude" in _label(tmux, target))  # the mark is unset first
 
-        assert "claude" in _label(tmux, target)
+        assert _label(tmux, target, window_labels.LEMON) == ""
     finally:
         stop.set()
         client.join(10)
