@@ -163,9 +163,10 @@ def _configure(harness: str, lemon_label: str) -> None:
     )
 
 
-def _record(channel: str, pane: list[str | int], model: str = "") -> None:
+def _record(channel: str, pane: list[str | int], socket: str, model: str = "") -> None:
     with db.connect() as conn:
-        db.add(conn, channel, "", metadata={"tmux_pane_identity": pane}, switch_source="tmux")
+        metadata = {"tmux_pane_identity": pane, "tmux_socket": socket}
+        db.add(conn, channel, "", metadata=metadata, switch_source="tmux")
         if model:
             db.record_model(conn, channel, "anthropic", model)
 
@@ -190,7 +191,7 @@ def test_a_lemons_window_is_labelled_from_the_template(server, tmp_path):
     socket, tmux = server
     _configure("codex", "🍋 {name} ({model_short})")
     target, pane = _harness_window(tmux, tmp_path, "codex")
-    _record("codex:a", pane, model="claude-opus-5-5")
+    _record("codex:a", pane, socket, model="claude-opus-5-5")
     _attach_brief("codex:a", "CoverFun.tab-labels")
     stop, client = _client(socket)
     try:
@@ -209,7 +210,7 @@ def test_a_lemons_window_keeps_its_usual_label_with_no_template(server, tmp_path
     socket, tmux = server
     _configure("codex", "")
     target, pane = _harness_window(tmux, tmp_path, "codex")
-    _record("codex:a", pane)
+    _record("codex:a", pane, socket)
     _attach_brief("codex:a", "CoverFun.tab-labels")
     stop, client = _client(socket)
     try:
@@ -229,9 +230,9 @@ def test_a_lemon_with_no_brief_keeps_its_usual_label_and_others_are_still_labell
     socket, tmux = server
     _configure("claude", "🍋 {name}")
     briefless, briefless_pane = _harness_window(tmux, tmp_path, "claude")
-    _record("claude:a", briefless_pane)
+    _record("claude:a", briefless_pane, socket)
     named, named_pane = _harness_window(tmux, tmp_path, "claude")
-    _record("claude:b", named_pane)
+    _record("claude:b", named_pane, socket)
     _attach_brief("claude:b", "SkullHen.other")
     stop, client = _client(socket)
     try:
@@ -248,7 +249,7 @@ def test_a_brief_attached_to_a_labelled_window_shows_at_the_next_window_switch(s
     socket, tmux = server
     _configure("claude", "🍋 {name}")
     target, pane = _harness_window(tmux, tmp_path, "claude")
-    _record("claude:a", pane)
+    _record("claude:a", pane, socket)
     stop, client = _client(socket)
     try:
         shared.until(lambda: "claude" in _label(tmux, target))
@@ -269,7 +270,7 @@ def test_an_edited_template_relabels_at_the_next_listing(server, tmp_path):
     socket, tmux = server
     _configure("claude", "🍋 {name}")
     target, pane = _harness_window(tmux, tmp_path, "claude")
-    _record("claude:a", pane)
+    _record("claude:a", pane, socket)
     _attach_brief("claude:a", "CoverFun.tab-labels")
     stop, client = _client(socket)
     try:

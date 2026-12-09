@@ -1,8 +1,9 @@
 """The lemon in each tmux pane, for the label client to show in a tab label.
 
 A Claude or Codex hook records the pane its lemon runs in as `tmux_pane_identity`: the
-pane ID and its tmux server's start time. tmux never reuses a pane ID within one server,
-and the start time tells one server's panes from another's.
+pane ID and its tmux server's start time, beside the server's socket as `tmux_socket`.
+tmux never reuses a pane ID within one server. The socket tells apart servers started in
+the same second, and the start time tells apart servers that used the same socket.
 """
 
 import sqlite3
@@ -33,7 +34,9 @@ class Lemon:
     emoji: str  # set for it in the inbox
 
 
-def _pane(metadata: abc.Mapping[str, ty.Any]) -> PaneIdentity | None:
+def _pane(metadata: abc.Mapping[str, ty.Any], socket: str) -> PaneIdentity | None:
+    if metadata.get("tmux_socket") != socket:
+        return None
     match metadata.get("tmux_pane_identity"):
         case [str(pane_id), int(server_start)]:
             return pane_id, str(server_start)
@@ -59,8 +62,10 @@ def by_pane(
     rows: abc.Iterable[db.Notification],
     briefs: abc.Mapping[str, str],
     emojis: abc.Mapping[str, str],
+    socket: str,
 ) -> dict[PaneIdentity, Lemon]:
-    """The lemon in each pane that *rows* record, given each channel's brief ID and emoji.
+    """The lemon in each pane of the server on *socket* that *rows* record, given each
+    channel's brief ID and emoji.
 
     Rows recording the same pane (a session cleared, or one started after another) give
     it to the one heard from last, as `own_pane.idle` does. If that one has no brief, or
@@ -68,14 +73,14 @@ def by_pane(
     """
     lemons: dict[PaneIdentity, Lemon | None] = {}
     for row in sorted(rows, key=lambda r: max(r.created_at, r.turn_at or 0.0), reverse=True):
-        pane = _pane(row.metadata) if _running(row.metadata) else None
+        pane = _pane(row.metadata, socket) if _running(row.metadata) else None
         if pane is not None and pane not in lemons:
             lemons[pane] = _lemon(row, briefs.get(row.channel, ""), emojis.get(row.channel, ""))
     return {pane: lemon for pane, lemon in lemons.items() if lemon}
 
 
-def read(db_path: Path | None = None) -> dict[PaneIdentity, Lemon]:
-    """`by_pane` of the inbox's tmux lemons, snoozed ones included; empty when the
+def read(socket: str, db_path: Path | None = None) -> dict[PaneIdentity, Lemon]:
+    """`by_pane` of the inbox's tmux lemons on *socket*, snoozed ones included; empty when the
     database can't be read, so every tab keeps its usual label."""
     try:
         with db.connect(db_path, timeout=TIMEOUT_SECONDS) as conn:
@@ -83,7 +88,7 @@ def read(db_path: Path | None = None) -> dict[PaneIdentity, Lemon]:
                 *db.get_active(conn, switch_source="tmux"),
                 *(row for row in db.get_snoozed(conn) if row.switch_source == "tmux"),
             ]
-            return by_pane(rows, brief.identity.by_channel(conn), emoji.by_channel(conn))
+            return by_pane(rows, brief.identity.by_channel(conn), emoji.by_channel(conn), socket)
     except sqlite3.Error as error:
         _log.warning("no lemons for tab labels: %s", error)
         return {}
