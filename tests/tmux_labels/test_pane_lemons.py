@@ -16,7 +16,7 @@ def _row(
     channel: str,
     pane: object = ("%7", _SERVER),
     heard: float = 1.0,
-    socket: str = _SOCKET,
+    socket: object = _SOCKET,
     **metadata: ty.Any,
 ) -> db.Notification:
     return db.Notification(
@@ -109,6 +109,13 @@ def test_the_row_heard_from_last_decides_a_pane_even_with_no_brief():
     ) == {_PANE: "SkullHen"}
 
 
+def test_a_row_whose_socket_is_not_text_is_left_out_and_others_are_kept():
+    rows = [_row("claude:a"), _row("claude:b", ("%8", _SERVER), socket=["not", "a", "path"])]
+    briefs = {"claude:a": "CoverFun.one", "claude:b": "SkullHen.two"}
+
+    assert _names(rows, briefs) == {_PANE: "CoverFun"}
+
+
 def test_a_turn_in_progress_counts_as_heard_from():
     in_a_turn = db.Notification(
         id=0,
@@ -133,7 +140,7 @@ def test_an_exited_or_ended_session_is_left_out():
     assert _names([crashed, _row("claude:b", heard=1.0)], briefs) == {_PANE: "SkullHen"}
 
 
-def _recorded(channel: str, pane: str, source: str = "tmux", socket: str = _SOCKET) -> int:
+def _recorded(channel: str, pane: str, source: str = "tmux", socket: object = _SOCKET) -> int:
     """An inbox row with its pane recorded as a hook records it."""
     with db.connect() as conn:
         return db.add(
@@ -214,6 +221,15 @@ def test_read_with_no_socket_finds_no_lemons():
     _lemon("CoverFun.tab-labels", "claude:a", "%7")
 
     assert pane_lemons.read("") == {}
+
+
+def test_read_skips_a_row_whose_socket_is_not_text():
+    _lemon("CoverFun.tab-labels", "claude:a", "%7")
+    _recorded("claude:b", "%8", socket=["not", "a", "path"])
+
+    assert {pane: lemon.name for pane, lemon in pane_lemons.read(_SOCKET).items()} == {
+        _PANE: "CoverFun"
+    }
 
 
 def test_read_gives_no_lemons_when_the_database_cannot_be_read(tmp_path):

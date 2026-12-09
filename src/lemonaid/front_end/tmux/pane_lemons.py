@@ -37,7 +37,8 @@ class Lemon:
 
 
 def _pane(metadata: abc.Mapping[str, ty.Any], sockets: abc.Set[str]) -> PaneIdentity | None:
-    if metadata.get("tmux_socket") not in sockets:
+    recorded = metadata.get("tmux_socket")
+    if not isinstance(recorded, str) or recorded not in sockets:
         return None
     match metadata.get("tmux_pane_identity"):
         case [str(pane_id), int(server_start)]:
