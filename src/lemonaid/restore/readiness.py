@@ -11,6 +11,7 @@ import sqlite3
 from collections import abc
 
 from .. import resume
+from ..bookmark import marks
 from ..config import Config
 from ..inbox import db, ended, transcript
 from . import front_ends, run
@@ -37,7 +38,14 @@ def unready(
     rows: abc.Iterable[db.Notification], config: Config
 ) -> list[tuple[db.Notification, str]]:
     """Each running lemon that its front end could not bring back, and why."""
-    groups, _ = front_ends.groups((row for row in rows if not ended.cause(row.metadata)), False)
+    groups, _ = front_ends.groups(
+        (
+            row
+            for row in rows
+            if not ended.cause(row.metadata) and not marks.is_bookmark(row.channel)
+        ),
+        False,
+    )
     gone = transcript.missing(row for group in groups for row in group.rows)
     return [
         (row, why)

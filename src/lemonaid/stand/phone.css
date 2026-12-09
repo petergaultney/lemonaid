@@ -50,6 +50,7 @@ nav .lemon::after { content:""; position:absolute; left:10px; right:10px; bottom
 nav .lemon .busy { position:absolute; top:6px; left:6px; width:7px; height:7px; border-radius:50%; background:var(--text); animation:pulse 1.6s ease-in-out infinite; }
 nav .lemon .badge { position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:var(--unread); }
 nav .lemon.new { color:#f4f6fa; font-weight:800; }
+nav .lemon.bookmark, .row.bookmark { opacity:.45; }
 nav .label { min-width:0; padding:0 var(--s2); overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
 
 /* A list's rows, divided by hairlines. */

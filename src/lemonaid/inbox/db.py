@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Self
 
+from ..bookmark import marks
 from ..log import get_logger
 from . import ended
 
@@ -1083,15 +1084,16 @@ def mark_read_by_tty(conn: sqlite3.Connection, tty: str) -> int:
 
 
 def mark_unread_by_tty(conn: sqlite3.Connection, tty: str) -> int:
-    """Return a TTY's read sessions to the unread group, keeping their age."""
+    """Return a TTY's read sessions to the unread group, keeping their age; a bookmark on
+    it stays read, since it has no news."""
     cursor = conn.execute(
         """
         UPDATE notifications
         SET status = 'unread', read_at = NULL
         WHERE json_extract(metadata, '$.tty') = ?
-          AND status = 'read'
+          AND status = 'read' AND channel NOT LIKE ? || '%'
         """,
-        (tty,),
+        (tty, marks.PREFIX),
     )
     conn.commit()
     return cursor.rowcount
@@ -1182,14 +1184,15 @@ def mark_crashed(conn: sqlite3.Connection, channel: str, by: str, detail: str) -
 
 
 def newer_on_tty(conn: sqlite3.Connection, row: Notification) -> bool:
-    """Whether another active row on *row*'s tty registered after it."""
+    """Whether another active row on *row*'s tty registered after it. A bookmark runs
+    nothing, so one made in a lemon's pane is not a newer occupant."""
     tty = row.metadata.get("tty")
     return bool(tty) and (
         conn.execute(
             """SELECT 1 FROM notifications
                WHERE status != 'archived' AND channel != ? AND created_at > ?
-               AND json_extract(metadata, '$.tty') = ? LIMIT 1""",
-            (row.channel, row.created_at, tty),
+               AND json_extract(metadata, '$.tty') = ? AND channel NOT LIKE ? || '%' LIMIT 1""",
+            (row.channel, row.created_at, tty, marks.PREFIX),
         ).fetchone()
         is not None
     )

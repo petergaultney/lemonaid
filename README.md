@@ -10,6 +10,8 @@ It works with Claude Code, Codex CLI, OpenCode and OpenClaw, which these docs ca
 
 The [`lma` inbox](docs/inbox.md) lists your lemons, puts the ones that need you first, and jumps you to a lemon's pane with one key ([keybindings](docs/keybindings.md)). In tmux it can sit in a [sidebar](docs/tmux.md#follow-mode) that follows you from window to window, so you never have to go looking for it.
 
+A terminal that runs no lemon, such as a shell tailing logs, can join them: [`lemonaid mark`](docs/bookmarks.md) bookmarks it, and the inbox and grove jump to it like a lemon.
+
 Finished sessions stay searchable, and you can resume them later. An [audit log](docs/audit.md) records who changed whose brief, place or session.
 
 [The grove](docs/grove.md) draws the same lemons as a map that doesn't rearrange itself, so you find a lemon by where it lives. It opens in the terminal or in a native macOS window.

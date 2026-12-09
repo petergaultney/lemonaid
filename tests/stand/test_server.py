@@ -201,6 +201,13 @@ def test_a_jump_opens_the_lemons_page():
     assert calls.lemon("claude:missing") == {"error": "No live lemon on claude:missing"}
 
 
+def test_a_bookmark_is_not_jumped_to_from_a_phone():
+    window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag", "home"), lambda: None)
+    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
+
+    assert "jump to it from the inbox or grove" in calls.jump("mark:abc")
+
+
 def test_an_open_page_hears_each_change(served, seen):
     with urllib.request.urlopen(served + "/api/changes", timeout=5) as stream:
         assert stream.headers["Content-Type"] == "text/event-stream"

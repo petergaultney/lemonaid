@@ -9,6 +9,7 @@ of its recorded locations are on a server that is gone.
 import sqlite3
 from collections import abc
 
+from ..bookmark import marks
 from ..front_end import location, terminals
 from ..inbox import db, ended
 
@@ -30,8 +31,12 @@ def _verdicts(rows: abc.Iterable[db.Notification]) -> list[tuple[db.Notification
 
 def candidates(conn: sqlite3.Connection) -> list[db.Notification]:
     """Every row that may still be a running lemon: active, or snoozed, which only defers
-    attention to it."""
-    return [*db.get_active(conn), *db.get_snoozed(conn)]
+    attention to it. A bookmark runs no lemon; its own sweep archives it with its server."""
+    return [
+        row
+        for row in [*db.get_active(conn), *db.get_snoozed(conn)]
+        if not marks.is_bookmark(row.channel)
+    ]
 
 
 def restorable(rows: abc.Iterable[db.Notification]) -> list[db.Notification]:

@@ -165,6 +165,13 @@ function lemonRow(l, cls, gut) {
     /^\d+%$/.test(l.context || "") ? `<span class="ctx" style="color:${contextColor(l.context)}">${esc(l.context)}</span>` : "",
   ].join("");
   const dot = `<span class="dot${l.working ? " working" : ""}" style="background:${colorOf(l)}"></span>`;
+  // A bookmark is a terminal on the computer that runs lemonaid, which a phone can't reach: shown, never opened.
+  if (l.bookmark) return `<div class="row ${cls} bookmark" title="a bookmarked terminal; jump to it from the inbox or grove">
+    ${gut ? `<span class="gut">${dot}${gut}</span>` : dot}
+    <span class="main">
+      <span class="line"><span class="name">${esc(l.name)}</span>${ageCell(l)}</span>
+      <span class="line"><span class="sub"><span>bookmark</span></span><span class="meta"></span></span>
+    </span></div>`;
   return `<a class="row ${cls}${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold>
     ${gut ? `<span class="gut">${dot}${gut}</span>` : dot}
     <span class="main">

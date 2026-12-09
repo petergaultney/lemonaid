@@ -62,11 +62,14 @@ def _pane(command: list[str], found: db.Notification) -> str:
         raise LookupError(told)
 
     jump_target.require_identity(found.metadata)
+    if "tmux_server_pid" in found.metadata:
+        jump_target.require_server(found.metadata, _tmux(command, *jump_target.SERVER_PID))
     return jump_target.resolve(found.metadata, _tmux(command, *jump_target.QUERY))
 
 
 def jump_problems(rows: abc.Iterable[db.Notification]) -> dict[str, str]:
     panes: dict[str, str] = {}
+    pids: dict[str, str] = {}
     failures: dict[str, str] = {}
     problems: dict[str, str] = {}
     for row in rows:
@@ -98,9 +101,16 @@ def jump_problems(rows: abc.Iterable[db.Notification]) -> dict[str, str]:
             continue
 
         try:
+            if "tmux_server_pid" in row.metadata:
+                if socket not in pids:
+                    pids[socket] = _tmux(navigation.server_args(socket), *jump_target.SERVER_PID)
+                jump_target.require_server(row.metadata, pids[socket])
             jump_target.resolve(row.metadata, panes[socket])
         except LookupError as error:
             problems[row.channel] = str(error)
+        except (OSError, subprocess.SubprocessError) as error:
+            problems[row.channel] = "Cannot check the recorded tmux server"
+            _log.warning("could not check grove jump targets: %s", error)
     return problems
 
 

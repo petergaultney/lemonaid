@@ -7,9 +7,10 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
+import lemonaid.bookmark.alive
 import lemonaid.harness.openclaw.watcher  # noqa: F401  (sets openclaw.watcher)
 
-from .. import config, handlers, status_registry
+from .. import bookmark, config, handlers, status_registry
 from ..audit import events
 from ..brief import attached
 from ..brief import status as brief_status
@@ -303,6 +304,8 @@ def start(
                             for thread, matches in locations.items()
                         },
                     )
+            with db.connect() as conn:
+                bookmark.alive.sweep(conn, by="inbox watcher")
         if last_loss is None or now - last_loss >= _LOSS_SECONDS:
             first = last_loss is None
             last_loss = now

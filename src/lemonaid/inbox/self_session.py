@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import typing as ty
 
+from ..bookmark import marks
 from ..front_end import tmux
 from ..log import get_logger
 from . import db
@@ -52,14 +53,16 @@ def pane_location(pane_id: str) -> PaneLocation | None:
 
 
 def _live_newest_rows(conn: sqlite3.Connection) -> list[db.Notification]:
-    """Each channel's newest row, for channels whose newest row isn't archived."""
+    """Each channel's newest row, for channels whose newest row isn't archived; a
+    bookmark shares its pane with whatever runs there, so it is never the session."""
     rows = conn.execute(
         """
         SELECT n.* FROM notifications n
         JOIN (SELECT channel, MAX(id) AS max_id FROM notifications GROUP BY channel) latest
             ON n.id = latest.max_id
-        WHERE n.status != 'archived'
-        """
+        WHERE n.status != 'archived' AND n.channel NOT LIKE ? || '%'
+        """,
+        (marks.PREFIX,),
     ).fetchall()
     return [db.Notification.from_row(row) for row in rows]
 

@@ -7,6 +7,7 @@ from collections import abc
 from typing import NamedTuple
 
 from ..audit import events
+from ..bookmark import marks
 from ..brief import archive, attached
 from ..front_end import tmux
 from ..inbox import db, ended, teardown_evidence
@@ -47,7 +48,13 @@ def capture(
 def finish(snapshot: Snapshot) -> None:
     try:
         with db.connect() as conn:
-            teardown_evidence.record(conn, snapshot.terminals)
+            teardown_evidence.record(
+                conn, [row for row in snapshot.terminals if not marks.is_bookmark(row.channel)]
+            )
+            for row in snapshot.terminals:
+                if marks.is_bookmark(row.channel):
+                    db.archive(conn, row.id, "place-teardown", cause=ended.TOSSED, by="place toss")
+                    events.record("inbox-archive", row.channel, "place toss")
             for row_id in snapshot.daemon_ids:
                 db.archive(conn, row_id, "place-teardown", cause=ended.TOSSED, by="place toss")
                 if row := db.get(conn, row_id):

@@ -12,6 +12,7 @@ For installation and harness setup, start with the [README](../README.md).
 - [Keybindings](keybindings.md)
 - [Audit log](audit.md): who did what
 - [Jump to a lemon](go.md) from a link
+- [Bookmarked terminals](bookmarks.md): any pane you want to jump to, in the inbox and grove beside your lemons
 
 ## Hand out work with briefs
 
