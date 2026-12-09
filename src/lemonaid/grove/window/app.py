@@ -17,7 +17,7 @@ from ... import grove_name
 from ...config import Config
 from ...front_end.tmux import adapter
 from ...log import get_logger
-from . import api, control, data, home, native, position
+from . import api, control, home, native, position
 
 _log = get_logger("grove.window")
 REFRESH_SECONDS = 3.0
@@ -25,7 +25,7 @@ REFRESH_SECONDS = 3.0
 
 def _refresh(window: webview.Window, shared: api.Shared) -> None:
     try:
-        shared.grove = data.load(shared.config)
+        shared.grove = shared.reload()
         shared.named = grove_name.current()
     except Exception:  # a refresh thread's top: log it and keep the last grove
         _log.exception("can't load the grove")

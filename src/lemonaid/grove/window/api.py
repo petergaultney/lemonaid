@@ -31,6 +31,10 @@ class Shared:
     placing: bool = False  # while the window places itself, its own moves aren't kept
     moves: int = 0  # move notices so far, so only the last of a drag's keeps where it ended
     screen_notices: int = 0  # the same for macOS's notices that the screens changed
+    reload: abc.Callable[[], Grove] = dataclasses.field(init=False)
+
+    def __post_init__(self) -> None:
+        self.reload = data.reloader(self.config)
 
 
 class Api:

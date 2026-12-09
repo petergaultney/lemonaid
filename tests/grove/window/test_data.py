@@ -5,9 +5,23 @@ import pytest
 
 from lemonaid.config import load_config
 from lemonaid.grove.layout import state
-from lemonaid.grove.source import blocks, live
+from lemonaid.grove.source import blocks, inputs, live
 from lemonaid.grove.window import data
 from tests.grove.shared import block, plot_data, stream_saved, tree
+
+_EMPTY = inputs.Inputs(
+    rows=[],
+    cards={},
+    memberships={},
+    groups=[],
+    pinned=frozenset(),
+    emojis={},
+    lemon_ids={},
+    parents={},
+    births={},
+    hidden=frozenset(),
+    numbers={},
+)
 
 
 def _grove(monkeypatch):
@@ -225,3 +239,17 @@ def test_a_drop_in_a_window_saves_the_layout_in_the_mode_it_drew(monkeypatch):
     assert saved["packhouse"] is False and saved["plots"][""]["texture"] != "house"
     assert saved["aside"]["plot"]["texture"] == "house"
     assert saved["trees"][""]["hq"]["x"] == standing.cx + 1
+
+
+def test_a_reloader_reuses_its_caches_and_a_one_shot_load_does_not(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        inputs, "_read", lambda conn, config, source, caches: seen.append(caches) or _EMPTY
+    )
+    reload = data.reloader(load_config())
+    reload()
+    reload()
+    data.load(load_config())
+
+    assert seen[0] is seen[1]
+    assert seen[2] is not seen[0]

@@ -94,9 +94,15 @@ def fresh(config: Config, switch_source: str | None, where: Path | None = None) 
     return _arranged(read, config, where=where)
 
 
-def current_blocks(config: Config, switch_source: str | None) -> tuple[Block, ...]:
+def caches() -> inputs.Caches:
+    return inputs.Caches()
+
+
+def current_blocks(
+    config: Config, switch_source: str | None, caches: inputs.Caches | None = None
+) -> tuple[Block, ...]:
     with db.connect() as conn:
-        read = inputs.read(conn, config, switch_source)
+        read = inputs.read(conn, config, switch_source, caches)
     read = dataclasses.replace(read, jump_problems=go.jump_problems(read.rows))
     saved = state.load()
     return blocks.blocks(
@@ -110,8 +116,13 @@ def current_blocks(config: Config, switch_source: str | None) -> tuple[Block, ..
     )
 
 
-def preview(config: Config, switch_source: str | None, where: Path | None = None) -> Grove:
+def preview(
+    config: Config,
+    switch_source: str | None,
+    where: Path | None = None,
+    caches: inputs.Caches | None = None,
+) -> Grove:
     """The grove as `fresh` would lay it out, without saving anything new."""
-    found = current_blocks(config, switch_source)
+    found = current_blocks(config, switch_source, caches)
     saved = landmarks.with_packhouse(state.load(where), config.tui.grove_packhouse)
     return Grove(found, *arrange.arrange(found, saved))

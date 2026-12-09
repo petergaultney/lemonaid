@@ -430,7 +430,7 @@ def test_renaming_the_grove_saves_it_and_serves_its_pages_anew():
 def test_a_name_given_from_another_view_reaches_the_pages_with_the_next_load(monkeypatch):
     served = pages.served(Config().web, pages.Grove())
     shared, seen = api.Shared(Config()), changes.Changes()
-    monkeypatch.setattr(server.data, "load", lambda _config: None)
+    shared.reload = lambda: None
     monkeypatch.setattr(server.data, "shown", lambda _grove: {})
     with db.connect() as conn:
         grove_name.save(conn, "Ada's grove", "#2e7d5b")
