@@ -29,13 +29,24 @@ class _Server(http.server.ThreadingHTTPServer):
         address: tuple[str, int],
         handler: type[http.server.BaseHTTPRequestHandler],
         tls: ssl.SSLContext | None,
+        let_in: gate.Gate,
     ) -> None:
         super().__init__(address, handler)
         self._tls = tls
+        self._let_in = let_in
         self._open: dict[socket.socket, int] = {}  # each open connection's id (`connections`)
         self._open_lock = threading.Lock()
         self._stopped = False
         self._slots = threading.BoundedSemaphore(CONNECTIONS)
+
+    def verify_request(self, request: socket.socket, client_address: tuple) -> bool:  # type: ignore[override]
+        """Closes a connection from an address the gate doesn't answer before it gets a thread or a
+        TLS handshake; the gate checks again for each request."""
+        if gate.outside(self._let_in, client_address[0]):
+            _log.info("closed a connection from %s, outside the network served", client_address[0])
+            return False
+
+        return True
 
     def process_request(self, request: socket.socket, client_address: tuple) -> None:  # type: ignore[override]
         if not self._slots.acquire(blocking=False):
@@ -130,7 +141,7 @@ def _start(
     handler_for: abc.Callable[[gate.Gate], type[http.server.BaseHTTPRequestHandler]],
     tls: ssl.SSLContext | None,
 ) -> _Server:
-    server = _Server((place[0], port), handler_for(place[1]), tls)
+    server = _Server((place[0], port), handler_for(place[1]), tls, place[1])
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
