@@ -226,3 +226,21 @@ def test_a_zoom_asked_for_on_a_shown_grove_zooms_it():
             return app.screen._where.block
 
     assert asyncio.run(run()) == "2"
+
+
+def test_focus_that_arrives_as_the_grove_is_pushed_shows_it():
+    async def run() -> tuple[bool, bool]:
+        app = GroveApp(lambda: GROVE, 60.0, None, leave=lambda: None, start_held=True)
+        push = app._push
+
+        def push_then_focus(*args) -> None:
+            push(*args)
+            app.on_app_focus(events.AppFocus())  # before the screen has mounted
+
+        app._push = push_then_focus
+        async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
+            await pilot.pause()
+            return app.is_running, app.screen._held
+
+    assert asyncio.run(run()) == (True, False)
