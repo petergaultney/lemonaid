@@ -72,6 +72,18 @@ def test_a_lemons_mark_is_unset_before_its_labels():
     assert commands == ["set-option -w -u -t @4 @lemonaid_lemon", *_LABELS_COMMANDS]
 
 
+def test_a_replaced_lemons_mark_is_unset_before_the_labels_and_the_new_one_set_after():
+    labels = window_labels.Labels("in'active", "active", True)
+
+    commands = window_labels.set_commands("@4", labels, "SkullHen", "CoverFun")
+
+    assert commands == [
+        "set-option -w -u -t @4 @lemonaid_lemon",
+        *_LABELS_COMMANDS,
+        "set-option -w -t @4 @lemonaid_lemon 'SkullHen'",
+    ]
+
+
 @pytest.mark.parametrize("lemon_name", ["", "CoverFun"])
 def test_a_mark_that_is_already_right_is_not_written(lemon_name):
     labels = window_labels.Labels("in'active", "active", bool(lemon_name))
