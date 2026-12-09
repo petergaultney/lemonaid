@@ -36,11 +36,8 @@ class Lemon:
     emoji: str  # set for it in the inbox
 
 
-def _pane(metadata: abc.Mapping[str, ty.Any], server: str) -> PaneIdentity | None:
-    """The row's pane on the server whose socket resolves to *server*, as `home.elsewhere`
-    compares them: a socket can be spelled through a symlink, as /tmp is on macOS."""
-    recorded = metadata.get("tmux_socket")
-    if not isinstance(recorded, str) or os.path.realpath(recorded) != server:
+def _pane(metadata: abc.Mapping[str, ty.Any], sockets: abc.Set[str]) -> PaneIdentity | None:
+    if metadata.get("tmux_socket") not in sockets:
         return None
     match metadata.get("tmux_pane_identity"):
         case [str(pane_id), int(server_start)]:
@@ -67,24 +64,30 @@ def by_pane(
     rows: abc.Iterable[db.Notification],
     briefs: abc.Mapping[str, str],
     emojis: abc.Mapping[str, str],
-    socket: str,
+    sockets: abc.Set[str],
 ) -> dict[PaneIdentity, Lemon]:
-    """The lemon in each pane of the server on *socket* that *rows* record, given each
-    channel's brief ID and emoji.
+    """The lemon in each pane that *rows* record on one server, given each channel's brief
+    ID and emoji. *sockets* holds every spelling of that server's socket the rows record.
 
     Rows recording the same pane (a session cleared, or one started after another) give
     it to the one heard from last, as `own_pane.idle` does. If that one has no brief, or
     an older brief ID with no name, the pane has no lemon, so its tab keeps its usual label.
     """
-    if not socket:
-        return {}
-    server = os.path.realpath(socket)
     lemons: dict[PaneIdentity, Lemon | None] = {}
     for row in sorted(rows, key=lambda r: max(r.created_at, r.turn_at or 0.0), reverse=True):
-        pane = _pane(row.metadata, server) if _running(row.metadata) else None
+        pane = _pane(row.metadata, sockets) if _running(row.metadata) else None
         if pane is not None and pane not in lemons:
             lemons[pane] = _lemon(row, briefs.get(row.channel, ""), emojis.get(row.channel, ""))
     return {pane: lemon for pane, lemon in lemons.items() if lemon}
+
+
+def spellings(socket: str, recorded: abc.Iterable[str]) -> set[str]:
+    """The *recorded* sockets that name the same file as *socket*, as `home.elsewhere`
+    compares them: a socket can be spelled through a symlink, as /tmp is on macOS."""
+    if not socket:
+        return set()  # realpath("") is the working directory
+    server = os.path.realpath(socket)
+    return {path for path in set(recorded) if os.path.realpath(path) == server}
 
 
 def read(socket: str, db_path: Path | None = None) -> dict[PaneIdentity, Lemon]:
@@ -96,7 +99,9 @@ def read(socket: str, db_path: Path | None = None) -> dict[PaneIdentity, Lemon]:
                 *db.get_active(conn, switch_source="tmux"),
                 *(row for row in db.get_snoozed(conn) if row.switch_source == "tmux"),
             ]
-            return by_pane(rows, brief.identity.by_channel(conn), emoji.by_channel(conn), socket)
+            recorded = (row.metadata.get("tmux_socket") for row in rows)
+            sockets = spellings(socket, (path for path in recorded if isinstance(path, str)))
+            return by_pane(rows, brief.identity.by_channel(conn), emoji.by_channel(conn), sockets)
     except sqlite3.Error as error:
         _log.warning("no lemons for tab labels: %s", error)
         return {}
