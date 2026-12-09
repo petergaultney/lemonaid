@@ -5,6 +5,7 @@
 
 import dataclasses
 import sqlite3
+import threading
 import time
 from collections import abc
 
@@ -32,6 +33,18 @@ class Inputs:
 
     jump_problems: dict[str, str] = dataclasses.field(default_factory=dict)
     grafts: dict[str, str] = dataclasses.field(default_factory=dict)  # as `grafts.recorded`
+
+
+@dataclasses.dataclass(frozen=True)
+class Caches:
+    """What `read` can keep between calls, so a process that reads every few seconds re-parses only
+    briefs that changed. The terminal probe lists terminals at most every 10 seconds, so a deaf or
+    dead mark can lag that long. Calls sharing one *Caches* take turns."""
+
+    briefs: brief_cards.BriefCache = dataclasses.field(default_factory=brief_cards.BriefCache)
+    probe: presence.Probe = dataclasses.field(default_factory=presence.Probe)
+    numbers: pr_numbers.Cache = dataclasses.field(default_factory=pr_numbers.Cache)
+    lock: threading.Lock = dataclasses.field(default_factory=threading.Lock)
 
 
 def _births(conn: sqlite3.Connection, channels: abc.Iterable[str]) -> dict[str, float]:
@@ -71,16 +84,29 @@ def from_frame(conn: sqlite3.Connection, frame: inbox_frame.Frame) -> Inputs:
     )
 
 
-def read(conn: sqlite3.Connection, config: Config, switch_source: str | None) -> Inputs:
+def read(
+    conn: sqlite3.Connection,
+    config: Config,
+    switch_source: str | None,
+    caches: Caches | None = None,
+) -> Inputs:
     """Lemons switchable from *switch_source* (a terminal kind such as `tmux`), or from any
     terminal when None; headless sessions are left out either way, as the inbox leaves them out.
     """
+    caches = caches or Caches()
+    with caches.lock:
+        return _read(conn, config, switch_source, caches)
+
+
+def _read(
+    conn: sqlite3.Connection, config: Config, switch_source: str | None, caches: Caches
+) -> Inputs:
     now = time.time()
     active = view.ordered_active(
         conn,
         switch_source,
-        brief_cards.BriefCache(),
-        presence.Probe(),
+        caches.briefs,
+        caches.probe,
         config.tui.mid_turn_working,
         now,
     )
@@ -102,6 +128,6 @@ def read(conn: sqlite3.Connection, config: Config, switch_source: str | None) ->
         hidden=active.hidden_briefs,
         # From briefs alone: a branch's PR comes from a place's `open_prs` command, which the
         # inbox runs on its own schedule.
-        numbers=pr_numbers.rows(conn, active.rows, config.places, pr_numbers.Cache()),
+        numbers=pr_numbers.rows(conn, active.rows, config.places, caches.numbers),
         grafts=grafts.recorded(conn),
     )

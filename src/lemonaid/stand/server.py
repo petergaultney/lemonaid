@@ -568,7 +568,7 @@ def _reload(
 ) -> None:
     """Loads the grove, and makes the pages again once the grove's name or color changed."""
     try:
-        shared.grove = data.load(shared.config)
+        shared.grove = shared.reload()
         named = grove_name.current()
         if named != shared.named:
             shared.named = named

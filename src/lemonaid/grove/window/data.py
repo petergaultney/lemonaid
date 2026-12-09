@@ -22,10 +22,19 @@ from ..tui.frame import Grove
 from . import roads
 
 
+def reloader(config: Config) -> abc.Callable[[], Grove]:
+    caches = live.caches()
+
+    def reload() -> Grove:
+        watcher_service.ensure()
+        source = detect_terminal_switch_source()
+        return live.preview(config, None if source == "unknown" else source, caches=caches)
+
+    return reload
+
+
 def load(config: Config) -> Grove:
-    watcher_service.ensure()
-    source = detect_terminal_switch_source()
-    return live.preview(config, None if source == "unknown" else source)
+    return reloader(config)()
 
 
 def shown(grove: Grove) -> dict:
