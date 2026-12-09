@@ -3,6 +3,7 @@ import asyncio
 from lemonaid.grove.tui import flip
 from lemonaid.grove.tui.app import GroveApp
 
+from .shared import opened
 from .test_frame import GROVE
 
 
@@ -23,6 +24,7 @@ def _flipped_after(flips: flip.Flip, presses: list[float]) -> list[bool]:
         app = GroveApp(lambda: GROVE, 60.0, None, flips=flips)
         seen = []
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("1")
             for wait in presses:
                 await asyncio.sleep(wait)

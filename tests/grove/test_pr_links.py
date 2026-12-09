@@ -9,6 +9,7 @@ from lemonaid.grove.tui import flip
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.grove_map import GroveMap
 
+from . import shared
 from .test_frame import GROVE
 
 URL = "https://github.com/example/project/pull/423"
@@ -37,6 +38,7 @@ def test_plain_click_opens_a_pr_without_switching_or_dragging_its_lemon(monkeypa
             lambda url: opened.append((url, threading.current_thread() is threading.main_thread())),
         )
         async with app.run_test(size=(160, 48)) as pilot:
+            await shared.opened(app, pilot)
             await pilot.press(*(["2", "f"] if view == "flipped" else ["tab", "2", letter]))
             await pilot.pause()
             grove_map = app.screen.query_one(GroveMap)

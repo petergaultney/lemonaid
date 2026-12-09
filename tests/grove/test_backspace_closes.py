@@ -6,6 +6,7 @@ import pytest
 from lemonaid.grove.tui import screen
 from lemonaid.grove.tui.app import GroveApp
 
+from .shared import opened
 from .test_frame import GROVE
 
 
@@ -23,7 +24,7 @@ def _closes(keys: list[str], waited: float = 0.0) -> list[bool]:
     async def run() -> None:
         app = GroveApp(lambda: GROVE, 60.0, lambda _: "", leave=lambda: closed.append(True))
         async with app.run_test(size=(160, 48)) as pilot:
-            await pilot.pause()
+            await opened(app, pilot)
             for i, key in enumerate(keys):
                 if i == len(keys) - 1:
                     app.screen._backed_out_at -= waited
@@ -59,6 +60,7 @@ def test_a_held_backspace_never_closes_the_grove_however_long_it_repeats():
         closed: list[bool] = []
         app = GroveApp(lambda: GROVE, 60.0, lambda _: "", leave=lambda: closed.append(True))
         async with app.run_test(size=(160, 48)) as pilot:
+            await opened(app, pilot)
             await pilot.press("1")
             await pilot.pause()
             for key in repeats:

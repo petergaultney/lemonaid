@@ -9,9 +9,8 @@ from lemonaid.grove.model import Plot
 from lemonaid.grove.tui import drop, garden, keys
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.frame import Grove, render
-from lemonaid.grove.tui.screen import GroveScreen
 
-from .shared import NOW, block, tree
+from .shared import NOW, block, opened, tree
 from .test_frame import BLOCKS, GROVE
 
 _SIZE = (160, 48)
@@ -76,6 +75,7 @@ def test_dragging_a_block_saves_where_it_was_dropped():
     async def run() -> None:
         app = GroveApp(lambda: GROVE, 60.0, None)
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
             await pilot.mouse_down(offset=start)
             await pilot.hover(offset=(start[0], start[1] + 3))
             await pilot.mouse_up(offset=(start[0], start[1] + 3))
@@ -167,6 +167,7 @@ def test_a_dropped_trees_lemon_list_is_placed_beside_it_again():
         app = GroveApp(lambda: GROVE, 60.0, None)
         app._lists = lists
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
             await pilot.press("1")
             await pilot.pause()
             app.screen._lists = lists
@@ -196,6 +197,7 @@ def test_typing_reaches_the_grove_whatever_the_mouse_did_first(mouse, expected):
     async def run() -> str:
         app = GroveApp(lambda: GROVE, 60.0, None)
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
             for event in mouse:
                 await (pilot.mouse_down if event == "down" else pilot.mouse_up)(offset=at)
             await pilot.press("1")
@@ -219,8 +221,7 @@ def test_every_lemons_key_typed_into_the_grove_chooses_it(before):
         chosen: list[str] = []
         app = GroveApp(lambda: GROVE, 60.0, None, choose=lambda c: chosen.append(c) or "")
         async with app.run_test(size=_SIZE) as pilot:
-            while not isinstance(app.screen, GroveScreen):  # it opens from a worker
-                await pilot.pause()
+            await opened(app, pilot)
             for step in before:
                 if step == "down":
                     await pilot.mouse_down(offset=on_a_block)
@@ -253,6 +254,7 @@ def test_a_dragged_trees_lemon_list_moves_with_it_and_returns_if_put_back(monkey
         app = GroveApp(lambda: GROVE, 60.0, None)
         app._lists = lists
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
             await pilot.press("1")
             await pilot.pause()
             app.screen._lists = lists
@@ -285,6 +287,7 @@ def test_a_tree_dragged_away_and_back_is_drawn_from_the_remembered_lists_on_rele
         app = GroveApp(lambda: GROVE, 60.0, None)
         app._lists = lists
         async with app.run_test(size=_SIZE) as pilot:
+            await opened(app, pilot)
             await pilot.press("1")
             await pilot.pause()
             app.screen._lists = lists

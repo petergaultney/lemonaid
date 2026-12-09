@@ -9,6 +9,7 @@ from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.screen import GroveScreen, Overlay
 from lemonaid.inbox.tui.views.usage_screen import UsageScreen
 
+from .shared import opened
 from .test_frame import GROVE
 
 
@@ -26,7 +27,7 @@ def _screens(*presses: str) -> list[type]:
             overlays={"U": Overlay("open it", _Overlay)},
         )
         async with app.run_test(size=(160, 48)) as pilot:
-            await pilot.pause()
+            await opened(app, pilot)
             await pilot.press(*presses)
             await pilot.pause()
             return [type(screen) for screen in app.screen_stack[1:]]

@@ -5,8 +5,8 @@ from lemonaid.grove.layout import state
 from lemonaid.grove.tui import drop, tree_nudge
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.grove_map import GroveMap
-from lemonaid.grove.tui.screen import GroveScreen
 
+from .shared import opened
 from .test_frame import GROVE
 
 _TREE = "billing/slow-first-queries"
@@ -48,8 +48,7 @@ def test_arrows_move_a_tree_chosen_whole_and_save_it_once_they_stop():
     async def run() -> None:
         app = GroveApp(lambda: GROVE, 60.0, None)
         async with app.run_test(size=(160, 48)) as pilot:
-            while not isinstance(app.screen, GroveScreen):  # it opens from a worker
-                await pilot.pause()
+            await opened(app, pilot)
             await pilot.press("tab", "1", "$", letter, "right", "right", "escape")
             await app.workers.wait_for_complete()
             await pilot.pause()
@@ -65,8 +64,7 @@ def test_a_mouse_drop_after_a_keyboard_move_is_not_undone_by_its_save():
     async def run() -> None:
         app = GroveApp(lambda: GROVE, 60.0, None)
         async with app.run_test(size=(160, 48)) as pilot:
-            while not isinstance(app.screen, GroveScreen):  # it opens from a worker
-                await pilot.pause()
+            await opened(app, pilot)
             await pilot.press("tab", "1", "$", letter, "right")
             grove_map = app.screen.query_one(GroveMap)
             x, y = next(
