@@ -107,6 +107,25 @@ def test_the_row_heard_from_last_decides_a_pane_even_with_no_brief():
     ) == {_PANE: "SkullHen"}
 
 
+def test_a_socket_spelled_through_a_symlink_is_the_same_server(tmp_path):
+    (tmp_path / "private").mkdir()
+    (tmp_path / "tmp").symlink_to(tmp_path / "private")
+    rows = [_row("claude:a", socket=str(tmp_path / "private" / "default"))]
+    briefs = {"claude:a": "CoverFun.one"}
+    named = str(tmp_path / "tmp" / "default")
+
+    assert {p: lemon.name for p, lemon in pane_lemons.by_pane(rows, briefs, {}, named).items()} == {
+        _PANE: "CoverFun"
+    }
+
+
+def test_no_socket_finds_no_lemons():
+    assert (
+        pane_lemons.by_pane([_row("claude:a", socket="")], {"claude:a": "CoverFun.one"}, {}, "")
+        == {}
+    )
+
+
 def test_a_turn_in_progress_counts_as_heard_from():
     in_a_turn = db.Notification(
         id=0,

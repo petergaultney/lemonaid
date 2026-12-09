@@ -7,6 +7,7 @@ servers started in the same second, and the start time tells apart servers that 
 same socket.
 """
 
+import os
 import sqlite3
 import typing as ty
 from collections import abc
@@ -35,8 +36,11 @@ class Lemon:
     emoji: str  # set for it in the inbox
 
 
-def _pane(metadata: abc.Mapping[str, ty.Any], socket: str) -> PaneIdentity | None:
-    if metadata.get("tmux_socket") != socket:
+def _pane(metadata: abc.Mapping[str, ty.Any], server: str) -> PaneIdentity | None:
+    """The row's pane on the server whose socket resolves to *server*, as `home.elsewhere`
+    compares them: a socket can be spelled through a symlink, as /tmp is on macOS."""
+    recorded = metadata.get("tmux_socket")
+    if not isinstance(recorded, str) or os.path.realpath(recorded) != server:
         return None
     match metadata.get("tmux_pane_identity"):
         case [str(pane_id), int(server_start)]:
@@ -72,9 +76,12 @@ def by_pane(
     it to the one heard from last, as `own_pane.idle` does. If that one has no brief, or
     an older brief ID with no name, the pane has no lemon, so its tab keeps its usual label.
     """
+    if not socket:
+        return {}
+    server = os.path.realpath(socket)
     lemons: dict[PaneIdentity, Lemon | None] = {}
     for row in sorted(rows, key=lambda r: max(r.created_at, r.turn_at or 0.0), reverse=True):
-        pane = _pane(row.metadata, socket) if _running(row.metadata) else None
+        pane = _pane(row.metadata, server) if _running(row.metadata) else None
         if pane is not None and pane not in lemons:
             lemons[pane] = _lemon(row, briefs.get(row.channel, ""), emojis.get(row.channel, ""))
     return {pane: lemon for pane, lemon in lemons.items() if lemon}
