@@ -91,9 +91,7 @@ def test_a_listing_queued_behind_label_writes_still_reaches_relabelling(server, 
     serving = threading.Thread(target=label_client._serve, args=(session,), daemon=True)
     serving.start()
     shared.until(lambda: session.listing)  # attached, and its own first listing is out
-    window = window_labels.Window("@0", "", "/tmp", "sleep", "1", "%0", "1", "")
-
-    session.relabel(["\t".join(window)])  # three option writes for the window
+    session.relabel(["@0\t\t/tmp\tsleep\t1\t%0\t1\t\t"])  # two option writes for the window
     session.listing.clear()
     session.ask("windows")
     session.send("detach-client")

@@ -1,5 +1,7 @@
 """Which listings a line of tmux's control output calls for, and which windows to relabel."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from lemonaid.front_end.tmux import label_session, pane_lemons, pane_state, window_labels
@@ -76,3 +78,61 @@ def test_only_windows_whose_label_inputs_or_lemon_changed_are_stale():
 
     assert label_session.stale(labelled, listed) == ["@1", "@2", "@3", "@5", "@6"]
     assert label_session.stale(listed, listed) == []
+
+
+class _Stdin:
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+
+    def write(self, text: str) -> None:
+        self.lines.extend(text.splitlines())
+
+    def flush(self) -> None:
+        pass
+
+
+class _Process:
+    def __init__(self) -> None:
+        self.stdin = _Stdin()
+
+
+def _listing(window_id: str, lemon_mark: str) -> str:
+    return f"{window_id}\t\t/work\tclaude\t41\t%7\t1794836709\t{lemon_mark}\t"
+
+
+def _session(monkeypatch, template: str, lemons: dict) -> label_session.Session:
+    config = label_session.TmuxWindowConfig(lemon_label=template)
+    monkeypatch.setattr(label_session, "load_config", lambda: SimpleNamespace(tmux_window=config))
+    monkeypatch.setattr(label_session.pane_lemons, "read", lambda socket: lemons)
+    return label_session.Session(_Process(), "/tmp/sock")  # type: ignore[arg-type]
+
+
+def test_a_lemon_that_loses_its_label_is_unmarked_before_it_is_relabelled(monkeypatch):
+    session = _session(monkeypatch, "🍋 {name}", {})
+
+    session.relabel([_listing("@2", "CoverFun")])  # its brief was detached
+
+    assert session.process.stdin.lines[0] == "set-option -w -u -t @2 @lemonaid_lemon"
+    assert "🍋" not in "".join(session.process.stdin.lines)
+    assert len(session.process.stdin.lines) == 3
+
+
+def test_a_lemon_that_gains_its_label_is_marked_after_it_is_relabelled(monkeypatch):
+    lemons = {("%7", "1794836709"): _lemon("CoverFun")}
+    session = _session(monkeypatch, "🍋 {name}", lemons)
+
+    session.relabel([_listing("@2", "")])
+
+    assert "🍋 CoverFun" in session.process.stdin.lines[0]
+    assert session.process.stdin.lines[2] == "set-option -w -t @2 @lemonaid_lemon 'CoverFun'"
+
+
+def test_an_unmarked_window_with_no_template_gets_only_its_labels(monkeypatch):
+    session = _session(monkeypatch, "", {})
+
+    session.relabel([_listing("@2", "")])
+
+    assert [line.split()[4] for line in session.process.stdin.lines] == [
+        window_labels.LABEL,
+        window_labels.CURRENT_LABEL,
+    ]
