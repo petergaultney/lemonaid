@@ -11,6 +11,7 @@ from collections import abc
 from typing import Any
 
 from ... import brief, freshness
+from ...bookmark import marks
 from ...inbox import context_use, db, group_lead, model_label, provider_color, turns
 from ..model import Block, Lemon, Tree
 from . import digits, rooting
@@ -80,6 +81,7 @@ def _lemon(
         prs=tuple((pr.number, pr.url) for pr in inputs.numbers.get(n.channel, ())),
         grafted_onto=grafted_onto,
         parent=parent,
+        bookmark=marks.is_bookmark(n.channel),
     )
 
 
@@ -100,10 +102,11 @@ def main_first(
     """A tree's lemons with its main lemon first, so its lowercase letter always reaches it.
 
     A lemon grafted on comes after the tree's own, even the group's lead, so the tree's main
-    lemon is one that runs in its session. Then the group's lead (channel *lead*) comes first,
-    a lemon whose brief is hidden (a reviewer's) comes after one that isn't, a lemon comes after
-    its ancestors in the tree (per *parents*, child channel to parent channel), the lower window
-    comes first, then the older lemon; the channel settles any tie.
+    lemon is one that runs in its session, and a bookmark comes after every lemon. Then the
+    group's lead (channel *lead*) comes first, a lemon whose brief is hidden (a reviewer's)
+    comes after one that isn't, a lemon comes after its ancestors in the tree (per *parents*,
+    child channel to parent channel), the lower window comes first, then the older lemon; the
+    channel settles any tie.
     """
     members = tuple(lemons)
     here = {m.channel for m in members}
@@ -119,6 +122,7 @@ def main_first(
             members,
             key=lambda m: (
                 bool(m.grafted_onto),
+                m.bookmark,
                 m.channel != lead,
                 m.hidden,
                 depth(m),

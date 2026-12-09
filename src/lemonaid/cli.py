@@ -8,6 +8,7 @@ import argparse
 import sys
 
 import lemonaid.audit.cli
+import lemonaid.bookmark.cli
 import lemonaid.brief.cli
 import lemonaid.brief.sweep_service
 import lemonaid.docs.cli
@@ -169,6 +170,7 @@ def main() -> None:
     lemonaid.messages.cli.setup_parser(subparsers)
     lemonaid.po_box.cli.setup_parser(subparsers)
     go.setup_parser(subparsers)
+    lemonaid.bookmark.cli.setup_parser(subparsers)
     lemonaid.lineage.cli.setup_parser(subparsers)
     lemonaid.groups.cli.setup_parser(subparsers)
     lemonaid.grove.cli.setup_parser(subparsers)

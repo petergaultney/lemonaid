@@ -34,6 +34,7 @@ class Lemon:
     grafted_onto: str = ""  # the lemon whose tree a graft puts it on (Lemon-ID, else channel)
     lead: bool = False  # the lead of its group
     parent: str = ""  # the channel of its nearest live ancestor, or ""
+    bookmark: bool = False  # a terminal `lemonaid mark` named, where no lemon runs
 
 
 @dataclasses.dataclass(frozen=True)

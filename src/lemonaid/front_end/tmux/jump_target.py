@@ -9,6 +9,18 @@ QUERY = (
     "#{pane_id}|#{pane_tty}|#{session_name}|#{session_created}|#{start_time}|#{session_id}",
 )
 
+SERVER_PID = ("display-message", "-p", "#{pid}")
+
+
+def require_server(metadata: dict[str, ty.Any], pid: str) -> None:
+    """Refuse a row whose recorded `tmux_server_pid` isn't *pid*, `SERVER_PID`'s answer.
+
+    A pane's identity holds times in whole seconds, so a server restarted within one can
+    give a new pane an old one's identity; only rows that record the pid are checked.
+    """
+    if metadata.get("tmux_server_pid") not in (None, pid.strip()):
+        raise LookupError("Recorded tmux server was replaced; no jump made")
+
 
 def require_identity(metadata: dict[str, ty.Any]) -> None:
     if not all(metadata.get(key) for key in ("tty", "tmux_pane_identity", "tmux_session_order")):

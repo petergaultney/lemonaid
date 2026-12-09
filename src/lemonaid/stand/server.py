@@ -22,6 +22,7 @@ import urllib.parse
 from collections import abc
 
 from .. import grove_name
+from ..bookmark import marks
 from ..brief import pr
 from ..config import Config
 from ..grove.window import api, data, edits
@@ -88,6 +89,11 @@ class _WebApi(api.Api):
         }  # a browser's page stays open, and has no tmux prefix
 
     def jump(self, channel: str) -> str | dict[str, str]:  # type: ignore[override]
+        if marks.is_bookmark(channel):
+            return (
+                "A bookmark is a terminal on the computer; jump to it from the inbox or grove there"
+            )
+
         with db.connect() as conn:
             found = db.get_by_channel(conn, channel, unread_only=False)
         return {"lemon": channel} if found else f"No live lemon on {channel}"

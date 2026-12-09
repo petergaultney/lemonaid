@@ -131,6 +131,11 @@ def lost(rows: abc.Sequence[interface.Metadata]) -> list[bool | None]:
     return [judge(metadata) for metadata in rows]
 
 
+def closed(rows: abc.Sequence[interface.Metadata]) -> list[bool | None]:
+    """Whether each row's recorded pane is gone, by pane identity and server pid."""
+    return tmux.recorded_pane.closed(rows)
+
+
 def _workspace(socket: str, directory: Path, key: str, config: Config) -> str:
     return tmux.relocation.destination_session(
         socket, directory, key, config.places.protected_sessions

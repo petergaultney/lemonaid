@@ -22,6 +22,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import launch_token
+from ..bookmark import marks
 from ..inbox import db, ended, pins
 from . import pending_gate, session
 
@@ -166,9 +167,10 @@ def _first_lemon_after(
           AND status != 'archived'
           AND channel NOT IN ({",".join("?" * len(live_before))})
           AND channel NOT IN (SELECT channel FROM session_briefs)
+          AND channel NOT LIKE ? || '%'
         ORDER BY id LIMIT 1
         """,
-        (tmux_session, tmux_window, *live_before),
+        (tmux_session, tmux_window, *live_before, marks.PREFIX),
     ).fetchone()
     return row["channel"] if row else ""
 
