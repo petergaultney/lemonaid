@@ -1,9 +1,10 @@
 """The lemon in each tmux pane, for the label client to show in a tab label.
 
 A Claude or Codex hook records the pane its lemon runs in as `tmux_pane_identity`: the
-pane ID and its tmux server's start time, beside the server's socket as `tmux_socket`.
-tmux never reuses a pane ID within one server. The socket tells apart servers started in
-the same second, and the start time tells apart servers that used the same socket.
+pane ID and its tmux server's start time. It records the server's socket separately as
+`tmux_socket`. tmux never reuses a pane ID within one server. The socket tells apart
+servers started in the same second, and the start time tells apart servers that used the
+same socket.
 """
 
 import sqlite3

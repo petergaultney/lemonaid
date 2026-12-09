@@ -53,7 +53,7 @@ def stale(labelled: Labelled, listed: Labelled) -> list[str]:
 class Session:
     def __init__(self, process: subprocess.Popen[str], socket: str = "") -> None:
         self.process = process
-        self.socket = socket  # "" keeps no pane state
+        self.socket = socket  # "" keeps no pane state and finds no lemons
         self.awaiting: collections.deque[str] = collections.deque()  # each sent command's kind
         self.sending = threading.Lock()  # the stopping thread sends too
         self.labelled: Labelled = {}
