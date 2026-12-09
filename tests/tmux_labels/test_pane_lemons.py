@@ -36,7 +36,7 @@ def _names(
     rows: list[db.Notification], briefs: dict[str, str]
 ) -> dict[pane_lemons.PaneIdentity, str]:
     """`by_pane`, with each pane's lemon reduced to its name."""
-    lemons = pane_lemons.by_pane(rows, briefs, {}, _SOCKET)
+    lemons = pane_lemons.by_pane(rows, briefs, {}, {_SOCKET})
     return {pane: lemon.name for pane, lemon in lemons.items()}
 
 
@@ -49,14 +49,16 @@ def test_a_lemon_with_a_brief_names_its_pane_by_pane_id_and_start_time_as_string
 def test_a_lemon_with_no_brief_or_an_unnamed_brief_gives_its_pane_no_lemon():
     rows = [_row("claude:a"), _row("claude:b", ("%8", _SERVER))]
 
-    assert pane_lemons.by_pane(rows, {"claude:b": "tab-labels"}, {"claude:a": "🦊"}, _SOCKET) == {}
+    assert (
+        pane_lemons.by_pane(rows, {"claude:b": "tab-labels"}, {"claude:a": "🦊"}, {_SOCKET}) == {}
+    )
 
 
 def test_a_pane_holds_its_lemons_name_slug_model_and_emoji():
     rows = [_row("claude:a", model="claude-opus-5-5")]
 
     assert pane_lemons.by_pane(
-        rows, {"claude:a": "CoverFun.tab-labels"}, {"claude:a": "🦊"}, _SOCKET
+        rows, {"claude:a": "CoverFun.tab-labels"}, {"claude:a": "🦊"}, {_SOCKET}
     ) == {_PANE: pane_lemons.Lemon("CoverFun", "tab-labels", "claude-opus-5-5", "🦊")}
 
 
@@ -64,7 +66,7 @@ def test_a_lemon_with_no_model_or_emoji_has_them_empty():
     rows = [_row("claude:a"), _row("claude:b", ("%8", _SERVER), model=["not", "a", "string"])]
     briefs = {"claude:a": "CoverFun.one", "claude:b": "SkullHen.two"}
 
-    assert pane_lemons.by_pane(rows, briefs, {}, _SOCKET) == {
+    assert pane_lemons.by_pane(rows, briefs, {}, {_SOCKET}) == {
         _PANE: pane_lemons.Lemon("CoverFun", "one", "", ""),
         ("%8", str(_SERVER)): pane_lemons.Lemon("SkullHen", "two", "", ""),
     }
@@ -105,25 +107,6 @@ def test_the_row_heard_from_last_decides_a_pane_even_with_no_brief():
     assert _names(
         [older, _row("claude:new", heard=2.0)], briefs | {"claude:new": "SkullHen.two"}
     ) == {_PANE: "SkullHen"}
-
-
-def test_a_socket_spelled_through_a_symlink_is_the_same_server(tmp_path):
-    (tmp_path / "private").mkdir()
-    (tmp_path / "tmp").symlink_to(tmp_path / "private")
-    rows = [_row("claude:a", socket=str(tmp_path / "private" / "default"))]
-    briefs = {"claude:a": "CoverFun.one"}
-    named = str(tmp_path / "tmp" / "default")
-
-    assert {p: lemon.name for p, lemon in pane_lemons.by_pane(rows, briefs, {}, named).items()} == {
-        _PANE: "CoverFun"
-    }
-
-
-def test_no_socket_finds_no_lemons():
-    assert (
-        pane_lemons.by_pane([_row("claude:a", socket="")], {"claude:a": "CoverFun.one"}, {}, "")
-        == {}
-    )
 
 
 def test_a_turn_in_progress_counts_as_heard_from():
@@ -215,6 +198,22 @@ def test_read_finds_only_the_lemons_on_its_servers_socket():
     assert {pane: lemon.name for pane, lemon in pane_lemons.read("/tmp/other").items()} == {
         _PANE: "SkullHen"
     }
+
+
+def test_read_finds_a_lemon_whose_socket_is_spelled_through_a_symlink(tmp_path):
+    (tmp_path / "private").mkdir()
+    (tmp_path / "tmp").symlink_to(tmp_path / "private")
+    _lemon("CoverFun.tab-labels", "claude:a", "%7", socket=str(tmp_path / "private" / "s"))
+
+    assert {
+        p: lemon.name for p, lemon in pane_lemons.read(str(tmp_path / "tmp" / "s")).items()
+    } == {_PANE: "CoverFun"}
+
+
+def test_read_with_no_socket_finds_no_lemons():
+    _lemon("CoverFun.tab-labels", "claude:a", "%7")
+
+    assert pane_lemons.read("") == {}
 
 
 def test_read_gives_no_lemons_when_the_database_cannot_be_read(tmp_path):
