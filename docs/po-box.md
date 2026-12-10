@@ -13,6 +13,25 @@ owner = "sam"                      # this person's folder name under lemons/; de
 keep_read_days = 7
 ```
 
+### Several shared folders
+
+A machine can take part in more than one shared folder, such as a personal one and a team's. List the others after `root`:
+
+```toml
+[po-box]
+root = "~/notes/lemon-post"
+owner = "sam"
+
+[[po-box.folders]]
+root = "~/team-vault/lemon-post"
+owner = "sam.k"   # the name this person goes by there; default the owner above
+```
+
+- A lemon's box opens in every attached folder, each under that folder's owner name, and the watcher reads them all.
+- `tell owner/lemon` looks through the folders in config order and sends through the first one where that address has a box. Its `From:` uses this machine's owner name there, and its `Reply-To:` names the sender's own box in that same folder. A reply to it is routed the same way, so when two lemons share more than one folder, it may go back through an earlier folder than the one the message used.
+- Mail for a lemon with no box is held in the first folder where its owner has a live box, or in the first folder.
+- `po-box list` ends each line with the box's folder.
+
 Use a shared folder that isn't backed up to git or published anywhere: messages are short-lived, and the folder sees a delete for every message read past `keep_read_days`.
 
 With Relay, messages travel only while Obsidian runs with the folder attached, on both ends. A message to someone whose Obsidian is closed waits on the Relay server until it opens.
@@ -37,10 +56,10 @@ The lemon's watcher (its push scout in the scout host, for Claude, Codex and Ope
 - **Running:** a card lasts two days, and the watcher renews it whenever it has less than a day left, whether or not mail arrives. A lemon whose machine stops running drops out by itself; nothing is deleted, and the card renews when its watcher runs again.
 - **Off, or the brief `done`:** it removes the card and moves unread mail into the local mailbox.
 
-The watcher never creates the shared folder: if `root` isn't there, nothing happens.
+The watcher never creates a shared folder: a configured folder that isn't there is skipped.
 
 ```bash
-lemonaid po-box list         # address, area and title of every live PO box
+lemonaid po-box list         # address, area, title and folder of every live PO box
 lemonaid po-box list --all   # expired ones too
 ```
 
@@ -57,7 +76,7 @@ A lemon with no card gets the message held at `requests/<owner>/<lemon>/`, under
 
 ## Receiving
 
-The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from a lemon on another machine and how to reply (`lemonaid tell <its Reply-To address>`). Anyone with access to the shared folder can write any `From:`.
+The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from a lemon on another machine and how to reply (`lemonaid tell <its Reply-To address>`). With several shared folders, that reply is routed like any other `tell`, to the first folder where the address has a box, which may not be the folder the message came through. Anyone with access to the shared folder can write any `From:`.
 
 Receiving copies the message, with its label, to the local mailbox's `done/`, then moves it to `inbox/read/`. A file over 16 KB or not UTF-8 text arrives as a short notice saying where it is, so it never holds up the messages behind it. The owner's lemonaid deletes messages in `read/` older than `keep_read_days` each time it receives one. Unread messages are never deleted.
 

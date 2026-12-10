@@ -1,4 +1,14 @@
+import argparse
 from pathlib import Path
+
+import pytest
+
+import lemonaid.brief.cli
+import lemonaid.messages.cli
+import lemonaid.po_box.cli
+from lemonaid.brief import attached, identity
+from lemonaid.brief import store as brief_store
+from lemonaid.inbox import db
 
 
 def configure_po_box(monkeypatch, tmp_path: Path, owner: str = "sam") -> Path:
@@ -8,3 +18,34 @@ def configure_po_box(monkeypatch, tmp_path: Path, owner: str = "sam") -> Path:
     config.write_text(f'[po-box]\nroot = "{root}"\nowner = "{owner}"\n')
     monkeypatch.setenv("LEMONAID_CONFIG", str(config))
     return root
+
+
+@pytest.fixture(autouse=True)
+def no_inherited_session_identity(monkeypatch):
+    for name in ("LEMONAID_CHANNEL", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "TMUX_PANE"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser()
+    subparsers = parser.add_subparsers()
+    lemonaid.messages.cli.add_tell_parser(subparsers)
+    lemonaid.messages.cli.setup_parser(subparsers)
+    lemonaid.po_box.cli.setup_parser(subparsers)
+    lemonaid.brief.cli.setup_parser(subparsers)
+    return parser
+
+
+def run(*arguments: str) -> None:
+    args = _parser().parse_args(arguments)
+    args.func(args)
+
+
+def attach(channel: str, name: str, header: str = "") -> tuple[str, Path]:
+    path = brief_store.briefs_dir() / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{header}# {name} work\n")
+    with db.connect() as conn:
+        db.add(conn, channel, "", metadata={})
+        attached.attach(conn, channel, path)
+        return identity.ensure(conn, path), path

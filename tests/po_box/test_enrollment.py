@@ -3,7 +3,7 @@ import datetime
 from lemonaid.brief import flags
 from lemonaid.messages import store
 from lemonaid.po_box import cards, enrollment
-from lemonaid.po_box_config import PoBoxConfig
+from lemonaid.po_box_config import Folder, PoBoxConfig
 
 _NOW = datetime.datetime(2026, 11, 12, 12, tzinfo=datetime.UTC)
 _ON = "---\npo-box: true\narea: lemonaid\n---\n# Plan the work\n"
@@ -12,11 +12,14 @@ _ON = "---\npo-box: true\narea: lemonaid\n---\n# Plan the work\n"
 def _config(tmp_path, root=True) -> PoBoxConfig:
     if root:
         (tmp_path / "lemon-post").mkdir()
-    return PoBoxConfig(root=tmp_path / "lemon-post", owner="sam")
+    return PoBoxConfig(folders=(Folder(tmp_path / "lemon-post", "sam"),))
 
 
 def _sync(config, brief, now=_NOW):
-    return enrollment.sync(config, brief, store.mailbox_for_id("plan.BlessBar"), now)
+    """The lemon's one card, or None when it has none."""
+    found = enrollment.sync(config, brief, store.mailbox_for_id("plan.BlessBar"), now)
+    assert len(found) <= 1
+    return found[0] if found else None
 
 
 def test_the_toggle_opens_a_box_named_for_the_brief(tmp_path):
@@ -92,9 +95,36 @@ def test_a_linked_card_folder_is_never_written_through(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / cards.CARD).write_text("theirs")
-    (config.root / "lemons" / "sam").mkdir(parents=True)
-    (config.root / "lemons" / "sam" / "plan.BlessBar").symlink_to(outside)
+    root = config.folders[0].root
+    (root / "lemons" / "sam").mkdir(parents=True)
+    (root / "lemons" / "sam" / "plan.BlessBar").symlink_to(outside)
 
     assert _sync(config, brief) is None and _sync(config, brief) is None
     assert (outside / cards.CARD).read_text() == "theirs"
     assert sorted(p.name for p in outside.iterdir()) == [cards.CARD]
+
+
+def test_a_lemon_has_a_card_in_every_attached_folder_under_that_folders_owner(tmp_path):
+    for name in ("mine", "team"):
+        (tmp_path / name).mkdir()
+    config = PoBoxConfig(
+        folders=(
+            Folder(tmp_path / "mine", "sam"),
+            Folder(tmp_path / "team", "sam.k"),
+            Folder(tmp_path / "detached", "sam"),
+        )
+    )
+    brief = tmp_path / "brief.md"
+    brief.write_text(_ON)
+
+    found = enrollment.sync(config, brief, store.mailbox_for_id("plan.BlessBar"), _NOW)
+
+    assert [(c.root, c.address) for c in found] == [
+        (tmp_path / "mine", "sam/plan.BlessBar"),
+        (tmp_path / "team", "sam.k/plan.BlessBar"),
+    ]
+    assert not (tmp_path / "detached").exists()
+
+    brief.write_text(_ON.replace("po-box: true", "po-box: true\nstatus: done"))
+    assert enrollment.sync(config, brief, store.mailbox_for_id("plan.BlessBar"), _NOW) == []
+    assert not any(card.folder.exists() for card in found)

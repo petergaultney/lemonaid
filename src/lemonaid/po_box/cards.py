@@ -37,6 +37,11 @@ class Card:
         return f"{self.owner}/{self.lemon_id}"
 
     @property
+    def root(self) -> Path:
+        """The shared folder this card is in."""
+        return self.folder.parent.parent.parent
+
+    @property
     def inbox(self) -> Path:
         return self.folder / INBOX
 
@@ -187,11 +192,8 @@ def remove(card: Card) -> None:
     shutil.rmtree(card.folder)
 
 
-def registered(root: Path | None, owner: str, lemon_id: str) -> Card | None:
-    """This machine's card for *lemon_id*, or None when PO boxes aren't set up or it isn't registered."""
-    if root is None or not owner:
-        return None
-
+def registered(root: Path, owner: str, lemon_id: str) -> Card | None:
+    """This machine's card for *lemon_id* in *root*, or None when it isn't registered there."""
     try:
         return read(folder(root, owner, lemon_id))
     except ValueError:

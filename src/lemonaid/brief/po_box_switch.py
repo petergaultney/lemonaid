@@ -27,30 +27,26 @@ def _set(path: Path, on: bool) -> str:
     return verbs_cli.edit(path, lambda brief: flags.with_flag(brief, po_box.enrollment.LABEL, on))
 
 
-def _root(config: po_box_config.PoBoxConfig) -> Path | None:
-    """The shared folder, when PO boxes are set up and it is there."""
-    return config.root if config.root and config.owner and config.root.is_dir() else None
-
-
 def reply_address(
-    path: Path, lemon_id: str, config: po_box_config.PoBoxConfig, now: datetime.datetime
+    path: Path,
+    lemon_id: str,
+    folder: po_box_config.Folder,
+    config: po_box_config.PoBoxConfig,
+    now: datetime.datetime,
 ) -> str:
-    """The sending lemon's PO box address, opening the box first; "" when it can't have one."""
-    if _root(config) is None:
-        return ""
-
+    """The sending lemon's PO box address in *folder*, opening its boxes first; "" when it can't have one."""
     try:
         error = _set(path, True)
-        card = (
-            None
+        found = (
+            []
             if error
             else po_box.enrollment.sync(config, path, mail.mailbox_for_id(lemon_id), now)
         )
     except (OSError, UnicodeError, ValueError) as problem:
-        error, card = str(problem), None
+        error, found = str(problem), []
     if error:
         _log.warning("can't open a PO box for %s to reply to: %s", lemon_id, error)
-    return card.address if card else ""
+    return next((card.address for card in found if card.root == folder.root), "")
 
 
 def keep(
@@ -58,10 +54,12 @@ def keep(
     local_mailbox: Path,
     config: po_box_config.PoBoxConfig,
     now: datetime.datetime,
-) -> po_box.cards.Card | None:
-    """The watcher's pass: open the box when mail is held for this lemon, then sync its card."""
-    root = _root(config)
-    if root and po_box.requests.waiting(root, config.owner, local_mailbox.name):
+) -> list[po_box.cards.Card]:
+    """The watcher's pass: open the boxes when mail is held for this lemon, then sync its cards."""
+    if any(
+        po_box.requests.waiting(folder.root, folder.owner, local_mailbox.name)
+        for folder in po_box_config.attached(config)
+    ):
         try:
             error = _set(path, True)
         except (OSError, UnicodeError) as problem:

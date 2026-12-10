@@ -44,8 +44,7 @@ def test_find_by_name_half_and_refuse_expired_or_missing(tmp_path):
         cards.find(tmp_path, "BlessBar", _NOW)
 
 
-def test_registered_is_none_without_a_po_box_root_or_a_card(tmp_path):
-    assert cards.registered(None, "sam", "plan.BlessBar") is None
+def test_registered_is_none_without_a_card(tmp_path):
     assert cards.registered(tmp_path, "sam", "plan.BlessBar") is None
     _register(tmp_path)
     assert cards.registered(tmp_path, "sam", "plan.BlessBar") is not None
