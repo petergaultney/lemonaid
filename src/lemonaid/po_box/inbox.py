@@ -7,6 +7,7 @@ received as a notice in its place, so it never blocks the messages behind it.
 """
 
 import datetime
+import os
 import time
 from pathlib import Path
 
@@ -33,9 +34,17 @@ def _messages(folder: Path) -> list[Path]:
     )
 
 
+def _writable(folder: Path) -> bool:
+    return not folder.exists() or os.access(folder, os.W_OK)
+
+
 def pending(inbox: Path) -> list[Path]:
-    """Unread messages, or none when the inbox or its `read/` is a link out of the folder."""
+    """Unread messages, or none when the inbox or its `read/` is a link out of the folder,
+    or lemonaid can't move messages out of it, so they would arrive again on every pass."""
     if not inbox.is_dir() or inbox.is_symlink() or (inbox / READ).is_symlink():
+        return []
+
+    if not (_writable(inbox) and _writable(inbox / READ)):
         return []
 
     return _messages(inbox)
@@ -118,16 +127,42 @@ def take_next(inbox: Path, local_mailbox: Path, keep_days: int) -> tuple[Path, s
     return None
 
 
+def _renew(card_folder: Path, now: datetime.datetime) -> None:
+    """Renew the card when due; a folder that can't be written still has its mail read."""
+    card = cards.read(card_folder)
+    try:
+        if card is not None:
+            cards.renew_if_due(card, now)
+    except OSError as error:
+        _log.warning("can't renew the PO box card in %s: %s", card_folder, error)
+
+
 def take_own(local_mailbox: Path, config: po_box_config.PoBoxConfig) -> tuple[Path, str] | None:
-    """The oldest unread message in this lemon's own PO box, renewing its card when due."""
-    card = cards.registered(config.root, config.owner, local_mailbox.name)
-    if card is None:
+    """The oldest unread message in this lemon's own PO boxes, renewing each card when due."""
+    now = datetime.datetime.now(datetime.UTC)
+    boxes = [
+        card.inbox
+        for folder in po_box_config.attached(config)
+        if (card := cards.registered(folder.root, folder.owner, local_mailbox.name))
+    ]
+    for box in boxes:
+        _renew(box.parent, now)
+    if not boxes:
         return None
 
-    card = cards.renew_if_due(card, datetime.datetime.now(datetime.UTC))
     local_mailbox.mkdir(parents=True, exist_ok=True)
     with store.receive_lock(local_mailbox) as held:
-        return take_next(card.inbox, local_mailbox, config.keep_read_days) if held else None
+        if not held:
+            return None
+
+        return next(
+            (
+                taken
+                for box in boxes
+                if (taken := take_next(box, local_mailbox, config.keep_read_days))
+            ),
+            None,
+        )
 
 
 def send(folder: Path, body: str, sender: str, reply_to: str = "") -> Path:

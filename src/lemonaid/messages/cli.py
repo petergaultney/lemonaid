@@ -92,13 +92,20 @@ def _tell_po_box(args: argparse.Namespace, message: str) -> None:
     with db.connect() as conn:
         channel, path, lemon_id = _sending_lemon(conn, args.channel or "")
     config = load_config().po_box
-    reply_to = (
-        po_box_switch.reply_address(path, lemon_id, config, datetime.datetime.now(datetime.UTC))
-        if path
-        else ""
-    )
     body = sys.stdin.read() if message == "-" else message
-    po_box.tell.send(args.target, body, _from(channel, path, lemon_id), reply_to, config)
+    po_box.tell.send(
+        args.target,
+        body,
+        _from(channel, path, lemon_id),
+        lambda folder: (
+            po_box_switch.reply_address(
+                path, lemon_id, folder, config, datetime.datetime.now(datetime.UTC)
+            )
+            if path
+            else ""
+        ),
+        config,
+    )
 
 
 def _report(delivery: tell_delivery.Delivery, sender: str, lemon_id: str, prefix: str = "") -> None:

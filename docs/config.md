@@ -918,12 +918,16 @@ When `lemonaid tell` finds that its recipient won't read the message, because it
 
 ```toml
 [po-box]
-root = "~/work/vault/lemon-post"  # the shared folder; unset means no PO boxes
+root = "~/work/vault/lemon-post"  # the shared folder; unset (and no folders) means no PO boxes
 owner = "sam"                     # this machine's folder under lemons/; default $USER
 keep_read_days = 7
+
+[[po-box.folders]]                # optional: more shared folders, after root
+root = "~/team-vault/lemon-post"
+owner = "sam.k"                   # default: the owner above
 ```
 
-Gives a lemon whose brief says `po-box: true` a second mailbox in a shared folder that teammates' lemonaids can write. Setting it is the only confirmation: lemons on this machine then open their own boxes as they need them. See [PO boxes](po-box.md).
+Gives a lemon whose brief says `po-box: true` a second mailbox in a shared folder that teammates' lemonaids can write. Setting it is the only confirmation: lemons on this machine then open their own boxes as they need them. With several folders, a lemon's box opens in each, and `tell` sends through the first one, in this order, where the address has a box. See [PO boxes](po-box.md).
 
 ## `[rules]`
 

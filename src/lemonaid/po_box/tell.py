@@ -2,6 +2,7 @@
 
 import datetime
 import sys
+from collections import abc
 
 from .. import po_box_config
 from ..messages import receipts
@@ -12,34 +13,75 @@ def is_address(target: str) -> bool:
     return "/" in target
 
 
+def _holding(
+    folders: list[po_box_config.Folder], target: str, now: datetime.datetime
+) -> po_box_config.Folder:
+    """Where to hold mail for a lemon with no box: the first folder its owner has a live box in."""
+    owner = target.partition("/")[0]
+    return next(
+        (
+            f
+            for f in folders
+            if any(c.owner == owner and not c.expired(now) for c in cards.everyone(f.root))
+        ),
+        folders[0],
+    )
+
+
+def _route(
+    folders: list[po_box_config.Folder], target: str, now: datetime.datetime
+) -> tuple[po_box_config.Folder, cards.Card | None]:
+    """The first folder in config order with a live card at *target*, or where to hold its mail.
+
+    Raises LookupError, naming the first folder's reason, when the lemon has a card somewhere
+    but none is live.
+    """
+    problems: list[LookupError] = []
+    for folder in folders:
+        try:
+            return folder, cards.find(folder.root, target, now)
+        except cards.NoBox:
+            continue
+        except LookupError as problem:
+            problems.append(problem)
+
+    if problems:
+        raise problems[0]
+
+    return _holding(folders, target, now), None
+
+
 def send(
-    target: str, body: str, sender: str, reply_to: str, config: po_box_config.PoBoxConfig
+    target: str,
+    body: str,
+    sender: str,
+    reply_for: abc.Callable[[po_box_config.Folder], str],
+    config: po_box_config.PoBoxConfig,
 ) -> None:
     """Prints the message ID, or exits 1 with the reason it wasn't sent.
 
+    *reply_for* gives the sender's own PO box address in the folder the message goes through.
     A lemon with no PO box gets the message held as a request, which opens its box.
     """
-    if config.root is None or not config.owner:
+    if not config.folders:
         print("PO boxes aren't set up: set [po-box] root and owner in config.toml", file=sys.stderr)
         raise SystemExit(1)
 
-    if not config.root.is_dir():
-        print(f"The PO box folder {config.root} isn't there; is it attached?", file=sys.stderr)
+    folders = po_box_config.attached(config)
+    if not folders:
+        roots = ", ".join(str(f.root) for f in config.folders)
+        print(f"No PO box folder is there ({roots}); is one attached?", file=sys.stderr)
         raise SystemExit(1)
 
-    now = datetime.datetime.now(datetime.UTC)
-    sender = f"{config.owner}: {sender}"
     try:
-        card = cards.find(config.root, target, now)
-        path = inbox.send(card.inbox, body, sender, reply_to)
-        note = f"sent to {card.address}'s PO box; its registration runs to {card.expires.isoformat(timespec='minutes')}"
-    except cards.NoBox:
-        try:
-            path = requests.hold(config.root, target, body, sender, reply_to)
-        except (ValueError, OSError) as error:
-            print(error, file=sys.stderr)
-            raise SystemExit(1) from None
-        note = f"{target} has no PO box yet; your message is held for it, and its box opens when its watcher next runs"
+        folder, card = _route(folders, target, datetime.datetime.now(datetime.UTC))
+        sender, reply_to = f"{folder.owner}: {sender}", reply_for(folder)
+        if card is not None:
+            path = inbox.send(card.inbox, body, sender, reply_to)
+            note = f"sent to {card.address}'s PO box in {folder.root}; its registration runs to {card.expires.isoformat(timespec='minutes')}"
+        else:
+            path = requests.hold(folder.root, target, body, sender, reply_to)
+            note = f"{target} has no PO box yet; your message is held for it in {folder.root}, and its box opens when its watcher next runs"
     except (LookupError, ValueError, OSError) as error:
         print(error, file=sys.stderr)
         raise SystemExit(1) from None

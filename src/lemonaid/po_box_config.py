@@ -1,16 +1,27 @@
-"""The `[po-box]` table: the shared folder that holds PO boxes, and whose lemons this machine registers."""
+"""The `[po-box]` table: the shared folders that hold PO boxes, and whose lemons this machine registers."""
 
 import os
 import sys
+from collections import abc
 from dataclasses import dataclass
 from pathlib import Path
 
 
 @dataclass(frozen=True)
+class Folder:
+    root: Path
+    owner: str  # this machine's folder name under the root's lemons/
+
+
+@dataclass(frozen=True)
 class PoBoxConfig:
-    root: Path | None = None  # None: no PO boxes on this machine
-    owner: str = ""
+    folders: tuple[Folder, ...] = ()  # none: no PO boxes on this machine
     keep_read_days: int = 7
+
+
+def attached(config: PoBoxConfig) -> list[Folder]:
+    """The configured folders that are there now; a detached one is skipped, never created."""
+    return [folder for folder in config.folders if folder.root.is_dir()]
 
 
 def _warn(key: str, expected: str) -> None:
@@ -32,10 +43,9 @@ def _safe(name: str) -> bool:
     return bool(name) and not name.startswith(".") and "/" not in name and "\\" not in name
 
 
-def _owner(raw: object) -> str:
+def _owner(raw: object, default: str) -> str:
     if raw is None:
-        user = os.environ.get("USER", "")
-        return user if _safe(user) else ""
+        return default
 
     if not isinstance(raw, str) or not _safe(raw):
         _warn("owner", "a name that is safe as one folder name")
@@ -52,9 +62,32 @@ def _keep(raw: object) -> int:
     return raw
 
 
+def _tables(data: dict) -> abc.Iterator[dict]:
+    yield data  # the single-folder form: `root` and `owner` in `[po-box]` itself
+    raw = data.get("folders", [])
+    if not isinstance(raw, list) or not all(isinstance(table, dict) for table in raw):
+        _warn("folders", "an array of tables, [[po-box.folders]]")
+        return
+
+    yield from raw
+
+
+def _folders(data: dict) -> abc.Iterator[Folder]:
+    user = os.environ.get("USER", "")
+    default = _owner(data.get("owner"), user if _safe(user) else "")
+    seen: set[Path] = set()
+    for table in _tables(data):
+        root = _root(table.get("root"))
+        owner = _owner(table.get("owner"), default) if table is not data else default
+        if root is None or not owner or root in seen:
+            continue
+
+        seen.add(root)
+        yield Folder(root, owner)
+
+
 def parse(data: dict) -> PoBoxConfig:
     return PoBoxConfig(
-        root=_root(data.get("root")),
-        owner=_owner(data.get("owner")),
+        folders=tuple(_folders(data)),
         keep_read_days=_keep(data.get("keep_read_days", PoBoxConfig.keep_read_days)),
     )

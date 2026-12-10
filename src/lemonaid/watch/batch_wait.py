@@ -29,7 +29,7 @@ _CHILDREN_EVERY = 10.0  # seconds between rereads of the children's PRs
 _log = get_logger("watch.batch_wait")
 
 
-def _messages(mailbox: Path, box: Path | None) -> list[tuple[Path, str]]:
+def _messages(mailbox: Path, boxes: tuple[Path, ...]) -> list[tuple[Path, str]]:
     return [
         *(
             (path, path.read_text())
@@ -38,7 +38,8 @@ def _messages(mailbox: Path, box: Path | None) -> list[tuple[Path, str]]:
         ),
         *(
             (path, po_box.inbox.labeled(path))
-            for path in (po_box.inbox.pending(box) if box else ())
+            for box in boxes
+            for path in po_box.inbox.pending(box)
         ),
     ]
 
@@ -177,21 +178,24 @@ def wait(
     pending: list[scouts.Pending] = []
     wake = threading.Event()
     unwatch = pacing.watch([path, mailbox, *harness[0]], harness[1], wake)
-    box: Path | None = None
-    unwatch_box = pacing.watch([], [], wake)
+    boxes: tuple[Path, ...] = ()
+    unwatch_boxes = pacing.watch([], [], wake)
     since, last_messages = 0.0, ()
     children: frozenset[tuple[str, ...]] = frozenset()
     children_at = -_CHILDREN_EVERY
     try:
         while still_attached():
             beat()
-            card = po_box_switch.keep(
-                path, mailbox, config.po_box, datetime.datetime.now(datetime.UTC)
+            inboxes = tuple(
+                card.inbox
+                for card in po_box_switch.keep(
+                    path, mailbox, config.po_box, datetime.datetime.now(datetime.UTC)
+                )
             )
-            if (card.inbox if card else None) != box:
-                unwatch_box()
-                box = card.inbox if card else None
-                unwatch_box = pacing.watch([box] if box else [], [], wake)
+            if inboxes != boxes:
+                unwatch_boxes()
+                boxes = inboxes
+                unwatch_boxes = pacing.watch(list(boxes), [], wake)
             if time.monotonic() - children_at >= _CHILDREN_EVERY:
                 children, children_at = (
                     pr_roles.children_author(mailbox.name, cwd, vaults),
@@ -224,7 +228,7 @@ def wait(
                 return True
 
             with store.receive_lock(mailbox, wait=False) as held:
-                messages = _messages(mailbox, box) if held else []
+                messages = _messages(mailbox, boxes) if held else []
                 names = tuple(p.name for p, _ in messages)
                 if names != last_messages:
                     last_messages, since = names, time.monotonic()
@@ -284,7 +288,12 @@ def wait(
                         if _source(message, mailbox) == "mailbox":
                             store.mark_done(message)
                         else:
-                            po_box.inbox.claim(message, mailbox, config.po_box.keep_read_days)
+                            try:
+                                po_box.inbox.claim(message, mailbox, config.po_box.keep_read_days)
+                            except OSError as error:
+                                _log.warning(
+                                    "delivered %s but can't mark it read: %s", message, error
+                                )
                     for event in pending:
                         if event.source == "brief":
                             subscription_state.remember(root, event.message)
@@ -302,7 +311,7 @@ def wait(
         return False
     finally:
         unwatch()
-        unwatch_box()
+        unwatch_boxes()
         for scout in running.values():
             scout.stop()
         for event in pending:

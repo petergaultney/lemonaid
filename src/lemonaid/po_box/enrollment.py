@@ -1,9 +1,9 @@
 """Keep a lemon's PO box card in step with the `PO box: yes` toggle in its brief.
 
-The watcher calls `sync` on each pass. Turning the toggle on registers the lemon, and its
-card is renewed while the watcher runs; mail held for it while it had no box moves in.
-Turning it off, or the brief reaching `done`, removes the card and moves unread mail to
-the local mailbox.
+The watcher calls `sync` on each pass. Turning the toggle on registers the lemon in every
+attached shared folder, and its cards are renewed while the watcher runs; mail held for it
+while it had no box moves in. Turning it off, or the brief reaching `done`, removes the
+cards and moves unread mail to the local mailbox.
 """
 
 import datetime
@@ -39,14 +39,42 @@ def _with_held_mail(root: Path, card: cards.Card) -> cards.Card:
     return card
 
 
-def sync(
-    config: po_box_config.PoBoxConfig, brief: Path, local_mailbox: Path, now: datetime.datetime
+def _sync_one(
+    folder: po_box_config.Folder,
+    wanted: tuple[str, str] | None,
+    local_mailbox: Path,
+    now: datetime.datetime,
 ) -> cards.Card | None:
-    """The lemon's live card after matching it to *brief*, or None when it has no PO box."""
-    if config.root is None or not config.owner or not config.root.is_dir():
+    card = cards.registered(folder.root, folder.owner, local_mailbox.name)
+    if wanted is None:
+        if card is not None:
+            _close(card, local_mailbox)
         return None
 
-    card = cards.registered(config.root, config.owner, local_mailbox.name)
+    title, area = wanted
+    if card is not None and (card.title, card.area) == (title, area):
+        try:
+            card = cards.renew_if_due(card, now)
+        except OSError as error:
+            _log.warning("can't renew %s's PO box in %s: %s", card.address, folder.root, error)
+        return _with_held_mail(folder.root, card)
+
+    try:
+        written = cards.register(folder.root, folder.owner, local_mailbox.name, title, area, now)
+    except (ValueError, OSError) as error:
+        _log.warning("can't open a PO box for %s in %s: %s", local_mailbox.name, folder.root, error)
+        return None
+
+    if card is None:
+        _log.info("opened a PO box for %s in %s", written.address, folder.root)
+    return _with_held_mail(folder.root, written)
+
+
+def sync(
+    config: po_box_config.PoBoxConfig, brief: Path, local_mailbox: Path, now: datetime.datetime
+) -> list[cards.Card]:
+    """The lemon's live cards, one per attached folder, after matching them to *brief*."""
+    folders = po_box_config.attached(config)
     try:
         text = brief.read_text(encoding="utf-8")
         frontmatter.fields(text)
@@ -54,24 +82,20 @@ def sync(
         _log.warning(
             "can't read %s for its PO box toggle; leaving the box as it is: %s", brief, error
         )
-        return card
+        return [
+            card
+            for folder in folders
+            if (card := cards.registered(folder.root, folder.owner, local_mailbox.name))
+        ]
 
     parts = status.split(text)
-    if not flags.is_on(text, LABEL) or parts.status == "done":
-        if card is not None:
-            _close(card, local_mailbox)
-        return None
-
-    title, area = parts.title, parts.area.strip()
-    if card is not None and (card.title, card.area) == (title, area):
-        return _with_held_mail(config.root, cards.renew_if_due(card, now))
-
-    try:
-        written = cards.register(config.root, config.owner, local_mailbox.name, title, area, now)
-    except (ValueError, OSError) as error:
-        _log.warning("can't open a PO box for %s: %s", local_mailbox.name, error)
-        return None
-
-    if card is None:
-        _log.info("opened a PO box for %s", written.address)
-    return _with_held_mail(config.root, written)
+    wanted = (
+        (parts.title, parts.area.strip())
+        if flags.is_on(text, LABEL) and parts.status != "done"
+        else None
+    )
+    return [
+        card
+        for folder in folders
+        if (card := _sync_one(folder, wanted, local_mailbox, now)) is not None
+    ]
