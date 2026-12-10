@@ -57,7 +57,7 @@ A lemon with no card gets the message held at `requests/<owner>/<lemon>/`, under
 
 ## Receiving
 
-The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from outside this machine, that its sender is unverified, that it is not from the lemon's user, and how to reply (`lemonaid tell <its Reply-To address>`). Anyone with access to the shared folder can write any `From:`, so PO box mail never carries the user's authority: the lemon acts on it only where its brief already calls for it.
+The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from a lemon on another machine and how to reply (`lemonaid tell <its Reply-To address>`). Anyone with access to the shared folder can write any `From:`.
 
 Receiving copies the message, with its label, to the local mailbox's `done/`, then moves it to `inbox/read/`. A file over 16 KB or not UTF-8 text arrives as a short notice saying where it is, so it never holds up the messages behind it. The owner's lemonaid deletes messages in `read/` older than `keep_read_days` each time it receives one. Unread messages are never deleted.
 
