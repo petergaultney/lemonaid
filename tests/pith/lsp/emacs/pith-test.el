@@ -84,15 +84,23 @@
               (when format-string
                 (push (apply #'format-message format-string arguments) pith-test--messages))))
 
+(defconst pith-test--seconds 60
+  "How long one test may take.  A Lisp loop that lets emacs run timers (one that
+waits for output, as `pith-test--wait' does) fails the test then; a loop that
+never yields, or one inside emacs's C code, runs on until test_emacs_client.py
+kills the run.")
+
 (defmacro pith-test--with-work (&rest body)
-  "Run BODY with drafts of its own, and kill every buffer it visited after."
+  "Run BODY with drafts of its own, and kill every buffer it visited after.
+BODY fails after `pith-test--seconds' if it lets emacs run timers by then."
   (declare (indent 0))
   `(let ((pith-drafts-directory (make-temp-file "pith-drafts-" t))
          (before (buffer-list))
          (pith-autosave nil)
          (pith-test--messages nil))
      (unwind-protect
-         (progn
+         (with-timeout (pith-test--seconds
+                        (ert-fail (format "the test ran past %d s" pith-test--seconds)))
            (delete-other-windows)
            ,@body)
        (pith-panel-close)
