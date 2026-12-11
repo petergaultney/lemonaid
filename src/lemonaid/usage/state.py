@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from ..home import journal
 from . import paths
 
 
@@ -15,7 +16,7 @@ def load() -> dict[str, dict]:
 
 
 def save(state: dict[str, dict]) -> None:
+    """Each save writes its own temporary file, so watchers saving at once never rename
+    one another's."""
     _file().parent.mkdir(parents=True, exist_ok=True)
-    tmp = _file().with_suffix(".tmp")
-    tmp.write_text(json.dumps(state))
-    tmp.replace(_file())
+    journal.write_atomic(_file(), json.dumps(state))
