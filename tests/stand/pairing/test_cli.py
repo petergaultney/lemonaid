@@ -2,11 +2,12 @@
 
 import argparse
 import ipaddress
+import ssl
 
 import pytest
 
 from lemonaid.stand import lan_place
-from lemonaid.stand.pairing import cli, codes, lan, store
+from lemonaid.stand.pairing import certs, cli, codes, lan, network_ca, store
 
 _NETWORK = ipaddress.IPv4Network("10.20.30.0/24")
 _HOME = lan.Spot("10.20.30.40", _NETWORK, "02:00:5e:0a:0b:0c", "10.20.30.1", False)
@@ -16,9 +17,11 @@ _PHONE = lan.Spot(
 )
 
 
-def _pair(new_home=False, url="", lasts=7, add_home=False):
+def _pair(new_home=False, url="", lasts=7, add_home=False, ca=False):
     cli._cmd_pair(
-        argparse.Namespace(label="", url=url, new_home=new_home, add_home=add_home, lasts=lasts)
+        argparse.Namespace(
+            label="", url=url, new_home=new_home, add_home=add_home, lasts=lasts, ca=ca
+        )
     )
 
 
@@ -65,26 +68,35 @@ def test_the_first_pairing_records_home_and_another_network_is_refused(monkeypat
     assert lan.home() == {_CAFE.router}
 
 
+_HOME_TLS, _HOTSPOT_TLS = ssl.create_default_context(), ssl.create_default_context()
+
+
+def _placed(hotspot, home_tls=_HOME_TLS):
+    return lan_place.place("Grove-Host.local", hotspot, lambda spot: home_tls, _HOTSPOT_TLS)
+
+
 def test_the_server_listens_only_at_home(monkeypatch):
     monkeypatch.setattr(lan, "here", lambda: _HOME)
-    assert lan_place.place("Grove-Host.local", True, hotspot=_SSLIP) is None
+    assert _placed(_SSLIP) is None
 
     lan.record_home(_HOME.router, keep_others=True)
-    address, let_in = lan_place.place("Grove-Host.local", True, hotspot=_SSLIP)
-    assert address == "10.20.30.40"
+    address, let_in, tls = _placed(_SSLIP)
+    assert address == "10.20.30.40" and tls is _HOME_TLS
     assert let_in.hosts == {"10.20.30.40", "grove-host.local"}
     assert let_in.network == _HOME.network and let_in.pairing and let_in.secure
 
+    assert _placed(_SSLIP, home_tls=None) is None  # no certificate for this network
+
     monkeypatch.setattr(lan, "here", lambda: _CAFE)
-    assert lan_place.place("Grove-Host.local", True, hotspot=_SSLIP) is None
+    assert _placed(_SSLIP) is None
 
 
 def test_on_a_phones_hotspot_it_answers_only_the_phone_by_its_hotspot_name(monkeypatch):
     monkeypatch.setattr(lan, "here", lambda: _PHONE)
-    assert lan_place.place("Grove-Host.local", True, hotspot="") is None
+    assert _placed("") is None
 
-    address, let_in = lan_place.place("Grove-Host.local", True, hotspot=_SSLIP)
-    assert address == "10.66.12.7"
+    address, let_in, tls = _placed(_SSLIP)
+    assert address == "10.66.12.7" and tls is _HOTSPOT_TLS
     assert let_in.hosts == {"10-66-12-7.sslip.io"}
     assert let_in.network == ipaddress.IPv4Network("10.66.12.1/32")
     assert let_in.pairing and let_in.secure
@@ -92,7 +104,7 @@ def test_on_a_phones_hotspot_it_answers_only_the_phone_by_its_hotspot_name(monke
 
 def test_a_hotspot_name_can_be_fixed(monkeypatch):
     monkeypatch.setattr(lan, "here", lambda: _PHONE)
-    _, let_in = lan_place.place("Grove-Host.local", True, hotspot="Stand.Example.net")
+    _, let_in, _ = _placed("Stand.Example.net")
     assert let_in.hosts == {"stand.example.net"}
 
 
@@ -105,8 +117,8 @@ def test_a_hotspot_is_never_home(monkeypatch):
     assert lan.home() == frozenset()
 
     lan.record_home(_PHONE.router, keep_others=True)  # as an earlier version could have
-    assert lan_place.place("Grove-Host.local", True, hotspot="") is None
-    _, let_in = lan_place.place("Grove-Host.local", True, hotspot=_SSLIP)
+    assert _placed("") is None
+    _, let_in, _ = _placed(_SSLIP)
     assert let_in.network == ipaddress.IPv4Network("10.66.12.1/32")
 
 
@@ -156,3 +168,38 @@ def test_without_the_pair_extra_a_phone_is_given_the_link_to_type(monkeypatch, c
     out = capsys.readouterr().out
 
     assert "`pair` extra" in out and "open https://10.20.30.40:8770/pair and type" in out
+
+
+def test_with_its_own_certificates_each_new_home_gets_a_ca_before_the_code(monkeypatch):
+    with store.changing(cli.SERVED_FILE) as served:
+        served.update(url="https://grove-host.local:8770", lan=True, own_tls=True)
+    offered = []
+    monkeypatch.setattr(network_ca, "hand_over", lambda *args: offered.append(args))
+    monkeypatch.setattr(cli, "segno", None)
+    root = store.folder() / certs.FOLDER
+
+    monkeypatch.setattr(lan, "here", lambda: _HOME)
+    _pair()
+    assert [o[1] for o in offered] == [8771]
+    _pair()
+    assert len(offered) == 1
+    _pair(ca=True)
+    assert len(offered) == 2
+
+    monkeypatch.setattr(lan, "here", lambda: _CAFE)
+    _pair(add_home=True)
+    assert len(offered) == 3
+    assert {p.name for p in root.iterdir()} == {"02-00-5e-0a-0b-0c", "02-00-5e-ff-ff-ff"}
+
+    _pair(new_home=True)
+    assert len(offered) == 3
+    assert [p.name for p in root.iterdir()] == ["02-00-5e-ff-ff-ff"]
+
+
+def test_with_a_given_certificate_pairing_makes_no_ca(monkeypatch):
+    _serving_lan()
+    monkeypatch.setattr(lan, "here", lambda: _HOME)
+    monkeypatch.setattr(cli, "segno", None)
+    _pair()
+
+    assert not (store.folder() / certs.FOLDER).exists()

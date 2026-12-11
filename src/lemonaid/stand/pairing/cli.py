@@ -13,7 +13,7 @@ except ImportError:  # the `pair` extra
     segno = None  # type: ignore[assignment]
 
 from .. import lan_place
-from . import codes, devices, lan, store
+from . import certs, codes, devices, lan, network_ca, store
 
 _DAY = 24 * 60 * 60
 SERVED_FILE = "served.json"  # where `stand serve` says it serves, for `pair`'s link
@@ -39,6 +39,8 @@ def _home_checked(spot: lan.Spot, new_home: bool, add_home: bool) -> None:
     if new_home or spot.router not in home:
         lan.record_home(spot.router, keep_others=not new_home)
         print("Recorded this network's router as home: the stand serves only at home.")
+    if new_home:
+        certs.forget(store.folder() / certs.FOLDER, lan.home())
 
 
 def _on_hotspot(spot: lan.Spot, served: dict, args: argparse.Namespace) -> bool:
@@ -84,6 +86,16 @@ def _cmd_pair(args: argparse.Namespace) -> None:
                 url = by_address = _at(url, hotspot)
         else:
             _home_checked(spot, args.new_home, args.add_home)
+            if served.get("own_tls"):
+                parts = urllib.parse.urlsplit(served["url"])
+                network_ca.trusted(
+                    store.folder() / certs.FOLDER,
+                    spot,
+                    parts.hostname or "",
+                    (parts.port or 443) + 1,
+                    args.ca,
+                    sys.stdin.isatty(),
+                )
             if not args.url:  # many phones can't look up a .local name
                 by_address = _at(url, spot.address)
                 either = f" (or {by_address}/pair)"
@@ -168,6 +180,12 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
         "--add-home",
         action="store_true",
         help="record this network's router as home beside those recorded",
+    )
+    pair.add_argument(
+        "--ca",
+        action="store_true",
+        help="offer this network's CA for another device to trust, as a new home's first pairing"
+        " does (only when `stand serve --lan` makes its own certificates)",
     )
     pair.set_defaults(func=_cmd_pair)
 
