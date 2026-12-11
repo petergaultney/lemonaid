@@ -75,7 +75,7 @@ def test_a_lemon_with_a_po_box_receives_a_message_labeled_as_from_afar(
 
     _run("tell", "--channel", "claude:sender", f"sam/{recipient}", "Can you check the PR?")
     sent = capsys.readouterr().out.strip()
-    assert (root / "lemons" / "sam" / recipient / "inbox" / f"{sent}.md").is_file()
+    assert (root / "sam" / recipient / "inbox" / f"{sent}.md").is_file()
 
     _run("mailbox", "next", "--self", "--channel", "claude:recipient")
     output = capsys.readouterr().out
@@ -98,11 +98,11 @@ def test_turning_the_toggle_off_moves_unread_mail_home(capsys, monkeypatch, tmp_
     _run("brief", "po-box", "--off", "--channel", "claude:recipient")
     _watcher_pass(recipient, brief)
 
-    assert not (root / "lemons" / "sam" / recipient).exists()
+    assert not (root / "sam" / recipient).exists()
     assert store.pending_count(store.mailbox_for_id(recipient)) == 1
     _run("tell", f"sam/{recipient}", "Held until it opens again")
     assert "has no PO box yet" in capsys.readouterr().err
-    assert not (root / "lemons" / "sam" / recipient).exists()
+    assert not (root / "sam" / recipient).exists()
 
 
 def test_a_lemon_can_reply_to_the_po_box_mail_it_receives(capsys, monkeypatch, tmp_path):
@@ -131,7 +131,7 @@ def test_mail_for_a_lemon_with_no_box_is_held_until_its_watcher_opens_one(
 
     _run("tell", f"sam/{identity.brief_name(recipient)}", "Can I have a PO box?")
     assert "has no PO box yet" in capsys.readouterr().err
-    assert not (root / "lemons" / "sam" / recipient).exists()
+    assert not (root / "sam" / recipient).exists()
 
     po_box_switch.keep(
         brief,

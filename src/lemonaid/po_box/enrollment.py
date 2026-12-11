@@ -13,7 +13,7 @@ from .. import po_box_config
 from ..brief import flags, frontmatter, status
 from ..log import get_logger
 from ..messages import store
-from . import cards, inbox, requests
+from . import cards, inbox, legacy, requests
 
 _log = get_logger("po_box.enrollment")
 
@@ -45,6 +45,11 @@ def sync(
     """The lemon's live card after matching it to *brief*, or None when it has no PO box."""
     if config.root is None or not config.owner or not config.root.is_dir():
         return None
+
+    try:
+        legacy.migrate(config.root, config.owner)
+    except OSError as error:
+        _log.warning("can't move %s's PO boxes out of the old layout: %s", config.owner, error)
 
     card = cards.registered(config.root, config.owner, local_mailbox.name)
     try:

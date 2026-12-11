@@ -5,6 +5,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+RESERVED = frozenset({"lemons", "requests"})  # folders in the shared folder that no owner may take
+
 
 @dataclass(frozen=True)
 class PoBoxConfig:
@@ -29,7 +31,13 @@ def _root(raw: object) -> Path | None:
 
 
 def _safe(name: str) -> bool:
-    return bool(name) and not name.startswith(".") and "/" not in name and "\\" not in name
+    return (
+        bool(name)
+        and not name.startswith(".")
+        and "/" not in name
+        and "\\" not in name
+        and name not in RESERVED
+    )
 
 
 def _owner(raw: object) -> str:
@@ -38,7 +46,10 @@ def _owner(raw: object) -> str:
         return user if _safe(user) else ""
 
     if not isinstance(raw, str) or not _safe(raw):
-        _warn("owner", "a name that is safe as one folder name")
+        _warn(
+            "owner",
+            f"a name that is safe as one folder name, and not one of {', '.join(sorted(RESERVED))}",
+        )
         return ""
 
     return raw

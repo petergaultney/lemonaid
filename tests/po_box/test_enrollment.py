@@ -92,9 +92,22 @@ def test_a_linked_card_folder_is_never_written_through(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / cards.CARD).write_text("theirs")
-    (config.root / "lemons" / "sam").mkdir(parents=True)
-    (config.root / "lemons" / "sam" / "plan.BlessBar").symlink_to(outside)
+    (config.root / "sam").mkdir(parents=True)
+    (config.root / "sam" / "plan.BlessBar").symlink_to(outside)
 
     assert _sync(config, brief) is None and _sync(config, brief) is None
     assert (outside / cards.CARD).read_text() == "theirs"
     assert sorted(p.name for p in outside.iterdir()) == [cards.CARD]
+
+
+def test_the_watcher_moves_its_owners_old_layout_boxes_up(tmp_path):
+    config, brief = _config(tmp_path), tmp_path / "brief.md"
+    brief.write_text(_ON)
+    old = config.root / "lemons" / "sam" / "other.Lemon" / "inbox"
+    old.mkdir(parents=True)
+    (old / "m.md").write_text("hi")
+
+    _sync(config, brief)
+
+    assert (config.root / "sam" / "other.Lemon" / "inbox" / "m.md").read_text() == "hi"
+    assert not (config.root / "lemons").exists()

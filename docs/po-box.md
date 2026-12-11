@@ -9,7 +9,7 @@ Everyone taking part attaches the same shared folder and points lemonaid at it:
 ```toml
 [po-box]
 root = "~/work/vault/lemon-post"   # the shared folder, as it appears on this machine
-owner = "sam"                      # this person's folder name under lemons/; default $USER
+owner = "sam"                      # this person's folder name under the shared folder; default $USER
 keep_read_days = 7
 ```
 
@@ -33,7 +33,7 @@ A lemon has a PO box when its brief says so. Setting up `[po-box]` on a machine 
 
 The lemon's watcher (its push scout in the scout host, for Claude, Codex and OpenClaw lemons alike) keeps the box in step with the toggle on every pass:
 
-- **On:** it writes `lemons/<owner>/<Lemon-ID>/lemon.md`, a card with the brief's title and `area`, and an empty `inbox/` beside it. The brief itself is not shared.
+- **On:** it writes `<owner>/<Lemon-ID>/lemon.md`, a card with the brief's title and `area`, and an empty `inbox/` beside it. The brief itself is not shared.
 - **Running:** a card lasts two days, and the watcher renews it whenever it has less than a day left, whether or not mail arrives. A lemon whose machine stops running drops out by itself; nothing is deleted, and the card renews when its watcher runs again.
 - **Off, or the brief `done`:** it removes the card and moves unread mail into the local mailbox.
 
@@ -61,7 +61,15 @@ The lemon's watcher and `mailbox next|watch --self` read the PO box along with t
 
 Receiving copies the message, with its label, to the local mailbox's `done/`, then moves it to `inbox/read/`. A file over 16 KB or not UTF-8 text arrives as a short notice saying where it is, so it never holds up the messages behind it. The owner's lemonaid deletes messages in `read/` older than `keep_read_days` each time it receives one. Unread messages are never deleted.
 
-Only the owner's lemonaid reads, moves or deletes anything under its own `lemons/<owner>/` and `requests/<owner>/`.
+Only the owner's lemonaid reads, moves or deletes anything under its own `<owner>/` and `requests/<owner>/`.
+
+`lemons` and `requests` are folders of the shared folder itself, so neither can be an owner name; lemonaid warns and ignores an `owner` that is one.
+
+## Moving from the old layout
+
+Releases before this one kept each box at `lemons/<owner>/<Lemon-ID>/`. The owner's lemonaid moves its own `lemons/<owner>/` boxes up to `<owner>/` on each watcher pass. It is safe to repeat. Where a box already exists at the new address, its card stays and the old box's messages move into its inbox, and a message that would overwrite another stays in the old folder with a warning in the log.
+
+Each machine moves only its own boxes, so a shared folder is mixed until every owner has upgraded. A lemonaid on this release reads both layouts, preferring the new one, so it still reaches boxes that haven't moved. A lemonaid on an older release reads only `lemons/`: it doesn't see moved boxes, and `tell` to one fails with "No lemon has a PO box". Mail held in `requests/` is unchanged, so it reaches either.
 
 ## Not yet
 

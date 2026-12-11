@@ -5,7 +5,7 @@ import sys
 
 from .. import po_box_config
 from ..messages import receipts
-from . import cards, inbox, requests
+from . import directory, inbox, requests
 
 
 def is_address(target: str) -> bool:
@@ -30,10 +30,10 @@ def send(
     now = datetime.datetime.now(datetime.UTC)
     sender = f"{config.owner}: {sender}"
     try:
-        card = cards.find(config.root, target, now)
+        card = directory.find(config.root, target, now)
         path = inbox.send(card.inbox, body, sender, reply_to)
         note = f"sent to {card.address}'s PO box; its registration runs to {card.expires.isoformat(timespec='minutes')}"
-    except cards.NoBox:
+    except directory.NoBox:
         try:
             path = requests.hold(config.root, target, body, sender, reply_to)
         except (ValueError, OSError) as error:

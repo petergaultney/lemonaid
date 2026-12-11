@@ -5,7 +5,7 @@ import datetime
 import sys
 
 from ..config import load_config
-from . import cards
+from . import directory
 
 
 def cmd_list(args: argparse.Namespace) -> None:
@@ -15,7 +15,7 @@ def cmd_list(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
     now = datetime.datetime.now(datetime.UTC)
-    for card in cards.everyone(config.root):
+    for card in directory.everyone(config.root):
         if card.expired(now) and not args.all:
             continue
 

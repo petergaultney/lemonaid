@@ -1,4 +1,4 @@
-"""A lemon's PO box registration: a card at `<root>/lemons/<owner>/<Lemon-ID>/lemon.md`.
+"""A lemon's PO box registration: a card at `<root>/<owner>/<Lemon-ID>/lemon.md`.
 
 Only the owner's lemonaid writes or removes a card. A card past `expires` counts as gone,
 so a lemon on a machine that stopped running drops out without anyone deleting it.
@@ -7,12 +7,12 @@ so a lemon on a machine that stopped running drops out without anyone deleting i
 import dataclasses
 import datetime
 import shutil
-from collections import abc
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 
+from .. import po_box_config
 from ..brief import frontmatter, identity
 from ..home import journal
 
@@ -44,16 +44,17 @@ class Card:
         return now >= self.expires
 
 
-def lemons_dir(root: Path) -> Path:
-    return root / "lemons"
-
-
 def folder(root: Path, owner: str, lemon_id: str) -> Path:
     for name in (owner, lemon_id):
         if not identity.valid(name):
             raise ValueError(f"Not safe as a PO box folder name: {name!r}")
 
-    return lemons_dir(root) / owner / lemon_id
+    if owner in po_box_config.RESERVED:
+        raise ValueError(
+            f"{owner!r} can't be a PO box owner; it names a folder in the shared folder"
+        )
+
+    return root / owner / lemon_id
 
 
 def _text(card: Card) -> str:
@@ -78,11 +79,8 @@ def title_of(body: str) -> str:
 
 
 def _linked(card_folder: Path) -> bool:
-    """Whether any folder between the PO box root and the inbox is a link, which could lead outside it."""
-    return any(
-        p.is_symlink()
-        for p in (card_folder.parent.parent, card_folder.parent, card_folder, card_folder / INBOX)
-    )
+    """Whether the owner folder, the card folder or its inbox is a link, which could lead outside the PO box root."""
+    return any(p.is_symlink() for p in (card_folder.parent, card_folder, card_folder / INBOX))
 
 
 def read(card_folder: Path) -> Card | None:
@@ -142,45 +140,6 @@ def renew_if_due(card: Card, now: datetime.datetime) -> Card:
         return card
 
     return _save(dataclasses.replace(card, expires=now + LIFETIME))
-
-
-def everyone(root: Path) -> abc.Iterator[Card]:
-    for card_file in sorted(lemons_dir(root).glob(f"*/*/{CARD}")):
-        if (card := read(card_file.parent)) is not None:
-            yield card
-
-
-class NoBox(LookupError):
-    """No card at an address, as against an expired, ambiguous or malformed one."""
-
-
-def find(root: Path, address: str, now: datetime.datetime) -> Card:
-    """The live card for `owner/<Lemon-ID or its name half>`; LookupError names why not."""
-    owner, _, name = address.partition("/")
-    if not owner or not name:
-        raise LookupError(f"A PO box address is owner/lemon: {address!r}")
-
-    exact = read(folder(root, owner, name)) if identity.valid(name) else None
-    matches = (
-        [exact]
-        if exact
-        else [
-            card
-            for card in everyone(root)
-            if card.owner == owner and identity.brief_name(card.lemon_id) == name
-        ]
-    )
-    if not matches:
-        raise NoBox(f"No lemon has a PO box at {address}")
-
-    if len(matches) > 1:
-        raise LookupError(f"{address} matches {', '.join(c.lemon_id for c in matches)}")
-
-    card = matches[0]
-    if card.expired(now):
-        raise LookupError(f"{card.address} registration expired {card.expires.isoformat()}")
-
-    return card
 
 
 def remove(card: Card) -> None:
