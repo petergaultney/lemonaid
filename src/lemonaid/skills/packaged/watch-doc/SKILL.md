@@ -19,11 +19,11 @@ The standalone commands below remain available.
 
 ## Reply identity
 
-Sign your replies with one name and pass the same name to the waiter as `--me`: `$LEMON_NAME` if set, else your harness's name (`Claude`, `Codex`). Any name you signed with before in this doc is a legacy name: pass it as `--legacy <name>`, repeated for each, and replies signed with it count as yours.
+With an attached brief, sign your replies with the name `lemonaid watch doc --signature <doc-path>` prints, and pass that name as `--me` to a standalone waiter. Your brief's own waiter (`lemonaid watch --self`) also counts your bare Brief-ID name as yours on a doc in your brief's Docs table or a PR row's Review cell. Without a brief, sign with one name and pass the same name to the waiter as `--me`: `$LEMON_NAME` if set, else your harness's name (`Claude`, `Codex`). Any name you signed with before in this doc is a legacy name: pass it as `--legacy <name>`, repeated for each, and replies signed with it count as yours.
 
 Reply blocks look like `{{authorId="<id>" author="<name>">>...<<}}`. Relay shows only `author`; use an `authorId` that lets a reader find the session that wrote the reply, such as your tmux session name.
 
-If `--me` and the `author` of your reply blocks differ, the waiter sees your own replies as unanswered and wakes you on them.
+If the `author` of your reply blocks is not a name your waiter counts as yours, the waiter sees your own replies as unanswered and wakes you on them.
 
 ## Watching in your brief
 

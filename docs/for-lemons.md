@@ -1580,7 +1580,9 @@ Edits by anyone else, another lemon's included, still wake you. Details: [watch.
 
 `lemonaid watch doc --signature <doc>` prints the name your own waiter on `<doc>` counts as
 yours: the `--me` of your brief's `watch doc` line for it, else `<Brief-ID name> (Author)`.
-A tool that writes your replies into a document signs with it.
+A tool that writes your replies into a document signs with it. On a doc in your brief's Docs table
+or a PR row's Review cell, `lemonaid watch --self` also counts a reply signed with the bare
+Brief-ID name as yours.
 
 With body edits enabled (`All edits` in a brief's Docs table), the wake keeps its
 `+N/-M lines` summary first, then lists up to twenty changed hunks. Each gives the
