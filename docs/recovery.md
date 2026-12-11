@@ -70,6 +70,6 @@ Use a command where one exists. For a brief attached to the wrong lemon, see [A 
     and status = 'archived';
   ```
 
-- **A deleted group.** Membership lives in `lemon_group_members` (`group_id`, `lemon_id`), and each member brief's `Groups:` line carries it too. Recreate it with `lemonaid group create <name>` and `lemonaid group add <name> <lemon-id>`. A backup of the database lists who was in it. Leave out archived lemons, or the group comes back full of dead rows.
+- **A deleted group.** Membership lives in `lemon_group_members` (`group_id`, `lemon_id`), and each member brief's `Groups:` line carries it too. Recreate it with `lemonaid group create <name>` and `lemonaid group add <name> <lemon-id> --also`, which restores a membership without taking the lemon out of the groups it has now. A backup of the database lists who was in it. Leave out archived lemons, or the group comes back full of dead rows.
 - **A pin.** `pins` holds one row per channel with its position, and survives archiving. A lemon resumed on a new channel needs a new pin.
 - **Two lemons with the same ID.** `lemonaid brief id --channel <channel> --reroll` picks a new name for one and keeps the old one as an alias.

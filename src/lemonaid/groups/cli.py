@@ -8,7 +8,7 @@ import sys
 
 from .. import brief, lineage
 from ..inbox import db
-from . import color, move_cli, store, sync
+from . import color, move_cli, placing, store, sync
 
 
 def _fail(args: argparse.Namespace, error: str) -> None:
@@ -80,18 +80,27 @@ def _report(
     args: argparse.Namespace,
     group: store.Group,
     unwritten: list[str],
+    left: dict[str, list[str]] | None = None,
     **changed: list[str],
 ) -> None:
     """Print *group*, and any brief whose `Groups:` line couldn't be rewritten."""
     if args.json:
         print(
             json.dumps(
-                {"group": _as_json(conn, group), **changed, "unwritten": unwritten, "error": None}
+                {
+                    "group": _as_json(conn, group),
+                    **changed,
+                    **({} if left is None else {"left": left}),
+                    "unwritten": unwritten,
+                    "error": None,
+                }
             )
         )
         return
 
     _print_group(conn, group)
+    for lemon_id, names in (left or {}).items():
+        print(f"{lemon_id} left {', '.join(names)}", file=sys.stderr)
     for path in unwritten:
         print(f"Couldn't update the Groups: line in {path}", file=sys.stderr)
 
@@ -113,26 +122,41 @@ def _cmd_list(args: argparse.Namespace) -> None:
             _print_group(conn, group)
 
 
+def _place(
+    args: argparse.Namespace, lemons: list[str], conn: sqlite3.Connection, *, move: bool, make: bool
+) -> None:
+    try:
+        if move:
+            placed = placing.join(conn, args.name, lemons, make=make)
+        else:
+            placed = placing.add(conn, args.name, lemons, also=args.also)
+    except (LookupError, store.GroupError) as error:
+        _fail(args, str(error))
+        raise
+
+    _report(
+        conn,
+        args,
+        placed.group,
+        sync.write_lines(conn, lemons),  # every named lemon, so a retry repairs a failed write
+        added=placed.added,
+        left=placed.left if move else None,
+    )
+
+
 def _cmd_create(args: argparse.Namespace) -> None:
     with db.connect() as conn:
-        lemons = _lemons(conn, args)
-        try:
-            group = store.create(conn, args.name)
-        except store.GroupError as error:
-            _fail(args, str(error))
-            raise
+        _place(args, _lemons(conn, args), conn, move=True, make=True)
 
-        added = store.add(conn, group, lemons)
-        _report(conn, args, store.find(conn, group.name), sync.write_lines(conn, added))
+
+def _cmd_join(args: argparse.Namespace) -> None:
+    with db.connect() as conn:
+        _place(args, _lemons(conn, args), conn, move=True, make=False)
 
 
 def _cmd_add(args: argparse.Namespace) -> None:
     with db.connect() as conn:
-        group = _group(conn, args, args.name)
-        added = store.add(conn, group, _lemons(conn, args))
-        _report(
-            conn, args, store.find(conn, group.name), sync.write_lines(conn, added), added=added
-        )
+        _place(args, _lemons(conn, args), conn, move=False, make=False)
 
 
 def _cmd_remove(args: argparse.Namespace) -> None:
@@ -230,8 +254,8 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Named groups of lemons, kept together in the inbox",
         description="A group is a name and a set of lemons, recorded by Lemon-ID "
         "so membership survives resumes and renamed briefs, and each member "
-        "brief's Groups: line carries it to another machine. A lemon can be in "
-        "any number of groups. See docs/groups.md.",
+        "brief's Groups: line carries it to another machine. `join` moves a lemon "
+        "into a group and out of its others; `add --also` keeps both. See docs/groups.md.",
     )
     group_subparsers = parser.add_subparsers(dest="group_command", required=True)
 
@@ -248,9 +272,27 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     _members(create, "*")
     create.set_defaults(func=_cmd_create)
 
-    add = _common(group_subparsers.add_parser("add", help="Put lemons in an existing group"))
+    join = _common(
+        group_subparsers.add_parser(
+            "join", help="Move lemons into an existing group, out of their others"
+        )
+    )
+    join.add_argument("name")
+    _members(join, "+")
+    join.set_defaults(func=_cmd_join)
+
+    add = _common(
+        group_subparsers.add_parser(
+            "add", help="Put lemons in a second group, keeping their others (needs --also)"
+        )
+    )
     add.add_argument("name")
     _members(add, "+")
+    add.add_argument(
+        "--also",
+        action="store_true",
+        help="Confirm that a lemon already in another group should be in both",
+    )
     add.set_defaults(func=_cmd_add)
 
     remove = _common(group_subparsers.add_parser("remove", help="Take lemons out of a group"))
