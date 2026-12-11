@@ -5,6 +5,7 @@ the editor that started it.
     pith editor open <path> [--line <n>] [--lemon <channel>] [--focus]
     pith editor notify <message>
     pith editor nvim-path
+    pith editor emacs-path
 """
 
 import argparse
@@ -20,9 +21,13 @@ from .. import host, location
 from ..comments import listing, model, notice
 from . import registry
 
-# The nvim client: a plugin directory to put on nvim's 'runtimepath' (see `nvim/lua/pith`).
 _PROBE_SECONDS: ty.Final = 0.5
+# The nvim client: a plugin directory to put on nvim's 'runtimepath' (see `nvim/lua/pith`).
 _NVIM_CLIENT: ty.Final = pathlib.Path(__file__).parent / "nvim"
+# The emacs client: a directory to put on emacs's `load-path` (see `emacs/pith.el`).
+_EMACS_CLIENT: ty.Final = pathlib.Path(__file__).parent / "emacs"
+# The editors with a pith client, by the program `$EDITOR` names.
+_EDITORS_WITH_A_CLIENT: ty.Final = frozenset({"nvim", "emacs", "emacsclient"})
 _INSTALL_HINT: ty.Final = (
     "`pith lsp` needs the `lsp` extra: install `lemonaid-inbox[lsp]`, which ships pith"
     " (for an editable install, `uv tool install -e '.[lsp]'`)"
@@ -143,10 +148,10 @@ def _open_beside(
     program = shutil.which(command[0])
     if program is None:
         raise _NoEditor(f"{command[0]} isn't on PATH, so no editor can open beside {lemon}")
-    if pathlib.Path(program).name != "nvim":
+    if pathlib.Path(program).name not in _EDITORS_WITH_A_CLIENT:
         print(
-            f"pith editor: $EDITOR is {command[0]}; only nvim has a pith client, so the file"
-            " opens without its comments",
+            f"pith editor: $EDITOR is {command[0]}; only nvim and emacs have a pith client, so"
+            " the file opens without its comments",
             file=sys.stderr,
         )
     # absolute, since the new window runs it in the lemon's directory, not ours
@@ -172,6 +177,10 @@ def _notify(a: argparse.Namespace) -> None:
 
 def _nvim_path(_: argparse.Namespace) -> None:
     print(_NVIM_CLIENT)
+
+
+def _emacs_path(_: argparse.Namespace) -> None:
+    print(_EMACS_CLIENT)
 
 
 def _ask(
@@ -280,5 +289,11 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         help="print the nvim client's plugin directory, to add to nvim's 'runtimepath'",
     )
     nvim_path.set_defaults(editor_func=_nvim_path)
+
+    emacs_path = sub.add_parser(
+        "emacs-path",
+        help="print the emacs client's directory, to add to emacs's `load-path`",
+    )
+    emacs_path.set_defaults(editor_func=_emacs_path)
 
     editor.set_defaults(func=_run_editor)

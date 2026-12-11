@@ -86,6 +86,19 @@ def test_editor_open_outside_every_root_refuses_an_editor_elsewhere(
     assert "none runs in your terminal workspace" in capsys.readouterr().err
 
 
+def test_emacs_path_prints_the_client_directory(capsys) -> None:
+    parser = argparse.ArgumentParser()
+    cli.setup_parser(parser.add_subparsers(dest="command"))
+    args = parser.parse_args(["editor", "emacs-path"])
+
+    with pytest.raises(SystemExit) as exited:
+        args.func(args)
+
+    client = cli.pathlib.Path(capsys.readouterr().out.strip())
+    assert exited.value.code == 0
+    assert (client / "pith.el").is_file()
+
+
 def test_nvim_path_prints_the_client_plugin_directory(capsys) -> None:
     parser = argparse.ArgumentParser()
     cli.setup_parser(parser.add_subparsers(dest="command"))
@@ -343,10 +356,10 @@ def test_an_nvim_found_by_a_relative_path_is_passed_absolute(monkeypatch, shown,
     assert terminal_commands()[0][4] == str(tmp_path / "bin" / "nvim")
 
 
-def test_the_editor_started_beside_the_lemon_is_editor_and_another_than_nvim_is_warned_of(
+def test_the_editor_started_beside_the_lemon_is_editor_and_one_without_a_client_is_warned_of(
     monkeypatch, capsys, shown, tmp_path
 ) -> None:
-    monkeypatch.setenv("EDITOR", "emacsclient -c")
+    monkeypatch.setenv("EDITOR", "hx --vsplit")
     note = tmp_path / "notes" / "guide.md"
     _lemon_wrote_in(monkeypatch, note, session="work")
 
@@ -358,17 +371,21 @@ def test_the_editor_started_beside_the_lemon_is_editor_and_another_than_nvim_is_
             "open-beside",
             "claude:abc",
             "--",
-            "/opt/bin/emacsclient",
-            "-c",
+            "/opt/bin/hx",
+            "--vsplit",
             "+3",
             str(note.resolve()),
         ]
     ]
-    assert "only nvim has a pith client" in capsys.readouterr().err
+    assert "only nvim and emacs have a pith client" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("editor", ["/usr/local/bin/nvim", ""], ids=["nvim by path", "unset"])
-def test_nvim_as_editor_or_by_default_opens_without_a_warning(
+@pytest.mark.parametrize(
+    "editor",
+    ["/usr/local/bin/nvim", "", "/opt/bin/emacsclient", "/opt/bin/emacs"],
+    ids=["nvim by path", "unset", "emacsclient", "emacs"],
+)
+def test_an_editor_with_a_client_or_the_default_opens_without_a_warning(
     monkeypatch, capsys, shown, tmp_path, editor
 ) -> None:
     monkeypatch.setenv("EDITOR", editor)
