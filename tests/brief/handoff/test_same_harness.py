@@ -67,7 +67,7 @@ def test_claude_hands_off_to_a_fresh_claude_in_its_own_pane(setup, monkeypatch, 
     assert _report(_args("status", token), capsys)["phase"] == "launched"
     assert respawn.call_args.args[0] == "%2"
     typed, environment = respawn.call_args.args[2:]
-    assert typed.split()[-2] == "claude"
+    assert typed.split()[-3:-1] == ["claude", "--"]
     assert token in environment["LEMONAID_PROMPT"]
     assert environment["LEMONAID_HANDOFF_TOKEN"] == token
     assert attached.by_channel(conn, ["claude:old"])["claude:old"] == path

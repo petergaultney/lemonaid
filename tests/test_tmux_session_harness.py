@@ -61,7 +61,7 @@ def test_spawn_session_passes_the_prompt_by_environment(monkeypatch, tmp_path):
 
     assert created[0]["windows"] == [
         "editor",
-        'env -u LEMONAID_PROMPT claude "$LEMONAID_PROMPT"',
+        'env -u LEMONAID_PROMPT claude -- "$LEMONAID_PROMPT"',
         "",
     ]
     assert created[0]["environments"] == [

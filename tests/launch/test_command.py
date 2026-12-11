@@ -42,8 +42,20 @@ def test_the_prompt_is_never_spelled_out_in_the_line():
 
     line, environment = command.harness_line("claude", Path("/w"), prompt)
 
-    assert line == 'env -u LEMONAID_PROMPT claude "$LEMONAID_PROMPT"'
+    assert line == 'env -u LEMONAID_PROMPT claude -- "$LEMONAID_PROMPT"'
     assert environment == {"LEMONAID_PROMPT": prompt}
+
+
+def test_a_claude_flag_with_an_optional_value_never_takes_the_prompt():
+    line, _ = command.harness_line("claude --model opus --optional", Path("/w"), "go")
+
+    assert shlex.split(line)[-2:] == ["--", "$LEMONAID_PROMPT"]
+
+
+def test_a_claude_line_that_already_ends_its_options_gets_no_second_separator():
+    line, _ = command.harness_line("claude --model opus --", Path("/w"), "go")
+
+    assert line == 'env -u LEMONAID_PROMPT claude --model opus -- "$LEMONAID_PROMPT"'
 
 
 def test_a_line_with_no_prompt_gets_none():

@@ -122,7 +122,9 @@ argument, whatever the prompt contains, so lemonaid needn't know your shell's qu
 A one-command line runs as `env -u LEMONAID_PROMPT <command> "$LEMONAID_PROMPT"`, so the
 lemon and its tool calls don't inherit the variable. The window's shell keeps it, since
 unsetting a variable is spelled differently in each shell, and so does a compound line's
-harness. Nothing but the launch line reads it. These
+harness. Nothing but the launch line reads it. A one-command line whose program is `claude`
+also gets `--` before `"$LEMONAID_PROMPT"`, unless it already passes `--`, so that a flag
+with an optional value can't take the prompt as its value. These
 options only affect creation; if the place already has a session, `open` keeps
 its idempotent behavior and switches to that session without injecting a new
 prompt. See [the configuration reference](config.md#independent-session-shapes-and-lemon-presets).

@@ -118,7 +118,8 @@ def harness_line(
 
     A Claude line gets *title* as `--name`, unless the line already names the
     session. Codex has no flag for it; its SessionStart hook names the thread.
-    A Claude line also gets *claude_flags*, right after the program.
+    A Claude line also gets *claude_flags*, right after the program, and, on a
+    one-command line that has no `--` yet, `--` before the prompt.
     """
     lexer = shlex.shlex(line.strip(), posix=True)
     lexer.whitespace_split = True
@@ -147,5 +148,9 @@ def harness_line(
     # The shell expands the argument before `env` drops the variable, so the
     # harness's own children never see it. A compound line (`a && b`) would only
     # have its first command wrapped, so it is left as is.
-    wrapped = f"env -u {PROMPT_VARIABLE} {line}" if _is_simple(line) else line
-    return f'{wrapped} "${PROMPT_VARIABLE}"', {PROMPT_VARIABLE: prompt}
+    simple = _is_simple(line)
+    wrapped = f"env -u {PROMPT_VARIABLE} {line}" if simple else line
+    # After `--`, Claude reads the prompt as the prompt, never as the value of
+    # a flag with an optional value before it.
+    separator = " --" if simple and _is_claude([program]) and not passes(rest, "--") else ""
+    return f'{wrapped}{separator} "${PROMPT_VARIABLE}"', {PROMPT_VARIABLE: prompt}
