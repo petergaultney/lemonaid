@@ -11,7 +11,6 @@ import functools
 import hashlib
 import http.server
 import json
-import ssl
 import threading
 import time
 import urllib.parse
@@ -388,7 +387,6 @@ def serve(
     config: Config,
     places: abc.Callable[[], listen.Place | None],
     port: int,
-    tls: ssl.SSLContext | None,
     told: abc.Callable[[listen.Place | None], None],
     every: float,
     pushable: abc.Callable[[], abc.Container[str]] | None,
@@ -430,4 +428,4 @@ def serve(
         reader_name=readers.clean(config.stand.reader_name),
         only_me=config.stand.only_me,
     )
-    listen.run(places, port, handler_for, tls, told, every)
+    listen.run(places, port, handler_for, told, every)
