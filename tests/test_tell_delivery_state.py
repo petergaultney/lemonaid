@@ -415,7 +415,7 @@ def test_a_claude_whose_scout_host_is_restarting_is_listening(monkeypatch):
         "claude:restarting",
         row,
         True,
-        recipient.armed(store.mailbox_for_id(lemon_id), recipient.scout_host_up()),
+        recipient.armed(store.mailbox_for_id(lemon_id), scout_roster.host_settling()),
         time.time() + 3600,
     )
 
@@ -428,4 +428,21 @@ def test_a_registered_scout_with_no_host_is_not_listening(monkeypatch):
     monkeypatch.setattr(scout_roster, "host_pid", lambda: 0)
     monkeypatch.setattr(scout_roster, "host_coming", lambda: False)
 
-    assert not recipient.armed(store.mailbox_for_id(lemon_id), recipient.scout_host_up())
+    assert not recipient.armed(store.mailbox_for_id(lemon_id), scout_roster.host_settling())
+
+
+def test_a_registered_scout_counts_while_its_host_settles_and_not_after(monkeypatch):
+    lemon_id = _attach("claude:settled", {})
+    scout_roster.register(lemon_id, "claude:settled", "", "")
+    monkeypatch.setattr(scout_roster, "host_pid", lambda: 4242)
+    monkeypatch.setattr(scout_roster, "host_coming", lambda: False)
+    host_lock = scout_roster.host_lock_path()
+    host_lock.parent.mkdir(parents=True, exist_ok=True)
+    host_lock.write_text("pid 4242\n")  # the host has just taken its lock
+    mailbox = store.mailbox_for_id(lemon_id)
+
+    assert recipient.armed(mailbox, scout_roster.host_settling())
+
+    settled = time.time() - 60
+    os.utime(host_lock, (settled, settled))
+    assert not recipient.armed(mailbox, scout_roster.host_settling())

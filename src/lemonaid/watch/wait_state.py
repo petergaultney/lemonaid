@@ -19,21 +19,45 @@ def _beat_path(lemon_id: str) -> Path:
     return lock_path(lemon_id).with_suffix(".beat")
 
 
-def beat(lemon_id: str) -> None:
-    path = _beat_path(lemon_id)
+def _taken(lemon_id: str) -> str:
+    """Which acquisition of the lock this is: taking it rewrites the file, so its mtime changes."""
+    return str(lock_path(lemon_id).stat().st_mtime_ns)
+
+
+def _beaten(lemon_id: str) -> float | None:
+    """When the waiter holding the lock last polled, on the monotonic clock, or None if it
+    hasn't said.
+
+    The monotonic clock is shared by every process and stops while the computer sleeps, so a
+    waiter that polled just before the computer slept is not silent when it wakes. It starts
+    again at boot, so a beat written under an earlier acquisition of the lock doesn't count.
+    """
     try:
-        age = time.time() - path.stat().st_mtime
-        if 0 <= age < _BEAT_EVERY:
-            return
+        reading, taken = _beat_path(lemon_id).read_text().split()
+        return float(reading) if taken == _taken(lemon_id) else None
+    except (FileNotFoundError, ValueError):
+        return None
 
-    except FileNotFoundError:
-        pass
 
-    path.touch()
+def beat(lemon_id: str) -> None:
+    beaten = _beaten(lemon_id)
+    if beaten is not None and 0 <= time.monotonic() - beaten < _BEAT_EVERY:
+        return
+
+    _beat_path(lemon_id).write_text(f"{time.monotonic()} {_taken(lemon_id)}\n")
 
 
 def silent_for(lemon_id: str) -> float:
-    """Seconds since the waiter last polled, counting from when it took its lock if it never has."""
+    """Seconds the computer has been awake since the waiter last polled, counting from when it
+    took its lock if it never has.
+
+    Until the waiter's first beat, or for a beat written by an older lemonaid, which holds no
+    reading, the files' times count instead.
+    """
+    beaten = _beaten(lemon_id)
+    if beaten is not None:
+        return time.monotonic() - beaten
+
     times = [p.stat().st_mtime for p in (_beat_path(lemon_id), lock_path(lemon_id)) if p.exists()]
     return time.time() - max(times) if times else float("inf")
 

@@ -18,6 +18,7 @@ from .. import handlers
 from ..lemon_watchers import tty_processes
 from ..log import get_logger
 from ..messages import recipient, store
+from ..watch import scout_roster
 from . import db
 
 _log = get_logger("inbox.presence")
@@ -48,10 +49,10 @@ def _alive(row: db.Notification, ttys: frozenset[str] | None, listed_at: float) 
     return tty in ttys
 
 
-def _armed(lemon_id: str, host_up: bool) -> bool | None:
+def _armed(lemon_id: str, host_settling: bool) -> bool | None:
     """None when the ID names no mailbox lemonaid can check."""
     try:
-        return recipient.armed(store.mailbox_for_id(lemon_id), host_up)
+        return recipient.armed(store.mailbox_for_id(lemon_id), host_settling)
     except ValueError:
         return None
 
@@ -138,12 +139,12 @@ class Probe:
         self, rows: abc.Iterable[db.Notification], lemon_ids: abc.Mapping[str, str], now: float
     ) -> dict[str, str]:
         """`deaf` or `dead` for each row of *rows* in *lemon_ids* that is one, by channel."""
-        host_up = recipient.scout_host_up()
+        host_settling = scout_roster.host_settling()
         candidates = [
             (row, lemon_id, armed)
             for row in rows
             if (lemon_id := lemon_ids.get(row.channel)) is not None
-            and (armed := _armed(lemon_id, host_up)) is not None
+            and (armed := _armed(lemon_id, host_settling)) is not None
         ]
         if now - self._listing.at >= _TTL_SECONDS:
             self._relist([row for row, _, _ in candidates], now)
