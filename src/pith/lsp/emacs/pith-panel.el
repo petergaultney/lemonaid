@@ -98,7 +98,7 @@ with a dot."
                (arrow (if (> (pith-comment-depth comment) 0) "↳ " ""))
                (dot (if (funcall unread-p comment) (propertize "● " 'face 'pith-unread) ""))
                (author (propertize (pith-comment-author comment)
-                                   'face (if resolved 'pith-resolved 'bold)))
+                                   'face (if resolved 'pith-resolved 'pith-author)))
                (stamp (propertize (concat " · " (pith--when (pith-comment-at comment))
                                           (if resolved " · resolved" ""))
                                   'face 'shadow))

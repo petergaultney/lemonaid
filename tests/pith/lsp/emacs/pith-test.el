@@ -625,6 +625,16 @@ buffer's text in the argument's range when it went.")
         (should (memq 'pith-anchor (ensure-list (get-text-property (+ why 2) 'face))))
         (should-not (memq 'pith-anchor (ensure-list (get-text-property (+ why 3) 'face))))))))
 
+(ert-deftest pith-test-the-panel-draws-authors-quieter-than-their-text ()
+  (pith-test--with-work
+    (pith-test--visit (pith-test--python-file))
+    (pith-test--keys "C-c ; p")
+    (with-current-buffer (pith-panel-buffer)
+      (goto-char (point-min))
+      (search-forward "Caleb Gregory ·")
+      (should (eq (get-text-property (match-beginning 0) 'face) 'pith-author)))
+    (should (equal (face-attribute 'pith-author :inherit) '(shadow bold)))))
+
 (ert-deftest pith-test-a-redraw-keeps-point-on-a-quote-line ()
   (pith-test--with-work
     (pith-test--visit (pith-test--python-file))
