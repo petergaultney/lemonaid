@@ -4,7 +4,7 @@ pith keeps review comments in the file they are about: small anchor markers in t
 mark the text a thread is about, and every comment is one JSON line in a section at the
 end of the file that we only ever append to. Editors render the threads beside the text;
 the raw file is not meant to be read as a conversation. It has a CLI (`pith comments`), a
-language server (`pith lsp`) with an nvim client, and a lemonaid document plugin
+language server (`pith lsp`) with nvim and emacs clients, and a lemonaid document plugin
 (`pith doc-plugin`), so a lemon's doc waiter wakes for your comments.
 
 Python and Markdown files are supported.
@@ -329,8 +329,8 @@ whether the call names a lemon.
 A server that doesn't answer passes the choice to the next. A new editor is `$EDITOR`
 (else nvim), started with `+<line>` before the file, as vi and emacs take it, in a new
 window or tab beside the lemon (`lemonaid lemon open-beside`; see
-[open-beside.md](open-beside.md)). Only nvim has a pith client, so pith warns that any
-other editor opens the file without its comments. The program is found on `PATH` first,
+[open-beside.md](open-beside.md)). Only nvim and emacs (`emacs` or `emacsclient`) have a pith
+client, so pith warns that any other editor opens the file without its comments. The program is found on `PATH` first,
 so a missing one fails here and the inbox falls back to the row's URI.
 
 Without `--line`, the file opens at the anchor of the thread holding that lemon's latest
@@ -424,6 +424,42 @@ server to the buffers already open.
   or in the window already showing it, and leaves the cursor where it was unless
   given `--focus`.
 
+## The emacs client
+
+pith ships an emacs client beside the server, in the directory `pith editor emacs-path`
+prints. It needs emacs 30. Put the directory on `load-path` and set it up:
+
+```elisp
+(add-to-list 'load-path
+             (string-trim (shell-command-to-string "pith editor emacs-path")))
+(require 'pith)
+(pith-setup)
+```
+
+It meets the same stories as the nvim client, with emacs's conventions: the keys are
+under `C-c ;`, the marks are in the left margin (a terminal frame has no fringe), the
+panel is a side window, and you write a comment in a buffer at the bottom, where `C-c C-c`
+sends it and `C-c C-k` keeps a draft. The client's
+[README](../src/pith/lsp/emacs/README.md) lists the keys and has a recipe that gives evil
+users the nvim client's keys.
+
+- **Its own connection.** The client runs `pith lsp` over a JSON-RPC connection of its
+  own, not through eglot, since eglot gives a buffer one server and a Python buffer's
+  is its type checker. So the client sends the buffer's text to the server itself and
+  applies the server's edits to the buffer in one undo step.
+- **A lemon's writes.** A buffer without unsaved changes reloads through
+  `auto-revert-mode`, which the client turns on in pith's buffers unless
+  `global-auto-revert-mode` is on.
+- **Drafts** are in `pith-drafts-directory`, held with emacs's own file locks, so a
+  second emacs never takes a draft the first has open, and a draft an emacs held when it
+  crashed is free again.
+- **`pith editor open`** shows the file in the frame you last used: in a window already
+  showing it, else in a new window beside the selected one. One emacs daemon may have
+  frames in several terminals, and the server can't tell the client which one is beside
+  the lemon, so the frame you last used stands in for it. The server records the terminal
+  of the frame selected when it started (an `emacsclient -t` frame carries its client's
+  `TMUX` and `WEZTERM_PANE`), so `--focus` brings that terminal forward.
+
 ## Watching a file for comments
 
 With `pith doc-plugin` in `[[watch.doc.plugins]]`, `lemonaid watch doc` asks pith for a
@@ -456,8 +492,8 @@ Put your preferences for guides in `~/.lemons/skills/review-guide/overlay.md`.
 - A pith process that stops between lemonaid showing a file's first row and pith
   recording the row's id can't tell, on its next try, whether the person has dismissed
   that row since, and shows it again.
-- The editor `pith editor open` starts beside a lemon is `$EDITOR`, and only nvim, with
-  the client set up, shows comments in it. An editor that doesn't take `+<line>` gets it
+- The editor `pith editor open` starts beside a lemon is `$EDITOR`, and only nvim and
+  emacs, with the client set up, show comments in it. An editor that doesn't take `+<line>` gets it
   anyway. A lemon in cmux or an OpenClaw session
   gets none, since lemonaid records no workspace to open it beside.
 - When lemonaid can't be reached, a reply row stays as it was, and pith shows it again
