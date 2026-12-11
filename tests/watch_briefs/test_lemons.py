@@ -172,13 +172,13 @@ def test_a_deaf_lemon_is_reported_once_after_it_stays_deaf(grove, monkeypatch):
     assert _poll(w) == []
 
 
-def test_a_lemon_whose_registered_scout_the_host_serves_is_not_deaf(grove, monkeypatch):
-    """As after the laptop sleeps, when every scout's last poll is stale until it next wakes."""
+def test_a_lemon_whose_scout_a_settling_host_brings_back_is_not_deaf(grove, monkeypatch):
+    """As while the host restarts, having released every scout's lock."""
     _, child, _, _, _, _ = grove
     clock = [0.0]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: False)
-    monkeypatch.setattr(lemon_liveness.recipient, "scout_host_up", lambda: True)
+    monkeypatch.setattr(lemon_liveness.scout_roster, "host_settling", lambda: True)
     scout_roster.register(child, "codex:child", "child", "")
     w = _watch(grove)
     clock[0] = 61.0

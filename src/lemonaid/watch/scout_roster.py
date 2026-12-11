@@ -184,3 +184,14 @@ def _starting() -> bool:
 def host_coming() -> bool:
     """Whether a host is restarting, or was just started and has yet to take the host lock."""
     return _restarting() or _starting()
+
+
+def host_settling() -> bool:
+    """Whether a host is coming (`host_coming`) or took its lock in the last `_START_WAIT`
+    seconds, so the scouts it serves may not hold their own locks yet."""
+    try:
+        fresh = time.time() - host_lock_path().stat().st_mtime <= _START_WAIT
+    except OSError:
+        fresh = False
+
+    return host_coming() or (fresh and bool(host_pid()))

@@ -1,5 +1,3 @@
-import os
-
 from lemonaid.grove.layout import state
 from lemonaid.messages import store
 from lemonaid.watch import cursors, subscription_state, wait_state, waiter_lock
@@ -54,26 +52,33 @@ def test_heartbeat_writes_are_bounded_and_stalled_waiters_still_go_deaf(tmp_path
     lemon = "idle.IndexElf"
     lock = wait_state.lock_path(lemon)
     lock.parent.mkdir(parents=True)
-    now = wait_state.time.time()
-    monkeypatch.setattr(wait_state.time, "time", lambda: now)
+    clock = {"time": wait_state.time.time(), "monotonic": wait_state.time.monotonic()}
+    monkeypatch.setattr(wait_state.time, "time", lambda: clock["time"])
+    monkeypatch.setattr(wait_state.time, "monotonic", lambda: clock["monotonic"])
+
+    def advance(seconds):
+        clock["time"] += seconds
+        clock["monotonic"] += seconds
+
     beat = lock.with_suffix(".beat")
     with waiter_lock.acquire(lock):
         wait_state.beat(lemon)
         before = _stamp(beat)
         for _ in range(19):
-            now += 0.5
+            advance(0.5)
             wait_state.beat(lemon)
             assert wait_state.is_armed(lemon)
         assert _stamp(beat) == before
 
-        os.utime(beat, (now - wait_state._BEAT_EVERY - 1,) * 2)
+        advance(wait_state._BEAT_EVERY)
         wait_state.beat(lemon)
         assert _stamp(beat) != before
-        now += wait_state.STALE + 1
+        advance(wait_state.STALE + 1)
         assert wait_state.deaf(lemon)
         assert not wait_state.is_armed(lemon)
 
-        # A future timestamp must not suppress heartbeats after a clock correction.
-        os.utime(beat, (now + 60, now + 60))
+        # A beat under an earlier acquisition of the lock, as before a reboot, must not
+        # suppress heartbeats.
+        beat.write_text(f"{clock['monotonic']} 1\n")
         wait_state.beat(lemon)
-        assert beat.stat().st_mtime < now
+        assert beat.read_text().split()[1] == str(lock.stat().st_mtime_ns)

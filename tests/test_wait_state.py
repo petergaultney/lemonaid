@@ -31,6 +31,46 @@ def test_a_waiter_that_stops_polling_is_deaf_until_it_beats_again():
         assert wait_state.is_armed(_LEMON) and waiter.is_armed(mailbox)
 
 
+def test_a_waiter_is_not_deaf_after_the_computer_sleeps_but_is_when_awake_and_silent(monkeypatch):
+    lock = wait_state.lock_path(_LEMON)
+    lock.parent.mkdir(parents=True)
+    with waiter_lock.acquire(lock):
+        wait_state.beat(_LEMON)
+        slept = time.time() + 3600
+        monkeypatch.setattr(wait_state.time, "time", lambda: slept)
+        assert wait_state.is_armed(_LEMON) and not wait_state.deaf(_LEMON)
+
+        awake = time.monotonic() + wait_state.STALE + 1
+        monkeypatch.setattr(wait_state.time, "monotonic", lambda: awake)
+        assert wait_state.deaf(_LEMON)
+
+
+def test_a_waiter_that_stops_polling_is_deaf_although_the_wall_clock_went_back(monkeypatch):
+    lock = wait_state.lock_path(_LEMON)
+    lock.parent.mkdir(parents=True)
+    with waiter_lock.acquire(lock):
+        wait_state.beat(_LEMON)
+        earlier = time.time() - 3600
+        awake = time.monotonic() + wait_state.STALE + 1
+        monkeypatch.setattr(wait_state.time, "time", lambda: earlier)
+        monkeypatch.setattr(wait_state.time, "monotonic", lambda: awake)
+
+        assert wait_state.deaf(_LEMON) and not wait_state.is_armed(_LEMON)
+
+
+def test_a_waiter_that_beat_after_the_wall_clock_went_back_is_not_deaf_after_sleep(monkeypatch):
+    lock = wait_state.lock_path(_LEMON)
+    lock.parent.mkdir(parents=True)
+    with waiter_lock.acquire(lock):
+        taken = time.time() + 3600  # the clock went back an hour after the lock was taken
+        os.utime(lock, (taken, taken))
+        wait_state.beat(_LEMON)
+        slept = time.time() + 7200
+        monkeypatch.setattr(wait_state.time, "time", lambda: slept)
+
+        assert wait_state.is_armed(_LEMON) and not wait_state.deaf(_LEMON)
+
+
 def test_a_silent_lemon_with_no_waiter_is_not_deaf():
     lock = wait_state.lock_path(_LEMON)
     lock.parent.mkdir(parents=True)

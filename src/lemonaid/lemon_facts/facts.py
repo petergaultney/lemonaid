@@ -17,7 +17,7 @@ from ..launch import window
 from ..lemon_watchers import owners
 from ..log import get_logger
 from ..messages import autoresume_tmux, recipient, resume_log, store
-from ..watch import registry
+from ..watch import registry, scout_roster
 
 _log = get_logger("lemon_facts")
 
@@ -114,7 +114,7 @@ def gather(
     alive = recipient.harness_alive(row, commands) if row is not None else False
     if alive and row is not None and owners.on_recorded_tty(row, running) is False:
         alive = False  # the harness on its tty is another lemon
-    armed = recipient.armed(mailbox, recipient.scout_host_up())
+    armed = recipient.armed(mailbox, scout_roster.host_settling())
     state = recipient.classify(
         found.channel,
         row,
