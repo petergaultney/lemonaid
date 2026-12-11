@@ -7,6 +7,7 @@ page on the main thread, so it is only ever called from another thread.
 """
 
 import threading
+from collections import abc
 
 import webview
 from PyObjCTools import AppHelper
@@ -19,6 +20,18 @@ _log = get_logger("grove.window")
 
 def _share(shared: api.Shared) -> float:
     return shared.config.tui.grove_window_cover_share
+
+
+def _over(
+    grove: abc.Sequence[float], terminal: abc.Sequence[float] | None, shared: api.Shared
+) -> bool:
+    """With no terminal window found (the lookup lists only windows on screen), whether the window
+    is over it is whatever it was when last measured."""
+    return (
+        shared.over
+        if terminal is None
+        else placement.over_terminal(grove, terminal, _share(shared))
+    )
 
 
 def _say_placement(window: webview.Window, shared: api.Shared) -> None:
@@ -37,7 +50,7 @@ def _remember(window: webview.Window, shared: api.Shared) -> None:
         return
 
     terminal = native.terminal_frame(shared.terminal)
-    shared.over, shared.placed = placement.over_terminal(now, terminal, _share(shared)), now
+    shared.over, shared.placed = _over(now, terminal, shared), now
     if shared.over:
         settings.forget_frame(shared.displays)
     else:
@@ -64,7 +77,10 @@ def _place(window: webview.Window, shared: api.Shared) -> str:
     shared.placing, shared.displays = True, native.displays()
     try:
         kept, terminal = settings.frame(shared.displays), native.terminal_frame(shared.terminal)
-        shared.over = not kept or placement.over_terminal(kept, terminal, _share(shared))
+        # a saved position stands when there is no terminal window to measure it against
+        shared.over = not kept or (
+            terminal is not None and placement.over_terminal(kept, terminal, _share(shared))
+        )
         if shared.over:
             where = native.cover(window.native, shared.terminal)
         else:
@@ -89,7 +105,7 @@ def leave(window: webview.Window, shared: api.Shared) -> None:
 
     def measure() -> None:
         here, terminal = native.frame_of(window.native), native.terminal_frame(shared.terminal)
-        over.append(placement.over_terminal(here, terminal, _share(shared)))
+        over.append(_over(here, terminal, shared))
         _log.info(
             "%s: at %s, the terminal's window at %s",
             "hidden" if over[0] else "stays up, giving the terminal the focus",
@@ -103,6 +119,8 @@ def leave(window: webview.Window, shared: api.Shared) -> None:
     if not over or over[0]:
         hide(window, shared)
     else:
+        shared.over = False
+        _say_placement(window, shared)
         AppHelper.callAfter(native.focus, shared.terminal)
 
 
@@ -149,8 +167,8 @@ def show(window: webview.Window, shared: api.Shared, client: str) -> None:
         shared.terminal = native.front_app() or shared.terminal
         terminal = native.terminal_frame(shared.terminal)
         here = native.frame_of(window.native)
-        floating = window.native.isVisible() and not placement.over_terminal(
-            here, terminal, _share(shared)
+        floating = window.native.isVisible() and not _over(
+            here, terminal, shared
         )  # measured against the terminal just summoned from, which may be under it now
         if floating:
             shared.over = False
