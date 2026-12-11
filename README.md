@@ -67,10 +67,10 @@ It can also:
 
 Plugins are plain programs that talk to lemonaid over a small protocol, so you can write one in any language.
 
-- A [document plugin](docs/doc-plugins.md) teaches watchers a comment format. [pith](docs/pith.md) is one, and keeps review comments inside your Python and Markdown files.
+- A [document plugin](docs/doc-plugins.md) teaches watchers a comment format. [marj](https://github.com/calebgregory/marj) is one, and keeps review comments inside your Python and Markdown files.
 - A [watch source](docs/source-plugins.md) lets a lemon follow something new, as Slack does.
 - An [arranger](docs/arrange.md) reorders the inbox.
-- A tool acting for a lemon can [run a command beside it](docs/open-beside.md) and bring a pane forward, whichever terminal the lemon is in. pith uses this to open a file next to the lemon that wrote in it.
+- A tool acting for a lemon can [run a command beside it](docs/open-beside.md) and bring a pane forward, whichever terminal the lemon is in. marj uses this to open a file next to the lemon that wrote in it.
 
 ## Installation
 

@@ -82,14 +82,14 @@ def test_a_failed_opener_s_error_is_logged(monkeypatch, caplog):
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda argv, **kw: subprocess.CompletedProcess(argv, 1, b"", b"pith editor: no editor\n"),
+        lambda argv, **kw: subprocess.CompletedProcess(argv, 1, b"", b"marj editor: no editor\n"),
     )
     config = _config(editor="my-editor {path}")
 
     with caplog.at_level("WARNING"):
         handlers.handle_notification({"opener": "editor", "path": "/notes/a.md"}, config)
 
-    assert "opener my-editor exited 1: pith editor: no editor" in caplog.text
+    assert "opener my-editor exited 1: marj editor: no editor" in caplog.text
 
 
 @pytest.mark.parametrize("status", [0, 1], ids=["opened", "failed"])

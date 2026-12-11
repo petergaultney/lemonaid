@@ -72,7 +72,6 @@ _SCRIPT_CASES = {
     "lemonaid-claude-statusline": [],
     "lemonaid-relay-comments": ["body", "/doc.md"],
     "lemonaid-slack": ["--help"],
-    "pith": ["skills-dir"],
 }
 
 
