@@ -49,7 +49,7 @@ For installation and harness setup, start with the [README](../README.md).
 
 ## Extend it
 
-- [Document plugins](doc-plugins.md), and [pith](pith.md), which keeps review comments in your Python and Markdown files
+- [Document plugins](doc-plugins.md), and [marj](https://github.com/calebgregory/marj), which keeps review comments in your Python and Markdown files
 - [Watch sources](source-plugins.md)
 - [Inbox rows for a lemon](inbox-items.md): a tool's own notifications, shown beneath a lemon
 - [Commands beside a lemon](open-beside.md): a tool's window next to a lemon, in whichever terminal it runs

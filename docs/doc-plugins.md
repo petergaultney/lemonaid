@@ -2,7 +2,7 @@
 
 `lemonaid watch doc` knows no comment format. A document plugin is a command that finds the comment threads in a document and removes them from its body; lemonaid runs every configured plugin on each snapshot it reads and does the rest: polling, quiet periods, cursors, delivery, own-edit attribution and brief bookkeeping.
 
-[Relay Comments](#relay-comments) is the plugin configured by default. It ships in the same package as lemonaid (`lemonaid-relay-comments`) but talks to it only through the protocol below; neither imports the other. [pith](pith.md), review comments kept in Python and Markdown files, ships the same way (`pith doc-plugin`).
+[Relay Comments](#relay-comments) is the plugin configured by default. It ships in the same package as lemonaid (`lemonaid-relay-comments`) but talks to it only through the protocol below; neither imports the other. [marj](https://github.com/calebgregory/marj), review comments kept in Python and Markdown files, is another, installed on its own (`marj doc-plugin`); its README has the config to add.
 
 ## Configuring plugins
 

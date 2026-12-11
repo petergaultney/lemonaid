@@ -1,3 +1,0 @@
-# Skills pith ships, for lemonaid's [[skills.sources]] (`command = "pith skills-dir"`).
-# review-guide starts a workflow, so it installs only when named.
-optional = ["review-guide"]
