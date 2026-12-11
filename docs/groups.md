@@ -1,10 +1,11 @@
 # Groups
 
-A group is a name for a set of lemons, so many efforts stay findable in the inbox. A lemon can be in any number of groups. Parent links can seed a group, but don't define one: a reviewer is parented by the lemon whose PR it reviews, and a control center may parent everything.
+A group is a name for a set of lemons, so many efforts stay findable in the inbox. A lemon is in one group unless asked otherwise: `group join` moves it. Parent links can seed a group, but don't define one: a reviewer is parented by the lemon whose PR it reviews, and a control center may parent everything.
 
 ```bash
 lemonaid group create "Inbox work" self --tree       # me, my children, their children
-lemonaid group add "Inbox work" <lemon> [<lemon>...]   # --tree adds each one's descendants
+lemonaid group join "Inbox work" <lemon> [<lemon>...]  # moves them in, out of their other groups; --tree for descendants
+lemonaid group add "Inbox work" <lemon> --also         # a second group: refused without --also if one is in another
 lemonaid group remove "Inbox work" <lemon>
 lemonaid group rename "Inbox work" "Inbox"
 lemonaid group delete "Inbox"                          # the lemons themselves are untouched
@@ -18,7 +19,9 @@ lemonaid lemon start work:4 --brief <file> --group "Inbox work"
 
 A `<lemon>` is a Lemon-ID, an attached lemon's channel, a brief's name or path, or `self`, as for `lemon parent`. The brief need not be attached yet, so a lead can put a child in its group before the child starts. Every command takes `--json`.
 
-- **`create` makes a group; `add` needs one that exists,** so a mistyped name is an error rather than a second group. So does `--group` on `place open` and `lemon start`, which checks before anything opens.
+- **`join` moves, and `create` with members moves too:** each lemon named, and each descendant under `--tree`, leaves every other group it was in, and the briefs' `Groups:` lines follow. `--json` adds `left`, mapping each lemon that left groups to their names. Each is one change: a failure leaves every membership as it was, and repeating a `join` rewrites the briefs' lines even when the database already agrees. Memberships made earlier aren't changed.
+- **`add` keeps a lemon's other groups, and says so:** it refuses, changing nothing, when a lemon it names is in another group, and the error names `join` and `--also`. `--also` puts the lemon in both; it is then drawn in each.
+- **`create` makes a group; `join` and `add` need one that exists,** so a mistyped name is an error rather than a second group. So does `--group` on `place open` and `lemon start`, which checks before anything opens.
 - **A group with no members is gone,** as far as anything shows: `list`, the inbox and its `+` list leave it out, and there's nothing to clean up. Making a group with its name again brings it back, in its old place, and renaming another group to that name takes it over.
 - **Names are trimmed, unique, and can't contain a comma** or a control character.
 - **A child joins its parent's groups:** when `brief new --child` writes its brief, and when `place open` or `lemon start` starts it with `--parent` and no `--group`. `--group` names other groups instead. A resumed or replacement session on the same brief keeps its groups, since they belong to the brief's Lemon-ID. Starting it again with `--parent` adds the parent's groups back, even ones it was removed from. A lead finds its own groups with `group list --self`.
@@ -61,7 +64,7 @@ Two machines both working on one brief at once would each rewrite its line from 
   - Group order and the ungrouped lemons are untouched.
   - A `♛` in the indicator strip, beside the emoji and before the child count, marks the lead; it is shown only on the lead's row under that group, and is a different mark from the pin's `▪` and the `↑`/`↓` arrows.
   - Set `[tui] group_lead_first = false` to turn off the sort, the `♛` and the ancestor rule.
-- **A lemon in two groups appears in both.**
+- **A lemon in two groups appears in both.** `group add --also` or the inbox's `+` makes that happen; `group join` moves.
 - **`Enter` on a header collapses the group,** leaving only the header and any rows that remain visible; a collapsed group with no visible rows reads `(0/3)` for three current members. Pinned lemons remain visible, and `Tab` also collapses or opens a group from its header or any of its lemons. A lemon you collapse from stays drawn under the cursor until you move off it. Open (`▾`) and collapsed (`▸`) headers are filled with the group's own color. At the header's right end, one status-colored symbol block appears per represented brief status, in priority order: `!` alert, `?` blocked, `N` running, `m` merge, `✓` approve, `o` outside, `d` done. When the bar has room for all seven, each status has its own slot there, in the same place on every header, so one status can be scanned down the list. When it doesn't, as in a narrow sidebar, the blocks present pack against the right end instead. In [attention mode](config.md#attention-mode), clicking a block opens the grove zoomed into the group's block. Each badge includes the number of members in that status, such as `?2` or `m1`; read and unread `done` members count together. Folded and hidden current members contribute too; lemons without a brief status add no status badge. Unread remains a dot beside each lemon's name. Each block has contrasting text and one status-colored space before its symbol and after its count, for example ` ?2 `.
 - **`Shift`+`↑` / `Shift`+`↓` on a header move the group up or down** in the persistent group order, across status bands. The same order is used by `lemonaid group list`; `lemonaid group move <name> --up`, `--down` or `--to N` changes it from a script.
 - **Each header is underlined across the list's width,** so stacked collapsed headers of one color stay apart.

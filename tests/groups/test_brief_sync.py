@@ -4,7 +4,7 @@ from lemonaid.brief.lemon import lemon_id
 from lemonaid.inbox import db
 from tests.lineage.shared import lemon
 
-from .shared import run
+from .shared import create_also, run
 
 
 def _text(name: str) -> str:
@@ -14,7 +14,7 @@ def _text(name: str) -> str:
 def test_group_changes_rewrite_each_members_line(capsys):
     one = lemon("one")
     run(capsys, "group", "create", "A", one, "--json")
-    run(capsys, "group", "create", "B", one, "--json")
+    create_also(capsys, "B", one)
     assert groups.line.read(_text("one")) == ("A", "B")
 
     run(capsys, "group", "rename", "A", "Alpha", "--json")

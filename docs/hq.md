@@ -126,10 +126,10 @@ Put it in a group so the inbox keeps the work together:
 
 ```bash
 lemonaid group create "Billing" self --tree
-lemonaid group add "Billing" <lemon>
+lemonaid group join "Billing" <lemon>
 ```
 
-`create` makes a group and `add` needs one that exists, so a typo is an error rather than a second group. See [groups](groups.md).
+`create` makes a group and `join` needs one that exists, so a typo is an error rather than a second group. See [groups](groups.md).
 
 Tell each adopted lemon what a brief is and to keep Status and `## Now` true. `lemonaid tell <lemon> "..."` reaches it ([messages](messages.md)). A lemon with a brief also needs one watcher running for it (see `lemonaid watch --self --status`); for a Claude lemon the Stop hook starts its push scout or asks for one.
 

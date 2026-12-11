@@ -2,7 +2,7 @@ import pytest
 
 from tests.lineage.shared import lemon
 
-from .shared import members, run
+from .shared import create_also, members, run
 
 
 def test_a_group_holds_the_lemons_it_was_created_with(capsys):
@@ -22,8 +22,8 @@ def test_a_lemon_can_be_in_more_than_one_group(capsys, monkeypatch):
     run(capsys, "group", "create", "Second", "--json")
     monkeypatch.setenv("LEMONAID_CHANNEL", "claude:me")
 
-    run(capsys, "group", "add", "First", "self", "--json")
-    run(capsys, "group", "add", "Second", "self", "--json")
+    run(capsys, "group", "join", "First", "self", "--json")
+    run(capsys, "group", "add", "Second", "self", "--also", "--json")
     mine = run(capsys, "group", "list", "--self", "--json")
 
     assert [g["name"] for g in mine["groups"]] == ["First", "Second"]
@@ -50,8 +50,8 @@ def test_adding_a_member_twice_reports_only_the_first(capsys):
     one = lemon("one")
     run(capsys, "group", "create", "G", "--json")
 
-    first = run(capsys, "group", "add", "G", one, "--json")
-    again = run(capsys, "group", "add", "G", one, "--json")
+    first = run(capsys, "group", "join", "G", one, "--json")
+    again = run(capsys, "group", "join", "G", one, "--json")
 
     assert first["added"] == [one]
     assert again["added"] == []
@@ -61,7 +61,7 @@ def test_adding_a_member_twice_reports_only_the_first(capsys):
 def test_remove_takes_a_lemon_out_of_one_group_only(capsys):
     one = lemon("one")
     run(capsys, "group", "create", "A", one, "--json")
-    run(capsys, "group", "create", "B", one, "--json")
+    create_also(capsys, "B", one)
 
     removed = run(capsys, "group", "remove", "A", one, "--json")
 
@@ -75,7 +75,7 @@ def test_remove_takes_a_lemon_out_of_one_group_only(capsys):
 def test_rename_keeps_members_and_refuses_a_taken_name(capsys):
     one = lemon("one")
     run(capsys, "group", "create", "Old", one, "--json")
-    run(capsys, "group", "create", "Taken", one, "--json")
+    create_also(capsys, "Taken", one)
 
     refused = run(capsys, "group", "rename", "Old", "Taken", "--json")
     renamed = run(capsys, "group", "rename", "Old", "New", "--json")
@@ -98,7 +98,7 @@ def test_delete_forgets_the_group_and_its_memberships(capsys):
 def test_groups_list_in_the_order_they_were_made(capsys):
     lemon("one")
     for name in ("b", "a", "c"):
-        run(capsys, "group", "create", name, "one", "--json")
+        create_also(capsys, name, "one")
 
     assert [g["name"] for g in run(capsys, "group", "list", "--json")["groups"]] == ["b", "a", "c"]
 
@@ -106,7 +106,7 @@ def test_groups_list_in_the_order_they_were_made(capsys):
 def test_group_move_sets_a_one_based_position_and_keeps_order_persisted(capsys):
     one = lemon("one")
     for name in ("First", "Second", "Third"):
-        run(capsys, "group", "create", name, one, "--json")
+        create_also(capsys, name, one)
 
     moved = run(capsys, "group", "move", "Third", "--to", "1", "--json")
 
@@ -121,7 +121,7 @@ def test_group_move_sets_a_one_based_position_and_keeps_order_persisted(capsys):
 def test_group_move_up_and_down_and_invalid_positions(capsys):
     one = lemon("one")
     for name in ("First", "Second", "Third"):
-        run(capsys, "group", "create", name, one, "--json")
+        create_also(capsys, name, one)
 
     run(capsys, "group", "move", "Third", "--up", "--json")
     run(capsys, "group", "move", "First", "--down", "--json")

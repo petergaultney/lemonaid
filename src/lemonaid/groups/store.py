@@ -117,7 +117,7 @@ def names_of(conn: sqlite3.Connection, lemon_id: str) -> tuple[str, ...]:
     return tuple(group.name for group in groups_of(conn, lemon_id))
 
 
-def create(conn: sqlite3.Connection, name: str) -> Group:
+def create(conn: sqlite3.Connection, name: str, *, commit: bool = True) -> Group:
     """A new group below every other, or the one called *name* if it has no members.
 
     A group with no members is gone as far as anything shows, so making it
@@ -131,7 +131,9 @@ def create(conn: sqlite3.Connection, name: str) -> Group:
         if find(conn, name).members:
             raise GroupError(f"A group named {name!r} already exists") from None
 
-    conn.commit()
+    if commit:
+        conn.commit()
+
     return find(conn, name)
 
 
@@ -145,16 +147,30 @@ def _join(conn: sqlite3.Connection, group_id: int, lemon_id: str) -> bool:
     )
 
 
-def add(conn: sqlite3.Connection, group: Group, lemon_ids: abc.Iterable[str]) -> list[str]:
+def add(
+    conn: sqlite3.Connection,
+    group: Group,
+    lemon_ids: abc.Iterable[str],
+    *,
+    commit: bool = True,
+) -> list[str]:
     """Put each lemon in *group*. Returns the ones that weren't members already."""
     added = [
         lemon_id for lemon_id in dict.fromkeys(lemon_ids) if _join(conn, group.group_id, lemon_id)
     ]
-    conn.commit()
+    if commit:
+        conn.commit()
+
     return added
 
 
-def remove(conn: sqlite3.Connection, group: Group, lemon_ids: abc.Iterable[str]) -> list[str]:
+def remove(
+    conn: sqlite3.Connection,
+    group: Group,
+    lemon_ids: abc.Iterable[str],
+    *,
+    commit: bool = True,
+) -> list[str]:
     """Take each lemon out of *group*. Returns the ones that were members."""
     removed = [
         lemon_id
@@ -164,7 +180,9 @@ def remove(conn: sqlite3.Connection, group: Group, lemon_ids: abc.Iterable[str])
             (group.group_id, lemon_id),
         ).rowcount
     ]
-    conn.commit()
+    if commit:
+        conn.commit()
+
     return removed
 
 
