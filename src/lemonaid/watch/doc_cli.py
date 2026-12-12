@@ -183,7 +183,7 @@ def run(a: argparse.Namespace) -> int:
     elif a.openclaw_session:
         problem = delivery.openclaw_setup_problem(a.openclaw_cli)
         deliver = delivery.to_openclaw(
-            a.openclaw_session, a.me, a.hq_session, a.openclaw_cli, _OPENCLAW_TURN_TIMEOUT_MS
+            a.openclaw_session, a.me, a.openclaw_cli, _OPENCLAW_TURN_TIMEOUT_MS
         )
         once = a.once
     else:
@@ -299,10 +299,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="run an OpenClaw agent turn in this session for each event",
     )
     ap.add_argument(
-        "--hq-session",
-        default="agent:main:main",
-        help="OpenClaw session that reaches the human directly",
-    )
+        "--hq-session", default="", help=argparse.SUPPRESS
+    )  # ignored; older waiter units pass it
     ap.add_argument("--openclaw-cli", default="openclaw", help="the openclaw executable")
     ap.add_argument(
         "--idle-expire",

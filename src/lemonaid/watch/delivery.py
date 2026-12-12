@@ -216,7 +216,7 @@ def openclaw_turn(
     return deliver
 
 
-def to_openclaw(session_key: str, me: str, hq_session: str, cli: str, timeout_ms: int) -> Deliver:
+def to_openclaw(session_key: str, me: str, cli: str, timeout_ms: int) -> Deliver:
     """A watch-doc event as one agent turn in `session_key` (see `openclaw_turn`)."""
 
     def text(message: str) -> str:
@@ -226,8 +226,7 @@ def to_openclaw(session_key: str, me: str, hq_session: str, cli: str, timeout_ms
                 "",
                 "Use the watch-doc skill: re-read the document and reply inline to every unanswered comment thread,",
                 f"signing each reply {me}; where a reply records an author ID, use {session_key}.",
-                "This turn only answers comments: do not refile or move anything, and do not message the user directly.",
-                f"If something needs the user outside the document, hand it to the user's session with sessions_send to {hq_session}.",
+                "This turn only answers comments: do not refile or move anything.",
             ]
         )
 
