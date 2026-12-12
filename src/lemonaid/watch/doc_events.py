@@ -18,6 +18,7 @@ from . import (
     own_edits,
     own_edits_replay,
     path_presence,
+    reader_ids,
     signature,
     turns,
 )
@@ -150,7 +151,7 @@ def open_watch(
         doc=doc,
         own_root=own_root,
         writer=writer,
-        mine=signature.forms([me, *legacy]),
+        mine=signature.forms([me, *legacy]) | reader_ids.of([me]),
         edits=edits,
         quiet=quiet,
         reported_path=stem.with_suffix(".reported.json"),

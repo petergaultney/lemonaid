@@ -1,44 +1,57 @@
 """`lemonaid-relay-comments`: the Relay Comments document plugin.
 
-It serves lemonaid's document plugin protocol on stdin and stdout until stdin closes;
-see docs/doc-plugins.md.
+With no arguments it serves lemonaid's document plugin protocol on stdin and stdout until
+stdin closes (docs/doc-plugins.md). With a command, such as `reply`, it writes a comment.
 """
 
+import shlex
 import sys
 import typing as ty
 from collections import abc
 
-from . import threads
+from . import attribution, commands, threads
 
 _HELLO: ty.Final = b"lemonaid-doc-plugin 1\n"
 
 
-def _thread_lines(text: str, mine: abc.Set[str]) -> abc.Iterator[str]:
-    for thread in threads.threads(text):
+_NOTE: ty.Final = (
+    "note Answer a thread only with the `reply:` command under it; it signs with your"
+    " Brief-ID. Never write a comment block by hand, and never sign as anyone else."
+)
+
+
+def _thread_lines(path: str, text: str, mine: abc.Set[str]) -> abc.Iterator[str]:
+    found = threads.threads(text)
+    if found:
+        yield _NOTE
+    for thread in found:
         author = threads.last_block(thread)[0]
+        warnings = attribution.warnings(text, thread)
         yield f"thread {threads.key(thread)}"
         yield f"last {' '.join(author.splitlines())}"
-        if author not in mine:
+        if not threads.is_mine(thread, mine):
             yield "waiting"
-        yield f"gist {threads.gist(thread)}"
+        yield f"gist {'(see warning) ' if warnings else ''}{threads.gist(thread)}"
+        yield from (f"text {line}" for line in warnings)
         yield from (f"text {line}" for line in threads.full_text(thread).split("\n"))
+        yield f"text reply: lemonaid relay-comments reply {shlex.quote(path)} {threads.key(thread)}"
 
 
-def answer(operation: str, text: str, names: abc.Set[str]) -> str:
+def answer(operation: str, path: str, text: str, names: abc.Set[str]) -> str:
     if operation == "body":
         return threads.body_without_threads(text)
 
-    return "".join(f"{line}\n" for line in _thread_lines(text, names))
+    return "".join(f"{line}\n" for line in _thread_lines(path, text, names))
 
 
-def _request(stdin: ty.BinaryIO) -> tuple[str, str, set[str]] | None:
-    """(operation, text, names) of the next request, or None once stdin closes, even
+def _request(stdin: ty.BinaryIO) -> tuple[str, str, str, set[str]] | None:
+    """(operation, path, text, names) of the next request, or None once stdin closes, even
     partway through a request."""
     first = stdin.readline()
     if not first.endswith(b"\n"):
         return None
 
-    operation = first.decode().partition(" ")[0]
+    operation, _, path = first.decode().rstrip("\n").partition(" ")
     names: set[str] = set()
     while (line := stdin.readline().decode()).startswith("name "):
         names.add(line[len("name ") :].rstrip("\n"))
@@ -47,22 +60,25 @@ def _request(stdin: ty.BinaryIO) -> tuple[str, str, set[str]] | None:
         return None
 
     text = stdin.read(int(size))
-    return (operation, text.decode(), names) if len(text) == int(size) else None
+    return (operation, path, text.decode(), names) if len(text) == int(size) else None
 
 
 def serve(stdin: ty.BinaryIO, stdout: ty.BinaryIO) -> None:
     stdout.write(_HELLO)
     stdout.flush()
     while (request := _request(stdin)) is not None:
-        operation, text, names = request
+        operation, path, text, names = request
         if operation not in ("body", "threads"):
             stdout.write(f"error unknown operation {operation}\n".encode())
         else:
-            result = answer(operation, text, names).encode()
+            result = answer(operation, path, text, names).encode()
             stdout.write(f"ok {len(result)}\n".encode() + result)
         stdout.flush()
 
 
 def main() -> int:
+    if len(sys.argv) > 1:
+        return commands.run(sys.argv[1:])
+
     serve(sys.stdin.buffer, sys.stdout.buffer)
     return 0
