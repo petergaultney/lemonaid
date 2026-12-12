@@ -85,3 +85,11 @@ def test_a_relative_pattern_file_resolves_its_rule_file_from_its_own_directory(
     [found] = patterns.load(Path("rules/patterns.toml")).patterns
 
     assert found.rule_file == tmp_path / "rules" / "rules.md"
+
+
+def test_after_command_is_read_and_defaults_to_none(tmp_path):
+    gated, free = patterns.load(
+        shared.write(tmp_path, shared.AFTER_PUSH, shared.REVIEWER_ASK)
+    ).patterns
+
+    assert (gated.after_command, free.after_command) == (r"\bgit push\b", "")
