@@ -22,6 +22,7 @@ import uuid
 from collections import abc
 
 from ..brief import identity, lemon
+from ..config import load_config
 from ..inbox import db
 from . import watch_list
 
@@ -60,7 +61,7 @@ def waiter_command(
     target: pathlib.Path,
     session_key: str,
     me: str,
-    hq_session: str,
+    user_session: str,
     idle_days: float,
     legacy: abc.Sequence[str] = (),
 ) -> list[str]:
@@ -83,8 +84,7 @@ def waiter_command(
         *(arg for name in legacy for arg in ("--legacy", name)),
         "--openclaw-session",
         session_key,
-        "--hq-session",
-        hq_session,
+        *(["--user-session", user_session] if user_session else []),
         "--idle-expire",
         str(int(idle_days * _DAY)),
     ]
@@ -95,7 +95,7 @@ def start(
     doc: pathlib.Path,
     session_key: str,
     me: str,
-    hq_session: str,
+    user_session: str,
     idle_days: float,
     legacy: abc.Sequence[str] = (),
 ) -> None:
@@ -107,7 +107,7 @@ def start(
     target.with_suffix(".session").write_text(json.dumps({"session_key": session_key}))
     if watch_list.add(target, doc):
         subprocess.run(
-            waiter_command(target, session_key, me, hq_session, idle_days, legacy), check=True
+            waiter_command(target, session_key, me, user_session, idle_days, legacy), check=True
         )
 
 
@@ -149,7 +149,8 @@ def _cmd(a: argparse.Namespace) -> None:
                 "not started: this session has no brief to take a signing name from; pass --me"
             )
 
-        start(lists_dir, a.doc, a.session_key, me, a.hq_session, a.idle_days, a.legacy)
+        user_session = a.user_session or load_config().openclaw.user_session
+        start(lists_dir, a.doc, a.session_key, me, user_session, a.idle_days, a.legacy)
     elif a.openclaw_command == "stop":
         stop(lists_dir, a.doc)
     else:
@@ -186,9 +187,10 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="another name whose comment blocks count as the session's replies (repeatable)",
     )
     start_p.add_argument(
+        "--user-session",
         "--hq-session",
-        default="agent:main:main",
-        help="where a woken turn escalates to the human",
+        default="",
+        help="the session a woken turn hands the user anything in (default: [openclaw] user_session)",
     )
     start_p.add_argument(
         "--idle-days",

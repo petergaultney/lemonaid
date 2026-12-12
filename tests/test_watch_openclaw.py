@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import json
+import os
+import pathlib
 import stat
 import subprocess
 import sys
@@ -65,7 +67,7 @@ def test_start_adds_the_doc_and_starts_a_lemonaid_waiter(tmp_path, lists_dir, st
         "Ada",
         "--openclaw-session",
         "agent:main:x",
-        "--hq-session",
+        "--user-session",
         "agent:main:main",
         "--idle-expire",
         "604800",
@@ -189,3 +191,41 @@ def test_start_without_me_or_a_brief_says_to_pass_me(lists_dir, started, monkeyp
     with pytest.raises(SystemExit, match="pass --me"):
         args.func(args)
     assert started == []
+
+
+def _message(args_file) -> str:
+    argv = args_file.read_text().splitlines()
+    return json.loads(argv[argv.index("--params") + 1])["message"]
+
+
+def test_a_woken_turn_names_the_users_session_only_when_one_is_set(fake_openclaw):
+    cli, args_file = fake_openclaw
+
+    delivery.to_openclaw("agent:main:x", "Ada", "agent:main:chat:ada", str(cli), 1000)("e")
+    assert "sessions_send to agent:main:chat:ada" in _message(args_file)
+
+    delivery.to_openclaw("agent:main:x", "Ada", "", str(cli), 1000)("e")
+    assert "sessions_send" not in _message(args_file)
+
+
+def test_start_takes_the_users_session_from_config(lists_dir, started, monkeypatch):
+    pathlib.Path(os.environ["LEMONAID_CONFIG"]).write_text(
+        '[openclaw]\nuser_session = "agent:main:chat:ada"\n'
+    )
+    monkeypatch.setattr(watch_list, "default_lists_dir", lambda: lists_dir)
+    args = _start_args("--me", "Ada")
+
+    args.func(args)
+
+    [argv] = started
+    assert argv[argv.index("--user-session") + 1] == "agent:main:chat:ada"
+
+
+def test_start_without_a_users_session_names_none(lists_dir, started, monkeypatch):
+    monkeypatch.setattr(watch_list, "default_lists_dir", lambda: lists_dir)
+    args = _start_args("--me", "Ada")
+
+    args.func(args)
+
+    [argv] = started
+    assert "--user-session" not in argv and "agent:main:main" not in argv

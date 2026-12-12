@@ -104,6 +104,15 @@ on the lemon.
   defaults to the name half of the calling lemon's Brief-ID, and `--legacy` names older
   signatures. The unit runs `lemonaid watch doc --watch-list`, which runs one agent turn in the
   session for each event (`openclaw gateway call agent`) and keeps watching.
+  The turn is told to hand anything the user must see outside the doc to the session
+  `[openclaw] user_session` names (`--user-session` overrides it), with `sessions_send`;
+  with neither, it is told nothing about reaching the user. Set it to the session where
+  the user chats with the agent: no session key is right for every OpenClaw install.
+  A waiter keeps the session it started with. To give a running one a new
+  `user_session`, `lemonaid watch openclaw stop` every doc on its session's list (the
+  waiter exits when its list is empty), wait until its `watch-doc-...` user unit is gone
+  from `systemctl --user list-units 'watch-doc-*'`, then `start` them again. Started
+  sooner, the old waiter finds its list full again and keeps the old session.
   The waiter reads whether the session is mid-turn from the turns lemonaid's OpenClaw plugin or
   `lemonaid openclaw observe` records: while it is, nothing is delivered and what arrives goes in
   one event after the turn. With the plugin ([openclaw.md](openclaw.md#lemonaids-plugin)), the

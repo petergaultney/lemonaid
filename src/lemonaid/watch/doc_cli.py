@@ -53,6 +53,7 @@ import os
 import pathlib
 import sys
 
+from ..config import load_config
 from ..doc_plugins import configured
 from ..harness.openclaw import plugin_install, sessions
 from . import (
@@ -183,7 +184,11 @@ def run(a: argparse.Namespace) -> int:
     elif a.openclaw_session:
         problem = delivery.openclaw_setup_problem(a.openclaw_cli)
         deliver = delivery.to_openclaw(
-            a.openclaw_session, a.me, a.hq_session, a.openclaw_cli, _OPENCLAW_TURN_TIMEOUT_MS
+            a.openclaw_session,
+            a.me,
+            a.user_session or load_config().openclaw.user_session,
+            a.openclaw_cli,
+            _OPENCLAW_TURN_TIMEOUT_MS,
         )
         once = a.once
     else:
@@ -299,9 +304,10 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="run an OpenClaw agent turn in this session for each event",
     )
     ap.add_argument(
+        "--user-session",
         "--hq-session",
-        default="agent:main:main",
-        help="OpenClaw session that reaches the human directly",
+        default="",
+        help="the OpenClaw session a woken turn hands the user anything in (default: [openclaw] user_session)",
     )
     ap.add_argument("--openclaw-cli", default="openclaw", help="the openclaw executable")
     ap.add_argument(

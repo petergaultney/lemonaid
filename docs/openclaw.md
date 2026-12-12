@@ -235,6 +235,13 @@ Host my-server
     User me
 ```
 
+`user_session` names the OpenClaw session that reaches you, such as the one for your direct messages to the agent. A [doc waiter](watch.md) tells a lemon it wakes to hand you anything outside the doc there; without it, the lemon is told nothing about reaching you.
+
+```toml
+[openclaw]
+user_session = "agent:main:<channel>:direct:<peer>"
+```
+
 With `remote_host` enabled, registration prefers the most recent remote session that is not
 already registered to a different OpenClaw TTY. You can also target a specific session with
 `lemonaid openclaw register --session-id <id_or_prefix>`.

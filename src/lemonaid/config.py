@@ -348,6 +348,7 @@ class OpenclawConfig:
     """Configuration for OpenClaw integration."""
 
     remote_host: str | None = None  # SSH host for remote session files
+    user_session: str = ""  # the session that reaches the user, for a lemon to hand them something
 
 
 @dataclass
@@ -943,6 +944,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
     openclaw_data = data.get("openclaw", {})
     openclaw = OpenclawConfig(
         remote_host=openclaw_data.get("remote_host"),
+        user_session=str(openclaw_data.get("user_session") or ""),
     )
 
     backends_data = data.get("backends", {})
