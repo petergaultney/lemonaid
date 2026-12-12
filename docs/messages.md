@@ -59,7 +59,7 @@ lemonaid watch stop --self mailbox
 lemonaid mailbox receipt MESSAGE_ID
 ```
 
-`mailbox receipt` takes the IDs `tell` prints and says, for each, `pending` while it waits in a mailbox, `delivered <time>` once its lemon received it, or `unknown` when no mailbox holds it. An ID follows its message through a reroll's forward.
+`mailbox receipt` takes the IDs `tell` prints and says, for each, `pending` while it waits in a mailbox, `delivered <time>` once its lemon received it, `queued <time>` once a Codex lemon's queue accepted it, or `unknown` when no mailbox holds it. `queued` says Codex holds the message for a turn, not that the lemon has read it; a Codex receipt written before this state existed says `delivered`. An ID follows its message through a reroll's forward.
 
 `tell` accepts a lemon ID, attached channel, or unique attached brief filename
 (with or without `.md`). The recipient must have an attached brief. Pass `-`
