@@ -30,8 +30,10 @@ openclaw = [
     "cryptography>=42",
     "websockets>=15",
 ]
-# The QR code `lemonaid stand pair` shows for a phone; without it, a phone types the code too.
+# `lemonaid stand pair`: the QR codes it shows for a phone, and the certificates it makes for each
+# home network (`stand serve --lan` without --cert).
 pair = [
+    "cryptography>=42",
     "segno>=1.6",
 ]
 # Push notifications from the web grove (`lemonaid stand serve`) to a phone that installed it.

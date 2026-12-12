@@ -7,6 +7,7 @@ import socket
 import ssl
 import threading
 import time
+import typing as ty
 from collections import abc
 
 from ..log import get_logger
@@ -18,7 +19,11 @@ _log = get_logger("stand")
 HANDSHAKE_SECONDS = 10.0
 CONNECTIONS = 64  # served at once; more are closed unanswered, so slow ones can't take every thread
 
-Place = tuple[str, gate.Gate]  # the address to listen on, and what a request must pass there
+
+class Place(ty.NamedTuple):
+    address: str  # to listen on
+    gate: gate.Gate  # what a request must pass there
+    tls: ssl.SSLContext | None = None  # None speaks plain HTTP
 
 
 class _Server(http.server.ThreadingHTTPServer):
@@ -29,13 +34,24 @@ class _Server(http.server.ThreadingHTTPServer):
         address: tuple[str, int],
         handler: type[http.server.BaseHTTPRequestHandler],
         tls: ssl.SSLContext | None,
+        let_in: gate.Gate,
     ) -> None:
         super().__init__(address, handler)
         self._tls = tls
+        self._let_in = let_in
         self._open: dict[socket.socket, int] = {}  # each open connection's id (`connections`)
         self._open_lock = threading.Lock()
         self._stopped = False
         self._slots = threading.BoundedSemaphore(CONNECTIONS)
+
+    def verify_request(self, request: socket.socket, client_address: tuple) -> bool:  # type: ignore[override]
+        """Closes a connection from an address the gate doesn't answer before it gets a thread or a
+        TLS handshake; the gate checks again for each request."""
+        if gate.outside(self._let_in, client_address[0]):
+            _log.info("closed a connection from %s, outside the network served", client_address[0])
+            return False
+
+        return True
 
     def process_request(self, request: socket.socket, client_address: tuple) -> None:  # type: ignore[override]
         if not self._slots.acquire(blocking=False):
@@ -128,9 +144,8 @@ def _start(
     place: Place,
     port: int,
     handler_for: abc.Callable[[gate.Gate], type[http.server.BaseHTTPRequestHandler]],
-    tls: ssl.SSLContext | None,
 ) -> _Server:
-    server = _Server((place[0], port), handler_for(place[1]), tls)
+    server = _Server((place.address, port), handler_for(place.gate), place.tls, place.gate)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
@@ -145,13 +160,12 @@ def run(
     places: abc.Callable[[], Place | None],
     port: int,
     handler_for: abc.Callable[[gate.Gate], type[http.server.BaseHTTPRequestHandler]],
-    tls: ssl.SSLContext | None,
     told: abc.Callable[[Place | None], None],
     every: float,
     until: abc.Callable[[], bool] = lambda: False,
 ) -> None:
     """Listen where *places* says, asking again every *every* seconds; None means nowhere for now.
-    *told* hears each change of place."""
+    *told* hears each change of place, a new certificate included."""
     running: tuple[Place, _Server] | None = None
     try:
         while not until():
@@ -162,7 +176,7 @@ def run(
                 if place is None:
                     told(None)
             if place is not None and running is None:
-                running = (place, _start(place, port, handler_for, tls))
+                running = (place, _start(place, port, handler_for))
                 told(place)
             time.sleep(every)
     finally:

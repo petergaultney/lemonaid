@@ -12,29 +12,51 @@ try:
 except ImportError:  # the `pair` extra
     segno = None  # type: ignore[assignment]
 
-from . import codes, devices, lan, store
+from .. import lan_place
+from . import certs, codes, devices, lan, network_ca, store
 
 _DAY = 24 * 60 * 60
 SERVED_FILE = "served.json"  # where `stand serve` says it serves, for `pair`'s link
 
 
-def _home_checked(new_home: bool) -> lan.Spot:
-    """Where this machine is, having recorded this network's router as home if none is yet, or
-    refused to pair away from home."""
+def _located() -> lan.Spot:
     spot = lan.here()
     if spot is None:
         sys.exit("Can't find this network's router yet; try again in a few seconds")
 
-    home = lan.home()
-    if home and home != spot.router and not new_home:
-        sys.exit(
-            "This isn't the home network `stand pair` recorded first. If the router is new, run"
-            " `lemonaid stand pair --new-home`."
-        )
-    if home != spot.router:
-        lan.record_home(spot.router)
-        print("Recorded this network's router as home: the stand serves only here.")
     return spot
+
+
+def _home_checked(spot: lan.Spot, new_home: bool, add_home: bool) -> None:
+    """Records this network's router as home if none is yet, or as *new_home* or *add_home* say;
+    refuses to pair on another network."""
+    home = lan.home()
+    if home and spot.router not in home and not (new_home or add_home):
+        sys.exit(
+            "This isn't a home network `stand pair` recorded. If the router is new, run"
+            " `lemonaid stand pair --new-home`; to keep the others and add this one, `--add-home`."
+        )
+    if new_home or spot.router not in home:
+        lan.record_home(spot.router, keep_others=not new_home)
+        print("Recorded this network's router as home: the stand serves only at home.")
+    if new_home:
+        certs.forget(store.folder() / certs.FOLDER, lan.home())
+
+
+def _on_hotspot(spot: lan.Spot, served: dict, args: argparse.Namespace) -> bool:
+    """Whether this pairing is on a phone's hotspot rather than at home; a hotspot is never home."""
+    if not spot.hotspot:
+        return False
+
+    if args.new_home or args.add_home:
+        sys.exit("This is a phone's hotspot, which is never recorded as home.")
+    if not served.get("hotspot_name"):
+        sys.exit(
+            "This is a phone's hotspot, and `stand serve --lan` serves one only with"
+            " --hotspot-name, --hotspot-cert and --hotspot-key (docs/stand.md, \"On a phone's"
+            ' hotspot").'
+        )
+    return True
 
 
 def _at(url: str, address: str) -> str:
@@ -57,10 +79,26 @@ def _cmd_pair(args: argparse.Namespace) -> None:
         )
     by_address, either = url, ""
     if served.get("lan"):
-        spot = _home_checked(args.new_home)
-        if not args.url:  # many phones can't look up a .local name
-            by_address = _at(url, spot.address)
-            either = f" (or {by_address}/pair)"
+        spot = _located()
+        if _on_hotspot(spot, served, args):
+            if not args.url:
+                hotspot = lan_place.hotspot_name(served["hotspot_name"], spot.address)
+                url = by_address = _at(url, hotspot)
+        else:
+            _home_checked(spot, args.new_home, args.add_home)
+            if served.get("own_tls"):
+                parts = urllib.parse.urlsplit(served["url"])
+                network_ca.trusted(
+                    store.folder() / certs.FOLDER,
+                    spot,
+                    parts.hostname or "",
+                    (parts.port or 443) + 1,
+                    args.ca,
+                    sys.stdin.isatty(),
+                )
+            if not args.url:  # many phones can't look up a .local name
+                by_address = _at(url, spot.address)
+                either = f" (or {by_address}/pair)"
 
     issued = codes.issue(time.time(), args.label, args.lasts * _DAY)
     until = datetime.datetime.fromtimestamp(issued.expires).strftime("%H:%M")
@@ -119,7 +157,8 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
         help="Show a one-time code that pairs a browser with `stand serve`",
         description="Show a QR code for a phone, and a link and short code for a computer. Either"
         " pairs one browser, once, within 5 minutes; a new code cancels the last. On the home"
-        " network (`stand serve --lan`), the first pairing records this network's router as home.",
+        " network (`stand serve --lan`), the first pairing records this network's router as home;"
+        " on a phone's hotspot, it pairs that phone.",
     )
     pair.add_argument("--label", default="", help="the device's name (default: from its browser)")
     pair.add_argument(
@@ -135,7 +174,18 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     pair.add_argument(
         "--new-home",
         action="store_true",
-        help="record this network's router as home in place of the last one",
+        help="record this network's router as home in place of those recorded",
+    )
+    pair.add_argument(
+        "--add-home",
+        action="store_true",
+        help="record this network's router as home beside those recorded",
+    )
+    pair.add_argument(
+        "--ca",
+        action="store_true",
+        help="offer this network's CA for another device to trust, as a new home's first pairing"
+        " does (only when `stand serve --lan` makes its own certificates)",
     )
     pair.set_defaults(func=_cmd_pair)
 

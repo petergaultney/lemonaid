@@ -8,13 +8,14 @@ import sqlite3
 import ssl
 import sys
 import time
+from collections import abc
 
 from .. import grove_name
 from ..config import load_config
 from ..inbox import db
-from . import icons, listen, tailnet
+from . import icons, lan_place, listen, tailnet
+from .pairing import certs, devices, gate, lan, store
 from .pairing import cli as pairing_cli
-from .pairing import devices, gate, lan, store
 from .server import serve
 
 DEFAULT_PORT = 8770
@@ -22,26 +23,8 @@ _LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 EVERY_SECONDS = 5.0  # how often the home-network server checks where the laptop is
 
 
-def _home_place(name: str, secure: bool) -> listen.Place | None:
-    """This machine's address on the home network, while it is there."""
-    spot = lan.here()
-    home = lan.home()
-    if spot is None or not home or spot.router != home:
-        return None
-
-    hosts = frozenset({spot.address, name.lower()})
-    return spot.address, gate.Gate(hosts, spot.network, pairing=True, secure=secure)
-
-
-def _told_home(url: str, place: listen.Place | None) -> None:
-    if place is None:
-        print("Left the home network: not listening until it is back.", flush=True)
-    else:
-        print(f"Serving the grove at {url}/ ({place[0]}) to paired browsers.", flush=True)
-
-
 def _told_tailnet(url: str, place: listen.Place | None) -> None:
-    if place is not None and place[1].pairing:
+    if place is not None and place.gate.pairing:
         print(f"Serving the grove at {url}/ to paired browsers.", flush=True)
     elif place is not None:
         print(
@@ -54,12 +37,31 @@ def _told_tailnet(url: str, place: listen.Place | None) -> None:
 def _tls(args: argparse.Namespace) -> ssl.SSLContext | None:
     if bool(args.cert) != bool(args.key):
         sys.exit("--cert and --key go together")
+    if not (bool(args.hotspot_cert) == bool(args.hotspot_key) == bool(args.hotspot_name)):
+        sys.exit("--hotspot-name, --hotspot-cert and --hotspot-key go together")
+    if args.hotspot_cert and not args.lan:
+        sys.exit("--hotspot-cert goes with --lan")
     if not args.cert:
         return None
 
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(args.cert, args.key)
-    return context
+    return lan_place.context(args.cert, args.key)
+
+
+def _lan_places(
+    args: argparse.Namespace, name: str, tls: ssl.SSLContext | None
+) -> abc.Callable[[], listen.Place | None]:
+    """Where `serve --lan` listens: with the flags' certificate on every home network, or without
+    one, with the certificate `stand pair` made for each."""
+    if tls is None and certs.x509 is None:
+        sys.exit(certs.MISSING)
+
+    home_tls = (
+        (lambda spot: tls)
+        if tls
+        else functools.partial(lan_place.own_tls, store.folder() / certs.FOLDER, name)
+    )
+    hotspot = lan_place.context(args.hotspot_cert, args.hotspot_key) if args.hotspot_cert else None
+    return functools.partial(lan_place.place, name, args.hotspot_name, home_tls, hotspot)
 
 
 def _given(args: argparse.Namespace) -> grove_name.GroveName:
@@ -96,20 +98,16 @@ def _cmd_serve(args: argparse.Namespace) -> None:
     with db.connect() as conn:
         _name_once(conn, _given(args))
     tls = _tls(args)
-    scheme = "https" if tls else "http"
-    if args.lan and not tls:
-        sys.exit(
-            "--lan needs --cert and --key: over plain HTTP anyone on the network could copy a paired"
-            " browser's cookie. docs/stand.md says how to make a certificate."
-        )
     if args.lan:
         name = lan.local_name()
-        url = f"{scheme}://{name}:{args.port}"
-        places = functools.partial(_home_place, name, tls is not None)
-        told = functools.partial(_told_home, url)
+        url = f"https://{name}:{args.port}"
+        places = _lan_places(args, name, tls)
+        told = functools.partial(lan_place.told, url, args.port, args.hotspot_name)
         if not lan.home():
-            print("Run `lemonaid stand pair` to record this network as home and pair a browser.")
-        print(f"Waiting for the home network to serve at {url}/ ...", flush=True)
+            print("Run `lemonaid stand pair` at home to record it as home and pair a browser.")
+        elif tls is None:
+            print("On a new network, `lemonaid stand pair --add-home` makes it a home.")
+        print(f"Waiting for a home network to serve at {url}/ ...", flush=True)
     else:
         host = args.host or tailnet.address()
         if not host:
@@ -117,18 +115,23 @@ def _cmd_serve(args: argparse.Namespace) -> None:
                 "No Tailscale address found; pass --host to choose where to listen, or --lan for"
                 " the home network"
             )
-        url = f"{scheme}://{host}:{args.port}"
+        url = f"{'https' if tls else 'http'}://{host}:{args.port}"
         hosts = tailnet.names(host, frozenset(args.also_host))
-        place = (host, gate.Gate(hosts, pairing=args.pair, secure=tls is not None))
+        place = listen.Place(host, gate.Gate(hosts, pairing=args.pair, secure=tls is not None), tls)
         places, told = (lambda: place), functools.partial(_told_tailnet, url)
 
     with store.changing(pairing_cli.SERVED_FILE) as served:
         if not args.lan and host in _LOOPBACK:  # for this machine's terminal links, not pairing
             served.update(local=url)
         else:
-            served.update(url=url, lan=args.lan)
+            served.update(
+                url=url,
+                lan=args.lan,
+                hotspot_name=args.hotspot_name if args.lan else "",
+                own_tls=args.lan and tls is None,
+            )
     pushable = (lambda: devices.pushable(time.time())) if args.lan or args.pair else None
-    serve(config, places, args.port, tls, told, EVERY_SECONDS, pushable)
+    serve(config, places, args.port, told, EVERY_SECONDS, pushable)
 
 
 def _add_serve(subparsers: argparse._SubParsersAction) -> None:
@@ -163,8 +166,26 @@ def _add_serve(subparsers: argparse._SubParsersAction) -> None:
         help="another name browsers reach this server by, besides its address and MagicDNS name;"
         " a request naming any other is refused (repeatable)",
     )
-    serve.add_argument("--cert", default="", help="the HTTPS certificate, a PEM file")
+    serve.add_argument(
+        "--cert",
+        default="",
+        help="the HTTPS certificate, a PEM file (default with --lan: the one `stand pair` made for"
+        " the network)",
+    )
     serve.add_argument("--key", default="", help="the certificate's private key, a PEM file")
+    serve.add_argument(
+        "--hotspot-name",
+        default="",
+        help="with --lan, also serve the phone whose Android hotspot this machine is tethered to,"
+        " at this name, which your DNS points here; {address} in it is this machine's address with"
+        " dashes (e.g. {address}.sslip.io)",
+    )
+    serve.add_argument(
+        "--hotspot-cert", default="", help="the hotspot name's certificate, a PEM file"
+    )
+    serve.add_argument(
+        "--hotspot-key", default="", help="the hotspot certificate's private key, a PEM file"
+    )
     serve.add_argument(
         "--name",
         default="",
