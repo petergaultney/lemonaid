@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from .. import docs
+from ..harness import names
 from . import install, own_change, session_start, stop_check
 
 
@@ -73,3 +74,18 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         hp = sub.add_parser(name, help=f"{help_text} (reads the hook's JSON from stdin)")
         hp.add_argument("--harness", choices=install.HARNESSES, required=True)
         hp.set_defaults(func=run)
+
+    ep = sub.add_parser(
+        "docs-event",
+        help="For a harness lemonaid has no hooks for: give the lemon the docs a turn or tool "
+        "call calls for, from one JSON event on stdin; prints {context, refusal}",
+        description=docs.event.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ep.add_argument(
+        "--harness",
+        type=names.checked,
+        required=True,
+        help="the harness's name, as packages see it",
+    )
+    ep.set_defaults(func=lambda a: docs.event.handle(a.harness))

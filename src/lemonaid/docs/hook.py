@@ -44,6 +44,7 @@ def _lemon(harness: str, session: str, facts: abc.Mapping, cwd: Path) -> lemons.
         facts.get("on_default_branch"),
         found_groups,
         ancestors,
+        harness,
     )
 
 
@@ -63,16 +64,19 @@ def _action(data: dict, harness: str) -> triggers.Action:
     )
 
 
-def _act(data: dict, harness: str, config: Config, base: dict) -> compose.Outcome:
-    pre = data.get("hook_event_name") == "PreToolUse"
+def act(
+    action: triggers.Action, cwd: Path, pre: bool, config: Config, base: dict
+) -> compose.Outcome:
+    """What a tool call gives the lemon: before it runs (*pre*), its triggered docs, which
+    may refuse it, and any package doc new to its window; after, its `create` docs."""
+    harness = base["harness"]
     docs = (
         index.recent(config.docs.roots, paths.index(), INDEX_MAX_AGE)
         if pre
         else index.read(paths.index())
     )
-    action = _action(data, harness)
     with window.opened(harness, base["session"]) as state:
-        lemon = _lemon(harness, base["session"], state["lemon"], Path(data.get("cwd") or "."))
+        lemon = _lemon(harness, base["session"], state["lemon"], cwd)
         if pre:
             state["calls"] += 1
         base = {**base, "window": state["window"], "mode": state["mode"] or base["mode"]}
@@ -110,7 +114,13 @@ def outcome(data: dict, harness: str, config: Config) -> compose.Outcome:
     if event == "SessionStart":
         return begin.session(data, harness, config, base)
 
-    return _act(data, harness, config, base)
+    return act(
+        _action(data, harness),
+        Path(data.get("cwd") or "."),
+        event == "PreToolUse",
+        config,
+        base,
+    )
 
 
 def handle(harness: str) -> None:

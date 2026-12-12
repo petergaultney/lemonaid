@@ -53,14 +53,18 @@ def _missing(entries: abc.Sequence[dict]) -> list[str]:
         text,
         lemons.on_default_branch(config.docs.default_branch_check, cwd),
         *lemons.kin(lemons.lemon_id(text)),
+        started[-1]["harness"],
     )
     given = started[-1].get("packages") or []
     return [p for p in lemons.packages(index.read(paths.index()), lemon) if p not in given]
 
 
 def _show(wanted: str) -> None:
-    session = wanted.split(":", 1)[-1]
-    found = {k: v for k, v in _sessions(deliveries.read()).items() if k[1].startswith(session)}
+    sessions = _sessions(deliveries.read())
+    # `harness:session`, or a bare session, which may hold colons of its own
+    found = {k: v for k, v in sessions.items() if f"{k[0]}:{k[1]}".startswith(wanted)} or {
+        k: v for k, v in sessions.items() if k[1].startswith(wanted)
+    }
     if len(found) != 1:
         sys.exit(
             f"{len(found)} sessions in {paths.deliveries()} match {wanted!r}"

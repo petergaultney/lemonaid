@@ -47,6 +47,7 @@ when all of its keys do:
 | `branch` | `not-default`: [`[docs] default-branch-check`](config.md#docs) fails in the working directory. Without that setting it matches nothing. |
 | `group` | The lemon is in that lemonaid group. |
 | `under` | The lemon descends from that Lemon-ID, or a lemon with that name, through parent links of any depth. |
+| `harness` | The harness the lemon runs in: `claude`, `codex`, or the name another harness's plugin passes to [`docs-event`](#other-harnesses). |
 | `not` | An item that must not match. |
 
 `{}` matches every lemon. An unknown key matches no lemon, and is logged.
@@ -103,6 +104,8 @@ at launch:
   for the session's mode and docs as they are then.
 - **Codex** gets them from the docs hook at SessionStart, again after `/clear` and after
   each compaction.
+- **Another harness** gets them from its own plugin, which calls
+  [`docs-event`](#other-harnesses) at the first turn of each context window.
 
 A lemon whose packages can't be built starts in `classic`, with a warning.
 
@@ -196,3 +199,48 @@ rule on stderr. Without `[docs] roots` they do nothing, and an error delivers no
 SessionStart reads every Markdown file's frontmatter under `roots` and caches it by
 modification time in `<state>/docs/index.json`, so later starts read only the docs that
 changed. Tool calls and prompts match against that cache.
+
+## Other harnesses
+
+A harness lemonaid installs no hooks for can still get docs, from a plugin of its own that
+runs `lemonaid hooks docs-event --harness NAME` with one JSON object on stdin. `NAME` is
+what a package's `harness` key matches. The command prints
+`{"context": ..., "refusal": ...}`, both strings: the plugin adds `context` to the lemon's
+context, and blocks the tool call with `refusal` as the reason when it isn't empty. It
+prints nothing without `[docs] roots`.
+
+Such a lemon needs `[docs] mode = "packages"`:
+
+```toml
+[docs]
+roots = ["~/notes/lemon-docs"]
+mode = "packages"
+```
+
+In `classic`, the mode a lemon gets when none is set, the command gives only the packages
+and triggers that name the lemon's group or its lead, as for any `classic` lemon
+([above](#packages-what-a-lemon-gets-at-session-start)). It logs every other delivery as
+`shadow` and refuses no other tool call, and the plugin must supply the lemon's
+always-loaded docs itself. Another harness's lemon has no launch through lemonaid, so a
+brief's `docs-mode` doesn't apply to it.
+
+| `event` | When | Other keys |
+|---|---|---|
+| `turn` | Before each turn | `session`, `transcript`, `cwd` and `prompt`, all strings. `transcript` names the context window, and changes when the harness starts a new one. |
+| `tool` | Before each tool call | `session` and `cwd`, strings. `commands`, `written` and `created`, lists of strings: the shell commands the call runs, and the files it writes and creates, relative to `cwd`. |
+| `restart` | After a compaction, or a failed turn that discarded what it was given | `session`, a string. |
+
+The first `turn` of a context window, and the first after a `restart`, gives the lemon's
+packages. A later turn gives the docs its prompt triggers, and any package doc that is new
+since. A `before` trigger refuses a tool call once per context window, as in Claude Code
+and Codex.
+
+The command records a delivery as given when it prints it, so the plugin must keep what it
+receives in the lemon's context for the rest of the window:
+
+- If the harness attaches context to one request only, the plugin re-sends what it was
+  given with each later request in the window.
+- If the harness builds the same prompt twice, the plugin reuses the first result. A
+  second `turn` call would return nothing.
+- If a turn fails and its context is lost, the plugin sends `restart`, so the next turn
+  gives the packages again.
