@@ -33,7 +33,7 @@ Your notes for these events:
 - **Edits apply on the next delivery.** The directory is read each time an event with
   notes is delivered, so a running watcher needs no restart.
 - **Harness sections work as in a skill overlay.** Lines between
-  `<!-- harness: claude -->` (or `codex`) and `<!-- /harness -->` reach only that harness
+  `<!-- harness: claude -->` (or another harness's name) and `<!-- /harness -->` reach only that harness
   ([Skills](skills.md#text-for-one-harness)).
 - **A note is capped at 2000 characters** and cut beyond that. A file that can't be read,
   or whose name isn't a kind, is skipped and logged. It never stops a delivery.

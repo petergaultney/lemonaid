@@ -231,13 +231,46 @@ def test_sections_of_an_overlay_and_a_replacement_follow_the_harness(homes):
     assert codex.stdout.endswith("Codex only.\n\nBoth.\n")
 
 
-def test_an_unknown_harness_in_a_section_marker_is_refused(homes):
-    _user_file(homes, "watch-pr", "overlay.md", "<!-- harness: codx -->\nx\n<!-- /harness -->\n")
+def test_another_harness_gets_its_own_copy_and_no_link(homes):
+    _user_file(
+        homes, "watch-pr", "overlay.md", "<!-- harness: loom -->\nLoom only.\n<!-- /harness -->\n"
+    )
+
+    result = _install("watch-pr", "--harness", "loom", "--json")
+
+    assert result.returncode == 0, result.stderr
+    [report] = json.loads(result.stdout)
+    assert report["harnesses"] == []
+    copy = pathlib.Path(report["rendered"]["loom"]) / "SKILL.md"
+    assert copy.read_text().endswith("Loom only.\n")
+    assert "Loom only." not in _install("--print", "watch-pr").stdout
+
+
+def test_a_default_install_rewrites_another_harness_already_installed(homes):
+    _install("watch-pr", "--harness", "loom")
+    _user_file(homes, "watch-pr", "overlay.md", "## Mine\n")
+
+    report = json.loads(_install("--json").stdout)
+
+    assert {h for r in report for h in r["rendered"]} == {"claude", "codex", "loom"}
+    copy = pathlib.Path(report[-1]["rendered"]["loom"]) / "SKILL.md"
+    assert copy.read_text().endswith("## Mine\n")
+
+
+def test_a_section_marker_naming_no_harness_is_refused(homes):
+    _user_file(homes, "watch-pr", "overlay.md", "<!-- harness: Codex -->\nx\n<!-- /harness -->\n")
 
     result = _install("--print", "watch-pr")
 
     assert result.returncode == 2
-    assert "unknown harness 'codx'" in result.stderr
+    assert "'Codex' in a section marker is not a harness name" in result.stderr
+
+
+def test_a_harness_name_that_isnt_one_is_refused(homes):
+    result = _install("--harness", "../up")
+
+    assert result.returncode == 2
+    assert "is not a harness name" in result.stderr
 
 
 def test_an_overlay_s_other_frontmatter_is_dropped(homes):

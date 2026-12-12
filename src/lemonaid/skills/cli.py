@@ -1,15 +1,17 @@
 """`lemonaid skills install`: install lemonaid's packaged skills, and those of each
-`[[skills.sources]]` entry, for Claude and Codex.
+`[[skills.sources]]` entry, for Claude, Codex or any other harness.
 
 Each skill is its source's SKILL.md plus an optional user file in
 `~/.lemons/skills/<name>/`: `overlay.md` is appended, `SKILL.md` replaces the packaged
-text. The result is written per harness to lemonaid's state directory, and each harness's
-skill entry is a symlink to its copy. An entry lemonaid didn't create is never replaced.
+text. The result is written per harness to lemonaid's state directory, and each Claude and
+Codex skill entry is a symlink to its copy. An entry lemonaid didn't create is never replaced.
+Another harness gets only the copy, in `<state>/skills/<harness>`, for its plugin to load.
 
     lemonaid skills install                      # every skill but optional ones, every harness found
     lemonaid skills install --update             # first run each fetched source's update command
     lemonaid skills list                         # each skill, its source, and whether it's optional
     lemonaid skills install watch-pr --harness codex
+    lemonaid skills install --harness loom       # copies only, for a harness lemonaid doesn't link
     lemonaid skills install --print watch-doc --harness codex    # the text, for installing it yourself (default claude)
 """
 
@@ -19,13 +21,21 @@ import pathlib
 import sys
 
 from ..config import load_config
+from ..harness import names as harness_names
 from . import compose, install, sources
 
 
-def _harnesses(chosen: list[str]) -> dict[str, pathlib.Path]:
-    """The chosen harnesses, or by default every harness whose home directory exists."""
+def _harnesses(chosen: list[str]) -> dict[str, pathlib.Path | None]:
+    """The chosen harnesses, or by default every harness whose home directory exists and every
+    other harness already installed, each with the skills directory to link into, if any."""
     dirs = install.harness_skill_dirs()
-    return {h: d for h, d in dirs.items() if h in chosen or (not chosen and d.parent.is_dir())}
+    if chosen:
+        return {h: dirs.get(h) for h in chosen}
+
+    return {
+        **{h: d for h, d in dirs.items() if d.parent.is_dir()},
+        **{h: None for h in install.rendered_harnesses() if h not in dirs},
+    }
 
 
 def _owners(update: bool = False) -> dict[str, sources.Located]:
@@ -77,11 +87,16 @@ def _cmd_install(args: argparse.Namespace) -> None:
                 unmanaged = True
                 continue
 
-            results.append(
-                install.link(
-                    harness, skills_dir / name, rendered[harness], r.text, install.rendered_root()
+            if skills_dir:
+                results.append(
+                    install.link(
+                        harness,
+                        skills_dir / name,
+                        rendered[harness],
+                        r.text,
+                        install.rendered_root(),
+                    )
                 )
-            )
         report.append((r, rendered, results))
 
     if args.json:
@@ -123,7 +138,7 @@ def _cmd_list(args: argparse.Namespace) -> None:
     owners = _owners()
     installed = {
         name
-        for harness in install.harness_skill_dirs()
+        for harness in install.rendered_harnesses()
         for name in owners
         if install.is_rendered(install.default_rendered_dir(harness), name)
     }
@@ -146,7 +161,7 @@ def _cmd_list(args: argparse.Namespace) -> None:
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
-    parser = subparsers.add_parser("skills", help="Install lemonaid's skills for Claude and Codex")
+    parser = subparsers.add_parser("skills", help="Install lemonaid's skills for each harness")
     sub = parser.add_subparsers(dest="skills_command", required=True)
     ap = sub.add_parser(
         "install",
@@ -159,8 +174,9 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "--harness",
         action="append",
         default=[],
-        choices=sorted(install.harness_skill_dirs()),
-        help="install only for this harness, creating its skills directory (repeatable)",
+        type=harness_names.checked,
+        help="install only for this harness, creating its skills directory (repeatable); "
+        "a harness other than claude or codex gets only the rendered copy",
     )
     ap.add_argument("--print", action="store_true", help="print one skill's text instead")
     ap.add_argument(
