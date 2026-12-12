@@ -76,8 +76,9 @@ does an overlay edit, which the stamp doesn't cover.
 ## Text for one harness
 
 A packaged skill, overlay or replacement can address one harness. Lines between
-`<!-- harness: claude -->` and `<!-- /harness -->` (or `codex`) appear only in that
-harness's copy, and the marker lines are removed. Text outside any marker is in both. The
+`<!-- harness: claude -->` and `<!-- /harness -->` (or `codex`, or any other harness's
+name) appear only in that harness's copy, and the marker lines are removed. Text outside
+any marker is in every copy. The
 packaged skills use this for how each harness is watched: a Claude lemon is told about the
 push scout, a Codex lemon about `--codex-thread`.
 
@@ -89,9 +90,12 @@ it). Each harness's entry is a symlink to its own directory:
 
 - Claude: `~/.claude/skills/<name>` (`$CLAUDE_CONFIG_DIR/skills` when that is set).
 - Codex: `~/.codex/skills/<name>` (`$CODEX_HOME/skills` when that is set).
+- Any other harness, named with `--harness`: no entry. Point the harness at
+  `~/.local/state/lemonaid/skills/<harness>` yourself, or through its plugin.
 
-By default install covers each harness whose home directory exists; `--harness` picks
-harnesses and creates their skills directory. An entry counts as lemonaid's when it is a
+By default install covers each harness whose home directory exists, and every other
+harness already installed; `--harness` picks harnesses and creates their skills directory.
+A refresh after an upgrade covers the same harnesses. An entry counts as lemonaid's when it is a
 symlink resolving anywhere under the rendered directory, directly or through another link, such as a Codex
 entry that links to Claude's; install repoints it to the harness's own copy. Anything else already at an entry (a directory, a file, or a
 link elsewhere) is left alone and reported as refused, and install exits 1. Move it aside

@@ -15,6 +15,7 @@ import re
 import typing as ty
 
 from ..docs import frontmatter, sections
+from ..harness import names
 from ..home import layout
 
 PACKAGED_DIR = pathlib.Path(__file__).parent / "packaged"
@@ -31,18 +32,18 @@ class Rendered(ty.NamedTuple):
 
 
 _SECTION = re.compile(
-    r"^<!-- harness: (?P<harness>\w+) -->\n(?P<body>.*?)^<!-- /harness -->\n?", re.M | re.S
+    r"^<!-- harness: (?P<harness>\S+) -->\n(?P<body>.*?)^<!-- /harness -->\n?",
+    re.M | re.S,
 )
 
 
-HARNESSES = ("claude", "codex")
 _SKILL_KEYS = ("name", "description")  # what a harness reads from a skill's frontmatter
 
 
 def for_harness(text: str, harness: str) -> str:
     def keep(m: re.Match[str]) -> str:
-        if m["harness"] not in HARNESSES:
-            raise Problem(f"unknown harness {m['harness']!r} in a section marker")
+        if not re.fullmatch(names.PATTERN, m["harness"]):
+            raise Problem(f"{m['harness']!r} in a section marker is not a harness name")
 
         return m["body"] if m["harness"] == harness else ""
 

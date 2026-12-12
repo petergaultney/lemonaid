@@ -146,7 +146,7 @@ def refresh_installed() -> Refreshed:
         refresh_if_stale(
             compose.PACKAGED_DIR, compose.default_user_dir(), install.default_rendered_dir(h), h
         )
-        for h in install.harness_skill_dirs()
+        for h in install.rendered_harnesses()
     ] + [
         refresh_if_stale(
             source.dir,
@@ -157,7 +157,7 @@ def refresh_installed() -> Refreshed:
             source.name,
         )
         for source, names in configured
-        for h in install.harness_skill_dirs()
+        for h in install.rendered_harnesses()
     ]
     return Refreshed(
         sorted({n for r in results for n in r.rewritten}),

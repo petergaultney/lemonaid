@@ -5,6 +5,9 @@ rendered copy, `<rendered root>/<harness>/<name>`, since the text differs per ha
 entry is lemonaid's when it is a symlink that resolves anywhere under the rendered root,
 directly or through another link (Codex's skill links often point into Claude's); it is
 repointed to the harness's own copy. Anything else there is someone else's and is left alone.
+
+Any other harness gets a rendered copy and no entry; its own plugin or config points it at
+`<rendered root>/<harness>`.
 """
 
 import enum
@@ -44,6 +47,9 @@ def harness_skill_dirs() -> dict[str, pathlib.Path]:
     }
 
 
+_MARKER = ".lemonaid-skill"  # in each rendered directory, so a rerun knows it may rewrite it
+
+
 def rendered_root() -> pathlib.Path:
     return navigation.get_state_path() / "skills"
 
@@ -52,11 +58,24 @@ def default_rendered_dir(harness: str) -> pathlib.Path:
     return rendered_root() / harness
 
 
+def rendered_harnesses() -> list[str]:
+    """The harnesses whose copies a refresh keeps current: Claude and Codex, and any other
+    harness once a copy has been installed for it. A directory holding the marker is a
+    skill from before per-harness copies, not a harness."""
+    others = (
+        sorted(
+            d.name
+            for d in rendered_root().iterdir()
+            if d.is_dir() and d.name not in harness_skill_dirs() and not (d / _MARKER).is_file()
+        )
+        if rendered_root().is_dir()
+        else []
+    )
+    return [*harness_skill_dirs(), *others]
+
+
 class Unmanaged(Exception):
     pass
-
-
-_MARKER = ".lemonaid-skill"  # in each rendered directory, so a rerun knows it may rewrite it
 
 
 def is_rendered(rendered_dir: pathlib.Path, name: str) -> bool:

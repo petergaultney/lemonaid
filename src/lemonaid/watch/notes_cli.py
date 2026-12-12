@@ -4,7 +4,7 @@ import argparse
 import json
 import sys
 
-from ..skills import compose
+from ..harness import names
 from . import kinds, notes
 
 
@@ -61,5 +61,5 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     show.add_argument("kind")
     show.set_defaults(notes_func=_show)
     for parser in (listing, show):
-        parser.add_argument("--harness", choices=compose.HARNESSES, default="claude")
+        parser.add_argument("--harness", type=names.checked, default="claude")
     ap.set_defaults(func=lambda a: sys.exit(a.notes_func(a)))

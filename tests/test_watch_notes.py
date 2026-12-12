@@ -25,10 +25,19 @@ def test_load_cuts_a_long_note_and_says_so(tmp_path):
     assert loaded.problems
 
 
-def test_load_reports_an_unknown_harness_marker_and_skips_the_note(tmp_path):
-    (tmp_path / "child.done.md").write_text("<!-- harness: emacs -->\nx\n<!-- /harness -->\n")
+def test_load_reports_a_marker_naming_no_harness_and_skips_the_note(tmp_path):
+    (tmp_path / "child.done.md").write_text("<!-- harness: Codex -->\nx\n<!-- /harness -->\n")
     loaded = notes.load(tmp_path, "claude")
-    assert loaded.notes == {} and "emacs" in loaded.problems[0]
+    assert loaded.notes == {} and "Codex" in loaded.problems[0]
+
+
+def test_a_section_for_another_harness_goes_only_to_that_harness(tmp_path):
+    (tmp_path / "child.done.md").write_text(
+        "Both.\n<!-- harness: loom -->\nLoom.\n<!-- /harness -->\n"
+    )
+
+    assert notes.load(tmp_path, "claude").notes == {"child.done": "Both."}
+    assert notes.load(tmp_path, "loom").notes == {"child.done": "Both.\nLoom."}
 
 
 def test_load_reports_an_undecodable_note_and_skips_it(tmp_path):
