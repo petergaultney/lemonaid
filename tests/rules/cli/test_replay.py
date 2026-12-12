@@ -41,6 +41,10 @@ def _transcript(home: Path, *said: str) -> Path:
     return path
 
 
+def _text(text: str) -> dict:
+    return {"type": "text", "text": text}
+
+
 def _run(monkeypatch, *args: str) -> None:
     monkeypatch.setattr(sys, "argv", ["lemonaid", "rules", "replay", *args])
     lemonaid.cli.main()
@@ -108,7 +112,7 @@ def test_replay_refuses_an_unknown_id_or_duration(monkeypatch, tmp_path, claude_
 def test_a_pattern_that_runs_out_of_time_is_named_and_not_run_again(
     monkeypatch, tmp_path, capsys, claude_home
 ):
-    monkeypatch.setattr(end_of_turn, "_SEARCH_SECONDS", 0.05)
+    monkeypatch.setattr(end_of_turn, "SEARCH_SECONDS", 0.05)
     transcript = _transcript(claude_home, "a" * 10000 + "!", "aa", "Ready to merge?")
     slow = {**shared.REVIEWER_ASK, "regex": r"(a|aa)+$", "match": ["aa"]}
     source = shared.write(tmp_path / "p", slow, shared.MERGE_ASK)
@@ -121,3 +125,44 @@ def test_a_pattern_that_runs_out_of_time_is_named_and_not_run_again(
     assert lines[-1].endswith(
         f"in {transcript}, which the hook would skip too, and wasn't run after it"
     )
+
+
+def test_an_after_command_pattern_counts_only_turns_after_its_command_ran(
+    monkeypatch, tmp_path, capsys, claude_home
+):
+    at = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)).isoformat()
+    bash = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "git push"}}
+    path = claude_home / "projects" / "-work-repo" / "s1.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "".join(
+            json.dumps({"timestamp": at, "cwd": "/work/repo", **entry}) + "\n"
+            for entry in (
+                {
+                    "type": "assistant",
+                    "message": {"id": "m1", "content": [_text("Ready to merge?")]},
+                },
+                {"type": "user", "message": {"content": "push it"}},
+                {"type": "assistant", "message": {"id": "m2", "content": [bash]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result"}]}},
+                {
+                    "type": "assistant",
+                    "message": {"id": "m3", "content": [_text("Ready to merge?")]},
+                },
+            )
+        )
+    )
+    source = shared.write(tmp_path / "p", shared.AFTER_PUSH)
+
+    _run(monkeypatch, "--file", str(source))
+
+    assert capsys.readouterr().out.splitlines()[-1] == "  merge-ask: 1"
+
+
+def test_replay_refuses_an_after_command_that_could_hang(monkeypatch, tmp_path, claude_home):
+    source = shared.write(tmp_path / "p", {**shared.AFTER_PUSH, "after_command": r"(\w+\s?)+push"})
+
+    with pytest.raises(SystemExit) as exited:
+        _run(monkeypatch, "--file", str(source))
+
+    assert str(exited.value.code).startswith("merge-ask: after_command regex nests one quantifier")

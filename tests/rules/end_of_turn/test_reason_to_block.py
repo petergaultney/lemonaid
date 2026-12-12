@@ -175,7 +175,7 @@ _BACKTRACKS = "a" * 10000 + "! Ready to merge?"
 def test_a_pattern_that_backtracks_is_stopped_and_the_rest_still_run(
     tmp_path, sent, monkeypatch, caplog
 ):
-    monkeypatch.setattr(end_of_turn, "_SEARCH_SECONDS", 0.05)
+    monkeypatch.setattr(end_of_turn, "SEARCH_SECONDS", 0.05)
     _live(tmp_path, *_SLOW, shared.MERGE_ASK)
     logging.getLogger("lemonaid").addHandler(caplog.handler)
     started = time.monotonic()
@@ -193,12 +193,69 @@ def test_a_pattern_that_backtracks_is_stopped_and_the_rest_still_run(
 
 
 def test_once_the_budget_is_spent_the_remaining_patterns_are_skipped(tmp_path, sent, monkeypatch):
-    monkeypatch.setattr(end_of_turn, "_SEARCH_SECONDS", 0.05)
-    monkeypatch.setattr(end_of_turn, "_BUDGET", 0.08)
+    monkeypatch.setattr(end_of_turn, "SEARCH_SECONDS", 0.05)
+    monkeypatch.setattr(end_of_turn, "BUDGET", 0.08)
     _live(tmp_path, *_SLOW, shared.MERGE_ASK)
     started = time.monotonic()
 
     assert end_of_turn.reason_to_block(_codex(_BACKTRACKS), "codex") == ""
 
     assert time.monotonic() - started < 1
+    assert sent == []
+
+
+def _jsonl(path: Path, *entries: dict) -> str:
+    with path.open("a") as lines:
+        lines.writelines(json.dumps(entry) + "\n" for entry in entries)
+    return str(path)
+
+
+def test_an_after_command_pattern_counts_only_once_the_codex_session_ran_it(tmp_path, sent):
+    _live(tmp_path, shared.AFTER_PUSH)
+    status = {"type": "function_call", "name": "exec_command", "arguments": '{"cmd": "git status"}'}
+    push = {
+        "type": "custom_tool_call",
+        "name": "exec",
+        "input": 'tools.exec_command({cmd:"git push"})',
+    }
+    rollout = _jsonl(tmp_path / "rollout.jsonl", {"type": "response_item", "payload": status})
+
+    end_of_turn.reason_to_block(_codex("Ready to merge?", transcript_path=rollout), "codex")
+
+    assert not hits.path().exists()
+
+    _jsonl(tmp_path / "rollout.jsonl", {"type": "response_item", "payload": push})
+    end_of_turn.reason_to_block(_codex("Ready to merge?", transcript_path=rollout), "codex")
+
+    assert [entry["pattern"] for entry in _logged()] == ["merge-ask"]
+    assert len(sent) == 1
+
+
+def test_an_after_command_pattern_reads_a_claude_session_s_bash_calls(tmp_path, sent):
+    _live(tmp_path, shared.AFTER_PUSH)
+    bash = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "git push"}}
+    transcript = _jsonl(
+        tmp_path / "s1.jsonl", {"type": "assistant", "message": {"id": "m1", "content": [bash]}}
+    )
+    said = {"session_id": _CLAUDE, "cwd": "/w", "last_assistant_message": "Ready to merge?"}
+
+    end_of_turn.reason_to_block(said, "claude")
+    end_of_turn.reason_to_block({**said, "transcript_path": transcript}, "claude")
+
+    assert [entry["transcript"] for entry in _logged()] == [transcript]
+
+
+def test_reading_a_slow_transcript_stays_within_the_hook_s_budget(tmp_path, sent, monkeypatch):
+    def slow_transcript(transcript: str, harness: str):
+        yield "git push"
+        time.sleep(2)
+
+    monkeypatch.setattr(end_of_turn, "BUDGET", 0.1)
+    monkeypatch.setattr(end_of_turn, "_ran", slow_transcript)
+    _live(tmp_path, shared.AFTER_PUSH)
+    started = time.monotonic()
+
+    end_of_turn.reason_to_block(_codex("Ready to merge?"), "codex")
+
+    assert time.monotonic() - started < 0.5
     assert sent == []

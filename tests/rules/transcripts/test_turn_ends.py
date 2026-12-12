@@ -132,3 +132,58 @@ def test_messages_before_since_are_left_out(homes):
     )
 
     assert [said.text for said in transcripts.turn_ends(_SINCE)] == ["New."]
+
+
+def _bash(command: str) -> dict:
+    return {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": command}}
+
+
+def _ran(homes) -> list[tuple[str, tuple[str, ...]]]:
+    return [(said.text, said.ran) for said in transcripts.turn_ends(_SINCE)]
+
+
+def test_each_turn_end_carries_the_commands_run_since_the_one_before(homes):
+    _write(
+        homes[0] / "projects" / "-work-repo" / "s1.jsonl",
+        _assistant("m1", _bash("git status")),
+        _RESULT,
+        _assistant("m2", _text("Clean.")),
+        _PROMPT,
+        _assistant("m3", _bash("git commit -m x")),
+        _PROMPT,
+        _assistant("m4", _bash("git push")),
+        _RESULT,
+        _assistant("m5", _text("Pushed.")),
+    )
+    exec_push = {"type": "custom_tool_call", "name": "exec", "input": "git push"}
+    _write(
+        homes[1] / "sessions" / "rollout-a.jsonl",
+        {"type": "session_meta", "payload": {"cwd": "/work/a", "source": "cli"}},
+        {"type": "response_item", "payload": exec_push},
+        {
+            "timestamp": "2026-11-20T12:00:00Z",
+            "type": "event_msg",
+            "payload": {"type": "task_complete", "last_agent_message": "Pushed too."},
+        },
+    )
+
+    assert _ran(homes) == [
+        ("Clean.", ("git status",)),
+        ("Pushed.", ("git commit -m x", "git push")),
+        ("Pushed too.", ("git push",)),
+    ]
+
+
+def test_commands_run_before_since_go_with_the_first_turn_after_it(homes):
+    _write(
+        homes[0] / "projects" / "-work-repo" / "s1.jsonl",
+        _assistant("m1", _bash("git push"), at="2026-10-30T12:00:00Z"),
+        _RESULT,
+        _assistant("m2", _text("Old."), at="2026-10-30T12:00:00Z"),
+        _PROMPT,
+        _assistant("m3", _text("New."), at="2026-11-02T12:00:00Z"),
+        _PROMPT,
+        _assistant("m4", _text("Newer."), at="2026-11-03T12:00:00Z"),
+    )
+
+    assert _ran(homes) == [("New.", ("git push",)), ("Newer.", ())]
