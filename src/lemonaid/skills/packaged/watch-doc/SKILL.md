@@ -31,8 +31,9 @@ With an attached brief, the watch command automatically records its restartable 
 
 Keep the entry across one-shot events while you handle them and rearm. When the watch ends permanently, remove it with `lemonaid brief waiter rm --self "<unique command substring>"`. Without an attached brief, the command watches normally without recording. Recording uses the attached brief of the lemon the waiter wakes.
 
-
+<!-- harness: openclaw -->
 In OpenClaw, record the exact `lemonaid watch openclaw start` command for each doc manually; remove its entry when you remove the doc from the watch list.
+<!-- /harness -->
 
 ## Waiting
 
@@ -65,7 +66,9 @@ It prints the first event and exits, and the task's completion wakes you. Handle
 In Codex, first check that `CODEX_THREAD_ID` is set and `codex queue --help` succeeds; if either fails, report that setup problem instead of claiming the watch is active. Start `lemonaid watch doc --wait <absolute-doc-path> --me <name> [--legacy <old name>] --codex-thread` (bare: it reads `CODEX_THREAD_ID` itself; never write `"$CODEX_THREAD_ID"`, which keeps the command from matching Codex's allow rule) as an `exec_command` session with escalated (unsandboxed) permissions, then end the turn normally. Inside the workspace sandbox `codex queue` cannot write `~/.codex`, so the waiter checks that and prints `not started: cannot write ...` instead of waiting for an event it could not deliver. Don't call `functions.wait`: keeping a turn open makes ordinary user steering interrupt the watcher. On the first event the waiter queues a message into your thread and exits. Handle every unanswered thread, then rearm by starting the same command again before ending that turn.
 <!-- /harness -->
 
+<!-- harness: openclaw -->
 In OpenClaw, nothing inside a turn can wait. Instead each session gets one long-lived waiter that watches every doc on that session's list and runs one agent turn in the session per event. Get your session key from the `session_status` tool, then run `lemonaid watch openclaw start <absolute-doc-path> --session-key <your session key>` through `exec`, and sign reply blocks with your session key as `authorId`. `--me` defaults to your Brief-ID's name; pass it only to sign another way. The waiter holds events while you are mid-turn and sends what arrived in one turn afterwards, and a body edit you make during a turn doesn't wake you. Neither does anyone else's edit saved during your turn, so if your user says they edited the doc while you worked, reread it. This adds the doc to your session's list, takes it off any other session's list (the latest writer wins), and starts the waiter if it isn't running. A doc drops off the list after 7 days with no comment, and there is nothing to rearm. `lemonaid watch openclaw list` shows every watched doc, and `stop <doc>` removes one.
+<!-- /harness -->
 
 Never use a hand-rolled polling loop or scheduled wakeups; they wake the session with nothing to do.
 
@@ -111,7 +114,17 @@ A doc outside your workspace needs the same escalated permissions as any other e
 
 ## Stopping
 
-Only a human telling you the document conversation is over ends the watch. Stop the waiter (`lemonaid watch stop --self doc <doc>`, which also removes it from your brief's `## Watching`; in OpenClaw, `lemonaid watch openclaw stop <doc>`), then confirm `--status` says `no waiter running`. A "thanks" or one answered question does not end the watch; the human may keep commenting.
+Only a human telling you the document conversation is over ends the watch.
+<!-- harness: claude -->
+Stop the waiter (`lemonaid watch stop --self doc <doc>`, which also removes it from your brief's `## Watching`), then confirm `--status` says `no waiter running`.
+<!-- /harness -->
+<!-- harness: codex -->
+Stop the waiter (`lemonaid watch stop --self doc <doc>`, which also removes it from your brief's `## Watching`), then confirm `--status` says `no waiter running`.
+<!-- /harness -->
+<!-- harness: openclaw -->
+Stop the waiter with `lemonaid watch openclaw stop <doc>`, then confirm `lemonaid watch openclaw list` no longer shows it.
+<!-- /harness -->
+A "thanks" or one answered question does not end the watch; the human may keep commenting.
 
 ## Notes
 

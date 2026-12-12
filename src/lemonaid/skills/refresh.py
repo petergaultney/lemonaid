@@ -104,14 +104,15 @@ def _migrate_single_copy() -> None:
     old = [n for n in compose.packaged_names(compose.PACKAGED_DIR) if install.is_rendered(root, n)]
     for name in old:
         refused = False
-        for harness, skills_dir in install.harness_skill_dirs().items():
+        openclaw = {install.OPENCLAW: None} if install.openclaw_home().is_dir() else {}
+        for harness, skills_dir in {**install.harness_skill_dirs(), **openclaw}.items():
             try:
                 r = compose.render(compose.PACKAGED_DIR, compose.default_user_dir(), name, harness)
                 skill_dir = install.write_rendered(
                     install.default_rendered_dir(harness), name, r.text
                 )
-                entry = skills_dir / name
-                if entry.is_symlink():
+                entry = skills_dir / name if skills_dir else None
+                if entry and entry.is_symlink():
                     refused |= (
                         install.link(harness, entry, skill_dir, r.text, root).outcome
                         is install.Outcome.REFUSED
@@ -146,7 +147,7 @@ def refresh_installed() -> Refreshed:
         refresh_if_stale(
             compose.PACKAGED_DIR, compose.default_user_dir(), install.default_rendered_dir(h), h
         )
-        for h in install.harness_skill_dirs()
+        for h in install.rendered_harnesses()
     ] + [
         refresh_if_stale(
             source.dir,
@@ -157,7 +158,7 @@ def refresh_installed() -> Refreshed:
             source.name,
         )
         for source, names in configured
-        for h in install.harness_skill_dirs()
+        for h in install.rendered_harnesses()
     ]
     return Refreshed(
         sorted({n for r in results for n in r.rewritten}),

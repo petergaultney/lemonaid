@@ -35,7 +35,7 @@ _SECTION = re.compile(
 )
 
 
-HARNESSES = ("claude", "codex")
+HARNESSES = ("claude", "codex", "openclaw")
 _SKILL_KEYS = ("name", "description")  # what a harness reads from a skill's frontmatter
 
 

@@ -100,6 +100,10 @@ You may edit a brief directly. After every hand edit, run `lemonaid brief check 
 Use the verbs to update a brief outside your workspace. Whether they run without a permission prompt depends on your installed allow rules; hand edits outside the workspace require the applicable filesystem permission. After every hand edit, run `lemonaid brief check --self` and fix its reports; nothing automatically checks a Codex hand edit.
 <!-- /harness -->
 
+<!-- harness: openclaw -->
+You may edit a brief directly. After every hand edit, run `lemonaid brief check --self` and fix its reports; nothing automatically checks an OpenClaw hand edit.
+<!-- /harness -->
+
 ## Declare subscriptions and watch them
 
 `## Watching` lists one `lemonaid watch` command per line; legacy `## Waiters` remains readable. Edit it with `brief watching add|set|rm` (`brief waiter` is an alias). These lines describe subscriptions, regardless of whether a separate waiter is running.
@@ -133,6 +137,10 @@ Check `lemonaid watch --self --status`. If it says `push scout running`, lemonai
 
 <!-- harness: codex -->
 Check `lemonaid watch --self --status`. If it says `push scout running`, lemonaid is watching for you and queues each batch into your thread; handle each batch as it arrives. If it says `no watcher running`, run `lemonaid watch --self --push` with escalated permissions, which starts the scout and returns; only if that prints `not started`, run `lemonaid watch --self --codex-thread` in an escalated exec_command session and rearm it after each batch. Stop separate mailbox, PR and children waiters before switching. An idle Codex without an armed waiter may not start a turn for queued messages; `tell` treats it as deaf and prompts it to read its mailbox.
+<!-- /harness -->
+
+<!-- harness: openclaw -->
+Check `lemonaid watch --self --status`. If it says `push scout running`, lemonaid is watching for you and runs each batch as a turn in your session; handle each batch as it arrives. If it says `no watcher running`, run `lemonaid watch --self --push` through `exec`, which starts the scout and returns. Nothing inside a turn can wait, so there is no waiter to rearm.
 <!-- /harness -->
 
 Idle lemons wait on events and never self-poll or schedule repeated wakeups.

@@ -39,6 +39,7 @@ for _name, _path in (
     ("LEMONAID_LEGACY_BRIEFS_DIR", "brief-lemons"),
     ("LEMONAID_CLAUDE_SKILLS_DIR", "claude/skills"),
     ("LEMONAID_CODEX_SKILLS_DIR", "codex/skills"),
+    ("OPENCLAW_STATE_DIR", "openclaw"),
 ):
     os.environ[_name] = str(_LAST_RESORT / _path)
 # pytest-xdist workers inherit the TMUX and PATH set below, so the first process records
@@ -240,6 +241,7 @@ def _own_skill_dirs(monkeypatch, tmp_path):
     """`skills install` links into each harness's skills directory, never the real ones."""
     monkeypatch.setenv("LEMONAID_CLAUDE_SKILLS_DIR", str(tmp_path / "claude" / "skills"))
     monkeypatch.setenv("LEMONAID_CODEX_SKILLS_DIR", str(tmp_path / "codex" / "skills"))
+    monkeypatch.setenv("OPENCLAW_STATE_DIR", str(tmp_path / "openclaw"))
 
 
 @pytest.fixture(autouse=True)

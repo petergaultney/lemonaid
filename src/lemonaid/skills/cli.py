@@ -1,5 +1,5 @@
 """`lemonaid skills install`: install lemonaid's packaged skills, and those of each
-`[[skills.sources]]` entry, for Claude and Codex.
+`[[skills.sources]]` entry, for Claude, Codex and OpenClaw.
 
 Each skill is its source's SKILL.md plus an optional user file in
 `~/.lemons/skills/<name>/`: `overlay.md` is appended, `SKILL.md` replaces the packaged
@@ -22,10 +22,18 @@ from ..config import load_config
 from . import compose, install, sources
 
 
-def _harnesses(chosen: list[str]) -> dict[str, pathlib.Path]:
-    """The chosen harnesses, or by default every harness whose home directory exists."""
-    dirs = install.harness_skill_dirs()
-    return {h: d for h, d in dirs.items() if h in chosen or (not chosen and d.parent.is_dir())}
+def _harnesses(chosen: list[str]) -> dict[str, pathlib.Path | None]:
+    """The chosen harnesses, or by default every harness whose home directory exists, each
+    with the skills directory to link into: None for OpenClaw, which links none."""
+    homes = {
+        **{h: (d.parent, d) for h, d in install.harness_skill_dirs().items()},
+        install.OPENCLAW: (install.openclaw_home(), None),
+    }
+    return {
+        h: skills
+        for h, (home, skills) in homes.items()
+        if h in chosen or (not chosen and home.is_dir())
+    }
 
 
 def _owners(update: bool = False) -> dict[str, sources.Located]:
@@ -56,7 +64,7 @@ def _cmd_install(args: argparse.Namespace) -> None:
     harnesses = _harnesses(args.harness)
     if not harnesses:
         print(
-            "no harness found (no ~/.claude or ~/.codex); pass --harness to create one",
+            "no harness found (no ~/.claude, ~/.codex or ~/.openclaw); pass --harness to create one",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -77,11 +85,16 @@ def _cmd_install(args: argparse.Namespace) -> None:
                 unmanaged = True
                 continue
 
-            results.append(
-                install.link(
-                    harness, skills_dir / name, rendered[harness], r.text, install.rendered_root()
+            if skills_dir:
+                results.append(
+                    install.link(
+                        harness,
+                        skills_dir / name,
+                        rendered[harness],
+                        r.text,
+                        install.rendered_root(),
+                    )
                 )
-            )
         report.append((r, rendered, results))
 
     if args.json:
@@ -123,7 +136,7 @@ def _cmd_list(args: argparse.Namespace) -> None:
     owners = _owners()
     installed = {
         name
-        for harness in install.harness_skill_dirs()
+        for harness in install.rendered_harnesses()
         for name in owners
         if install.is_rendered(install.default_rendered_dir(harness), name)
     }
@@ -159,7 +172,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "--harness",
         action="append",
         default=[],
-        choices=sorted(install.harness_skill_dirs()),
+        choices=sorted(compose.HARNESSES),
         help="install only for this harness, creating its skills directory (repeatable)",
     )
     ap.add_argument("--print", action="store_true", help="print one skill's text instead")

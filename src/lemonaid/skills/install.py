@@ -5,6 +5,9 @@ rendered copy, `<rendered root>/<harness>/<name>`, since the text differs per ha
 entry is lemonaid's when it is a symlink that resolves anywhere under the rendered root,
 directly or through another link (Codex's skill links often point into Claude's); it is
 repointed to the harness's own copy. Anything else there is someone else's and is left alone.
+
+OpenClaw gets a rendered copy and no entry: its config lists skill folders to load
+(`skills.load.extraDirs`), and `<rendered root>/openclaw` is one to list there.
 """
 
 import enum
@@ -44,12 +47,29 @@ def harness_skill_dirs() -> dict[str, pathlib.Path]:
     }
 
 
+OPENCLAW = "openclaw"
+
+
+def openclaw_home() -> pathlib.Path:
+    return pathlib.Path(
+        os.environ.get("OPENCLAW_STATE_DIR") or pathlib.Path.home() / ".openclaw"
+    ).expanduser()
+
+
 def rendered_root() -> pathlib.Path:
     return navigation.get_state_path() / "skills"
 
 
 def default_rendered_dir(harness: str) -> pathlib.Path:
     return rendered_root() / harness
+
+
+def rendered_harnesses() -> list[str]:
+    """The harnesses whose copies a refresh keeps current: OpenClaw only once installed."""
+    return [
+        *harness_skill_dirs(),
+        *([OPENCLAW] if default_rendered_dir(OPENCLAW).is_dir() else []),
+    ]
 
 
 class Unmanaged(Exception):

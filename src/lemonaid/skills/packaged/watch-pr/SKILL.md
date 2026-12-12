@@ -72,6 +72,10 @@ Never push with `-q` or `--quiet`, or with stderr sent to `/dev/null`. The hooks
 In Codex, check that `CODEX_THREAD_ID` is set and `codex queue --help` succeeds, then start `lemonaid watch pr --wait <number or PR URL> [--repo <owner/name> with a number] --head <current head sha> [--comments --me "<your signature>"] --codex-thread` (bare: it reads `CODEX_THREAD_ID` itself; never write `"$CODEX_THREAD_ID"`, which keeps the command from matching Codex's allow rule) as an `exec_command` session with escalated (unsandboxed) permissions, since `codex queue` must write `~/.codex`, and end the turn. The first event is queued into your thread and the waiter exits. When woken, handle it, then rearm with `--head` set to the head you just handled. Don't pipe the waiter into `codex queue` yourself.
 <!-- /harness -->
 
+<!-- harness: openclaw -->
+In OpenClaw, nothing inside a turn can wait. List the PR in your brief (`lemonaid brief pr add --self <PR URL> "<purpose>"`) and keep `lemonaid watch --self --push` running; its scout runs a turn in your session for each event.
+<!-- /harness -->
+
 The waiter makes one GraphQL call a minute, for the repo of the current directory (pass the PR's URL instead of its number, or `--repo owner/name`, if you are elsewhere). The last reported head, state, comments, draft flag, review decision, and blocked heads are remembered as your cursors, so a change made between one waiter's exit and the rearm, a push or merge included, is reported by the next one. Your very first waiter on a PR takes it as it is now as already seen. Never poll in a background shell, and never chain scheduled wakeups.
 
 ## When woken

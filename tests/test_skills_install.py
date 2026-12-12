@@ -191,8 +191,9 @@ def test_print_brief_with_overlay_writes_no_installation(homes):
 def test_each_harness_text_names_only_its_own_watch_mechanism(homes):
     for name in compose.packaged_names(compose.PACKAGED_DIR):
         claude, codex = _packaged(name, "claude"), _packaged(name, "codex")
+        openclaw = _packaged(name, "openclaw")
 
-        for text in (claude, codex):
+        for text in (claude, codex, openclaw):
             assert "<!-- harness" not in text
             assert "<!-- /harness" not in text
             assert "don't start `lemonaid watch --self`" not in text
@@ -200,6 +201,9 @@ def test_each_harness_text_names_only_its_own_watch_mechanism(homes):
         assert "codex queue" not in claude
         assert "run_in_background" not in codex
         assert "background Bash" not in codex
+        assert "watch openclaw" not in claude + codex
+        for other in ("--codex-thread", "codex queue", "run_in_background", "background Bash"):
+            assert other not in openclaw
 
 
 def test_each_harness_gets_its_own_attached_brief_guidance(homes):
@@ -246,3 +250,26 @@ def test_an_overlay_s_other_frontmatter_is_dropped(homes):
     result = _install("--print", "watch-pr")
 
     assert result.stdout == _packaged("watch-pr", "claude").rstrip() + "\n\n## Mine\n"
+
+
+def test_openclaw_gets_a_rendered_copy_to_load_and_no_link(homes):
+    (homes / "openclaw").mkdir()
+
+    result = _install("--json", "brief")
+
+    assert result.returncode == 0, result.stderr
+    [report] = json.loads(result.stdout)
+    assert [h["harness"] for h in report["harnesses"]] == ["claude", "codex"]
+    rendered = pathlib.Path(report["rendered"]["openclaw"])
+    assert rendered.name == "brief" and rendered.parent.name == "openclaw"
+    text = (rendered / "SKILL.md").read_text()
+    assert text == _packaged("brief", "openclaw")
+    assert "runs each batch as a turn in your session" in text
+
+
+def test_openclaw_is_installed_only_where_it_is_found_or_named(homes):
+    found = json.loads(_install("--json", "brief").stdout)
+    named = json.loads(_install("--json", "brief", "--harness", "openclaw").stdout)
+
+    assert "openclaw" not in found[0]["rendered"]
+    assert list(named[0]["rendered"]) == ["openclaw"]

@@ -7,7 +7,7 @@ activity, conflicts and failed CI on a GitHub PR), `watch-briefs` (wait for dire
 children's Status or Needs asks to change), and `triage-notifications` (keep your
 [GitHub notifications](github-notifications.md) triaged, with a doc you approve by
 checkbox; your dismiss rules and priorities go in its overlay). `lemonaid skills install` puts them
-where Claude Code and Codex look for skills.
+where Claude Code, Codex and OpenClaw look for skills.
 
 ```bash
 lemonaid skills install                        # every packaged skill, for every harness found
@@ -76,10 +76,11 @@ does an overlay edit, which the stamp doesn't cover.
 ## Text for one harness
 
 A packaged skill, overlay or replacement can address one harness. Lines between
-`<!-- harness: claude -->` and `<!-- /harness -->` (or `codex`) appear only in that
-harness's copy, and the marker lines are removed. Text outside any marker is in both. The
+`<!-- harness: claude -->` and `<!-- /harness -->` (or `codex`, or `openclaw`) appear only in that
+harness's copy, and the marker lines are removed. Text outside any marker is in every copy. The
 packaged skills use this for how each harness is watched: a Claude lemon is told about the
-push scout, a Codex lemon about `--codex-thread`.
+push scout, a Codex lemon about `--codex-thread`, and an OpenClaw lemon that nothing inside
+a turn can wait.
 
 ## Where it writes
 
@@ -89,6 +90,10 @@ it). Each harness's entry is a symlink to its own directory:
 
 - Claude: `~/.claude/skills/<name>` (`$CLAUDE_CONFIG_DIR/skills` when that is set).
 - Codex: `~/.codex/skills/<name>` (`$CODEX_HOME/skills` when that is set).
+- OpenClaw: no entry. OpenClaw loads the skills in each folder its
+  `skills.load.extraDirs` setting lists, so list
+  `~/.local/state/lemonaid/skills/openclaw` there once. Its home is `~/.openclaw`
+  (`$OPENCLAW_STATE_DIR` when that is set).
 
 By default install covers each harness whose home directory exists; `--harness` picks
 harnesses and creates their skills directory. An entry counts as lemonaid's when it is a

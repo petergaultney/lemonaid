@@ -168,3 +168,23 @@ def test_a_single_copy_install_is_migrated_to_per_harness_copies(tmp_path, monke
     ) / "watch-pr"
     assert "--codex-thread" not in (claude_skills / "watch-pr" / "SKILL.md").read_text()
     assert install.is_rendered(install.default_rendered_dir("codex"), "watch-pr")
+
+
+def test_an_old_single_copy_install_gives_openclaw_its_own_copy(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENCLAW_STATE_DIR", str(tmp_path / "openclaw-home"))
+    (tmp_path / "openclaw-home").mkdir()
+    install.write_rendered(install.rendered_root(), "watch-pr", "old text\n")
+
+    refresh.refresh_installed()
+
+    assert not (install.rendered_root() / "watch-pr").exists()
+    text = (install.default_rendered_dir("openclaw") / "watch-pr" / "SKILL.md").read_text()
+    assert "its scout runs a turn in your session" in text
+
+
+def test_an_installed_openclaw_copy_is_kept_current():
+    rendered = install.default_rendered_dir("openclaw")
+    install.write_rendered(rendered, "brief", "old text\n")
+
+    assert "brief" in refresh.refresh_installed().rewritten
+    assert (rendered / "brief" / "SKILL.md").read_text() != "old text\n"

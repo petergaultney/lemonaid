@@ -15,6 +15,10 @@ Check `lemonaid watch --self --status`. If it says `push scout running`, lemonai
 Check `lemonaid watch --self --status`. If it says `push scout running`, lemonaid is watching for you and queues each batch into your thread; handle each batch as it arrives. If it says `no watcher running`, run `lemonaid watch --self --push` with escalated permissions, which starts the scout and returns; only if that prints `not started`, run `lemonaid watch --self --codex-thread` in an escalated exec_command session and rearm it after each batch.
 <!-- /harness -->
 
+<!-- harness: openclaw -->
+Check `lemonaid watch --self --status`. If it says `push scout running`, lemonaid is watching for you and runs each batch as a turn in your session; handle each batch as it arrives. If it says `no watcher running`, run `lemonaid watch --self --push` through `exec`, which starts the scout and returns. Nothing inside a turn can wait, so there is no waiter to rearm.
+<!-- /harness -->
+
 The standalone command below remains available.
 
 Use `lemonaid watch briefs --children --self` to wait on direct children through
@@ -38,6 +42,11 @@ In Codex, check that `CODEX_THREAD_ID` is set and `codex queue --help` succeeds.
 session, then end the turn. The bare flag reads the thread ID from the environment;
 `codex queue` needs access outside the workspace sandbox. A setup refusal means no
 waiter started. The first batch queues a turn and exits.
+<!-- /harness -->
+
+<!-- harness: openclaw -->
+In OpenClaw, nothing inside a turn can wait: use `lemonaid watch --self --push`, whose
+scout reports your children's status changes.
 <!-- /harness -->
 
 The first run takes current children as its baseline and reports nothing already true, so check them yourself first (`lemonaid brief children --self`). Rearms report transitions made
