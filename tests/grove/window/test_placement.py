@@ -14,4 +14,3 @@ def test_a_grove_covering_a_tenth_of_the_terminal_is_over_it_and_less_floats():
     assert placement.over_terminal((900, 0, 500, 800), TERMINAL, 0.1)  # its right tenth
     assert not placement.over_terminal((950, 0, 500, 800), TERMINAL, 0.1)
     assert not placement.over_terminal((2000, 0, 800, 600), TERMINAL, 0.1)  # another display
-    assert placement.over_terminal((2000, 0, 800, 600), None, 0.1)  # no terminal window found

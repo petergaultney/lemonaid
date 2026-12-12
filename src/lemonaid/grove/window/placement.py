@@ -19,7 +19,5 @@ def covered_share(grove: Frame, terminal: Frame) -> float:
     return across * down / (tw * th) if tw > 0 and th > 0 else 0.0
 
 
-def over_terminal(grove: Frame, terminal: Frame | None, share: float) -> bool:
-    """With no terminal window to measure against, the window counts as over it, as it would
-    cover the screen in its place."""
-    return terminal is None or covered_share(grove, terminal) >= share
+def over_terminal(grove: Frame, terminal: Frame, share: float) -> bool:
+    return covered_share(grove, terminal) >= share

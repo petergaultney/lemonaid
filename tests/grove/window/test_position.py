@@ -97,6 +97,29 @@ def test_left_over_the_terminal_it_covers_it_again_and_hides_after_a_jump(monkey
     assert mac.calls[-1] == "hide"
 
 
+def test_with_no_terminal_window_found_it_does_what_it_last_measured(monkeypatch, shared):
+    mac = _Mac(monkeypatch, window_frame=[0, 0, 1728, 1084], terminal=None)
+    window = _Window()
+    shared.displays = DESK
+    monkeypatch.setattr(threading, "Thread", lambda target, args, daemon: _Run(target, args))
+
+    shared.over = True  # placed over the terminal on the summon
+    position.leave(window, shared)
+    assert mac.calls == ["hide"]
+
+    shared.over = False  # left floating
+    position.leave(window, shared)
+    assert mac.calls == ["hide", "focus"] and window.js[-1].endswith("setPlacement(false)")
+
+
+def test_a_saved_position_stands_when_the_terminal_window_is_not_found(monkeypatch, shared):
+    settings.keep_frame(DESK, [1200, 0, 600, 800])
+    mac = _Mac(monkeypatch, window_frame=[0, 0, 1, 1], terminal=None)
+
+    position._place(_Window(), shared)  # a fresh grove, over the terminal by default
+    assert mac.calls == ["put"] and mac.frame == [1200, 0, 600, 800] and not shared.over
+
+
 def test_its_own_placement_and_a_move_while_displays_change_are_not_kept(monkeypatch, shared):
     mac = _Mac(monkeypatch)
     window = _Window()
