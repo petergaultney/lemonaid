@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from lemonaid.po_box import cards, inbox
+from lemonaid.po_box import cards, inbox, verdict
 
 _NOW = datetime.datetime.now(datetime.UTC)
 
@@ -29,11 +29,11 @@ def test_receiving_labels_the_message_moves_it_to_read_and_keeps_a_local_copy(ca
 
 
 def test_read_messages_older_than_the_limit_are_deleted(card, tmp_path):
-    old, _ = inbox.claim(inbox.send(card.inbox, "old", "kim"), tmp_path / "local", keep_days=7)
+    old, _ = inbox.claim(inbox.send(card.inbox, "old", "kim"), tmp_path / "local", 7, "old")
     stale = time.time() - 8 * 86400
     os.utime(old, (stale, stale))
 
-    kept, _ = inbox.claim(inbox.send(card.inbox, "new", "kim"), tmp_path / "local", keep_days=7)
+    kept, _ = inbox.claim(inbox.send(card.inbox, "new", "kim"), tmp_path / "local", 7, "new")
 
     assert not old.exists() and kept.exists()
 
@@ -87,7 +87,7 @@ def test_unread_messages_move_to_the_local_mailbox_still_labeled(card, tmp_path)
     inbox.send(card.inbox, "two", "kim")
     local = tmp_path / "local"
 
-    assert inbox.unread_to_local(card.inbox, local) == 2
+    assert inbox.unread_to_local(card.inbox, local, verdict.unjudged) == 2
 
     assert inbox.pending(card.inbox) == []
     texts = [p.read_text() for p in sorted(local.glob("*.md"))]

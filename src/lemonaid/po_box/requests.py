@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..brief import identity
 from ..log import get_logger
-from . import cards, inbox
+from . import cards, inbox, seal
 
 _log = get_logger("po_box.requests")
 
@@ -29,14 +29,16 @@ def _linked(folder: Path) -> bool:
     return any(p.is_symlink() for p in (folder.parent.parent, folder.parent, folder))
 
 
-def hold(root: Path, address: str, body: str, sender: str, reply_to: str) -> Path:
+def hold(
+    root: Path, address: str, body: str, sender: str, reply_to: str, by: seal.Signer | None
+) -> Path:
     """Write a message for `owner/lemon`, to be delivered once that lemon opens its box."""
     owner, _, lemon = address.partition("/")
     folder = _folder(root, owner, lemon)
     if _linked(folder):
         raise ValueError(f"Not writing a held message through a link: {folder}")
 
-    return inbox.send(folder, body, sender, reply_to)
+    return inbox.send(folder, body, sender, reply_to, address, by)
 
 
 def _folders(root: Path, owner: str, lemon_id: str) -> abc.Iterator[Path]:

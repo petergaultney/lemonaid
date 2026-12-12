@@ -29,18 +29,23 @@ _CHILDREN_EVERY = 10.0  # seconds between rereads of the children's PRs
 _log = get_logger("watch.batch_wait")
 
 
-def _messages(mailbox: Path, boxes: tuple[Path, ...]) -> list[tuple[Path, str]]:
+def _messages(
+    mailbox: Path, boxes: tuple[Path, ...], judge: po_box.verdict.Judge
+) -> list[tuple[Path, str]]:
+    """Pending mail, judged afresh under the caller's receive lock. A PO box message whose
+    name repeats one earlier in the batch, from another shared folder, waits for the next
+    pass, when the first one's record shows it as a copy."""
+    first: dict[str, Path] = {}
+    for box in boxes:
+        for path in po_box.inbox.pending(box):
+            first.setdefault(path.name, path)
     return [
         *(
             (path, path.read_text())
             for path in sorted(mailbox.glob("*.md"))
             if path.is_file() and not path.is_symlink()
         ),
-        *(
-            (path, po_box.inbox.labeled(path))
-            for box in boxes
-            for path in po_box.inbox.pending(box)
-        ),
+        *((path, po_box.inbox.labeled(path, judge)) for path in first.values()),
     ]
 
 
@@ -179,6 +184,7 @@ def wait(
     wake = threading.Event()
     unwatch = pacing.watch([path, mailbox, *harness[0]], harness[1], wake)
     boxes: tuple[Path, ...] = ()
+    judge = po_box.verdict.judge(config.po_box, mailbox, po_box.github_keys.from_github)
     unwatch_boxes = pacing.watch([], [], wake)
     since, last_messages = 0.0, ()
     children: frozenset[tuple[str, ...]] = frozenset()
@@ -228,7 +234,7 @@ def wait(
                 return True
 
             with store.receive_lock(mailbox, wait=False) as held:
-                messages = _messages(mailbox, boxes) if held else []
+                messages = _messages(mailbox, boxes, judge) if held else []
                 names = tuple(p.name for p, _ in messages)
                 if names != last_messages:
                     last_messages, since = names, time.monotonic()
@@ -284,12 +290,14 @@ def wait(
                             any(p.comments for p in pending),
                         )
                     )
-                    for message, _ in messages:
+                    for message, body in messages:
                         if _source(message, mailbox) == "mailbox":
                             store.mark_done(message)
                         else:
                             try:
-                                po_box.inbox.claim(message, mailbox, config.po_box.keep_read_days)
+                                po_box.inbox.claim(
+                                    message, mailbox, config.po_box.keep_read_days, body
+                                )
                             except OSError as error:
                                 _log.warning(
                                     "delivered %s but can't mark it read: %s", message, error

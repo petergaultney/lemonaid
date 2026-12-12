@@ -13,20 +13,20 @@ from .. import po_box_config
 from ..brief import flags, frontmatter, status
 from ..log import get_logger
 from ..messages import store
-from . import cards, inbox, requests
+from . import cards, github_keys, inbox, requests, verdict
 
 _log = get_logger("po_box.enrollment")
 
 LABEL = "PO box"
 
 
-def _close(card: cards.Card, local_mailbox: Path) -> None:
+def _close(card: cards.Card, local_mailbox: Path, judge: verdict.Judge) -> None:
     local_mailbox.mkdir(parents=True, exist_ok=True)
     with store.receive_lock(local_mailbox, wait=False) as held:
         if not held:
             return  # a receiver is reading the box; the next pass closes it
 
-        moved = inbox.unread_to_local(card.inbox, local_mailbox)
+        moved = inbox.unread_to_local(card.inbox, local_mailbox, judge)
         cards.remove(card)
     _log.info("closed %s's PO box, moving %d unread message(s) home", card.address, moved)
 
@@ -44,11 +44,12 @@ def _sync_one(
     wanted: tuple[str, str] | None,
     local_mailbox: Path,
     now: datetime.datetime,
+    judge: verdict.Judge,
 ) -> cards.Card | None:
     card = cards.registered(folder.root, folder.owner, local_mailbox.name)
     if wanted is None:
         if card is not None:
-            _close(card, local_mailbox)
+            _close(card, local_mailbox, judge)
         return None
 
     title, area = wanted
@@ -88,6 +89,7 @@ def sync(
             if (card := cards.registered(folder.root, folder.owner, local_mailbox.name))
         ]
 
+    judge = verdict.judge(config, local_mailbox, github_keys.from_github)
     parts = status.split(text)
     wanted = (
         (parts.title, parts.area.strip())
@@ -97,5 +99,5 @@ def sync(
     return [
         card
         for folder in folders
-        if (card := _sync_one(folder, wanted, local_mailbox, now)) is not None
+        if (card := _sync_one(folder, wanted, local_mailbox, now, judge)) is not None
     ]

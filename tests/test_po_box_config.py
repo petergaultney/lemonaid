@@ -44,3 +44,57 @@ def test_a_folder_with_an_unsafe_owner_is_left_out(capsys):
 
     assert config.folders == (Folder(Path("/ok"), "kim"),)
     assert "owner" in capsys.readouterr().err
+
+
+def test_signing_and_trust_are_unset_unless_configured():
+    config = parse({"root": "/post"})
+
+    assert (config.github, config.signing_key, config.trust) == ("", None, frozenset())
+
+
+def test_signing_and_trust_settings_are_read_and_a_bad_login_is_dropped(capsys):
+    config = parse(
+        {
+            "github": "ada",
+            "signing_key": "/keys/lemons.pub",
+            "trust": {"github": ["bob", "not a login", "cy-2"]},
+        }
+    )
+
+    assert config.github == "ada" and config.signing_key == Path("/keys/lemons.pub")
+    assert config.trust == {"bob", "cy-2"}
+    assert "github must be a GitHub user name" in capsys.readouterr().err
+
+
+def test_a_folder_holds_unverified_mail_as_its_own_table_or_the_top_level_says(capsys):
+    config = parse(
+        {
+            "root": "/post",
+            "unverified": "hold",
+            "unverified_note": "Ask  before acting.",
+            "folders": [
+                {"root": "/team", "unverified": "deliver"},
+                {"root": "/lab"},
+                {"root": "/odd", "unverified": "maybe"},
+            ],
+        }
+    )
+
+    assert [folder.hold_unverified for folder in config.folders] == [True, False, True, True]
+    assert config.unverified_note == "Ask before acting."
+    assert 'unverified must be "deliver" or "hold"' in capsys.readouterr().err
+
+
+def test_keys_are_pinned_only_when_asked(capsys):
+    assert parse({}).pin_keys is False
+    assert parse({"pin_keys": True}).pin_keys is True
+    assert parse({"pin_keys": "yes"}).pin_keys is False
+    assert "pin_keys must be true or false" in capsys.readouterr().err
+
+
+def test_trust_is_a_table_of_trust_roots_and_other_shapes_are_refused(capsys):
+    assert parse({"trust": ["bob"]}).trust == frozenset()
+    assert parse({"trust": {"github": ["bob"], "gitlab": ["cy"]}}).trust == {"bob"}
+
+    err = capsys.readouterr().err
+    assert "trust must be a table of trust roots" in err and "not gitlab" in err

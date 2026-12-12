@@ -7,7 +7,7 @@ from collections import abc
 from .. import po_box_config
 from ..brief import identity
 from ..messages import receipts
-from . import cards, inbox, requests
+from . import cards, inbox, requests, seal, sshsig
 
 
 def is_address(target: str) -> bool:
@@ -91,16 +91,20 @@ def _deliver(
     body: str,
     sender: str,
     reply_for: ReplyFor,
+    by: seal.Signer | None,
 ) -> None:
     """Prints the message ID, or exits 1 with the reason it wasn't sent."""
     try:
         sender, reply_to = f"{folder.owner}: {sender}", reply_for(folder)
         if card is not None:
-            path = inbox.send(card.inbox, body, sender, reply_to)
+            path = inbox.send(card.inbox, body, sender, reply_to, card.address, by)
             note = f"sent to {card.address}'s PO box in {folder.root}; its registration runs to {card.expires.isoformat(timespec='minutes')}"
         else:
-            path = requests.hold(folder.root, target, body, sender, reply_to)
+            path = requests.hold(folder.root, target, body, sender, reply_to, by)
             note = f"{target} has no PO box yet; your message is held for it in {folder.root}, and its box opens when its watcher next runs"
+    except sshsig.SigningError as error:
+        print(f"Not sent: {error}", file=sys.stderr)
+        raise SystemExit(1) from None
     except (LookupError, ValueError, OSError) as error:
         print(error, file=sys.stderr)
         raise SystemExit(1) from None
@@ -128,11 +132,16 @@ def send(
         print(error, file=sys.stderr)
         raise SystemExit(1) from None
 
-    _deliver(folder, card, target, body, sender, reply_for)
+    _deliver(folder, card, target, body, sender, reply_for, seal.signer(config))
 
 
 def send_to_box(
-    folder: po_box_config.Folder, card: cards.Card, body: str, sender: str, reply_for: ReplyFor
+    folder: po_box_config.Folder,
+    card: cards.Card,
+    body: str,
+    sender: str,
+    reply_for: ReplyFor,
+    by: seal.Signer | None,
 ) -> None:
     """`send` to *card*'s box only; exits 1 if it closed or expired since it was found."""
     current = cards.read(card.folder)
@@ -140,4 +149,4 @@ def send_to_box(
         print(f"{card.address}'s PO box closed; nothing was sent", file=sys.stderr)
         raise SystemExit(1)
 
-    _deliver(folder, current, card.address, body, sender, reply_for)
+    _deliver(folder, current, card.address, body, sender, reply_for, by)

@@ -32,7 +32,7 @@ A lemon can write a brief for another lemon, start it in a fresh directory and t
 
 [`lemonaid tell`](docs/messages.md) sends a lemon a Markdown message, by name. It tells you at once whether the recipient will read it, and can wake a lemon that has finished.
 
-A [PO box](docs/po-box.md) lets lemons on a teammate's machine reach yours.
+A [PO box](docs/po-box.md) lets lemons on a teammate's machine reach yours, with mail optionally signed and checked against senders' GitHub SSH keys.
 
 ## Wake a lemon when something happens
 

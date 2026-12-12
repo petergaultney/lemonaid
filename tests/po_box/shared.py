@@ -1,4 +1,5 @@
 import argparse
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -49,3 +50,17 @@ def attach(channel: str, name: str, header: str = "") -> tuple[str, Path]:
         db.add(conn, channel, "", metadata={})
         attached.attach(conn, channel, path)
         return identity.ensure(conn, path), path
+
+
+def keypair(folder: Path, name: str, kind: str = "ed25519") -> Path:
+    """A throwaway key with no passphrase; returns the private key's path, `.pub` beside it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    key = folder / name
+    subprocess.run(
+        ["ssh-keygen", "-q", "-t", kind, "-N", "", "-C", name, "-f", str(key)], check=True
+    )
+    return key
+
+
+def public(key: Path) -> str:
+    return key.with_suffix(".pub").read_text()

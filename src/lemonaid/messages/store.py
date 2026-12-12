@@ -73,13 +73,19 @@ def forwarded(mailbox: Path) -> Path:
     raise ValueError(f"Mailbox forwards more than {_MAX_HOPS} times: {mailbox}")
 
 
-def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "") -> Path:
-    mailbox.mkdir(parents=True, exist_ok=True)
+def new_path(mailbox: Path, key: str = "") -> Path:
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    path = mailbox / f"{stamp}-{key or uuid.uuid4().hex}.md"
-    sent = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
-    reply = f"Reply-To: {reply_to}\n" if reply_to else ""
-    text = f"From: {sender}\n{reply}Sent: {sent}\n\n{body.rstrip()}\n"
+    return mailbox / f"{stamp}-{key or uuid.uuid4().hex}.md"
+
+
+def sent_now() -> str:
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+
+
+def place(path: Path, text: str) -> Path:
+    """Write *text* to *path* whole, so a reader never sees part of it."""
+    mailbox = path.parent
+    mailbox.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=mailbox, prefix=".message-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -89,6 +95,12 @@ def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = 
         Path(temporary).unlink(missing_ok=True)
 
     return path
+
+
+def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "") -> Path:
+    reply = f"Reply-To: {reply_to}\n" if reply_to else ""
+    text = f"From: {sender}\n{reply}Sent: {sent_now()}\n\n{body.rstrip()}\n"
+    return place(new_path(mailbox, key), text)
 
 
 def send(mailbox: Path, body: str, sender: str, key: str = "") -> Path:

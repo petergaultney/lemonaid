@@ -3,25 +3,27 @@
 Receiving records the message in the local mailbox's `done/`, then moves it to
 `inbox/read/`, where it stays `keep_read_days`. Callers hold the local mailbox's receive
 lock, so no lock file is written into the synced folder. A file too large or not UTF-8 is
-received as a notice in its place, so it never blocks the messages behind it.
+received as a notice in its place, so it never blocks the messages behind it, and so is one
+held back as forged (see `verdict`).
 """
 
 import datetime
 import os
 import time
+import uuid
 from pathlib import Path
 
 from .. import po_box_config
 from ..home import journal
 from ..log import get_logger
 from ..messages import store
-from . import cards
+from . import cards, seal, verdict
 
 _log = get_logger("po_box.inbox")
 
 READ = "read"
 MAX_BYTES = 16 * 1024
-LABEL = "PO box mail, from a lemon on another machine."
+LABEL = verdict.LABEL
 
 
 def _messages(folder: Path) -> list[Path]:
@@ -71,7 +73,7 @@ def _how_to_reply(text: str) -> str:
     )
 
 
-def labeled(path: Path) -> str:
+def labeled(path: Path, judge: verdict.Judge = verdict.unjudged) -> str:
     size = path.stat().st_size
     if size > MAX_BYTES:
         return f"{LABEL}\n\nA {size}-byte message, over the {MAX_BYTES}-byte limit, was not delivered. It is at {path}.\n"
@@ -81,7 +83,12 @@ def labeled(path: Path) -> str:
     except UnicodeDecodeError:
         return f"{LABEL}\n\nA message that isn't UTF-8 text was not delivered. It is at {path}.\n"
 
-    return f"{LABEL} {_how_to_reply(text)}\n\n{text}"
+    found = judge(path, text)
+    if found.kind == "forged" or found.held:
+        return verdict.held_back(found, path)
+
+    shown = found.shown or text
+    return f"{verdict.heading(found)} {_how_to_reply(shown)}\n\n{shown}"
 
 
 def _forget_old(read_dir: Path, keep_days: int) -> None:
@@ -94,14 +101,19 @@ def _forget_old(read_dir: Path, keep_days: int) -> None:
             continue
 
 
-def claim(message: Path, local_mailbox: Path, keep_days: int) -> tuple[Path, str]:
-    """(where *message* now is in `read/`, its labeled text); it stays pending if this fails."""
-    text = labeled(message)
-    record = local_mailbox / "done" / message.name
+def _unused(path: Path) -> Path:
+    """*path*, or a name beside it when a copy of the message already took it, so a replayed
+    message never overwrites the record of the one it copies."""
+    return path if not path.exists() else path.with_name(f"{path.stem}.copy-{uuid.uuid4().hex}.md")
+
+
+def claim(message: Path, local_mailbox: Path, keep_days: int, text: str) -> tuple[Path, str]:
+    """(where *message* now is in `read/`, *text*, its labeled text); it stays pending if this fails."""
+    record = _unused(local_mailbox / "done" / message.name)
     record.parent.mkdir(parents=True, exist_ok=True)
     journal.write_atomic(record, text)
     read_dir = message.parent / READ
-    claimed = read_dir / message.name
+    claimed = _unused(read_dir / message.name)
     try:
         read_dir.mkdir(exist_ok=True)
         message.rename(claimed)
@@ -117,10 +129,12 @@ def claim(message: Path, local_mailbox: Path, keep_days: int) -> tuple[Path, str
     return claimed, text
 
 
-def take_next(inbox: Path, local_mailbox: Path, keep_days: int) -> tuple[Path, str] | None:
+def take_next(
+    inbox: Path, local_mailbox: Path, keep_days: int, judge: verdict.Judge = verdict.unjudged
+) -> tuple[Path, str] | None:
     for path in pending(inbox):
         try:
-            return claim(path, local_mailbox, keep_days)
+            return claim(path, local_mailbox, keep_days, labeled(path, judge))
         except FileNotFoundError:
             continue
 
@@ -137,7 +151,9 @@ def _renew(card_folder: Path, now: datetime.datetime) -> None:
         _log.warning("can't renew the PO box card in %s: %s", card_folder, error)
 
 
-def take_own(local_mailbox: Path, config: po_box_config.PoBoxConfig) -> tuple[Path, str] | None:
+def take_own(
+    local_mailbox: Path, config: po_box_config.PoBoxConfig, judge: verdict.Judge
+) -> tuple[Path, str] | None:
     """The oldest unread message in this lemon's own PO boxes, renewing each card when due."""
     now = datetime.datetime.now(datetime.UTC)
     boxes = [
@@ -159,29 +175,48 @@ def take_own(local_mailbox: Path, config: po_box_config.PoBoxConfig) -> tuple[Pa
             (
                 taken
                 for box in boxes
-                if (taken := take_next(box, local_mailbox, config.keep_read_days))
+                if (taken := take_next(box, local_mailbox, config.keep_read_days, judge))
             ),
             None,
         )
 
 
-def send(folder: Path, body: str, sender: str, reply_to: str = "") -> Path:
-    """Write a message into *folder*, a PO box inbox or a held request's folder."""
+def send(
+    folder: Path,
+    body: str,
+    sender: str,
+    reply_to: str = "",
+    to: str = "",
+    by: seal.Signer | None = None,
+) -> Path:
+    """Write a message for *to* into *folder*, a PO box inbox or a held request's folder,
+    signed when *by* is given. Raises sshsig.SigningError when it can't be signed."""
     if not body.strip():
         raise ValueError("Message cannot be empty")
 
     if len(body.encode("utf-8")) > MAX_BYTES:
         raise ValueError(f"A PO box message is at most {MAX_BYTES} bytes")
 
-    return store.write(folder, body, sender, reply_to=reply_to)
+    if by is None:
+        return store.write(folder, body, sender, reply_to=reply_to)
+
+    path = store.new_path(folder)
+    now = datetime.datetime.now(datetime.UTC)
+    text = seal.text(path.stem, sender, reply_to, to, body, by, now)
+    if len(text.encode("utf-8")) > MAX_BYTES:
+        raise ValueError(
+            f"A signed PO box message, with its signature, is at most {MAX_BYTES} bytes"
+        )
+
+    return store.place(path, text)
 
 
-def unread_to_local(inbox: Path, local_mailbox: Path) -> int:
+def unread_to_local(inbox: Path, local_mailbox: Path, judge: verdict.Judge) -> int:
     """Move every unread message into the local mailbox, where the lemon still reads it."""
     moved = 0
     for path in pending(inbox):
         local_mailbox.mkdir(parents=True, exist_ok=True)
-        journal.write_atomic(local_mailbox / path.name, labeled(path))
+        journal.write_atomic(_unused(local_mailbox / path.name), labeled(path, judge))
         path.unlink()
         moved += 1
     return moved
