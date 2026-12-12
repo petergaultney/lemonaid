@@ -45,7 +45,7 @@ A browser on the server itself (`localhost`) gets the same page, since a browser
 
 `lemonaid stand serve --lan`, with an HTTPS certificate ([below](#https-on-the-home-network)), serves a laptop's grove to your phone or another computer on your home network, and only to browsers you have paired. It listens on the address of the interface that carries the default route (never on `0.0.0.0` or a VPN's tunnel), answers only browsers on that interface's subnet, and answers only requests addressed to that address or the laptop's `.local` name, which stops another site's page from reaching it by re-resolving its own name to the laptop. It serves only while the default gateway's MAC address is the router recorded as home, and checks every few seconds, so you can leave it running: away from home it stops listening and ends the connections it had open, and it comes back when you do, at the laptop's new address if DHCP gave it one.
 
-Pair a browser by running `lemonaid stand pair` on the laptop while `serve --lan` runs. The first run records this network's router as home; on another network it refuses, and after a router change `pair --new-home` records the new one. With the `pair` extra (`uv tool install 'lemonaid-inbox[pair]'`), it prints a QR code for a phone, which opens the laptop's address rather than its `.local` name since many phones can't look that name up, and a link and a code such as `BCDF-GHJK` to type on a computer. A browser stays paired to the address it paired at, so a device paired by address pairs again if the laptop's address changes. Either pairs one browser, once, within 5 minutes, and a new `pair` cancels the last code, as do five wrong codes in a row. The QR code's link carries its code after `#`, which a browser never sends to a server, and the page removes it from the address bar before using it.
+Pair a browser by running `lemonaid stand pair` on the laptop while `serve --lan` runs. The first run records this network's router as home; on another network it refuses. `pair --add-home` records another network's router as home too, such as a second access point with its own MAC address, and after a router change `pair --new-home` records the new one in place of every other. With the `pair` extra (`uv tool install 'lemonaid-inbox[pair]'`), it prints a QR code for a phone, which opens the laptop's address rather than its `.local` name since many phones can't look that name up, and a link and a code such as `BCDF-GHJK` to type on a computer. A browser stays paired to the address it paired at, so a device paired by address pairs again if the laptop's address changes. Either pairs one browser, once, within 5 minutes, and a new `pair` cancels the last code, as do five wrong codes in a row. The QR code's link carries its code after `#`, which a browser never sends to a server, and the page removes it from the address bar before using it.
 
 A paired browser keeps an `HttpOnly`, `SameSite=Strict` cookie, which stays good until the browser goes 7 days without using the grove; `pair --lasts <days>` sets another time for the browser that code pairs. The laptop keeps only each cookie's SHA-256 hash, in `grove-pairing/devices.json` beside the inbox database. `lemonaid stand devices` lists the paired browsers, and `lemonaid stand devices revoke <id>` (or `--all`, for a lost phone) unpairs them. A device that is unpaired or expires gets no more push notifications either. Unpairing stops what the browser can do from then on; it doesn't erase what the browser already kept, which is the last few conversations, the last brief it showed and the pages' shells, so a lost phone can still show those offline. An unpaired browser is sent to `/pair`, where it can type a code.
 
@@ -53,21 +53,63 @@ A paired browser keeps an `HttpOnly`, `SameSite=Strict` cookie, which stays good
 
 ##### HTTPS on the home network
 
-`serve --lan` needs `--cert grove.crt --key grove.key`, and serves HTTPS, which keeps the cookie off the Wi-Fi (it is then marked `Secure`) and lets a phone install the grove as an app. lemonaid makes no certificates. Make a certificate authority that can vouch only for the laptop's own names, so that its key could not be used to impersonate any other site to your phone, and sign the grove's certificate with it. With the laptop's `.local` name (`scutil --get LocalHostName`, plus `.local`), its address, and the home subnet in place of `laptop.local`, `192.168.1.20` and `192.168.1.0`:
+`serve --lan` needs `--cert grove.crt --key grove.key`, and serves HTTPS, which keeps the cookie off the Wi-Fi (it is then marked `Secure`) and lets a phone install the grove as an app. lemonaid makes no certificates.
+
+Each device trusts a root certificate you make, and that root signs one intermediate CA that can vouch only for the laptop's own names. Then you delete the root's key. Chrome on Android doesn't enforce name constraints on a root you install, so a root key that still exists could impersonate any site to your phone; it does enforce them on an intermediate, so the intermediate's key can't. With the laptop's `.local` name (`scutil --get LocalHostName`, plus `.local`), its address, and the home subnet in place of `laptop.local`, `192.168.1.20` and `192.168.1.0`:
 
 ```sh
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.crt -days 3650 \
-  -subj "/CN=Grove home CA" \
-  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -nodes -keyout root.key -out ca.crt -days 3650 \
+  -subj "/CN=Grove home root" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:1" \
   -addext "keyUsage=critical,keyCertSign,cRLSign" \
-  -addext "nameConstraints=critical,permitted;DNS:laptop.local,permitted;IP:192.168.1.0/255.255.255.0"
-openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout grove.key -out grove.csr -subj "/CN=laptop.local"
+  -addext "subjectKeyIdentifier=hash"
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -nodes -keyout home-ca.key -out home-ca.csr -subj "/CN=Grove home CA"
+printf 'basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nnameConstraints=critical,permitted;DNS:laptop.local,permitted;IP:192.168.1.0/255.255.255.0\n' > home-ca.ext
+openssl x509 -req -in home-ca.csr -CA ca.crt -CAkey root.key -set_serial 0x$(openssl rand -hex 16) -out home-ca.crt -days 3650 -extfile home-ca.ext
+rm root.key
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -nodes -keyout grove.key -out grove.csr -subj "/CN=laptop.local"
 printf 'basicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=DNS:laptop.local,IP:192.168.1.20\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature\n' > grove.ext
-openssl x509 -req -in grove.csr -CA ca.crt -CAkey ca.key -set_serial 0x$(openssl rand -hex 16) -out grove.crt -days 397 -extfile grove.ext
+openssl x509 -req -in grove.csr -CA home-ca.crt -CAkey home-ca.key -set_serial 0x$(openssl rand -hex 16) -out grove-leaf.crt -days 397 -extfile grove.ext
+cat grove-leaf.crt home-ca.crt > grove.crt
 lemonaid stand serve --lan --cert grove.crt --key grove.key
 ```
 
-Each device that opens the grove trusts `ca.crt` once. On an iPhone, AirDrop or mail it to the phone, install the profile in Settings, then turn on full trust for it under General, About, Certificate Trust Settings. On Android, install it under Security, Encryption and credentials. Firefox on Android ignores CAs installed there until you turn on Use third party CA certificates: tap the logo on Settings, About Firefox, until it unlocks the debug menu, then turn it on under Settings, Secret Settings. If Chrome still warns after the CA is installed, restart the phone: Chrome can hold on to the certificate it saw before. On a computer, add it to the system's trust store (Firefox keeps its own unless told to use the system's). The laptop itself never needs to trust it. Phones have refused a server certificate that lacks `CA:FALSE` and the key identifiers in `grove.ext`. Its 397 days stays inside the 398 days browsers allow public certificates; a CA you trust by hand is exempt from that limit, so this is a cautious choice rather than a requirement. Reissue `grove.crt` from the same CA when it runs out, by running the last two `openssl` commands again, and no device needs to trust anything again. Each run picks a new random serial: a CA that gives two certificates the same serial confuses browsers that cache certificates by it. `ca.key` is needed only for that, so it can be kept offline.
+`grove.crt` holds the server's certificate and the intermediate after it, so a browser that trusts only the root can check both. A root made by an earlier version of this recipe carried the name constraints itself, which Chrome on Android ignores: replace it with one made this way, and remove the old one from each device's trusted certificates (on Android, under Security, Encryption and credentials, User credentials or Trusted credentials, User).
+
+Each device that opens the grove trusts `ca.crt` once. On an iPhone, AirDrop or mail it to the phone, install the profile in Settings, then turn on full trust for it under General, About, Certificate Trust Settings. On Android, install it under Security, Encryption and credentials. Firefox on Android ignores CAs installed there until you turn on Use third party CA certificates: tap the logo on Settings, About Firefox, until it unlocks the debug menu, then turn it on under Settings, Secret Settings. If Chrome still warns after the CA is installed, restart the phone: Chrome can hold on to the certificate it saw before. On a computer, add it to the system's trust store (Firefox keeps its own unless told to use the system's). The laptop itself never needs to trust it. Phones have refused a server certificate that lacks `CA:FALSE` and the key identifiers in `grove.ext`. Its 397 days stays inside the 398 days browsers allow public certificates; a CA you trust by hand is exempt from that limit, so this is a cautious choice rather than a requirement. Reissue `grove.crt` from the same intermediate when it runs out, by running the last three `openssl` commands and the `cat` again, and no device needs to trust anything again. Each run picks a new random serial: a CA that gives two certificates the same serial confuses browsers that cache certificates by it. `home-ca.key` is needed only for that, so it can be kept offline.
+
+##### On a phone's hotspot
+
+Given a name and a certificate for it, `serve --lan` also serves the Android phone whose hotspot the laptop is tethered to. It closes a connection from any other address before the TLS handshake, and the phone still needs to be paired. The laptop knows an Android hotspot by the `ANDROID_METERED` option its DHCP server sends, and reads that only on macOS. Any network whose DHCP server sends that option counts, so `--hotspot-name` turns this on for every such network, to its gateway's address alone. A hotspot is never home: `stand pair` won't record one, because the stand would then answer its whole subnet. The laptop can't know the phone by its MAC address as it knows home, because by default from Android 13 a hotspot takes a new random MAC each time it starts.
+
+A phone serving a hotspot can't look up the laptop's `.local` name, since Android looks up `.local` names only off mobile data. The laptop's address can change when the phone restarts, because Android gives its hotspot a random private subnet and remembers it only until then. So the phone needs a public DNS name that points at the laptop's current private address, and lemonaid leaves that name to you. Whoever controls its DNS can point it at their own server and get a public certificate for it, which the phone trusts as the grove: that server would get the paired cookie and could leave a script running in the grove's pages. Choose a name whose DNS you trust with that:
+
+- **A name under a domain you own,** such as `stand.example.net`, kept pointed at the laptop by a dynamic DNS client like `ddclient`, set to publish the laptop's own interface address rather than its public one. Give the client an API token that can change only that domain. The name never changes, so pairing, the installed app and notifications last through the phone's restarts. A CAA record on the name that allows no CA (`0 issue ";"`) keeps public CAs from issuing for it unless that record is changed first.
+- **[sslip.io](https://sslip.io),** a public DNS service that answers `10-66-12-7.sslip.io` with 10.66.12.7. Give `--hotspot-name '{address}.sslip.io'`: `{address}` stands for the laptop's address with dashes, and one `*.sslip.io` certificate covers every such name. Nothing needs updating, but sslip.io's operator holds the DNS trust above. Each new address is also a new site to the browser: after the phone restarts, pair it again and install the app and turn its notifications on again if you use them.
+
+`stand serve` prints the name when it starts serving on a hotspot, and `stand pair` puts it in the QR code.
+
+Make a second root and intermediate for the hotspot, as for home, with an intermediate that can vouch only for the hotspot name and names under it (a name constraint always covers subdomains), and for no IP address. The home intermediate can't sign it, because its constraints permit only the laptop's names. Set `name` to the certificate's name and `limit` to what the intermediate may vouch for: `stand.example.net` for both, or `'*.sslip.io'` and `sslip.io`:
+
+```sh
+name=stand.example.net limit=stand.example.net
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -nodes -keyout root.key -out hotspot-ca.crt -days 3650 \
+  -subj "/CN=Grove hotspot root" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:1" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -addext "subjectKeyIdentifier=hash"
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -nodes -keyout hotspot-int.key -out hotspot-int.csr -subj "/CN=Grove hotspot CA"
+printf "basicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nnameConstraints=critical,permitted;DNS:$limit,excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0\n" > hotspot-int.ext
+openssl x509 -req -in hotspot-int.csr -CA hotspot-ca.crt -CAkey root.key -set_serial 0x$(openssl rand -hex 16) -out hotspot-int.crt -days 3650 -extfile hotspot-int.ext
+rm root.key
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -pkeyopt ec_param_enc:named_curve -nodes -keyout hotspot.key -out hotspot.csr -subj "/CN=$name"
+printf "basicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid:always\nsubjectAltName=DNS:$name\nextendedKeyUsage=serverAuth\nkeyUsage=critical,digitalSignature\n" > hotspot.ext
+openssl x509 -req -in hotspot.csr -CA hotspot-int.crt -CAkey hotspot-int.key -set_serial 0x$(openssl rand -hex 16) -out hotspot-leaf.crt -days 397 -extfile hotspot.ext
+cat hotspot-leaf.crt hotspot-int.crt > hotspot.crt
+lemonaid stand serve --lan --cert grove.crt --key grove.key --hotspot-name stand.example.net --hotspot-cert hotspot.crt --hotspot-key hotspot.key
+```
+
+The phone trusts `hotspot-ca.crt` once, as it trusts the home root. The server shows the hotspot certificate to a browser that asks for the hotspot name and the home one otherwise. Without `--hotspot-name`, `serve --lan` serves only at home, and `stand pair` on a hotspot says so. Keep `hotspot.key` as private as `grove.key`. `hotspot-int.key` is needed only to reissue `hotspot.crt` (the last three `openssl` commands and the `cat`), so keep it offline, as `home-ca.key`.
 
 #### Vault links on each device
 
