@@ -240,7 +240,7 @@ def _window_order(lemon: target.Identity | None) -> tuple[int, str]:
     return (int(window), "") if window.isdigit() else (1 << 30, window)
 
 
-def _without_brief(lemon: target.Identity | None, why: str) -> Section:
+def without_brief(lemon: target.Identity | None, why: str) -> Section:
     return Section(lemon, "", "", "no brief", (), None, 0, why)
 
 
@@ -290,7 +290,7 @@ def _session_view(
     for member in members:
         brief = _member_brief(member, taken, now_seconds)
         if isinstance(brief, str):
-            sections.append(_without_brief(member.lemon, brief))
+            sections.append(without_brief(member.lemon, brief))
             continue
 
         taken.add(brief.path)

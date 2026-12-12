@@ -63,5 +63,7 @@ def drawn(shown: render.View, now: float, vaults: abc.Collection[Path], width: i
         "session": shown.header.removeprefix("# ").strip() if shown.header.startswith("# ") else "",
         "header": "" if shown.header.startswith("# ") else links.linkify(shown.header, vaults),
         "sections": [_section(s, shown.in_session, now, vaults, width) for s in shown.sections],
-        "files": _html(brief_detail.files(shown), width),
+        "files": _html(brief_detail.files(shown), width)
+        if any(s.path for s in shown.sections)
+        else "",
     }

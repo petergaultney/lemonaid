@@ -84,14 +84,20 @@ def _brief(
     row: db.Notification, config: Config, prs: pr.Lookup, width: int
 ) -> tuple[str, dict, render.Section | None]:
     """(path, parts, its lemon's section) of *row*'s brief as the inbox's brief pane draws it
-    (`brief_page`), or ("", {}, None) without one."""
+    (`brief_page`). Without one, the parts are the card the inbox draws for a lemon with no
+    brief, and the path and section are empty."""
+    now = time.time()
     with db.connect() as conn:
         found = attached.by_channel(conn, [row.channel])
     path = found.get(row.channel)
     if path is None:
-        return "", {}, None
+        alone = render.without_brief(target.identity(row), "No brief attached.")
+        return (
+            "",
+            brief_page.drawn(render.View("", False, (alone,), ""), now, config.brief.vaults, width),
+            None,
+        )
 
-    now = time.time()
     shown = family.added(
         render.view(
             target.for_notification(row, found),

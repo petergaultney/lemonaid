@@ -53,6 +53,33 @@ def test_view_shows_the_brief_and_how_text_goes_in(worker):
     assert shown["pinned"] is False
 
 
+def test_a_lemon_with_no_brief_gets_the_card_one_with_a_brief_gets():
+    with db.connect() as conn:
+        db.register_working(
+            conn,
+            "claude:loose",
+            "",
+            name="loose",
+            metadata={
+                "model": "claude-opus-5-5",
+                "tmux_session": "grove",
+                "tmux_window": "2",
+                "git_branch": "fix/thing",
+            },
+        )
+
+    shown = lemon.view("claude:loose", Config(), pr.no_state)
+
+    assert (shown["brief_path"], shown["brief_id"]) == ("", "")
+    [section] = shown["brief"]["sections"]
+    assert all(
+        part in section["card"]
+        for part in ("loose", "Opus 5.5", "grove:2", "fix/thing", "no brief")
+    )
+    assert section["body"] == "No brief attached."
+    assert shown["brief"]["files"] == ""
+
+
 def test_the_page_shows_and_is_told_when_its_lemon_is_mid_turn(worker):
     before = lemon.mark(CHANNEL)
     assert lemon.view(CHANNEL, Config(), pr.no_state)["working"] is False
