@@ -421,6 +421,31 @@ a phrase like `tmux window work:5`, plus the front end's own keys: `session`, `w
 
 `brief handoff --to NAME` accepts a named lemon running Claude, Codex or OpenClaw, as well as the original backend names. It keeps the preset name for command selection and the resolved backend for session identity and acceptance.
 
+### A session to try something out: untracked
+
+A session you start only to try something out (a trial of a button, a throwaway reproduction)
+should never show as a lemon. Start it with `--untracked`, or put `LEMONAID_UNTRACKED=1` in its
+environment however you start it:
+
+```bash
+lemonaid lemon start --untracked --preset claude-haiku --prompt 'Say hi, then stop.'
+```
+
+`--untracked` can't be combined with `--brief`, `--parent` or `--group`: an untracked lemon never
+claims a brief.
+
+Every tracking hook command run inside the session then does nothing: no inbox row, no grove or
+stand entry, no group, no waiters or push scout. The hook that delivers docs still runs, so the
+session gets its instructions. A Claude session also marks its own channel, so `claude bootstrap`
+never imports it from Claude's project index. Unset, or `0`, `false`, `no` or `off`, means tracked.
+OpenClaw's own sessions don't take the variable, since its gateway, not the session, runs the hooks.
+
+To stop tracking a lemon that is already running, find its channel (`lemonaid key <key>`) and run
+`lemonaid lemon untrack <channel>` (`--self` for your own). It deletes the lemon's inbox rows,
+pin, emoji, group, parent and tree links, the channel a brief archived or handed off to, and marks the channel so no later hook or watcher
+restart records it again. A lemon with a brief attached is refused. The deleted records do not
+come back; `lemonaid lemon track <channel>` only lets its next hook record it afresh.
+
 ### Bringing one back: `lemon resume`
 
 To bring back a lemon whose harness exited, or a Claude that is idle with no mailbox waiter, in

@@ -2,9 +2,11 @@
 
 import argparse
 
+from ... import untracked
 from .notify import _dismiss_session, handle_dismiss, handle_notification
 
 
+@untracked.hook
 def cmd_notify(args: argparse.Namespace) -> None:
     """Handle OpenCode notification hook."""
     handle_notification(
@@ -17,6 +19,7 @@ def cmd_notify(args: argparse.Namespace) -> None:
     )
 
 
+@untracked.hook
 def cmd_dismiss(args: argparse.Namespace) -> None:
     """Handle OpenCode dismiss hook (mark notification as read)."""
     if args.session_id:

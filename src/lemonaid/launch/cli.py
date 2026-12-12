@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 
+from .. import untracked
 from ..config import load_config
 from ..front_end import pick
 from . import options, where, window
@@ -112,6 +113,12 @@ def add_parser(lemon_subparsers: argparse._SubParsersAction) -> None:
         "--no-check",
         action="store_true",
         help="Don't wait to check the pane for a startup dialog",
+    )
+    start.add_argument(
+        "--untracked",
+        action="store_true",
+        help=f"Never track the lemon: it sets {untracked.ENV}=1, so lemonaid records and shows nothing "
+        "about it. For a session started to try something out",
     )
     start.add_argument("--json", action="store_true", help="Print the result as JSON")
     start.set_defaults(func=_cmd_start)

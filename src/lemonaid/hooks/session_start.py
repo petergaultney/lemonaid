@@ -8,7 +8,7 @@ from pathlib import Path
 
 import lemonaid.tasks.briefs.session
 
-from .. import brief, docs
+from .. import brief, docs, untracked
 from ..brief.handoff import clear as handoff_clear
 from ..config import load_config
 from ..harness.codex import startup, thread_name
@@ -170,7 +170,14 @@ def handle(harness: str) -> None:
     if not isinstance(data, dict):
         return
 
-    text = "\n\n".join(part for part in (_docs(data, harness), context(data, harness)) if part)
+    text = "\n\n".join(
+        part
+        for part in (
+            _docs(data, harness),
+            "" if untracked.by_environment() else context(data, harness),
+        )
+        if part
+    )
     if not text:
         return
 

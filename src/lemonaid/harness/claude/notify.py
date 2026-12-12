@@ -387,6 +387,17 @@ def handle_submit(stdin_data: str | None = None) -> None:
     _answer_submit(channel, title)
 
 
+def session_id_of(stdin_data: str) -> str:
+    """The session ID a hook's JSON names, or "" when it names none."""
+    try:
+        data = json.loads(stdin_data) if stdin_data else {}
+    except json.JSONDecodeError:
+        return ""
+
+    session_id = data.get("session_id") if isinstance(data, dict) else ""
+    return session_id if isinstance(session_id, str) else ""
+
+
 def handle_session_start(stdin_data: str | None = None) -> None:
     """Record a session and where it is running, from a SessionStart hook.
 
