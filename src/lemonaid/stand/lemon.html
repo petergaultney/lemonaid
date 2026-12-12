@@ -388,7 +388,7 @@ const drawBrief = b => {
   return (b.session ? `<div class="session">${escape(b.session)}</div>` : "")
     + (b.header ? rich(b.header) : "")
     + b.sections.map(drawSection).join("<hr>")
-    + "<hr>" + drawn(b.files, "files");
+    + (b.files ? "<hr>" + drawn(b.files, "files") : "");
 };
 // How many characters fit across the brief pane, so the server draws the card that wide.
 const briefColumns = () => {
