@@ -52,16 +52,20 @@ def _recipient(
 
 
 def resolve(conn: sqlite3.Connection, target: str) -> Recipient:
-    """The lemon *target* names, attached or archived. Raises LookupError."""
+    """The lemon *target* names, attached or archived. Raises LookupError, or
+    `brief.lemon.NoLemon` when no lemon here goes by *target*."""
     try:
         found = brief.lemon.attachment(conn, target)
         return _recipient(conn, brief.identity.ensure(conn, found.path), found, False)
     except (LookupError, ValueError, brief.store.ChangedUnderneath) as error:
-        lemon_id = recreate.archived_id(conn, target)
-        if not lemon_id:
+        archived = recreate.archived_ids(conn, target)
+        if not archived and isinstance(error, brief.lemon.NoLemon):
+            raise
+
+        if len(archived) != 1:
             raise LookupError(str(error)) from error
 
-        return _recipient(conn, lemon_id, None, True)
+        return _recipient(conn, archived[0], None, True)
 
 
 def by_id(conn: sqlite3.Connection, lemon_id: str) -> Recipient:

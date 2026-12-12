@@ -5,6 +5,7 @@ import sys
 from collections import abc
 
 from .. import po_box_config
+from ..brief import identity
 from ..messages import receipts
 from . import cards, inbox, requests
 
@@ -51,18 +52,25 @@ def _route(
     return _holding(folders, target, now), None
 
 
-def send(
-    target: str,
-    body: str,
-    sender: str,
-    reply_for: abc.Callable[[po_box_config.Folder], str],
-    config: po_box_config.PoBoxConfig,
-) -> None:
-    """Prints the message ID, or exits 1 with the reason it wasn't sent.
+ReplyFor = abc.Callable[[po_box_config.Folder], str]
 
-    *reply_for* gives the sender's own PO box address in the folder the message goes through.
-    A lemon with no PO box gets the message held as a request, which opens its box.
-    """
+
+def boxes_named(
+    folders: abc.Iterable[po_box_config.Folder], name: str, now: datetime.datetime
+) -> list[tuple[po_box_config.Folder, cards.Card]]:
+    """The live PO boxes whose Lemon-ID, or its name half, is *name*, one per address."""
+    found: dict[str, tuple[po_box_config.Folder, cards.Card]] = {}
+    for folder in folders:
+        for card in cards.everyone(folder.root):
+            if not card.expired(now) and name in (
+                card.lemon_id,
+                identity.brief_name(card.lemon_id),
+            ):
+                found.setdefault(card.address, (folder, card))
+    return list(found.values())
+
+
+def _attached(config: po_box_config.PoBoxConfig) -> list[po_box_config.Folder]:
     if not config.folders:
         print("PO boxes aren't set up: set [po-box] root and owner in config.toml", file=sys.stderr)
         raise SystemExit(1)
@@ -73,8 +81,19 @@ def send(
         print(f"No PO box folder is there ({roots}); is one attached?", file=sys.stderr)
         raise SystemExit(1)
 
+    return folders
+
+
+def _deliver(
+    folder: po_box_config.Folder,
+    card: cards.Card | None,
+    target: str,
+    body: str,
+    sender: str,
+    reply_for: ReplyFor,
+) -> None:
+    """Prints the message ID, or exits 1 with the reason it wasn't sent."""
     try:
-        folder, card = _route(folders, target, datetime.datetime.now(datetime.UTC))
         sender, reply_to = f"{folder.owner}: {sender}", reply_for(folder)
         if card is not None:
             path = inbox.send(card.inbox, body, sender, reply_to)
@@ -88,3 +107,37 @@ def send(
 
     print(receipts.message_id(path))
     print(note, file=sys.stderr)
+
+
+def send(
+    target: str,
+    body: str,
+    sender: str,
+    reply_for: ReplyFor,
+    config: po_box_config.PoBoxConfig,
+) -> None:
+    """Prints the message ID, or exits 1 with the reason it wasn't sent.
+
+    *reply_for* gives the sender's own PO box address in the folder the message goes through.
+    A lemon with no PO box gets the message held as a request, which opens its box.
+    """
+    folders = _attached(config)
+    try:
+        folder, card = _route(folders, target, datetime.datetime.now(datetime.UTC))
+    except (LookupError, ValueError, OSError) as error:
+        print(error, file=sys.stderr)
+        raise SystemExit(1) from None
+
+    _deliver(folder, card, target, body, sender, reply_for)
+
+
+def send_to_box(
+    folder: po_box_config.Folder, card: cards.Card, body: str, sender: str, reply_for: ReplyFor
+) -> None:
+    """`send` to *card*'s box only; exits 1 if it closed or expired since it was found."""
+    current = cards.read(card.folder)
+    if current is None or current.expired(datetime.datetime.now(datetime.UTC)):
+        print(f"{card.address}'s PO box closed; nothing was sent", file=sys.stderr)
+        raise SystemExit(1)
+
+    _deliver(folder, current, card.address, body, sender, reply_for)
