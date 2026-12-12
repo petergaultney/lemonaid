@@ -1039,13 +1039,14 @@ place down, check yourself that its work is on the trunk.
 ### Groups
 
 A group names a set of lemons so the inbox keeps them together; see `docs/groups.md`. A child
-made with `brief new --child` or started with `--parent` joins its parent's groups; `--group` puts it in others instead. A lead
+made with `brief new --child` or started with `--parent` joins its parent's groups; `--group` puts it in others instead. `group join` moves a lemon: to change groups, join the new one and you leave the old. `group add` refuses a lemon that is in another group unless you pass `--also`. A lead
 finds its groups with `group list --self`:
 
 ```bash
 lemonaid group list --self --json
 lemonaid place open feat/thing --brief "$f" --parent self    # into the parent's groups
-lemonaid group add "Inbox work" <lemon> --tree    # a lemon and its descendants
+lemonaid group join "Inbox work" <lemon> --tree   # a lemon and its descendants; moves them out of other groups
+lemonaid group add "Inbox work" <lemon> --also    # the exception: be in both groups
 ```
 
 Lemonaid keeps a `Groups:` line in each member brief's header. Change groups with `lemonaid

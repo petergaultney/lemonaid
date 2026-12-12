@@ -21,3 +21,8 @@ def run(capsys, *argv: str) -> dict:
 
 def members(result: dict) -> list[str]:
     return [m["lemon_id"] for m in result["group"]["members"]]
+
+
+def create_also(capsys, name: str, *lemons: str) -> dict:
+    run(capsys, "group", "create", name, "--json")
+    return run(capsys, "group", "add", name, *lemons, "--also", "--json")
