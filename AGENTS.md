@@ -24,6 +24,12 @@ writes their real inbox. A lemon working on lemonaid must not change either.
   commands with the installed `lemonaid`, as its brief asks. They write the live state
   on purpose, and `scripts/sandbox` would hide them from the other lemons.
 
+## Lemonaid has users besides its author
+
+Other people run lemonaid with their own setups. A default that suits the maintainer is a decision made for all of them.
+
+When a setting is unset, lemonaid does nothing or says nothing. It never falls back to one way of working, such as a brief's Needs, a control center or a particular session, on every user's behalf.
+
 ## Terminology
 
 **Mailbox vs inbox.** A lemon's *mailbox* holds the messages sent to it (`tell`,
