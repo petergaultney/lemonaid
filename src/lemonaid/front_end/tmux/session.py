@@ -6,7 +6,7 @@ import time
 from collections import abc
 from pathlib import Path
 
-from ... import launch
+from ... import launch, launch_token
 from ...config import TmuxSessionConfig
 from ...harness.claude.projects import find_session_project
 from ...launch import resolve
@@ -174,6 +174,18 @@ def _spawn(
 
     writable = launch.command.codex_writable_roots(config)
     environments: list[dict[str, str]] = [{} for _ in windows]
+    if not resume_argv and launch.hosted.address(windows[idx]):
+        try:
+            windows[idx] = launch.hosted.bind(
+                windows[idx],
+                launch.command.codex_flags(None, writable),
+                Path(cwd),
+                title,
+                (environment or {}).get(launch_token.ENV, ""),
+            )
+        except ValueError as error:
+            return str(error), ""
+
     if windows[idx].strip():
         windows[idx], prompt_environment = launch.command.harness_line(
             windows[idx], Path(cwd), initial_prompt, writable, title, claude_flags

@@ -22,6 +22,8 @@ Finished sessions stay searchable, and you can resume them later. An [audit log]
 
 On a phone, the page installs as an app, with push notifications when a lemon needs you.
 
+A Codex lemon can also run on [Codex's shared daemon](docs/codex.md#lemons-on-codexs-shared-daemon), so you can reply to it from the Codex app while lemonaid still knows which pane it is in.
+
 ## Hand out work with briefs
 
 A [brief](docs/briefs.md) is a Markdown file that says what one lemon is doing. Its [Status](docs/brief-status.md) tells you whose move it is, and its Needs section says what the lemon wants from you. The inbox shows both on the lemon's card.

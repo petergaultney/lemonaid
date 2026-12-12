@@ -4,15 +4,17 @@ import dataclasses
 import os
 import shlex
 import typing as ty
+from pathlib import Path
 
 from ...brief import identity, lemon
 from ...config import Config
 from ...harness.claude import launch_args
+from ...harness.codex import daemon
 from ...inbox import db
 from ...messages import recipient
-from ...restore import launch
+from ...restore import carried, launch
 from ...watch import registry
-from .. import command
+from .. import command, hosted
 from . import native, pane, process, state
 
 PROMPT = (
@@ -45,6 +47,7 @@ def owned(row: db.Notification) -> Owned:
     )
     if target_pane.dead or target_pane.cwd != row.metadata.get("cwd"):
         raise ValueError("The live pane and recorded directory disagree")
+    native.refresh(row.channel)
     recorded = native.binding(row.channel)
     if not recorded or recorded["session_id"] != row.metadata.get("session_id"):
         raise ValueError(
@@ -66,7 +69,29 @@ def owned(row: db.Notification) -> Owned:
     return Owned(target_pane, source, root, lineage)
 
 
-def build(conn, target: str, config: Config, force: bool = False) -> dict:
+def _flags(harness: str, argv: list[str], onto_daemon: bool) -> list[str]:
+    """The live process's flags the resume keeps, and with *onto_daemon*, the shared
+    daemon's address, which Codex's default `--remote unix://` names."""
+    kept = carried.flags(harness, argv)
+    if not onto_daemon:
+        return kept
+
+    if harness != "codex":
+        raise ValueError("Only a Codex lemon can be moved onto Codex's shared daemon")
+    if "--remote" in kept:
+        raise ValueError("The lemon already runs on Codex's shared daemon")
+
+    return [*kept, "--remote", daemon.SCHEME]
+
+
+def build(
+    conn,
+    target: str,
+    config: Config,
+    force: bool = False,
+    onto_daemon: bool = False,
+    interactive: bool = False,
+) -> dict:
     attached = lemon.attachment(conn, target, claim_pending=False)
     row = attached.notification
     if row is None or row.is_archived:
@@ -77,13 +102,19 @@ def build(conn, target: str, config: Config, force: bool = False) -> dict:
         raise ValueError("Restart supports Claude and Codex sessions")
     idle(row, force)
     target_pane, source, root, lineage = owned(row)
-    if reason := command.unclaimable(shlex.join(launch_args.argv(source.pid))):
+    argv = launch_args.argv(source.pid)
+    if reason := command.unclaimable(shlex.join(argv)):
         raise ValueError(reason)
-    planned = launch.launch(row, config, PROMPT, dedicated=True)
+    harness = row.channel.partition(":")[0]
+    planned = launch.launch(
+        row, config, PROMPT, dedicated=True, flags=_flags(harness, argv, onto_daemon)
+    )
     if planned is None or not planned.prompted or planned.cwd != target_pane.cwd:
         raise ValueError(
             "The configured resume command cannot resume here with restart instructions"
         )
+    if onto_daemon:
+        hosted.require_trust(planned.line, Path(planned.cwd), interactive)
     caller = process.ancestry(os.getpid())
     own_chain = caller[: caller.index(source)] if source in caller else []
     waiters = registry.mine(row.channel)
@@ -103,5 +134,7 @@ def build(conn, target: str, config: Config, force: bool = False) -> dict:
         "environment": planned.environment,
         "cwd": planned.cwd,
         "force": force,
+        "onto_daemon": onto_daemon,
+        "interactive": interactive,
         "exit_option": pane.exit_option(target_pane),
     }

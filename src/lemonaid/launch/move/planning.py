@@ -11,7 +11,7 @@ from ...harness.claude import launch_args, trust
 from ...inbox import db
 from ...restore import launch
 from ...resume import build_resume_command
-from .. import command
+from .. import command, hosted
 from ..restart import native, process, state
 from ..restart.planning import idle
 from .destination import Destination
@@ -36,7 +36,14 @@ def moved(row: db.Notification, patch: dict[str, str]) -> db.Notification:
     return dataclasses.replace(row, metadata={**row.metadata, **patch})
 
 
-def build(conn, target: str, destination: Destination, config: Config, force: bool = False) -> dict:
+def build(
+    conn,
+    target: str,
+    destination: Destination,
+    config: Config,
+    force: bool = False,
+    interactive: bool = False,
+) -> dict:
     attached = lemon.attachment(conn, target, claim_pending=False)
     row = attached.notification
     if row is None or row.is_archived:
@@ -71,6 +78,7 @@ def build(conn, target: str, destination: Destination, config: Config, force: bo
             "claude_trust on its places root, then move the lemon"
         )
 
+    native.refresh(row.channel)
     recorded = native.binding(row.channel)
     if not recorded or recorded["session_id"] != row.metadata.get("session_id"):
         raise ValueError(
@@ -94,8 +102,13 @@ def build(conn, target: str, destination: Destination, config: Config, force: bo
 
     # The planned line is wrapped in `env`, so check the command the front end will run.
     resumable = build_resume_command(config, row.channel, moved(row, patch).metadata)
-    if resumable and (reason := command.unclaimable(shlex.join(resumable[1]))):
+    if (
+        resumable
+        and not hosted.address(planned.line)
+        and (reason := command.unclaimable(shlex.join(resumable[1])))
+    ):
         raise ValueError(reason)
+    hosted.require_trust(planned.line, Path(planned.cwd), interactive)
 
     return {
         "kind": "move",
@@ -115,5 +128,6 @@ def build(conn, target: str, destination: Destination, config: Config, force: bo
         "environment": planned.environment,
         "cwd": planned.cwd,
         "force": force,
+        "interactive": interactive,
         "claude_trust": claude_trust,  # record Claude's trust in the destination before the stop
     }
