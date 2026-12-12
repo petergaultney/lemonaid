@@ -3,6 +3,10 @@
 Lemonaid's OpenClaw plugin runs it for each event, with the event as JSON on stdin, as Claude
 Code and Codex run `lemonaid hooks`. `lemonaid openclaw observe` runs `turn-end` too, where no
 plugin reports turns.
+
+`prompt` and `tool` answer the plugin: `prompt` prints `{"context": ...}` for the turn to
+start with, and `tool` prints the same for the running turn, or exits 2 with the reason on
+stderr to refuse the call.
 """
 
 import argparse
@@ -15,7 +19,7 @@ from ...hooks import own_change
 from ...inbox import db
 from ...log import get_logger
 from ...watch import own_edits
-from . import failures, plugin_install, run_records, turn_end
+from . import docs, failures, plugin_install, run_records, turn_end
 
 _log = get_logger("openclaw.hook")
 
@@ -36,7 +40,14 @@ def _turn_end(data: dict) -> None:
                 _log.info("ignoring %s's end of an older turn, run %r", key, run)
                 return
     config = load_config()
+    if failed:
+        docs.restart(key, config)
     turn_end.settle(key, str(data.get("said") or ""), config.inbox.auto_read, config.rules, failed)
+
+
+def _answer(context: str) -> None:
+    if context:
+        print(json.dumps({"context": context}))
 
 
 def _tool(data: dict) -> None:
@@ -47,6 +58,23 @@ def _tool(data: dict) -> None:
         sys.exit(2)
 
     own_change.record(call, "openclaw", own_edits.root())
+    if data.get("hook_event_name") != "PreToolUse":
+        return
+
+    given = docs.tool(data, load_config())
+    if given.refusal:
+        print(given.refusal, file=sys.stderr)
+        sys.exit(2)
+
+    _answer(given.context)
+
+
+def _prompt(data: dict) -> None:
+    _answer(docs.turn(data, load_config()))
+
+
+def _compaction(data: dict) -> None:
+    docs.restart(str(data["session_key"]), load_config())
 
 
 def _gateway_start(data: dict) -> None:
@@ -58,6 +86,8 @@ _EVENTS = {
     "turn": _turn,
     "turn-end": _turn_end,
     "tool": _tool,
+    "prompt": _prompt,
+    "compaction": _compaction,
     "gateway-start": _gateway_start,
 }
 

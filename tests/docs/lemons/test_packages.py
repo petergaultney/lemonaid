@@ -101,3 +101,13 @@ def test_kin_reads_groups_and_ancestors_from_the_database():
         ("MilkyWay.webapp-lead", "HqDesk.control-center"),
     )
     assert lemons.kin("") == ((), ())
+
+
+def test_a_package_can_be_for_one_harness_or_every_other(repo):
+    docs = [
+        _package("openclaw", {"harness": "openclaw"}),
+        _package("laptop", {"not": {"harness": "openclaw"}}),
+    ]
+
+    assert lemons.packages(docs, lemons.Lemon(repo, harness="openclaw")) == ["openclaw"]
+    assert lemons.packages(docs, lemons.Lemon(repo, harness="claude")) == ["laptop"]

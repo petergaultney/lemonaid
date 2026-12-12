@@ -26,6 +26,8 @@ _FILE_TOOLS = {
     "Edit": "file_path",
     "MultiEdit": "file_path",
     "NotebookEdit": "notebook_path",
+    "write": "path",  # OpenClaw's
+    "edit": "path",
 }
 
 

@@ -81,7 +81,9 @@ OpenClaw's gateway runs typed plugin hooks for a session's turns and tool calls.
 
 - `llm_input` records the session's turn as running, renewed at most once a minute from its tool calls.
 - `agent_end` records the turn as over. It marks the lemon unread unless the final message matches `[inbox] auto_read`, runs the end-of-turn rule check, and keeps a failed turn for the lemon's page.
-- `before_tool_call` and `after_tool_call` record a tool call's edits to a doc the lemon watches, and refuse a quiet `git push`, as lemonaid's Codex hook does. They start lemonaid only for a call that names a watched doc or a push.
+- `before_prompt_build` gives the turn the session's [docs](#docs).
+- `before_tool_call` and `after_tool_call` record a tool call's edits to a doc the lemon watches, and refuse a quiet `git push`, as lemonaid's Codex hook does. `before_tool_call` also gives the call its triggered docs. They start lemonaid only for a call that names a watched doc or a push, or that a doc's trigger could match.
+- `after_compaction` tells lemonaid that the session's next turn begins a new context window.
 - `resolve_exec_env` sets `OPENCLAW_SESSION_KEY` on each command the session's `exec` tool runs, so `--self` finds its lemon without registering.
 - `gateway_start` ends every OpenClaw lemon's turn, since a gateway that has just started runs none.
 
@@ -92,6 +94,29 @@ lemonaid openclaw plugin install
 ```
 
 It copies the plugin to `$LEMONAID_STATE_DIR/openclaw-plugin/` (default `~/.local/state/lemonaid/openclaw-plugin/`), links it into OpenClaw with `openclaw plugins install --link --force` (`--force` confirms a local source), and sets `plugins.entries.lemonaid.hooks.allowConversationAccess`, which `llm_input` and `agent_end` need. Then it reloads the plugin. Run it again after upgrading lemonaid: it reloads the plugin only if the copy changed. `lemonaid openclaw plugin status` says whether the gateway runs a plugin from another lemonaid version, which each hook call reports, and `lemonaid openclaw plugin uninstall` removes it.
+
+#### Docs
+
+With [`[docs] roots`](config.md#docs) set, the plugin gives an OpenClaw lemon its [docs](doc-delivery.md) as a Claude Code or Codex lemon gets them, at the points OpenClaw lets a plugin add to a session's context. Install the plugin after setting the roots: the plugin reads the docs index that `lemonaid.json` names, and it names none without roots.
+
+Set `[docs] mode = "packages"` too; a brief's `docs-mode` doesn't apply to an OpenClaw lemon. In the default `classic` mode a lemon is given only the packages and triggers that name its group or its lead, and the rest are only logged, since a classic lemon's always-loaded docs come from `[docs] classic`, which lemonaid can't give an OpenClaw session. Whatever OpenClaw itself loads into every session stays as it is.
+
+```toml
+[docs]
+mode = "packages"
+roots = ["~/notes/lemons"]
+```
+
+What the lemon sees, and when:
+
+- **Its packages, at the start of a context window.** A window begins at the session's first turn, at the first turn after a compaction or a failed turn, and at a turn whose OpenClaw session ID differs from the last turn's, as after `/new` or `/reset`. That turn starts with the docs of every package for the lemon, before the user's message. Later turns in the window start with only the docs it lacks, such as a doc added to one of its packages.
+- **A `prompt` trigger's doc, at the turn whose user message matches.** It comes at the start of that turn, with any package docs.
+- **A `before` trigger's doc, as a refused tool call.** The call's first match in each window is blocked, with the section as the reason; the next call goes through.
+- **Any other trigger's doc, during the turn that made the call.** The plugin steers it into the running turn, where the lemon reads it at its next step, after the call returns. When the turn has already ended, it is queued for the next turn's start, for up to a day.
+
+Each doc is given once per window, so a lemon that runs a matching command twice gets it once. When OpenClaw builds one request's prompt again, for a retry or a refreshed thread, the plugin gives the rebuilt prompt the same context. A `write` to a file that isn't there yet matches `create` triggers before it runs. Package docs are in the turn's prompt, which stays in the transcript until a compaction, so a later turn has them without their being given again. A compaction that keeps the session's model thread still begins a window: the summary may have dropped them.
+
+A `prompt` trigger sees the user's message as OpenClaw gives it to the turn. A command trigger matches the `command` of an `exec` call, and an `edit` trigger the path of a `write` or `edit` call or the files of a patch. `lemonaid docs show --self` reads `OPENCLAW_SESSION_KEY`.
 
 OpenClaw doesn't promise to deliver every hook. A missed `agent_end` leaves the lemon working until its next turn ends, or for 20 minutes. A missed `llm_input` shows it idle until a tool call renews the turn, and a missed tool call's edit wakes the lemon once, as when Claude Code's hooks miss one.
 

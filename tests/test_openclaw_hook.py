@@ -6,9 +6,12 @@ import json
 
 import pytest
 
+from lemonaid.docs import index, lemons, paths
 from lemonaid.harness.openclaw import failures, hook, plugin_install, sessions
 from lemonaid.inbox import db
 from lemonaid.watch import own_edits
+
+from .docs.shared import configure, doc
 
 KEY = "agent:main:matrix:channel:!room:example.org"
 CHANNEL = sessions.channel(KEY)
@@ -119,3 +122,87 @@ def test_the_late_end_of_an_older_turn_neither_ends_the_running_one_nor_marks_th
     _hook(monkeypatch, "turn-end", {"session_key": KEY, "run": "r1", "at": 101.0, "said": "Done"})
 
     assert (_row_now().turn_at, _row_now().status) == (102.0, "read")
+
+
+@pytest.fixture
+def docs(tmp_path, monkeypatch):
+    root = tmp_path / "docs"
+    doc(root, "packages/core.md", {"package-for": [{}]})
+    doc(root, "voice.md", {"package": "core"}, "Write plainly.\n")
+    doc(
+        root,
+        "release.md",
+        {"load-when": [{"command": r"^make release\b", "before": True}]},
+        "Tag before you release.\n",
+    )
+    doc(root, "tags.md", {"load-when": [{"command": r"^make tag\b"}]}, "Sign every tag.\n")
+    doc(root, "new.md", {"load-when": [{"create": "*.toml"}]}, "Name the new file's owner.\n")
+    configure([root], 'mode = "packages"\n')
+    index.build([root], paths.index())
+    monkeypatch.setattr(lemons, "attached_brief", lambda harness, session: "")
+
+
+def _command(command: str) -> dict:
+    return {
+        "session_key": KEY,
+        "hook_event_name": "PreToolUse",
+        "tool_use_id": "c1",
+        "tool_input": {"command": command},
+    }
+
+
+@pytest.mark.usefixtures("docs")
+def test_a_turn_starts_with_the_sessions_packages(monkeypatch, capsys):
+    _hook(monkeypatch, "prompt", {"session_key": KEY, "session_id": "s1", "prompt": "hi"})
+
+    assert "Write plainly." in json.loads(capsys.readouterr().out)["context"]
+
+
+@pytest.mark.usefixtures("docs")
+def test_a_before_trigger_refuses_its_first_call_and_another_gives_its_doc(monkeypatch, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        _hook(monkeypatch, "tool", _command("make release"))
+    assert stopped.value.code == 2
+    assert "Tag before you release." in capsys.readouterr().err
+
+    _hook(monkeypatch, "tool", _command("make release"))
+    assert capsys.readouterr().out == ""
+
+    _hook(monkeypatch, "tool", _command("make tag v1"))
+    assert "Sign every tag." in json.loads(capsys.readouterr().out)["context"]
+
+
+@pytest.mark.usefixtures("docs")
+def test_a_write_that_creates_a_file_gives_its_create_doc(monkeypatch, capsys, tmp_path):
+    (tmp_path / "old.toml").write_text("")
+
+    def write(name: str) -> dict:
+        return {
+            "session_key": KEY,
+            "hook_event_name": "PreToolUse",
+            "tool_name": "write",
+            "tool_use_id": name,
+            "cwd": str(tmp_path),
+            "tool_input": {"path": name, "content": ""},
+        }
+
+    _hook(monkeypatch, "prompt", {"session_key": KEY, "session_id": "s1", "prompt": "hi"})
+    capsys.readouterr()
+
+    _hook(monkeypatch, "tool", write("old.toml"))
+    assert capsys.readouterr().out == ""
+
+    _hook(monkeypatch, "tool", write("new.toml"))
+    assert "Name the new file's owner." in json.loads(capsys.readouterr().out)["context"]
+
+
+@pytest.mark.usefixtures("docs")
+def test_a_failed_turn_gives_the_packages_again(monkeypatch, capsys):
+    turn = {"session_key": KEY, "session_id": "s1", "prompt": "hi"}
+    _hook(monkeypatch, "prompt", turn)
+    capsys.readouterr()
+
+    _hook(monkeypatch, "turn-end", {"session_key": KEY, "run": "r1", "at": 5.0, "failed": True})
+    _hook(monkeypatch, "prompt", turn)
+
+    assert "Write plainly." in json.loads(capsys.readouterr().out)["context"]

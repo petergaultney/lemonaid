@@ -1,7 +1,7 @@
 {
   "id": "lemonaid",
   "name": "lemonaid",
-  "description": "Tells lemonaid when a session's turns run and end and what its tool calls change, and names the session to its commands.",
+  "description": "Tells lemonaid when a session's turns run and end and what its tool calls change, names the session to its commands, and gives the session the docs lemonaid has for it.",
   "categories": ["developer-tools"],
   "activation": {
     "onStartup": true

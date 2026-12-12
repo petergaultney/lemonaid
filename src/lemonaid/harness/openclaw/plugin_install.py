@@ -3,7 +3,9 @@
 The plugin's files (`gateway_plugin/`) ship in the wheel. `install` copies them to
 `<lemonaid state dir>/openclaw-plugin/`, a path that survives reinstalling lemonaid, with a
 `lemonaid.json` naming the Python that runs `lemonaid openclaw hook` and the `LEMONAID_*`
-variables set where it ran, since the gateway's environment has neither. OpenClaw loads the copy
+variables set where it ran, since the gateway's environment has neither. It also names the
+docs index when `[docs] roots` is set, so the plugin starts lemonaid only for the tool calls
+a doc's trigger could match; adding the roots later needs another install. OpenClaw loads the copy
 by a link, so a reinstall that changed it needs `openclaw plugins reload lemonaid`.
 
 Each hook call carries the version that installed the copy; one that differs from lemonaid's
@@ -20,6 +22,8 @@ import sys
 from collections import abc
 from pathlib import Path
 
+from ...config import load_config
+from ...docs import hook, paths
 from ...log import get_logger
 from ...watch import own_edits
 
@@ -75,6 +79,8 @@ def _settings() -> dict:
         "python": sys.executable,
         "version": version(),
         "ownEdits": str(own_edits.root()),
+        "docsIndex": str(paths.index()) if load_config().docs.roots else "",
+        "docsIndexMaxAgeMs": int(hook.INDEX_MAX_AGE * 1000),
         "env": {k: v for k, v in sorted(os.environ.items()) if k.startswith("LEMONAID_")},
     }
 

@@ -47,6 +47,7 @@ when all of its keys do:
 | `branch` | `not-default`: [`[docs] default-branch-check`](config.md#docs) fails in the working directory. Without that setting it matches nothing. |
 | `group` | The lemon is in that lemonaid group. |
 | `under` | The lemon descends from that Lemon-ID, or a lemon with that name, through parent links of any depth. |
+| `harness` | The harness the lemon runs in: `claude`, `codex` or `openclaw`. |
 | `not` | An item that must not match. |
 
 `{}` matches every lemon. An unknown key matches no lemon, and is logged.
@@ -69,7 +70,7 @@ reminder: Open every PR as a draft.
 | Kind | Matches |
 |---|---|
 | `command` | A regex searched in each simple command of a shell call, after splitting at `&&`, `\|\|`, `;`, `\|` and newlines and dropping leading `NAME=value` assignments. The split ignores quoting. |
-| `edit` | A glob on a file the call writes: a Claude Code file tool's path, or a file a Codex patch adds, updates or moves to. |
+| `edit` | A glob on a file the call writes: a Claude Code or OpenClaw file tool's path, or a file a patch adds, updates or moves to. |
 | `create` | The same, for a file the call creates. |
 | `prompt` | A regex searched in the user's message. |
 
@@ -103,6 +104,9 @@ at launch:
   for the session's mode and docs as they are then.
 - **Codex** gets them from the docs hook at SessionStart, again after `/clear` and after
   each compaction.
+- **OpenClaw** gets them through lemonaid's plugin, at the session's first turn, again at
+  the first turn after a compaction or a reset, and at the turn after one is added. See
+  [OpenClaw](openclaw.md#docs).
 
 A lemon whose packages can't be built starts in `classic`, with a warning.
 

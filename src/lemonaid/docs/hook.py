@@ -44,6 +44,7 @@ def _lemon(harness: str, session: str, facts: abc.Mapping, cwd: Path) -> lemons.
         facts.get("on_default_branch"),
         found_groups,
         ancestors,
+        harness,
     )
 
 

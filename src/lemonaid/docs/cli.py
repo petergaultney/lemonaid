@@ -22,9 +22,12 @@ from pathlib import Path
 
 from .. import brief
 from ..config import load_config
+from ..harness.openclaw import sessions
 from ..inbox import db
 from ..inbox.channel import channel_id, full_channel_id
 from . import deliveries, index, lemons, mode_cli, paths, views
+
+_HARNESSES = ("claude", "codex", "openclaw")
 
 
 def _sessions(log: abc.Iterable[dict]) -> dict[tuple[str, str], list[dict]]:
@@ -53,13 +56,15 @@ def _missing(entries: abc.Sequence[dict]) -> list[str]:
         text,
         lemons.on_default_branch(config.docs.default_branch_check, cwd),
         *lemons.kin(lemons.lemon_id(text)),
+        started[-1]["harness"],
     )
     given = started[-1].get("packages") or []
     return [p for p in lemons.packages(index.read(paths.index()), lemon) if p not in given]
 
 
 def _show(wanted: str) -> None:
-    session = wanted.split(":", 1)[-1]
+    harness, _, rest = wanted.partition(":")
+    session = rest if harness in _HARNESSES else wanted  # an OpenClaw session key has colons
     found = {k: v for k, v in _sessions(deliveries.read()).items() if k[1].startswith(session)}
     if len(found) != 1:
         sys.exit(
@@ -118,9 +123,15 @@ def _run(args: argparse.Namespace) -> None:
     elif words[:1] == ["who"] and len(words) == 2:
         _who(words[1], args.all)
     elif args.self and not words:
-        session = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_THREAD_ID")
+        session = (
+            sessions.hosted_key()  # first: an OpenClaw session's commands see its Codex thread too
+            or os.environ.get("CLAUDE_CODE_SESSION_ID")
+            or os.environ.get("CODEX_THREAD_ID")
+        )
         if not session:
-            sys.exit("--self needs CLAUDE_CODE_SESSION_ID or CODEX_THREAD_ID")
+            sys.exit(
+                f"--self needs CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID or {sessions.SESSION_KEY_ENV}"
+            )
         _show(session)
     elif len(words) == 1 and words[0] not in ("who", "table", "mode"):
         _show(words[0])
