@@ -146,6 +146,7 @@ def run(args: argparse.Namespace) -> int:
                 notes=notes.reader(notes.default_dir(), "codex" if thread else "claude"),
                 restart_requested=restart.requested,
                 beat=functools.partial(wait_state.beat, lemon_id),
+                queued=bool(thread),
             )
     except waiter.AlreadyArmed as error:
         print(f"not started: {error}")

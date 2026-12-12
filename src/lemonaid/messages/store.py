@@ -140,10 +140,22 @@ def pending_count(mailbox: Path) -> int:
     return sum(1 for _ in _pending(mailbox))
 
 
-def mark_done(path: Path) -> Path:
-    """Move a received message to done/, its modified time becoming when it was received."""
+QUEUED_DIR = (
+    "queued"  # inside done/: messages a harness queue accepted but the lemon has not been shown
+)
+
+
+def mark_done(path: Path, queued: bool = False) -> Path:
+    """Move a received message to done/, its modified time becoming when it was received.
+
+    A *queued* message goes to done/queued/ instead, so one rename claims it and records
+    that its lemon may not have read it yet.
+    """
     done = path.parent / "done"
-    done.mkdir(exist_ok=True)
+    if queued:
+        done /= QUEUED_DIR
+
+    done.mkdir(parents=True, exist_ok=True)
     claimed = done / path.name
     path.rename(claimed)
     os.utime(claimed)

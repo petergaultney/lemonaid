@@ -16,22 +16,30 @@ from . import store
 
 PENDING = "pending"
 UNKNOWN = "unknown"
+DELIVERED = "delivered"
+QUEUED = "queued"  # a harness queue accepted it; the lemon has not been shown it
+
+
+def received(receipt: str) -> bool:
+    """Whether *receipt* says the message left its mailbox for good, so it is never resent."""
+    return receipt.startswith((DELIVERED, QUEUED))
 
 
 def message_id(path: Path) -> str:
     return path.stem
 
 
-def _receipt(pending: abc.Iterable[Path], received: abc.Iterable[Path]) -> str:
+def _receipt(pending: abc.Iterable[Path], done: abc.Iterable[Path]) -> str:
     if any(True for _ in pending):
         return PENDING
 
-    times = [path.stat().st_mtime for path in received]
-    if not times:
+    latest = max(done, key=lambda path: path.stat().st_mtime, default=None)
+    if latest is None:
         return UNKNOWN
 
-    at = datetime.datetime.fromtimestamp(max(times), datetime.UTC)
-    return f"delivered {at.isoformat(timespec='seconds')}"
+    at = datetime.datetime.fromtimestamp(latest.stat().st_mtime, datetime.UTC)
+    state = QUEUED if latest.parent.name == store.QUEUED_DIR else DELIVERED
+    return f"{state} {at.isoformat(timespec='seconds')}"
 
 
 def _plain(name: str) -> bool:
@@ -40,12 +48,16 @@ def _plain(name: str) -> bool:
 
 def receipt(message: str) -> str:
     """`pending` while the message waits in a mailbox, `delivered <time>` once its lemon
-    received it, or `unknown` when no mailbox holds it."""
+    received it, `queued <time>` once a harness queue accepted it, or `unknown` when no
+    mailbox holds it."""
     if not _plain(message):
         return UNKNOWN
 
     root = store.mailbox_root()
-    return _receipt(root.glob(f"*/{message}.md"), root.glob(f"*/done/{message}.md"))
+    return _receipt(
+        root.glob(f"*/{message}.md"),
+        [*root.glob(f"*/done/{message}.md"), *root.glob(f"*/done/queued/{message}.md")],
+    )
 
 
 def by_key(key: str) -> str:
@@ -54,7 +66,10 @@ def by_key(key: str) -> str:
         return UNKNOWN
 
     root = store.mailbox_root()
-    return _receipt(root.glob(f"*/*-{key}.md"), root.glob(f"*/done/*-{key}.md"))
+    return _receipt(
+        root.glob(f"*/*-{key}.md"),
+        [*root.glob(f"*/done/*-{key}.md"), *root.glob(f"*/done/queued/*-{key}.md")],
+    )
 
 
 def resend(mailbox: Path, key: str, send: abc.Callable[[], Path]) -> bool:
@@ -70,7 +85,7 @@ def resend(mailbox: Path, key: str, send: abc.Callable[[], Path]) -> bool:
         held = {path.parent for path in root.glob(f"*/*-{key}.md")} | {store.forwarded(mailbox)}
         for box in sorted(held):
             locks.enter_context(store.receive_lock(box))
-        if by_key(key).startswith("delivered"):
+        if received(by_key(key)):
             return False
 
         for path in root.glob(f"*/*-{key}.md"):

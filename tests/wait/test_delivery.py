@@ -3,7 +3,7 @@ import time
 
 from lemonaid import po_box
 from lemonaid.brief import doc_table
-from lemonaid.messages import store
+from lemonaid.messages import receipts, store
 from lemonaid.watch import batch_wait, delivery
 
 from ..po_box.shared import configure_po_box
@@ -212,6 +212,21 @@ def test_a_watcher_without_the_toggle_closes_the_box(tmp_path, monkeypatch):
     _path, _mailbox, _root, stop, thread, _errors = shared.start(tmp_path, shared.BRIEF, [].append)
     try:
         shared.eventually(lambda: not card.folder.exists())
+    finally:
+        stop.set()
+        thread.join(5)
+
+
+def test_a_batch_that_only_queues_its_mail_leaves_a_queued_receipt(tmp_path):
+    sent = []
+    _path, inbox, _root, stop, thread, errors = shared.start(
+        tmp_path, shared.BRIEF, sent.append, queued=True
+    )
+    try:
+        message = store.send(inbox, "Queued, not read", "other.IndexElf")
+        thread.join(5)
+        assert len(sent) == 1 and not errors
+        assert receipts.receipt(receipts.message_id(message)).startswith("queued ")
     finally:
         stop.set()
         thread.join(5)

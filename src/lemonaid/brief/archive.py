@@ -50,7 +50,11 @@ def _mailbox_touched(lemon_id: str) -> float:
         return 0.0
 
     mailbox = messages.mailbox_root() / lemon_id
-    return max(active_names.modified(mailbox), active_names.modified(mailbox / "done"))
+    return max(
+        active_names.modified(mailbox),
+        active_names.modified(mailbox / "done"),
+        active_names.modified(mailbox / "done" / messages.QUEUED_DIR),
+    )
 
 
 def _held(conn: sqlite3.Connection, path: Path) -> float:
