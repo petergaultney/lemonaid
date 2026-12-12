@@ -65,7 +65,12 @@ def first_prompt(given: Handoff, prompt: str) -> str:
 
 
 def prepare(
-    brief_arg: str, parent: str, name: str, group_names: tuple[str, ...] = ()
+    brief_arg: str,
+    parent: str,
+    name: str,
+    group_names: tuple[str, ...] = (),
+    *,
+    semantic_name: bool = False,
 ) -> tuple[Handoff, str]:
     """The handoff the arguments ask for, and "" - or an empty one and the error."""
     path = brief.store.resolve(brief_arg) if brief_arg else None
@@ -74,6 +79,9 @@ def prepare(
 
     if path and not path.is_file():
         return Handoff(), f"No brief at {path}"
+
+    if semantic_name and (not path or parent != "self"):
+        return Handoff(), "--semantic-name needs --brief and --parent self"
 
     if parent and not path:
         return Handoff(), "--parent needs --brief: a link is between two Lemon-IDs"
@@ -93,8 +101,12 @@ def prepare(
             return Handoff(path, live_before, None, name), ""
 
         try:
-            child = brief.identity.ensure(conn, path)
-        except (LookupError, ValueError, brief.store.ChangedUnderneath) as error:
+            child = (
+                brief.child_naming.assign(conn, path)
+                if semantic_name
+                else brief.identity.ensure(conn, path)
+            )
+        except (LookupError, OSError, ValueError, brief.store.ChangedUnderneath) as error:
             return Handoff(), f"--brief {brief_arg}: {error}"
 
         try:

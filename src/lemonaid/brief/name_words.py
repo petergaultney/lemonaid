@@ -25,6 +25,7 @@ class Words:
     fives: tuple[str, ...] = ()
     threes: tuple[str, ...] = ()
     malformed: tuple[str, ...] = ()  # neither five nor three ASCII letters
+    pairs: tuple[str, ...] = ()  # whole names to try in this order
 
 
 NONE = Words()
@@ -85,6 +86,7 @@ def names(words: Words, rng: random.Random) -> abc.Iterator[str]:
     Best first means the lowest sum of the two words' places in their lists, the
     five-letter word's place breaking ties.
     """
+    yield from words.pairs
     if not words.fives and not words.threes:
         return
 

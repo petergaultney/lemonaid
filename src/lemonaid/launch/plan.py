@@ -29,7 +29,13 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
     if not resolved.line.strip():
         return None, f"Lemon {resolved.lemon!r} has no harness command"
 
-    given, error = handoff.prepare(args.brief, args.parent, args.name, tuple(args.group))
+    given, error = handoff.prepare(
+        args.brief,
+        args.parent,
+        args.name,
+        tuple(args.group),
+        semantic_name=getattr(args, "semantic_name", False),
+    )
     if error:
         return None, error
 

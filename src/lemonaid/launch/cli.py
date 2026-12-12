@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 
+from ..brief import child_naming
 from ..config import load_config
 from ..front_end import pick
 from . import options, where, window
@@ -45,6 +46,9 @@ def _cmd_start(args: argparse.Namespace) -> None:
     if result.get("preview"):
         return
 
+    if getattr(args, "semantic_name", False) and not args.json and result.get("lemon_id"):
+        print(f"Brief-ID: {result['lemon_id']}")
+
     if args.json:
         print(json.dumps({**result, "error": error or None}))
     elif error:
@@ -80,6 +84,7 @@ def add_parser(lemon_subparsers: argparse._SubParsersAction) -> None:
         "Default: a new window or tab beside you",
     )
     options.add_arguments(start)
+    child_naming.add_argument(start)
     start.add_argument(
         "--prompt",
         default="",
