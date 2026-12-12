@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Self
 
+from .. import untracked
 from ..bookmark import marks
 from ..log import get_logger
 from . import ended
@@ -582,6 +583,41 @@ def record_context(conn: sqlite3.Connection, channel: str, used: int, window: in
     return True
 
 
+def _refused_as_untracked(conn: sqlite3.Connection, channel: str) -> bool:
+    """Whether *channel* is untracked. Otherwise the caller holds the write lock, so
+    `untracked.forget` cannot run between this check and the caller's write."""
+    began = not conn.in_transaction
+    if began:
+        conn.execute("BEGIN IMMEDIATE")
+    if not untracked.is_marked(conn, channel):
+        return False
+
+    if began:
+        conn.rollback()
+
+    return True
+
+
+def _unrecorded(
+    channel: str,
+    message: str,
+    name: str | None,
+    metadata: dict[str, Any] | None,
+    status: str,
+    switch_source: str | None,
+) -> Notification:
+    """The notification an untracked channel would have had; nothing is written."""
+    return Notification(
+        id=0,
+        channel=channel,
+        message=message,
+        name=name,
+        metadata=metadata or {},
+        status=status,
+        switch_source=switch_source,
+    )
+
+
 def add(
     conn: sqlite3.Connection,
     channel: str,
@@ -610,6 +646,9 @@ def add(
     `snooze_through_turns` stays snoozed when `ends_turn`; it then wakes unread
     if any turn it held ended unread.
     """
+    if _refused_as_untracked(conn, channel):
+        return _unrecorded(channel, message, name, metadata, status, switch_source)
+
     now = created_at if created_at is not None else time.time()
     metadata = metadata or {}
     read_at = time.time() if status == "read" else None
@@ -728,6 +767,9 @@ def register_working(
     the top of the active list on every turn. An archived session reappears as
     'read' (you're driving it again) but keeps its original created_at.
     """
+    if _refused_as_untracked(conn, channel):
+        return _unrecorded(channel, message, name, metadata, "read", switch_source)
+
     metadata = metadata or {}
     existing = get_by_channel(conn, channel, unread_only=False)
 

@@ -2,10 +2,12 @@
 
 import argparse
 
+from ... import untracked
 from . import session_end
 from .notify import dismiss_session, handle_dismiss, handle_notification, handle_turn_hook
 
 
+@untracked.hook
 def cmd_notify(args: argparse.Namespace) -> None:
     """Handle Codex CLI notification hook."""
     handle_notification(
@@ -19,6 +21,7 @@ def cmd_notify(args: argparse.Namespace) -> None:
     )
 
 
+@untracked.hook
 def cmd_dismiss(args: argparse.Namespace) -> None:
     """Handle Codex CLI dismiss hook (mark notification as read)."""
     if args.session_id:
@@ -27,10 +30,12 @@ def cmd_dismiss(args: argparse.Namespace) -> None:
         handle_dismiss()
 
 
+@untracked.hook
 def cmd_turn(_args: argparse.Namespace) -> None:
     handle_turn_hook()
 
 
+@untracked.hook
 def cmd_session_end(_args: argparse.Namespace) -> None:
     session_end.handle_session_end()
 

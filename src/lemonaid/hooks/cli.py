@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from .. import docs
+from .. import docs, untracked
 from ..harness import names
 from . import install, own_change, session_start, stop_check
 
@@ -49,13 +49,13 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         (
             "own-change",
             "PreToolUse/PostToolUse: record the session's own edits to watched docs, and its pushes",
-            lambda a: own_change.handle(a.harness),
+            untracked.hook(lambda a: own_change.handle(a.harness)),
         ),
         (
             "stop",
             "Stop: start a Claude lemon's push scout, or block ending a turn while the attached "
             "brief's waiters aren't armed",
-            lambda a: stop_check.handle(harness=a.harness),
+            untracked.hook(lambda a: stop_check.handle(harness=a.harness)),
         ),
         (
             "session-start",

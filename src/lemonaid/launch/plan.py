@@ -5,7 +5,7 @@ import dataclasses
 import sys
 from pathlib import Path
 
-from .. import docs, launch_token
+from .. import docs, launch_token, untracked
 from ..config import Config
 from . import command, handoff, options
 
@@ -28,6 +28,12 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
 
     if not resolved.line.strip():
         return None, f"Lemon {resolved.lemon!r} has no harness command"
+
+    if getattr(args, "untracked", False) and (args.brief or args.parent or args.group):
+        return (
+            None,
+            "--untracked can't take --brief, --parent or --group: an untracked lemon never claims a brief",
+        )
 
     given, error = handoff.prepare(args.brief, args.parent, args.name, tuple(args.group))
     if error:
@@ -58,7 +64,12 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
         resolved.lemon,
         given,
         typed,
-        {**environment, **started.environment, **({launch_token.ENV: token} if token else {})},
+        {
+            **environment,
+            **started.environment,
+            **({launch_token.ENV: token} if token else {}),
+            **({untracked.ENV: "1"} if getattr(args, "untracked", False) else {}),
+        },
         token,
     ), ""
 

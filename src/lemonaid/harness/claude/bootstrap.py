@@ -165,7 +165,9 @@ def run_bootstrap(dry_run: bool = False) -> BootstrapResult:
 
     with db.connect() as conn:
         rows = conn.execute("SELECT DISTINCT channel FROM notifications").fetchall()
-        existing_channels = {row["channel"] for row in rows}
+        existing_channels = {row["channel"] for row in rows} | {
+            row["channel"] for row in conn.execute("SELECT channel FROM untracked_channels")
+        }
 
         imported, skipped_existing = _filter_existing(entries_found, existing_channels)
         result = BootstrapResult(

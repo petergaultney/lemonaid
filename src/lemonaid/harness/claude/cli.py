@@ -1,9 +1,12 @@
 """CLI commands for Claude Code integration."""
 
 import argparse
+import sys
 
+from ... import untracked
 from ...hooks import install, stop_check
-from . import install_hooks, session_end, status_note
+from ...inbox import db
+from . import install_hooks, notify, session_end, status_note
 from .bootstrap import run_bootstrap
 from .install_hooks import install_session_start, uninstall_session_start
 from .notify import (
@@ -18,18 +21,32 @@ from .resume import resume_session
 from .summarize import run_summarize
 
 
+@untracked.hook
 def cmd_notify(args: argparse.Namespace) -> None:
     """Handle Claude Code notification hook."""
     handle_notification()
 
 
+@untracked.hook
 def cmd_submit(args: argparse.Namespace) -> None:
     """Handle Claude Code UserPromptSubmit hook (register session as working)."""
     handle_submit()
 
 
 def cmd_session_start(args: argparse.Namespace) -> None:
-    """Handle Claude Code SessionStart hook (record session and its location)."""
+    """Handle Claude Code SessionStart hook (record session and its location).
+
+    An untracked session records no inbox row, but its channel is marked so that
+    `claude bootstrap` does not import it from Claude's project index later.
+    """
+    if untracked.by_environment():
+        session_id = notify.session_id_of(sys.stdin.read())
+        if session_id:
+            with db.connect() as conn:
+                untracked.mark_session(conn, "claude", session_id)
+
+        return
+
     handle_session_start()
 
 
@@ -67,21 +84,25 @@ def cmd_hooks(args: argparse.Namespace) -> None:
     print(install_session_start(dry_run=args.dry_run))
 
 
+@untracked.hook
 def cmd_session_end(args: argparse.Namespace) -> None:
     """Handle the SessionEnd hook that records when and why a session ended."""
     session_end.handle_session_end()
 
 
+@untracked.hook
 def cmd_status_note(args: argparse.Namespace) -> None:
     """Handle the PostToolUse hook that reminds a lemon what its brief's Status waits on."""
     status_note.handle()
 
 
+@untracked.hook
 def cmd_waiter_check(args: argparse.Namespace) -> None:
     """Handle the Stop hook that keeps a briefed lemon's mailbox waiter armed."""
     stop_check.handle()
 
 
+@untracked.hook
 def cmd_dismiss(args: argparse.Namespace) -> None:
     """Handle Claude Code dismiss hook (mark notification as read)."""
     if args.session_id:
