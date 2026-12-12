@@ -24,6 +24,7 @@ from . import (
     settings,
     starts,
     status_claims,
+    transitive,
     waits,
 )
 
@@ -70,7 +71,7 @@ def _watches(view: checker_input.View) -> list[tuple[str, str]]:
 
 DEFAULT = compose.Rules(
     absent=(holders.unavailable, starts.unstarted),
-    claims=(pr_claims, needs_claims.unsupported),
+    claims=(transitive.claimed, pr_claims, needs_claims.unsupported),
     waits=(waits.findings,),
     declared=(waits.declared,),
     idle=(idle.challenge,),
