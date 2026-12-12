@@ -1,8 +1,10 @@
 import subprocess
+import time
 
 import pytest
 
 from lemonaid.bookmark import alive, cli, marks
+from lemonaid.front_end import tmux
 from lemonaid.front_end.tmux import recorded_pane
 from lemonaid.inbox import db, ended
 
@@ -67,11 +69,23 @@ def test_closing_its_pane_archives_the_bookmark_and_not_its_neighbor(server, ins
     assert _row(kept["channel"]).status == "read"
 
 
+def _stop(server: list[str]) -> None:
+    """Kill *server* and wait until it has exited: `kill-server` returns first, and a
+    query in between gets "server exited unexpectedly", which a sweep can't judge."""
+    subprocess.run([*server, "kill-server"], check=True)
+    deadline = time.monotonic() + 5
+    while not tmux.server.gone(
+        subprocess.run([*server, "list-sessions"], capture_output=True, text=True).stderr
+    ):
+        assert time.monotonic() < deadline, "the tmux server never exited"
+        time.sleep(0.01)
+
+
 @pytest.mark.parametrize("restart", [False, True])
 def test_a_stopped_or_restarted_server_archives_its_bookmarks(server, inside, capsys, restart):
     made = _mark(capsys, "logs")
 
-    subprocess.run([*server, "kill-server"], check=True)
+    _stop(server)
     if restart:  # at once, so the new server's first pane may share the old one's identity
         subprocess.run([*server, "-f", "/dev/null", "new-session", "-d", "-s", "logs"], check=True)
 
