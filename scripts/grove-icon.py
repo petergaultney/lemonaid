@@ -4,12 +4,13 @@ Every membrane is one filled shape: a bough that tapers from its fork and arrive
 pulp's edge square on, then flares into the pith with curved fillets, so nothing ends in a cut.
 `detail` frames the icon around the lemon, with room for the straw inside the circle a phone
 crops an icon to. `lemon` is the lemon alone, filling that circle; `maskable` adds a rind-coloured
-square behind it for launchers that crop. `tab` draws for a browser tab's 16 to 32 pixels: filling its square, with wider
+square behind it for launchers that crop, with the lemon inside their safe zone; `touch` is the same
+square with the lemon filling it, for iOS, which only rounds the corners. `tab` draws for a browser tab's 16 to 32 pixels: filling its square, with wider
 membranes and a heavier rind, and without the texture.
 
     python scripts/grove-icon.py tab > src/lemonaid/stand/icon.svg
     python scripts/grove-icon.py detail > docs/images/lemon-grove-icon.svg
-    python scripts/grove-icon.py maskable | rsvg-convert -w 180 -h 180 -o src/lemonaid/stand/apple-touch-icon.png
+    python scripts/grove-icon.py touch | rsvg-convert -w 180 -h 180 -o src/lemonaid/stand/apple-touch-icon.png
     python scripts/grove-icon.py lemon | rsvg-convert -w 192 -h 192 -o src/lemonaid/stand/icon-192.png
     python scripts/grove-icon.py lemon | rsvg-convert -w 512 -h 512 -o src/lemonaid/stand/icon-512.png
     python scripts/grove-icon.py maskable | rsvg-convert -w 512 -h 512 -o src/lemonaid/stand/icon-maskable.png
@@ -307,7 +308,7 @@ def icon(detail: bool, straw: bool = True, fill: float = 0.92, flat: bool = Fals
 """
 
 
-def maskable(background: str = FLAT_RIND, fill: float = 0.98) -> str:
+def maskable(background: str = FLAT_RIND, fill: float = 0.78) -> str:
     """The lemon alone, as Android installs it: on *background*, the square a launcher crops to its
     own shape, with the rind reaching *fill* of the inscribed circle."""
     drawn = icon(True, straw=False, fill=fill, flat=True)
@@ -322,5 +323,7 @@ if __name__ == "__main__":
     sys.stdout.write(
         maskable()
         if which == "maskable"
+        else maskable(fill=0.98)
+        if which == "touch"
         else icon(which != "tab", straw=which != "lemon", flat=which == "lemon")
     )

@@ -5,7 +5,9 @@ list of groups in its place, which opens a lemon's page as the canvas does.
 """
 
 import dataclasses
+import hashlib
 import json
+from collections import abc
 from importlib import resources
 
 from .. import web_config
@@ -136,11 +138,21 @@ def settings(keys: web_config.WebConfig, grove: Grove) -> str:
     return _phone(keys, grove, "settings.html", ("bar.js", "usage.js"), ("usage_chart.js",))
 
 
-def _manifest(grove: Grove) -> bytes:
+def _manifest(grove: Grove, icon_files: abc.Mapping[str, tuple[bytes, str]]) -> bytes:
+    """Each icon's URL carries a hash of its bytes, so a phone that installed the app sees its icons
+    change in the manifest as well as in the images."""
     shown = json.loads(resources.files(__package__).joinpath(_MANIFEST).read_text())
     colored = {"theme_color": grove.color} if grove.color else {}
+    versioned = [
+        {
+            **each,
+            "src": f"{each['src']}?v={hashlib.blake2b(icon_files[each['src']][0], digest_size=4).hexdigest()}",
+        }
+        for each in shown["icons"]
+    ]
     return json.dumps(
-        {**shown, "name": grove.name, "short_name": grove.name, **colored}, indent=2
+        {**shown, "name": grove.name, "short_name": grove.name, **colored, "icons": versioned},
+        indent=2,
     ).encode()
 
 
@@ -168,6 +180,7 @@ def _icons(grove: Grove) -> dict[str, tuple[bytes, str]]:
 def served(keys: web_config.WebConfig, grove: Grove) -> dict[str, tuple[bytes, str]]:
     """Each page, icon and the manifest by its path, with its content type."""
     here, html = resources.files(__package__), "text/html; charset=utf-8"
+    icon_files = _icons(grove)
     return {
         "grove": (canvas(keys, grove).encode(), html),
         "lemon": (lemon(keys, grove).encode(), html),
@@ -178,9 +191,9 @@ def served(keys: web_config.WebConfig, grove: Grove) -> dict[str, tuple[bytes, s
             here.joinpath("pair.html").read_bytes(),
             html,
         ),  # alone: the grove scripts call what pairing guards
-        **_icons(grove),
+        **icon_files,
         **{name: (here.joinpath(name).read_bytes(), kind) for name, kind in _FILES.items()},
-        _MANIFEST: (_manifest(grove), "application/manifest+json"),
+        _MANIFEST: (_manifest(grove, icon_files), "application/manifest+json"),
     }
 
 

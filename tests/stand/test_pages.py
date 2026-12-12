@@ -45,7 +45,21 @@ def test_every_page_links_the_icons_that_are_served():
     assert json.loads(named)["short_name"] == "barn"
     assert {each["sizes"] for each in installed["icons"]} == {"192x192", "512x512"}
     assert [each["src"] for each in installed["icons"] if each.get("purpose") == "maskable"]
-    assert all(served[each["src"]][0].startswith(b"\x89PNG") for each in installed["icons"])
+    assert all(
+        served[each["src"].split("?")[0]][0].startswith(b"\x89PNG") for each in installed["icons"]
+    )
+
+
+def test_the_manifest_names_each_icon_by_a_hash_of_its_bytes():
+    plain = pages.served(web_config.WebConfig(), pages.Grove())
+    blue = pages.served(web_config.WebConfig(), pages.Grove("barn", "#3a7bd5"))
+
+    def srcs(served: dict) -> list[str]:
+        return [each["src"] for each in json.loads(served["manifest.webmanifest"][0])["icons"]]
+
+    assert all("?v=" in each for each in srcs(plain))
+    assert srcs(plain) == srcs(pages.served(web_config.WebConfig(), pages.Grove()))
+    assert not set(srcs(plain)) & set(srcs(blue))
 
 
 def test_a_grove_with_a_color_recolors_its_icons_and_the_phones_bar():
