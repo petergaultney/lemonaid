@@ -1,14 +1,17 @@
 """Toggle a PO box, tell to it, and receive through `mailbox next`, end to end on one machine."""
 
 import datetime
+import time
 from pathlib import Path
 
 import pytest
 
-from lemonaid.brief import identity, po_box_switch
+from lemonaid import po_box, po_box_config
+from lemonaid.brief import archive, identity, po_box_switch
 from lemonaid.config import load_config
+from lemonaid.inbox import db
 from lemonaid.messages import store
-from lemonaid.po_box import enrollment, inbox
+from lemonaid.po_box import cards, enrollment, inbox
 
 from . import shared
 from .shared import no_inherited_session_identity  # noqa: F401
@@ -118,3 +121,94 @@ def test_mail_is_refused_when_the_shared_folder_is_missing(capsys, monkeypatch, 
 
     assert "is one attached?" in capsys.readouterr().err
     assert not root.exists()
+
+
+def _card_elsewhere(root: Path, owner: str, lemon_id: str) -> cards.Card:
+    return cards.register(
+        root, owner, lemon_id, "remote work", "lemonaid", datetime.datetime.now(datetime.UTC)
+    )
+
+
+def test_a_lemon_named_by_no_lemon_here_gets_the_message_in_its_po_box(
+    capsys, monkeypatch, tmp_path
+):
+    root = shared.configure_po_box(monkeypatch, tmp_path)
+    card = _card_elsewhere(root, "ada", "Pepper.fix-the-sink")
+    shared.attach("claude:sender", "sender")
+
+    shared.run("tell", "--channel", "claude:sender", "Pepper", "Done with the brief")
+
+    sent = capsys.readouterr()
+    assert "sending to ada/Pepper.fix-the-sink" in sent.err
+    assert (card.inbox / f"{sent.out.strip()}.md").is_file()
+
+
+def test_several_po_boxes_by_one_name_are_listed_instead_of_sent_to(capsys, monkeypatch, tmp_path):
+    root = shared.configure_po_box(monkeypatch, tmp_path)
+    first = _card_elsewhere(root, "ada", "Pepper.one-thing")
+    second = _card_elsewhere(root, "kim", "Pepper.another")
+
+    with pytest.raises(SystemExit, match="1"):
+        shared.run("tell", "Pepper", "Which one?")
+
+    err = capsys.readouterr().err
+    assert first.address in err and second.address in err
+    assert not any(first.inbox.iterdir()) and not any(second.inbox.iterdir())
+
+
+def test_a_name_no_lemon_or_po_box_has_says_how_to_reach_another_machine(
+    capsys, monkeypatch, tmp_path
+):
+    shared.configure_po_box(monkeypatch, tmp_path)
+
+    with pytest.raises(SystemExit, match="1"):
+        shared.run("tell", "Nobody", "Hello?")
+
+    err = capsys.readouterr().err
+    assert "found 0" in err and "lemonaid po-box list" in err
+
+
+def _archive(channel: str, path: Path) -> None:
+    with db.connect() as conn:
+        row = db.get_by_channel(conn, channel, unread_only=False)
+        assert row is not None
+        db.archive(conn, row.id, "place-teardown")
+        archive.archive(conn, path, time.time(), {channel}, why="test")
+
+
+def test_a_name_two_archived_lemons_here_share_never_goes_to_a_po_box(
+    capsys, monkeypatch, tmp_path
+):
+    root = shared.configure_po_box(monkeypatch, tmp_path)
+    card = _card_elsewhere(root, "ada", "Pepper.fix-the-sink")
+    for each in ("one", "two"):
+        _, path = shared.attach(f"claude:{each}", each, f"---\nbrief-id: Pepper.{each}\n---\n")
+        _archive(f"claude:{each}", path)
+
+    with pytest.raises(SystemExit, match="1"):
+        shared.run("tell", "Pepper", "Which one?")
+
+    assert not any(card.inbox.iterdir())
+    assert not (root / "requests").exists()
+
+
+def test_a_box_that_closes_before_sending_gets_nothing_held_for_it(tmp_path):
+    root = tmp_path / "lemon-post"
+    card = _card_elsewhere(root, "ada", "Pepper.fix-the-sink")
+    cards.remove(card)
+
+    with pytest.raises(SystemExit, match="1"):
+        po_box.tell.send_to_box(
+            po_box_config.Folder(root, "sam"), card, "Still there?", "sender", lambda _: ""
+        )
+
+    assert not (root / "requests").exists()
+
+
+def test_an_address_unsafe_as_a_folder_is_refused_in_one_line(capsys, monkeypatch, tmp_path):
+    shared.configure_po_box(monkeypatch, tmp_path)
+
+    with pytest.raises(SystemExit, match="1"):
+        shared.run("tell", "./Pepper", "Hello?")
+
+    assert "Not safe as a PO box folder name" in capsys.readouterr().err

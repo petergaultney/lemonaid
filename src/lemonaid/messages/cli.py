@@ -6,6 +6,7 @@ import os
 import shlex
 import sqlite3
 import sys
+from collections import abc
 from pathlib import Path
 
 from .. import brief, lineage, po_box, po_box_config
@@ -88,14 +89,17 @@ def _sender(conn: sqlite3.Connection, explicit_channel: str) -> str:
     return _from(*_sending_lemon(conn, explicit_channel))
 
 
-def _tell_po_box(args: argparse.Namespace, message: str) -> None:
+def _tell_po_box(
+    args: argparse.Namespace,
+    message: str,
+    config: po_box_config.PoBoxConfig,
+    send: abc.Callable[[str, str, po_box.tell.ReplyFor], None],
+) -> None:
+    """*send* gets the body, the sender, and the sender's reply address for a folder."""
     with db.connect() as conn:
         channel, path, lemon_id = _sending_lemon(conn, args.channel or "")
-    config = load_config().po_box
-    body = sys.stdin.read() if message == "-" else message
-    po_box.tell.send(
-        args.target,
-        body,
+    send(
+        sys.stdin.read() if message == "-" else message,
         _from(channel, path, lemon_id),
         lambda folder: (
             po_box_switch.reply_address(
@@ -104,7 +108,36 @@ def _tell_po_box(args: argparse.Namespace, message: str) -> None:
             if path
             else ""
         ),
+    )
+
+
+def _tell_po_box_named(args: argparse.Namespace, message: str, missing: str) -> None:
+    config = load_config().po_box
+    folders = po_box_config.attached(config)
+    if not folders:
+        _fail(missing)
+
+    boxes = po_box.tell.boxes_named(folders, args.target, datetime.datetime.now(datetime.UTC))
+    if not boxes:
+        _fail(
+            f"{missing}\nA lemon on another machine is reached at its PO box address,"
+            " <owner>/<Lemon-ID>; `lemonaid po-box list` shows them."
+        )
+    if len(boxes) > 1:
+        _fail(
+            f"{missing}\nSeveral PO boxes go by {args.target}; tell one of them:"
+            + "".join(f"\n  {card.address}" for _, card in boxes)
+        )
+
+    folder, card = boxes[0]
+    print(f"No lemon on this machine is {args.target}; sending to {card.address}.", file=sys.stderr)
+    _tell_po_box(
+        args,
+        message,
         config,
+        lambda body, sender, reply_for: po_box.tell.send_to_box(
+            folder, card, body, sender, reply_for
+        ),
     )
 
 
@@ -150,21 +183,36 @@ def cmd_tell(args: argparse.Namespace) -> None:
             "Usage: lemonaid tell (<lemon-id-or-channel-or-brief> | <owner>/<lemon> | --parent | --child <lemon>) <message>"
         )
     if not linked and po_box.tell.is_address(args.target):
-        _tell_po_box(args, message)
+        config = load_config().po_box
+        _tell_po_box(
+            args,
+            message,
+            config,
+            lambda body, sender, reply_for: po_box.tell.send(
+                args.target, body, sender, reply_for, config
+            ),
+        )
         return
 
     if args.wake_parent and linked:
         _fail("--wake-parent names its lemon itself; drop --parent or --child")
 
-    with db.connect() as conn:
-        try:
+    try:
+        with db.connect() as conn:
             to = (
                 tell_delivery.by_id(conn, _linked(conn, args))
                 if linked
                 else tell_delivery.resolve(conn, args.target)
             )
-        except LookupError as error:
+    except brief.lemon.NoLemon as error:
+        if linked or args.wake or args.wake_parent:
             _fail(str(error))
+        _tell_po_box_named(args, message, str(error))
+        return
+    except LookupError as error:
+        _fail(str(error))
+
+    with db.connect() as conn:
         sender = _sender(conn, args.channel or "")
     text = sys.stdin.read() if message == "-" else message
     if args.wake_parent:

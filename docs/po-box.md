@@ -72,6 +72,8 @@ lemonaid tell sam/lemonaid-plan-manager.BlessBar -   # the full Lemon-ID works t
 
 The address is the owner and either the Lemon-ID or its name half. `tell` refuses an expired card and a message over 16 KB. It prints the message ID and when the recipient's registration runs to. The `From:` line starts with the sender's owner name, and a `Reply-To:` line gives the sender's own PO box address.
 
+A name with no owner, such as `tell BlessBar`, goes to a lemon on this machine first. When no lemon here goes by it and exactly one live PO box does, `tell` sends there and says which address it used. When several do, it lists their addresses and sends nothing.
+
 A lemon with no card gets the message held at `requests/<owner>/<lemon>/`, under the name the sender used. When that lemon's watcher next runs it finds the held mail, opens the lemon's box and moves the mail into its inbox. A held message for a lemon that never runs waits there.
 
 ## Receiving

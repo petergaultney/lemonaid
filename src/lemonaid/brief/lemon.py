@@ -85,6 +85,10 @@ def _brief_ids(entries: abc.Iterable[attached.Attachment]) -> dict[Path, str]:
     return found
 
 
+class NoLemon(LookupError):
+    """No attached lemon goes by a name, as against several that do."""
+
+
 def _find(
     conn: sqlite3.Connection,
     all_briefs: list[attached.Attachment],
@@ -111,11 +115,14 @@ def _find(
             for entry in all_briefs
             if entry.channel and (entry.path.stem == target or entry.path.name == target)
         ]
+    if not found:
+        raise NoLemon(f"Expected one attached lemon for {target!r}; found 0")
+
     if len(found) != 1:
         choices = ", ".join(str(entry.path.stem) for entry in found)
         raise LookupError(
             f"Expected one attached lemon for {target!r}; found {len(found)}"
-            + (f" (ambiguous: {choices}); use a full Lemon-ID" if found else "")
+            f" (ambiguous: {choices}); use a full Lemon-ID"
         )
 
     return found[0]

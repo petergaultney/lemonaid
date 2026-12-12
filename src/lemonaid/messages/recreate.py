@@ -23,19 +23,21 @@ class Place(ty.NamedTuple):
     directory: Path
 
 
-def archived_id(conn: sqlite3.Connection, target: str) -> str:
-    """The Lemon-ID *target* names if its brief is in the attic, else "".
-
-    *target* is the Lemon-ID or either half of it.
-    """
+def archived_ids(conn: sqlite3.Connection, target: str) -> list[str]:
+    """The Lemon-IDs *target* (the Lemon-ID or either half of it) names among archived briefs."""
     if identity.valid(target) and (path := lemon.brief_of(conn, target)) is not None:
-        return lemon.current(conn, target) if archive.is_archived(path) else ""
+        return [lemon.current(conn, target)] if archive.is_archived(path) else []
 
-    matches = [
+    return [
         row["lemon_id"]
         for row in conn.execute("SELECT lemon_id, path FROM lemon_identities")
         if target in row["lemon_id"].split(".") and archive.is_archived(Path(row["path"]))
     ]
+
+
+def archived_id(conn: sqlite3.Connection, target: str) -> str:
+    """The one Lemon-ID *target* names if its brief is in the attic, else ""."""
+    matches = archived_ids(conn, target)
     return matches[0] if len(matches) == 1 else ""
 
 
