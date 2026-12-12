@@ -317,6 +317,9 @@ def view(
 
     located = status.find(found.attached, found.dirs, found.place, found.names, now_seconds)
     if isinstance(located, str):
+        if found.lemon:
+            return View(found.header, False, (without_brief(found.lemon, located),), "")
+
         return View(found.header, False, (), located)
 
     lemons = (
@@ -407,7 +410,7 @@ def identity_lines(section: Section) -> list[str]:
     return [
         line
         for line in (
-            f"**{section.title}**" if section.lemon else "",
+            f"**{section.title}**" if section.lemon and section.title else "",
             *(
                 [" · ".join(part for part in (lemon_id, parent) if part)]
                 if section.compact

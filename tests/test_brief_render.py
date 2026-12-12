@@ -251,3 +251,23 @@ def test_running_shows_before_waiting_on_in_full_and_compact(tmp_path):
     author_part, reviewer_part = out.split("### w4 · reviewer · Codex")
     assert author_part.index("**Running:**\n\n- UA run") < author_part.index("**Waiting on:** CI")
     assert "**Running:** UA run in work:3 (+1 more)" in reviewer_part
+
+
+def test_a_lone_lemon_with_no_brief_still_shows_who_and_where_it_is(tmp_path):
+    place = tmp_path / "place"
+    shown = render.view(target.Target([], [place], place, ["work"], "", lemon=_AUTHOR), 0, _no_prs)
+    out = render.to_markdown(shown, 0)
+
+    assert [(s.lemon, s.path) for s in shown.sections] == [(_AUTHOR, None)]
+    assert out.startswith("### author · Claude / Opus · work:2\n\n**Status:** no brief")
+    assert "says where this work stands" in out
+    assert "~/work · feat/x" in out
+
+
+def test_a_lone_lemon_with_no_brief_keeps_its_saved_work_status(tmp_path):
+    place = tmp_path / "place"
+    (place / ".z").mkdir(parents=True)
+    (place / ".z" / "state.md").write_text("Paused at the parser rewrite.\n")
+    shown = render.view(target.Target([], [place], place, ["work"], "", lemon=_AUTHOR), 0, _no_prs)
+
+    assert "Paused at the parser rewrite." in render.to_markdown(shown, 0)
