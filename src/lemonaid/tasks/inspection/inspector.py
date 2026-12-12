@@ -18,7 +18,7 @@ from ...messages import recipient
 from ..checker import corpus, protocol, replay
 from ..checker.session import Ask
 from ..model import dependencies, identities, ledger
-from . import cases, coverage, live, memory, task_input, watches
+from . import cases, coverage, live, memory, pr_owners, task_input, watches
 
 _IDLE_GRACE = 120  # the default policy's default, for released dependencies
 
@@ -48,6 +48,7 @@ def _input(
     observers: Observers,
     ask: Ask,
     remembered: memory.Memory,
+    watched: ty.Mapping[str, ty.Mapping[str, pr_owners.Key]],
 ) -> corpus.Input:
     """The task's evaluate input, with the facts its checker declares it watches and the
     task's own release and cycle facts. Raises what `watches.declared` raises."""
@@ -62,6 +63,7 @@ def _input(
             seen,
             observers.pr,
             now,
+            watched,
         ),
         *task_input.dependency_facts(
             state["task_id"], releases, dependencies.loop_through(conn, state["task_id"]), now
@@ -151,6 +153,7 @@ def run(
     with ledger.transaction(conn):
         cases.superseded(conn, now)
     seen = observers.lemons(conn)
+    watched = pr_owners.authored(conn, seen, live.vaults())
     context = {f"policy.{k}": v for k, v in policy.items()}
     states = [
         *(
@@ -165,7 +168,9 @@ def run(
         found, failure = _evaluate(
             conn,
             state,
-            lambda s=state: _input(conn, s, now, context, seen, observers, ask, remembered),
+            lambda s=state: _input(
+                conn, s, now, context, seen, observers, ask, remembered, watched
+            ),
             ask,
             remembered,
             now,
@@ -173,5 +178,7 @@ def run(
         opened += found
         if failure:
             failures.append((f"task:{state['task_id']}", failure))
-    covered, uncovered = coverage.check(conn, seen, observers.pr, now, context, ask, remembered)
+    covered, uncovered = coverage.check(
+        conn, seen, observers.pr, now, context, ask, remembered, watched
+    )
     return Pass(len(states), [*opened, *covered], [*failures, *uncovered])
