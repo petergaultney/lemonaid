@@ -1,6 +1,9 @@
+import json
 import os
 import threading
 import time
+
+import pytest
 
 from lemonaid import pr_states
 from lemonaid.watch import (
@@ -64,48 +67,61 @@ def test_a_closed_pr_is_still_read_and_its_recorded_state_follows_a_reopen(tmp_p
     assert not pr_states.is_finished("owner/repo", "12")
 
 
-def test_an_outage_is_told_once_per_lemon_after_the_debounce_and_again_after_recovery(
-    tmp_path, monkeypatch
-):
-    clock = [1000.0]
-    monkeypatch.setattr(time, "time", lambda: clock[0])
+def test_an_outage_is_told_once_per_lemon_and_again_after_recovery(tmp_path):
     sent = []
 
-    def fail(number, at):
-        clock[0] = 1000.0 + at
+    def fail(number):
         failure = tmp_path / "failures" / f"{number}.json"
-        github_failures.failed(tmp_path, failure, f"o/r#{number}", sent.append, 60, 600)
+        github_failures.failed(tmp_path, failure, f"o/r#{number}", sent.append, 60, 0)
 
-    fail("12", 0)
-    fail("13", 599)
-    assert sent == []
-
-    fail("13", 600)
-    fail("12", 700)
-    assert len(sent) == 1 and "Cannot reach GitHub for o/r#13" in sent[0]
+    fail("12")
+    fail("13")
+    assert len(sent) == 1 and "Cannot reach GitHub for o/r#12" in sent[0]
+    outage = json.loads((tmp_path / "failures" / "github-outage.json").read_text())
+    assert outage["delivered"] and {"since", "awake_since"} <= outage.keys()
 
     github_failures.recovered(tmp_path, tmp_path / "failures" / "13.json")
-    fail("12", 900)
-    assert len(sent) == 1
-
-    fail("12", 1500)
+    fail("12")
     assert len(sent) == 2
 
 
-def test_a_long_pause_is_reported_at_the_debounce_not_after_it(tmp_path, monkeypatch):
-    monkeypatch.setattr(github_api, "_JITTER", 0)
-    clock = [1000.0]
-    monkeypatch.setattr(time, "time", lambda: clock[0])
-    github_api._pause(github_api.Pause(1000.0 + 3600, "quota"))
+def test_a_read_that_succeeds_before_the_debounce_ends_the_outage_unreported(tmp_path):
+    record = tmp_path / "failures" / "github-outage.json"
     failure = tmp_path / "failures" / "12.json"
     sent = []
 
-    assert github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 600) == 600
+    github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 600)
+    first = json.loads(record.read_text())["id"]
+    github_failures.recovered(tmp_path, failure)
+    assert not record.exists()
+
+    github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 600)
+    assert sent == [] and json.loads(record.read_text())["id"] != first
+
+
+def test_a_long_pause_is_reported_at_the_debounce_not_after_it(tmp_path):
+    github_api._pause(github_api.Pause(time.time() + 3600, "quota"))
+    failure = tmp_path / "failures" / "12.json"
+    sent = []
+
+    assert github_failures.failed(
+        tmp_path, failure, "o/r#12", sent.append, 60, 600
+    ) == pytest.approx(600)
     assert sent == []
 
-    clock[0] += 600
-    assert github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 600) == 3000
+    # A debounce of 0 stands for one that has run out, so the notice is sent and the wait
+    # runs to the pause's end.
+    assert 3590 < github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 0) <= 3600
     assert len(sent) == 1 and "quota is used up" in sent[0]
+
+
+def test_an_outage_an_older_lemonaid_reported_stays_reported(tmp_path):
+    record = tmp_path / "failures" / "github-outage.json"
+    cursors.write_json(record, {"id": "a", "since": time.time() - 3600, "delivered": True})
+    sent = []
+
+    assert github_failures.failed(tmp_path, tmp_path / "f.json", "o/r#12", sent.append, 60, 600)
+    assert sent == []
 
 
 def test_a_read_that_succeeds_while_the_notice_is_delivered_leaves_the_next_outage_reportable(
