@@ -1,7 +1,10 @@
 """Bringing a lemon back goes to the tmux server it was recorded on, and never types into a dialog."""
 
 import dataclasses
+import os
+import shutil
 import subprocess
+import time
 import types
 from pathlib import Path
 
@@ -123,8 +126,57 @@ def test_prompt_types_and_submits_in_the_recorded_pane_on_its_server(tmux):
     assert all(
         call[:6] == ["tmux", "-S", "/tmp/other.sock", "send-keys", "-t", "%3"] for call in sent
     )
-    assert sent[0][6:] == ["-l", wake.PROMPT]
+    assert sent[0][6:] == ["-l", "--", wake.PROMPT]
     assert sent[1][6:] == ["Enter"]
+
+
+def test_prompt_types_each_line_break_as_ctrl_j(tmux):
+    autoresume_tmux.prompt(
+        _row(tty="/dev/ttys5", session_id="abc12345-full"), Config(), "one\r\n\ntwo"
+    )
+
+    typing = next(call for call in tmux.calls if call[3] == "send-keys")
+    assert typing[3:] == [
+        *["send-keys", "-t", "%3", "-l", "--", "one", ";"],
+        *["send-keys", "-t", "%3", "C-j", ";"],
+        *["send-keys", "-t", "%3", "C-j", ";"],
+        *["send-keys", "-t", "%3", "-l", "--", "two"],
+    ]
+
+
+@pytest.mark.skipif(shutil.which("tmux") is None, reason="needs tmux")
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("changes:\n- first\n- second", id="list-items"),
+        pytest.param("one;\ntwo;", id="trailing-semicolons"),
+        pytest.param("a;;\n\\;\nb\\;", id="semicolon-runs-and-backslashes"),
+        pytest.param("-l\n--\n;", id="lines-that-look-like-options"),
+    ],
+)
+def test_typing_delivers_exactly_the_text_through_a_real_tmux(tmp_path, text):
+    received = tmp_path / "received"
+    base = ["tmux", "-f", "/dev/null", "-L", f"lemonaid-typing-{os.getpid()}"]
+    subprocess.run(
+        [
+            *base,
+            *["new-session", "-d", "-s", "t", "-x", "80", "-y", "20"],
+            f"stty raw -echo; head -c {len(text.encode())} > {received}",
+        ],
+        check=True,
+    )
+    try:
+        time.sleep(0.5)  # the pane must be in raw mode before the text arrives
+        subprocess.run([*base, *autoresume_tmux._typing("t", text)], check=True)
+        for _ in range(50):
+            if received.exists() and received.read_text() == text:
+                break
+
+            time.sleep(0.1)
+    finally:
+        subprocess.run([*base, "kill-server"], capture_output=True)
+
+    assert received.read_text() == text
 
 
 @pytest.mark.parametrize(

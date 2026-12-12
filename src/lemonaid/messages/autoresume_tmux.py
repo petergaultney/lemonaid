@@ -162,6 +162,27 @@ def submit_key(row: db.Notification, config: Config, text: str) -> str:
     return config.backends.get(row.channel.partition(":")[0], BackendConfig()).submit_key
 
 
+def _literal(line: str) -> str:
+    """*line* as one tmux argument that arrives unchanged: tmux reads a final `;` as a command
+    separator unless a backslash precedes it."""
+    return f"{line[:-1]}\\;" if line.endswith(";") else line
+
+
+def _typing(pane: str, text: str) -> list[str]:
+    """A tmux command line that types *text* into *pane*. A composer drops a typed line feed, so
+    each line break goes in as Ctrl-J, which Claude and Codex both take as a new line."""
+    commands = [
+        command
+        for i, line in enumerate(text.replace("\r\n", "\n").split("\n"))
+        for command in (
+            *([["send-keys", "-t", pane, "C-j"]] if i else []),
+            *([["send-keys", "-t", pane, "-l", "--", _literal(line)]] if line else []),
+        )
+    ]
+
+    return [arg for i, command in enumerate(commands) for arg in ([";"] if i else []) + command]
+
+
 def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
     """Type *text* into *row*'s idle harness and submit it. Returns why not, or ""."""
     pane, why = typable(row)
@@ -173,7 +194,7 @@ def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str
             f"pane {pane} doesn't show an empty prompt, so typing could answer a dialog or a draft"
         )
 
-    if _tmux(row, "send-keys", "-t", pane, "-l", text).returncode != 0:
+    if _tmux(row, *_typing(pane, text)).returncode != 0:
         return f"could not type into pane {pane}"
 
     time.sleep(_SUBMIT_PAUSE_SECONDS)
