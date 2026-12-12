@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from lemonaid.brief import attached, store
+from lemonaid.harness.codex import steering
 from lemonaid.inbox import db
+from lemonaid.messages import codex_urgent, service
 from lemonaid.watch import (
     batch_wait,
     codex_scout,
@@ -105,6 +107,30 @@ def test_a_batch_for_a_dead_thread_is_not_queued(monkeypatch):
     with pytest.raises(delivery.Failed):
         codex_scout.to_thread("test")("batch")
     assert queued == []
+
+
+@pytest.mark.parametrize(
+    ("rearm", "closing"),
+    [("", "lemonaid keeps watching."), ("Then rearm it.", "Then rearm it.")],
+    ids=["scout", "one-shot watcher"],
+)
+def test_a_batch_with_urgent_mail_is_steered_instead_of_queued(monkeypatch, rearm, closing):
+    queued, steered_into = [], []
+    monkeypatch.setattr(codex_scout, "thread_alive", lambda thread, max_age=0.0: True)
+    monkeypatch.setattr(delivery, "queue_text", lambda *args: queued.append)
+
+    def deliver(thread, text, messages, queue, settler):
+        steered_into.append((thread, text, messages, settler))
+        return steering.Steer.STEERED
+
+    monkeypatch.setattr(codex_urgent, "deliver", deliver)
+    deliver_to_thread = codex_scout.to_thread("test", rearm)
+    deliver_to_thread(delivery.Labeled("batch", "mail from Ada", urgent=("m1",)))
+    deliver_to_thread(delivery.Labeled("batch", "mail from Ada"))
+
+    [(thread, text, messages, settler)] = steered_into
+    assert (thread, messages, settler) == ("test", ("m1",), service.ensure_running)
+    assert text.endswith(closing) and len(queued) == 1 and queued[0].endswith(closing)
 
 
 def test_liveness_leaves_a_starting_session_time_to_open_its_rollout(monkeypatch):

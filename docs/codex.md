@@ -313,6 +313,37 @@ stopping anything. Codex may trust such a folder through its repository, which l
 can't see. Trust the folder itself so the lemon goes on unattended, or pass
 `--interactive` to go ahead and answer any prompt in the lemon's new terminal.
 
+### Urgent mail into a running turn
+
+`codex queue` holds a message until the lemon's turn ends, which can be many minutes into a
+long turn. With `[codex] steer_urgent_mail = true` in lemonaid's config, mail sent with
+`lemonaid tell --urgent` to a lemon on the daemon goes into its running turn with Codex's
+`turn/steer` instead, and the lemon reads it at the turn's next model request. Only the
+server that runs a turn can steer it, so a lemon on its own server (`--no-daemon`) still
+gets the mail through the queue.
+
+- lemonaid finds the daemon from the lemon's terminal, whose command line names its socket
+  and thread. It never starts the daemon to steer.
+- An idle thread, a refused steer (the turn ended between the check and the steer), or a
+  daemon it can't reach gets the queue, as without the switch.
+- A steer the daemon accepted is not yet read: Codex drops it if the turn ends, by an
+  interrupt for example, before its next model request. So lemonaid holds every steer it
+  sends, answered or not, and sends it nothing more. The delivery service checks the
+  thread's turns for the steer's client message ID every 10 seconds. It marks the message
+  read once a turn records it, and queues it once the turn and every turn since ended
+  without it. Codex records steered input only when the turn reads it, so until the turn
+  ends lemonaid can't tell.
+- lemonaid records each steer, with its turn and every message it carries, before sending
+  it. A message a record holds is never sent again, even if moving its mailbox file
+  failed afterward or lemonaid stopped mid-steer. If the service stops while queueing a steer its turn missed, the
+  message is left unconfirmed rather than queued a second time.
+- `lemonaid mailbox receipt` says, for urgent mail steered into a turn:
+  - `steer accepted <time>` once the daemon took it, before the turn has read it;
+  - `steered <time>` once the turn read it;
+  - `steer unconfirmed` while lemonaid checks a steer whose answer was lost;
+  - `queue unconfirmed` when the service stopped while queueing it after its turn missed
+    it, so it may or may not be in the queue.
+
 ### Limits
 
 - A thread the daemon holds keeps the settings it was loaded with; a terminal joining it

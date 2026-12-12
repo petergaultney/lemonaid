@@ -1467,7 +1467,7 @@ With `[tasks] enabled = true`, each brief made with `brief new` holds a task, ta
 ## Lemon-to-lemon messages
 
 With a brief attached to the recipient's channel, `lemonaid tell <lemon-id-or-channel-or-brief>
-"<message>"` writes a Markdown file to its mailbox and prints the message's ID; `lemonaid mailbox receipt ID` then says `pending`, `delivered <time>` or `unknown`. Set `LEMONAID_CHANNEL` to
+"<message>"` writes a Markdown file to its mailbox and prints the message's ID; `lemonaid mailbox receipt ID` then says `pending`, `delivered <time>` or `unknown`. `tell --urgent` marks a message urgent: a busy Codex lemon on Codex's shared daemon then gets it in its running turn when its user has turned that on, and the receipt says `steer accepted <time>` once Codex took it, `steered <time>` once the turn read it, `steer unconfirmed` while lemonaid checks a steer whose answer was lost, or `queue unconfirmed` when its fallback to the queue was cut off. Set `LEMONAID_CHANNEL` to
 your own channel to identify the sender and to use `lemonaid mailbox next --self`
 or `lemonaid mailbox watch --self`. An exported Claude session ID or Codex thread
 ID also identifies self without tmux. Otherwise, lemonaid resolves the current

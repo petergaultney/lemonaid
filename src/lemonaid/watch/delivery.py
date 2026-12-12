@@ -32,17 +32,24 @@ class Failed(Exception):
 
 class Labeled(str):
     """An event message with the few words its source gives for a one-line summary of the batch,
-    how many events it holds, and whether any is a comment."""
+    how many events it holds, whether any is a comment, and, when it holds urgent mail, the
+    IDs of all its mailbox messages."""
 
     label: str
     events: int
     comments: bool
+    urgent: tuple[str, ...]
 
     def __new__(
-        cls, message: str, label: str, events: int = 1, comments: bool = False
+        cls,
+        message: str,
+        label: str,
+        events: int = 1,
+        comments: bool = False,
+        urgent: tuple[str, ...] = (),
     ) -> "Labeled":
         found = super().__new__(cls, message)
-        found.label, found.events, found.comments = label, events, comments
+        found.label, found.events, found.comments, found.urgent = label, events, comments, urgent
         return found
 
 
@@ -56,6 +63,10 @@ def events_in(message: str) -> int:
 
 def has_comments(message: str) -> bool:
     return message.comments if isinstance(message, Labeled) else False
+
+
+def urgent_in(message: str) -> tuple[str, ...]:
+    return message.urgent if isinstance(message, Labeled) else ()
 
 
 def to_stdout(message: str) -> None:

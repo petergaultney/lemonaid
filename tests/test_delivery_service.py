@@ -11,10 +11,12 @@ import pytest
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.harness.codex import notify as codex_notify
+from lemonaid.harness.codex import steering
 from lemonaid.inbox import db
-from lemonaid.messages import cli, service, store, waiter
+from lemonaid.messages import cli, receipts, service, steered, store, waiter
 from lemonaid.messages.service import ensure_running as real_ensure_running
 from tests import codex_fakes
+from tests.codex_urgent.shared import steering_answers, switch
 
 _FAKE_CODEX = """#!/bin/sh
 printf '%s\\n' "$@" >> "$FAKE_CODEX_ARGS"
@@ -236,10 +238,10 @@ def test_a_brief_moved_while_the_queue_runs_stays_pending_for_the_new_thread(
 ):
     mailbox = _lemon("recipient", "codex:01a0d8ce-long-thread-id", "01a0d8ce-long-thread-id")
     store.send(mailbox, "In flight.", "claude:sender")
-    real_queue = service.codex_delivery._queue
+    real_queue = service.codex_delivery.queue
 
-    def queue_then_reattach(thread: str, path: Path, message: str) -> None:
-        real_queue(thread, path, message)
+    def queue_then_reattach(thread: str, text: str) -> None:
+        real_queue(thread, text)
         with db.connect() as conn:
             db.add(
                 conn,
@@ -251,12 +253,12 @@ def test_a_brief_moved_while_the_queue_runs_stays_pending_for_the_new_thread(
                 conn, "codex:02b1e9df-new-thread", brief_store.briefs_dir() / "recipient.md"
             )
 
-    monkeypatch.setattr(service.codex_delivery, "_queue", queue_then_reattach)
+    monkeypatch.setattr(service.codex_delivery, "queue", queue_then_reattach)
     service._pass({}, retry=0.0)
 
     assert len(list(mailbox.glob("*.md"))) == 1
 
-    monkeypatch.setattr(service.codex_delivery, "_queue", real_queue)
+    monkeypatch.setattr(service.codex_delivery, "queue", real_queue)
     service._pass({}, retry=0.0)
 
     assert _queued_threads(fake_codex) == ["01a0d8ce-long-thread-id", "02b1e9df-new-thread"]
@@ -298,3 +300,77 @@ def test_a_reattach_waits_for_the_final_check_and_move(fake_codex, monkeypatch):
     assert len(list((mailbox / "done").glob("*.md"))) == 1
     with db.connect() as conn:
         assert attached.by_channel(conn, ["codex:02b1e9df-new-thread"])
+
+
+def test_urgent_mail_is_steered_and_a_lost_answer_is_settled_before_anything_is_queued(
+    fake_codex, monkeypatch
+):
+    switch(monkeypatch, True)
+    steering_answers(monkeypatch, steering.Steer.UNSURE)
+    settles = iter([steering.Settled.UNKNOWN, steering.Settled.OUT])
+    monkeypatch.setattr(steering, "settle", lambda *args: next(settles, steering.Settled.OUT))
+    monkeypatch.setattr(service, "_SETTLE_EVERY", 0.0)
+    mailbox = _lemon("recipient", "codex:01a0d8ce-long-thread-id", "01a0d8ce-long-thread-id")
+    path = store.send(mailbox, "Memory is low.", "claude:sender", urgent=True)
+
+    service._pass({}, retry=0.0)
+    unsettled = receipts.receipt(receipts.message_id(path))
+    assert _queued_threads(fake_codex) == []
+
+    assert _serve()
+
+    assert unsettled == receipts.STEER_UNSETTLED
+    assert _queued_threads(fake_codex) == ["01a0d8ce-long-thread-id"]
+    assert "Memory is low." in fake_codex.read_text()
+    assert list(steered.unsettled()) == []
+
+
+def test_a_steered_message_whose_claim_failed_is_moved_without_sending_it_again(
+    fake_codex, monkeypatch
+):
+    switch(monkeypatch, True)
+    sent = steering_answers(monkeypatch, steering.Steer.STEERED)
+    mailbox = _lemon("recipient", "codex:01a0d8ce-long-thread-id", "01a0d8ce-long-thread-id")
+    path = store.send(mailbox, "Memory is low.", "claude:sender", urgent=True)
+    mark_done = store.mark_done
+
+    def fails(found):
+        raise OSError("claim interrupted")
+
+    monkeypatch.setattr(store, "mark_done", fails)
+    with pytest.raises(OSError):
+        service._pass({}, retry=0.0)
+    monkeypatch.setattr(store, "mark_done", mark_done)
+    service._pass({}, retry=0.0)
+
+    assert len(sent) == 1 and _queued_threads(fake_codex) == []
+    assert store.peek_next(mailbox) is None
+    assert receipts.receipt(receipts.message_id(path)).startswith("steer accepted ")
+
+
+def test_a_steer_held_while_the_service_exits_keeps_it_running(monkeypatch):
+    now, passes, settled = [0.0], [], []
+    monkeypatch.setattr(service.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(service.time, "sleep", lambda seconds: now.__setitem__(0, now[0] + seconds))
+    monkeypatch.setattr(service, "_SETTLE_EVERY", 100.0)
+
+    def delivery_pass(retry_at, retry):
+        passes.append(now[0])
+        if len(passes) == 2:  # the exit's last look: a scout holds a steer meanwhile
+            steered.hold(
+                steered.Unsettled("t", "unix://", "turn", "c", "text", ("m",), steered.State.SENT)
+            )
+        return False
+
+    def settle(queue):
+        for record in steered.unsettled():
+            settled.append(service._try_lock() is None)  # only the lock's holder settles
+            steered.release(record)
+        return False
+
+    monkeypatch.setattr(service, "_pass", delivery_pass)
+    monkeypatch.setattr(service.codex_urgent, "settle", settle)
+
+    assert service.serve(interval=1.0, idle_exit=1.0)
+
+    assert settled == [True] and list(steered.unsettled()) == []

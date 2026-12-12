@@ -19,9 +19,10 @@ from .. import brief
 from ..inbox import db
 from ..log import get_logger
 from ..watch import wait_state
-from . import codex_delivery, store
+from . import codex_delivery, codex_urgent, store
 
 _log = get_logger("messages.service")
+_SETTLE_EVERY = 10.0  # seconds between checks of a steer whose answer was lost
 
 
 def _lock_path() -> Path:
@@ -127,7 +128,10 @@ def _deliver_all(mailbox: Path, thread: str) -> None:
             return
 
         delivered = codex_delivery.deliver_next(
-            mailbox, thread, lambda: _while_current(mailbox, thread)
+            mailbox,
+            thread,
+            lambda: None,  # this service settles the steers it holds
+            lambda: _while_current(mailbox, thread),
         )
         if delivered is None:
             return
@@ -161,11 +165,13 @@ def _pass(retry_at: dict[Path, float], retry: float) -> bool:
 
 
 def serve(interval: float = 1.0, idle_exit: float = 120.0, retry: float = 30.0) -> bool:
-    """Deliver until nothing is pending for `idle_exit` seconds (0: forever).
+    """Deliver, and settle steers whose answer was lost (`codex_urgent.settle`), until
+    nothing is pending for `idle_exit` seconds (0: forever).
 
     Returns False at once if another service is running. Before exiting it
-    releases the lock and looks again, so a message written just before a
-    `tell` found the lock held is still delivered by someone.
+    releases the lock and looks again, so a message or held steer written just
+    before its sender found the lock held is still handled by someone. A steer
+    is settled only by the lock's holder.
     """
     lock = _try_lock()
     if lock is None:
@@ -173,16 +179,22 @@ def serve(interval: float = 1.0, idle_exit: float = 120.0, retry: float = 30.0) 
 
     retry_at: dict[Path, float] = {}
     idle_since = time.monotonic()
+    settling, settled_at = False, float("-inf")
     try:
         while True:
-            if _pass(retry_at, retry):
+            if time.monotonic() - settled_at >= _SETTLE_EVERY:
+                settling = codex_urgent.settle(codex_delivery.queue)
+                settled_at = time.monotonic()
+            if _pass(retry_at, retry) or settling:
                 idle_since = time.monotonic()
             elif idle_exit and time.monotonic() - idle_since >= idle_exit:
                 lock.close()
-                if not _pass(retry_at, retry) or (lock := _try_lock()) is None:
+                if not (_pass(retry_at, retry) or codex_urgent.holding()):
+                    return True
+                if (lock := _try_lock()) is None:
                     return True
 
-                idle_since = time.monotonic()
+                idle_since, settled_at = time.monotonic(), float("-inf")
 
             time.sleep(interval)
     finally:

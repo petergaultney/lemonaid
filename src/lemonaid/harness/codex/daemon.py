@@ -36,6 +36,10 @@ class Unreachable(Exception):
     pass
 
 
+class Refused(Unreachable):
+    """The daemon answered the request with an error, so it did nothing."""
+
+
 class Untrusted(Exception):
     pass
 
@@ -68,7 +72,7 @@ def _start() -> None:
         raise Unreachable(f"could not start the Codex daemon: {error}") from error
 
 
-class _Connection:
+class Connection:
     def __init__(self, socket: Path) -> None:
         self._ws = websocket_client.unix_connect(str(socket), open_timeout=_TIMEOUT)
         self._ids = 0
@@ -76,29 +80,42 @@ class _Connection:
         self._ws.send(json.dumps({"method": "initialized"}))
 
     def ask(self, method: str, params: dict[str, ty.Any]) -> dict[str, ty.Any]:
+        """The daemon's result; Refused when it answered with an error, Unreachable when the
+        request may have been sent but no answer came."""
         self._ids += 1
-        self._ws.send(json.dumps({"id": self._ids, "method": method, "params": params}))
-        while True:  # notifications the daemon sends every client are skipped
-            reply = json.loads(self._ws.recv(timeout=_TIMEOUT))
-            if reply.get("id") != self._ids:
-                continue
-            if "error" in reply:
-                raise Unreachable(f"{method}: {reply['error'].get('message', reply['error'])}")
+        try:
+            self._ws.send(json.dumps({"id": self._ids, "method": method, "params": params}))
+            while True:  # notifications the daemon sends every client are skipped
+                reply = json.loads(self._ws.recv(timeout=_TIMEOUT))
+                if reply.get("id") == self._ids:
+                    break
+        except (OSError, TimeoutError, websocket_errors.WebSocketException) as error:
+            raise Unreachable(f"{method}: the Codex daemon did not answer: {error}") from error
 
-            return reply["result"]
+        if "error" in reply:
+            raise Refused(f"{method}: {reply['error'].get('message', reply['error'])}")
+
+        return reply["result"]
 
     def close(self) -> None:
         self._ws.close()
 
 
 @contextlib.contextmanager
-def _connected(address: str) -> abc.Iterator[_Connection]:
+def connected(address: str, start: bool = True) -> abc.Iterator[Connection]:
+    """A connection to the daemon at *address*, starting the daemon first if *start*.
+
+    Raises Unreachable, or Refused when the daemon answers a request with an error.
+    """
     socket = socket_path(address)
     if not socket.exists():
+        if not start:
+            raise Unreachable(f"the Codex daemon isn't running at {socket}")
+
         _start()
 
     try:
-        connection = _Connection(socket)
+        connection = Connection(socket)
     except (OSError, TimeoutError, websocket_errors.WebSocketException) as error:
         raise Unreachable(f"could not reach the Codex daemon at {socket}: {error}") from error
 
@@ -110,7 +127,7 @@ def _connected(address: str) -> abc.Iterator[_Connection]:
         connection.close()
 
 
-def _entry(connection: _Connection, directory: str) -> dict[str, ty.Any] | None:
+def _entry(connection: Connection, directory: str) -> dict[str, ty.Any] | None:
     """Codex's saved config entry for *directory* itself, by its real path or the one
     given; None when it has none. An entry for its repository doesn't count."""
     projects = connection.ask("config/read", {"cwd": directory})["config"].get("projects") or {}
@@ -118,7 +135,7 @@ def _entry(connection: _Connection, directory: str) -> dict[str, ty.Any] | None:
     return next((projects[key] for key in keys if key in projects), None)
 
 
-def _require_trust(connection: _Connection, directory: str) -> None:
+def _require_trust(connection: Connection, directory: str) -> None:
     """Raise Untrusted if Codex's saved config has an entry for *directory* itself that
     doesn't trust it.
 
@@ -143,7 +160,7 @@ def create_thread(address: str, start: dict[str, ty.Any], name: str) -> str:
 
     Codex itself saves the folder as trusted when the new thread may write to it.
     """
-    with _connected(address) as connection:
+    with connected(address) as connection:
         _require_trust(connection, start["cwd"])
         thread = connection.ask("thread/start", start)["thread"]["id"]
         connection.ask("thread/name/set", {"threadId": thread, "name": name})
@@ -157,7 +174,7 @@ def resume_thread(address: str, resume: dict[str, ty.Any]) -> None:
     The daemon keeps a thread loaded after the client that loaded it leaves, so a
     terminal resuming it next joins it with these settings.
     """
-    with _connected(address) as connection:
+    with connected(address) as connection:
         _require_trust(connection, resume["cwd"])
         connection.ask("thread/resume", {**resume, "excludeTurns": True})
     _log.info("loaded thread %s on %s", resume["threadId"], address)
@@ -172,7 +189,7 @@ def require_trust(address: str, directory: str, interactive: bool) -> None:
     Codex may also trust the folder through its repository; lemonaid can't see that, so
     it asks for an entry of the folder's own.
     """
-    with _connected(address) as connection:
+    with connected(address) as connection:
         _require_trust(connection, directory)
         if not interactive and _entry(connection, directory) is None:
             raise Untrusted(
@@ -189,7 +206,7 @@ def wait_unloaded(address: str, thread: str, timeout: float) -> None:
     *timeout* seconds."""
     deadline = time.monotonic() + timeout
     while True:
-        with _connected(address) as connection:
+        with connected(address) as connection:
             if thread not in connection.ask("thread/loaded/list", {})["data"]:
                 return
 

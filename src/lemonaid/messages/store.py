@@ -73,13 +73,24 @@ def forwarded(mailbox: Path) -> Path:
     raise ValueError(f"Mailbox forwards more than {_MAX_HOPS} times: {mailbox}")
 
 
-def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "") -> Path:
+URGENT = "Urgent: yes"
+
+
+def urgent(text: str) -> bool:
+    """Whether a message file's *text* was sent with `tell --urgent`."""
+    return URGENT in text.partition("\n\n")[0].splitlines()
+
+
+def write(
+    mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "", urgent: bool = False
+) -> Path:
     mailbox.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S%fZ")
     path = mailbox / f"{stamp}-{key or uuid.uuid4().hex}.md"
     sent = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
     reply = f"Reply-To: {reply_to}\n" if reply_to else ""
-    text = f"From: {sender}\n{reply}Sent: {sent}\n\n{body.rstrip()}\n"
+    flag = f"{URGENT}\n" if urgent else ""
+    text = f"From: {sender}\n{reply}{flag}Sent: {sent}\n\n{body.rstrip()}\n"
     fd, temporary = tempfile.mkstemp(dir=mailbox, prefix=".message-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
@@ -91,7 +102,7 @@ def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = 
     return path
 
 
-def send(mailbox: Path, body: str, sender: str, key: str = "") -> Path:
+def send(mailbox: Path, body: str, sender: str, key: str = "", urgent: bool = False) -> Path:
     """*key*, a hex string, names the message in place of a random one, so a sender can find
     its receipt again without keeping the ID."""
     if not body.strip():
@@ -108,7 +119,7 @@ def send(mailbox: Path, body: str, sender: str, key: str = "") -> Path:
         if mailbox.is_symlink():
             raise ValueError(f"Mailbox is a symlink: {mailbox}")
 
-        return write(mailbox, body, sender, key)
+        return write(mailbox, body, sender, key, urgent=urgent)
 
 
 def _pending(mailbox: Path) -> abc.Iterator[Path]:
