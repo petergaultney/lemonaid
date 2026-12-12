@@ -10,6 +10,7 @@ The mode is `--docs`, else the brief's `docs-mode`, else `[docs] mode`. A lemon 
 packages can't be built starts in `classic`, with a warning.
 """
 
+import shlex
 from collections import abc
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,7 +42,17 @@ class Kin:
     parent: str = ""  # Lemon-ID
 
 
-def _lemon(kin: Kin, directory: Path, config: Config) -> lemons.Lemon:
+def _harness(line: str) -> str:
+    """The harness *line* starts, by its executable's name; "" for another."""
+    try:
+        name = Path(shlex.split(line)[0]).name if line.strip() else ""
+    except ValueError:
+        return ""
+
+    return name if name in ("claude", "codex") else ""
+
+
+def _lemon(kin: Kin, directory: Path, config: Config, harness: str) -> lemons.Lemon:
     try:
         text = kin.brief.read_text() if kin.brief else ""
     except OSError as e:
@@ -55,6 +66,7 @@ def _lemon(kin: Kin, directory: Path, config: Config) -> lemons.Lemon:
         lemons.on_default_branch(config.docs.default_branch_check, directory),
         tuple(dict.fromkeys([*kin.groups, *own_groups, *(() if kin.groups else parent_groups)])),
         (kin.parent, *parent_ancestors) if kin.parent else own_ancestors,
+        harness,
     )
 
 
@@ -104,7 +116,7 @@ def prepare(wanted: str, directory: Path, kin: Kin, config: Config, line: str) -
 
     try:
         docs = index.build(config.docs.roots, paths.index())
-        lemon = _lemon(kin, directory, config)
+        lemon = _lemon(kin, directory, config, _harness(line))
         names = lemons.packages(docs, lemon, scoped_only=chosen == "classic")
         if chosen == "packages" and not names:
             chosen, warning = _fallback(wanted, "no package is for this lemon")

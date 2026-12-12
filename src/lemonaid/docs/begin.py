@@ -47,7 +47,7 @@ def _launch_lines(docs: abc.Mapping[str, dict], base: dict) -> list[dict]:
     ]
 
 
-def _changed(state: dict, doc: frontmatter.Doc, shadow: bool) -> bool:
+def changed(state: dict, doc: frontmatter.Doc, shadow: bool) -> bool:
     """Whether *doc* is missing from the window, or changed since it was given."""
     given = state[window.ledger(shadow)].get(f"{doc.path}#")
     try:
@@ -75,7 +75,11 @@ def session(data: dict, harness: str, config: Config, base: dict) -> compose.Out
         "on_default_branch": lemons.on_default_branch(config.docs.default_branch_check, cwd),
     }
     lemon = lemons.Lemon(
-        cwd, brief_text, facts["on_default_branch"], *lemons.kin(lemons.lemon_id(brief_text))
+        cwd,
+        brief_text,
+        facts["on_default_branch"],
+        *lemons.kin(lemons.lemon_id(brief_text)),
+        harness,
     )
     source = str(data.get("source") or "startup")
     manifest = start.claim(base["session"], source) if harness == "claude" else {}
@@ -93,9 +97,7 @@ def session(data: dict, harness: str, config: Config, base: dict) -> compose.Out
         given = compose.compose(
             state,
             base,
-            offers.members(
-                docs, chosen, lambda doc, shadow: began and _changed(state, doc, shadow)
-            ),
+            offers.members(docs, chosen, lambda doc, shadow: began and changed(state, doc, shadow)),
             compose.limit(harness),
         )
     fallback = _classic_fallback(harness, base["mode"], given, config) if began else ""

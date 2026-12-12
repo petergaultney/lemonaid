@@ -10,6 +10,7 @@ matches when all of its keys do:
 - `branch: not-default`: `[docs] default-branch-check` fails in the working directory.
 - `group`: the lemon is in that lemonaid group.
 - `under`: the lemon descends from that Lemon-ID (or its name half) through parent links.
+- `harness`: the harness the lemon runs in: `claude`, `codex`, or the name another harness's plugin passes.
 - `not`: an item that must not match.
 
 `{}` matches every lemon. An unknown key matches no lemon, and is logged. A `load-when`
@@ -40,6 +41,7 @@ class Lemon:
     on_default_branch: bool | None = None  # None when unknown
     groups: tuple[str, ...] = ()
     ancestors: tuple[str, ...] = ()  # Lemon-IDs: its parent, that one's parent, and so on
+    harness: str = ""
 
 
 def attached_brief(harness: str, session: str) -> str:
@@ -112,6 +114,8 @@ def _matches(key: str, value: object, lemon: Lemon) -> bool:
         return isinstance(value, str) and any(
             value in (a, brief.identity.wordybin(a)) for a in lemon.ancestors
         )
+    if key == "harness":
+        return value == lemon.harness
     if key == "not":
         return isinstance(value, dict) and not applies(value, lemon)
 
