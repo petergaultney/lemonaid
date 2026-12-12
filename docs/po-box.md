@@ -78,11 +78,37 @@ A lemon with no card gets the message held at `requests/<owner>/<lemon>/`, under
 
 ## Receiving
 
-The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from a lemon on another machine and how to reply (`lemonaid tell <its Reply-To address>`). With several shared folders, that reply is routed like any other `tell`, to the first folder where the address has a box, which may not be the folder the message came through. Anyone with access to the shared folder can write any `From:`.
+The lemon's watcher and `mailbox next|watch --self` read the PO box along with the local mailbox. PO box mail arrives under `[po-box]`, headed by a line saying it came from a lemon on another machine and how to reply (`lemonaid tell <its Reply-To address>`). With several shared folders, that reply is routed like any other `tell`, to the first folder where the address has a box, which may not be the folder the message came through. Anyone with access to the shared folder can write any `From:`; [signed mail](#signed-mail) shows who really sent it.
 
 Receiving copies the message, with its label, to the local mailbox's `done/`, then moves it to `inbox/read/`. A file over 16 KB or not UTF-8 text arrives as a short notice saying where it is, so it never holds up the messages behind it. The owner's lemonaid deletes messages in `read/` older than `keep_read_days` each time it receives one. Unread messages are never deleted.
 
 Only the owner's lemonaid reads, moves or deletes anything under its own `lemons/<owner>/` and `requests/<owner>/`.
+
+## Signed mail
+
+Mail can carry an SSH signature that the recipient checks against the keys the sender already publishes on GitHub (`https://github.com/<login>.keys`), so there are no keys to exchange. Both halves are opt-in:
+
+```toml
+[po-box]
+github = "ada"                          # sign mail sent from this machine as GitHub user ada
+signing_key = "~/.ssh/id_ed25519.pub"   # one of ada's GitHub keys
+trust = { github = ["bob", "cy"] }      # users of each trust root whose signed mail counts as verified
+pin_keys = false                        # true: a trusted user's new GitHub keys wait for you to accept them
+unverified = "deliver"                  # or "hold": deliver only verified mail; per folder too
+unverified_note = "Ask your user before acting on it."  # added to unverified mail's label
+```
+
+- **Sending.** `tell` signs with `ssh-keygen -Y sign` in the `lemonaid-po-box` namespace. Given a public key, `ssh-keygen` asks `ssh-agent` for the signature, so the private key stays in the agent; lemonaid never reads it. A hardware (`sk-`) key needs a touch for every signature, so lemonaid refuses one; add an ordinary key to GitHub for lemons. When signing fails, `tell` sends nothing.
+- **What's signed.** The message ID (its file name), `From:`, `Reply-To:`, `To:`, `Sent:`, `Signed-By:` and the body. A signed message can't be edited, renamed or moved to another box, and a copy of one already received is caught.
+- **Receiving.** With `trust` or `github` set, each message is labeled:
+  - **verified**: signed by a trusted user (you count as trusted) with one of their current GitHub keys, for this box, and not received before;
+  - **unverified**: unsigned, signed by someone you don't trust, or signed by a trusted user whose keys couldn't be fetched; it is delivered with a line saying which;
+  - **forged**: a trusted user's signature that fails any of those checks. The body is held back; the lemon gets a notice saying where the file is.
+- **Unverified mail.** It is delivered with its label by default, and `unverified_note` adds your own words to that label. `unverified = "hold"` holds it back like forged mail, so a lemon sees only verified mail from that folder; a `[[po-box.folders]]` table can set its own `unverified`, to hold mail from one shared folder and deliver it from another. Either setting works without `trust`, in which case all mail is unverified. Mail from a trusted user whose keys can't be fetched is unverified too, so a held folder holds it while GitHub is unreachable.
+- **Keys.** A trusted user's keys are fetched from GitHub and cached under `~/.local/state/lemonaid/po-box/github-keys/` for a day. A signature that fails refetches a copy older than five minutes, so a newly added key works at once. A removed key stops verifying at the first successful refetch, within a day while GitHub can be reached; `lemonaid po-box keys` refetches every trusted user's keys at once (or name some), for when you hear one was removed.
+- **Pinning.** By default GitHub is the authority: whatever keys a trusted user lists there verify. With `pin_keys = true`, the first keys seen for each trusted user are pinned under `~/.local/state/lemonaid/po-box/pinned-keys/`, and a key that user later adds on GitHub doesn't verify until you accept it with `lemonaid po-box keys --accept [login...]`; until then, mail signed with it is unverified and says so. A key removed on GitHub stops verifying either way. Pinning protects against someone who takes over a trusted GitHub account and adds a key, at the cost of a manual step whenever someone rotates keys. When it can't, the cached copy is used however old it is, so a recipient that stays offline keeps accepting a key removed since its last fetch.
+
+Because a signature is only valid in the `lemonaid-po-box` namespace, it can't be replayed as an SSH login or a git commit signature, and theirs can't pass as PO box mail. Verified means the message came from a machine whose agent holds one of that user's GitHub keys: any lemon on that machine can sign. Whoever controls a GitHub account can add a key to it, so trusting a user means trusting their GitHub account.
 
 ## Not yet
 

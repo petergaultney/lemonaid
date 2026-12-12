@@ -1,7 +1,9 @@
 """Toggle a PO box, tell to it, and receive through `mailbox next`, end to end on one machine."""
 
+import argparse
 import datetime
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -199,7 +201,7 @@ def test_a_box_that_closes_before_sending_gets_nothing_held_for_it(tmp_path):
 
     with pytest.raises(SystemExit, match="1"):
         po_box.tell.send_to_box(
-            po_box_config.Folder(root, "sam"), card, "Still there?", "sender", lambda _: ""
+            po_box_config.Folder(root, "sam"), card, "Still there?", "sender", lambda _: "", None
         )
 
     assert not (root / "requests").exists()
@@ -212,3 +214,65 @@ def test_an_address_unsafe_as_a_folder_is_refused_in_one_line(capsys, monkeypatc
         shared.run("tell", "./Pepper", "Hello?")
 
     assert "Not safe as a PO box folder name" in capsys.readouterr().err
+
+
+def test_po_box_keys_refetches_everyone_trusted_now_and_keeps_the_cache_on_failure(
+    capsys, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
+    cached = tmp_path / "state" / "po-box" / "github-keys"
+    cached.mkdir(parents=True)
+    (cached / "ada.keys").write_text("ssh-ed25519 AAAAold\n")
+    (cached / "bob.keys").write_text("ssh-ed25519 AAAAbob\n")
+    config = po_box_config.PoBoxConfig(trust=frozenset({"ada", "bob"}))
+    monkeypatch.setattr(po_box.cli, "load_config", lambda: types.SimpleNamespace(po_box=config))
+
+    def fetch(login: str) -> str:
+        if login == "bob":
+            raise OSError("offline")
+        return "ssh-ed25519 AAAAnew\n"
+
+    monkeypatch.setattr(po_box.github_keys, "from_github", fetch)
+
+    with pytest.raises(SystemExit):
+        po_box.cli.cmd_keys(argparse.Namespace(login=[], accept=False))
+
+    out = capsys.readouterr()
+    assert out.out == "ada: 1 key\n" and "bob: not refetched (offline)" in out.err
+    assert (cached / "ada.keys").read_text() == "ssh-ed25519 AAAAnew\n"
+    assert (cached / "bob.keys").read_text() == "ssh-ed25519 AAAAbob\n"
+
+
+def test_po_box_keys_refuses_a_login_that_isnt_trusted(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
+    config = po_box_config.PoBoxConfig(trust=frozenset({"ada"}))
+    monkeypatch.setattr(po_box.cli, "load_config", lambda: types.SimpleNamespace(po_box=config))
+    monkeypatch.setattr(po_box.github_keys, "from_github", pytest.fail)
+
+    with pytest.raises(SystemExit):
+        po_box.cli.cmd_keys(argparse.Namespace(login=["../etc", "ada"], accept=False))
+
+    assert "Not trusted, so never fetched: ../etc" in capsys.readouterr().err
+    assert not (tmp_path / "state").exists()
+
+
+def test_po_box_keys_counts_keys_waiting_for_acceptance_and_accept_pins_them(
+    capsys, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
+    config = po_box_config.PoBoxConfig(trust=frozenset({"ada"}), pin_keys=True)
+    monkeypatch.setattr(po_box.cli, "load_config", lambda: types.SimpleNamespace(po_box=config))
+    monkeypatch.setattr(
+        po_box.github_keys,
+        "from_github",
+        lambda login: "ssh-ed25519 AAAAold\nssh-ed25519 AAAAnew\n",
+    )
+    po_box.key_pins.pin("ada", ["ssh-ed25519 AAAAold"], po_box.key_pins.pins_dir())
+
+    po_box.cli.cmd_keys(argparse.Namespace(login=[], accept=False))
+    po_box.cli.cmd_keys(argparse.Namespace(login=["ada"], accept=True))
+
+    assert (
+        capsys.readouterr().out
+        == "ada: 2 keys, 1 not accepted (--accept accepts them)\nada: 2 keys\n"
+    )

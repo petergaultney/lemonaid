@@ -136,7 +136,7 @@ def _tell_po_box_named(args: argparse.Namespace, message: str, missing: str) -> 
         message,
         config,
         lambda body, sender, reply_for: po_box.tell.send_to_box(
-            folder, card, body, sender, reply_for
+            folder, card, body, sender, reply_for, po_box.seal.signer(config)
         ),
     )
 
@@ -247,7 +247,9 @@ def _take_and_print(mailbox: Path, channel: str, boxes: po_box_config.PoBoxConfi
     with state.admission(channel) as allowed:
         if not allowed:
             return None
-        result = store.take_next(mailbox) or po_box.inbox.take_own(mailbox, boxes)
+        result = store.take_next(mailbox) or po_box.inbox.take_own(
+            mailbox, boxes, po_box.verdict.judge(boxes, mailbox, po_box.github_keys.from_github)
+        )
         if result is not None:
             path, message = result
             try:

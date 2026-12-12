@@ -1,12 +1,12 @@
 import datetime
 import time
 
-from lemonaid import po_box
+from lemonaid import po_box, po_box_config
 from lemonaid.brief import doc_table
 from lemonaid.messages import store
 from lemonaid.watch import batch_wait, delivery
 
-from ..po_box.shared import configure_po_box
+from ..po_box.shared import configure_po_box, keypair, public
 from . import shared
 
 
@@ -215,3 +215,30 @@ def test_a_watcher_without_the_toggle_closes_the_box(tmp_path, monkeypatch):
     finally:
         stop.set()
         thread.join(5)
+
+
+def test_a_signed_message_in_two_shared_folders_is_delivered_once_then_held_as_a_copy(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
+    now = datetime.datetime.now(datetime.UTC)
+    first, second = (
+        po_box.cards.register(tmp_path / root, "sam", "plan.BlessBar", "Plan", "", now)
+        for root in ("mine", "team")
+    )
+    key = keypair(tmp_path / "keys", "ada")
+    sent = po_box.inbox.send(
+        first.inbox, "Once only", "ada", "", first.address, po_box.seal.Signer("ada", key)
+    )
+    (second.inbox / sent.name).write_text(sent.read_text())
+    local = tmp_path / "mailbox" / "plan.BlessBar"
+    judge = po_box.verdict.judge(
+        po_box_config.PoBoxConfig(trust=frozenset({"ada"})), local, lambda login: public(key)
+    )
+
+    [(path, text)] = batch_wait._messages(local, (first.inbox, second.inbox), judge)
+    assert "(verified)" in text
+    po_box.inbox.claim(path, local, 7, text)
+
+    [(_, again)] = batch_wait._messages(local, (first.inbox, second.inbox), judge)
+    assert "held back as forged: it is a copy of a message already received" in again
