@@ -60,7 +60,6 @@ def waiter_command(
     target: pathlib.Path,
     session_key: str,
     me: str,
-    hq_session: str,
     idle_days: float,
     legacy: abc.Sequence[str] = (),
 ) -> list[str]:
@@ -83,8 +82,6 @@ def waiter_command(
         *(arg for name in legacy for arg in ("--legacy", name)),
         "--openclaw-session",
         session_key,
-        "--hq-session",
-        hq_session,
         "--idle-expire",
         str(int(idle_days * _DAY)),
     ]
@@ -95,7 +92,6 @@ def start(
     doc: pathlib.Path,
     session_key: str,
     me: str,
-    hq_session: str,
     idle_days: float,
     legacy: abc.Sequence[str] = (),
 ) -> None:
@@ -106,9 +102,7 @@ def start(
     lists_dir.mkdir(parents=True, exist_ok=True)
     target.with_suffix(".session").write_text(json.dumps({"session_key": session_key}))
     if watch_list.add(target, doc):
-        subprocess.run(
-            waiter_command(target, session_key, me, hq_session, idle_days, legacy), check=True
-        )
+        subprocess.run(waiter_command(target, session_key, me, idle_days, legacy), check=True)
 
 
 def stop(lists_dir: pathlib.Path, doc: pathlib.Path) -> None:
@@ -149,7 +143,7 @@ def _cmd(a: argparse.Namespace) -> None:
                 "not started: this session has no brief to take a signing name from; pass --me"
             )
 
-        start(lists_dir, a.doc, a.session_key, me, a.hq_session, a.idle_days, a.legacy)
+        start(lists_dir, a.doc, a.session_key, me, a.idle_days, a.legacy)
     elif a.openclaw_command == "stop":
         stop(lists_dir, a.doc)
     else:
@@ -186,10 +180,8 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="another name whose comment blocks count as the session's replies (repeatable)",
     )
     start_p.add_argument(
-        "--hq-session",
-        default="agent:main:main",
-        help="where a woken turn escalates to the human",
-    )
+        "--hq-session", default="", help=argparse.SUPPRESS
+    )  # ignored, for old callers
     start_p.add_argument(
         "--idle-days",
         type=float,

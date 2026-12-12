@@ -44,7 +44,7 @@ def test_list_names_keep_their_format(lists_dir):
 def test_start_adds_the_doc_and_starts_a_lemonaid_waiter(tmp_path, lists_dir, started):
     doc = tmp_path / "note.md"
 
-    openclaw_cli.start(lists_dir, doc, "agent:main:x", "Ada", "agent:main:main", 7)
+    openclaw_cli.start(lists_dir, doc, "agent:main:x", "Ada", 7)
 
     target = openclaw_cli.list_path(lists_dir, "agent:main:x")
     assert list(watch_list.read(target)) == [str(doc.resolve())]
@@ -65,8 +65,6 @@ def test_start_adds_the_doc_and_starts_a_lemonaid_waiter(tmp_path, lists_dir, st
         "Ada",
         "--openclaw-session",
         "agent:main:x",
-        "--hq-session",
-        "agent:main:main",
         "--idle-expire",
         "604800",
     ]
@@ -76,10 +74,10 @@ def test_start_takes_the_doc_from_other_sessions_and_reuses_a_running_waiter(
     tmp_path, lists_dir, started
 ):
     doc = tmp_path / "note.md"
-    openclaw_cli.start(lists_dir, doc, "agent:main:old", "Ada", "agent:main:main", 7)
+    openclaw_cli.start(lists_dir, doc, "agent:main:old", "Ada", 7)
     held = watch_list.hold_waiter(openclaw_cli.list_path(lists_dir, "agent:main:new"))
 
-    openclaw_cli.start(lists_dir, doc, "agent:main:new", "Ada", "agent:main:main", 7)
+    openclaw_cli.start(lists_dir, doc, "agent:main:new", "Ada", 7)
 
     assert watch_list.read(openclaw_cli.list_path(lists_dir, "agent:main:old")) == {}
     assert len(started) == 1  # only the first session had no waiter
@@ -89,7 +87,7 @@ def test_start_takes_the_doc_from_other_sessions_and_reuses_a_running_waiter(
 
 def test_stop_and_list(tmp_path, lists_dir, started, capsys):
     doc = tmp_path / "note.md"
-    openclaw_cli.start(lists_dir, doc, "agent:main:x", "Ada", "agent:main:main", 7)
+    openclaw_cli.start(lists_dir, doc, "agent:main:x", "Ada", 7)
 
     openclaw_cli.show(lists_dir)
     openclaw_cli.stop(lists_dir, doc)
@@ -112,7 +110,7 @@ def fake_openclaw(tmp_path, monkeypatch):
 def test_openclaw_delivery_runs_one_idempotent_turn(fake_openclaw):
     cli, args_file = fake_openclaw
 
-    delivery.to_openclaw("agent:main:x", "Ada", "agent:main:main", str(cli), 1000)("an event")
+    delivery.to_openclaw("agent:main:x", "Ada", str(cli), 1000)("an event")
 
     argv = args_file.read_text().splitlines()
     assert argv[:5] == ["gateway", "call", "agent", "--json", "--expect-final"]
@@ -124,6 +122,7 @@ def test_openclaw_delivery_runs_one_idempotent_turn(fake_openclaw):
         "signing each reply Ada; where a reply records an author ID, use agent:main:x"
         in (params["message"])
     )
+    assert "the user" not in params["message"]
 
 
 @pytest.mark.parametrize(
@@ -141,7 +140,7 @@ def test_openclaw_delivery_fails_on_an_unsuccessful_turn(fake_openclaw, monkeypa
     monkeypatch.setenv("FAKE_OPENCLAW_EXIT", code)
 
     with pytest.raises(delivery.Failed):
-        delivery.to_openclaw("agent:main:x", "Ada", "agent:main:main", str(cli), 1000)("e")
+        delivery.to_openclaw("agent:main:x", "Ada", str(cli), 1000)("e")
 
 
 def test_openclaw_setup_needs_the_cli(tmp_path, monkeypatch):
@@ -189,3 +188,7 @@ def test_start_without_me_or_a_brief_says_to_pass_me(lists_dir, started, monkeyp
     with pytest.raises(SystemExit, match="pass --me"):
         args.func(args)
     assert started == []
+
+
+def test_start_still_accepts_the_retired_hq_session_flag():
+    assert _start_args("--me", "Ada", "--hq-session", "agent:main:main").me == "Ada"

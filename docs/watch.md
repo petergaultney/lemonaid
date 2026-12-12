@@ -113,6 +113,11 @@ on the lemon.
   starts is still reported. Starting a doc
   for one session removes it from every other session's list. A doc leaves the list after 7
   days with no event (`--idle-days`), and the unit exits when its list is empty.
+  The turn's prompt asks only for replies in the document, and says nothing about reaching
+  the user elsewhere: that is up to the session's own instructions. `--hq-session`, which
+  once named a session for that, is still accepted and does nothing. A unit started by an
+  older lemonaid keeps its old prompt until it restarts: run `lemonaid watch openclaw stop`
+  for its docs, wait for its `watch-doc-*` unit to exit, then start them again.
 
 A delivery that fails is not recorded: a one-shot waiter exits 1 and the next waiter reports
 the event again; a list waiter retries on its next read.
