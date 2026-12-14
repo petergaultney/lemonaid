@@ -270,7 +270,10 @@ def test_a_folder_that_holds_unverified_mail_delivers_only_a_notice(card, tmp_pa
     assert "An unsigned message was held back: this folder delivers only verified mail" in text
     assert "ada" not in text
     assert _BODY not in text
-    assert text.endswith(f"It is at {kept}.\n") and _BODY in kept.read_text()
+    assert text.endswith(
+        f"It waits unread at {kept}, and arrives if the settings for this folder come to allow it.\n"
+    )
+    assert kept.parent.name == "quarantine" and _BODY in kept.read_text()
 
 
 def test_unverified_mail_that_is_delivered_carries_the_users_note(card, tmp_path):

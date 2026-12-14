@@ -21,6 +21,7 @@ class Folder:
 class PoBoxConfig:
     folders: tuple[Folder, ...] = ()  # none: no PO boxes on this machine
     keep_read_days: int = 7
+    keep_held_days: int = 30  # how long mail held back as unverified waits to become trusted
     github: str = ""  # with signing_key: sign mail sent from here as this GitHub user
     signing_key: Path | None = None  # a public key whose private half is in ssh-agent
     trust: frozenset[str] = frozenset()  # GitHub users whose signed mail counts as verified
@@ -63,10 +64,10 @@ def _owner(raw: object, default: str) -> str:
     return raw
 
 
-def _keep(raw: object) -> int:
+def _keep(raw: object, key: str, default: int) -> int:
     if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
-        _warn("keep_read_days", "a whole number of at least 1")
-        return PoBoxConfig.keep_read_days
+        _warn(key, "a whole number of at least 1")
+        return default
 
     return raw
 
@@ -156,7 +157,16 @@ def _folders(data: dict) -> abc.Iterator[Folder]:
 def parse(data: dict) -> PoBoxConfig:
     return PoBoxConfig(
         folders=tuple(_folders(data)),
-        keep_read_days=_keep(data.get("keep_read_days", PoBoxConfig.keep_read_days)),
+        keep_read_days=_keep(
+            data.get("keep_read_days", PoBoxConfig.keep_read_days),
+            "keep_read_days",
+            PoBoxConfig.keep_read_days,
+        ),
+        keep_held_days=_keep(
+            data.get("keep_held_days", PoBoxConfig.keep_held_days),
+            "keep_held_days",
+            PoBoxConfig.keep_held_days,
+        ),
         github=_github(data.get("github")),
         signing_key=_path(data.get("signing_key"), "signing_key"),
         trust=_trust(data.get("trust", {})),

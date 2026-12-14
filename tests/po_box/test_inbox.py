@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from lemonaid.po_box import cards, inbox, verdict
+from lemonaid.po_box import cards, inbox, quarantine, verdict
 
 _NOW = datetime.datetime.now(datetime.UTC)
 
@@ -89,7 +89,10 @@ def test_unread_messages_move_to_the_local_mailbox_still_labeled(card, tmp_path)
     inbox.send(card.inbox, "two", "kim")
     local = tmp_path / "local"
 
-    assert inbox.unread_to_local(card.inbox, local, verdict.unjudged) == 2
+    assert (
+        inbox.unread_to_local(card.inbox, local, verdict.unjudged, card.inbox / quarantine.FOLDER)
+        == 2
+    )
 
     assert inbox.pending(card.inbox) == []
     texts = [p.read_text() for p in sorted(local.glob("*.md"))]
@@ -139,10 +142,8 @@ def test_a_notice_names_the_file_kept_in_read_even_beside_an_older_copy(card, tm
     older.parent.mkdir()
     older.write_text("an older message by that name")
 
-    [(_, kept)] = inbox.destinations([message]).items()
-    notice = inbox.labeled(
-        message, kept, verdict.unjudged
-    )  # as the watcher does, before delivering
+    [(_, name)] = inbox.destinations([message]).items()
+    notice, kept = inbox.labeled(message, name, verdict.unjudged)  # as the watcher does
     inbox.claim(message, tmp_path / "local", 7, notice, kept)
 
     named = card.inbox / inbox.READ / "msg.copy-1.md"
@@ -155,7 +156,9 @@ def test_a_message_moved_to_the_local_mailbox_is_kept_where_its_notice_says(card
     message = card.inbox / "msg.md"
     message.write_bytes(b"\xff not text")
 
-    inbox.unread_to_local(card.inbox, tmp_path / "local", verdict.unjudged)
+    inbox.unread_to_local(
+        card.inbox, tmp_path / "local", verdict.unjudged, card.inbox / quarantine.FOLDER
+    )
 
     named = card.inbox / inbox.READ / "msg.md"
     assert (tmp_path / "local" / "msg.md").read_text().endswith(f"It is at {named}.\n")

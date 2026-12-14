@@ -141,12 +141,28 @@ def heading(found: Verdict) -> str:
 def held_back(found: Verdict, path: Path) -> str:
     if found.held:
         what = "An unsigned message" if found.kind == "unsigned" else "An unverified message"
-        return f"{LABEL}\n\n{what} was held back: this folder delivers only verified mail. It is at {path}.\n"
+        return (
+            f"{LABEL}\n\n{what} was held back: this folder delivers only verified mail."
+            f" It waits unread at {path}, and arrives if the settings for this folder come to"
+            " allow it.\n"
+        )
 
     return (
         f"{LABEL}\n\nA message claiming to be signed by GitHub user {found.signer} was held back"
         f" as forged: {found.reason}. It is at {path}.\n"
     )
+
+
+def policy(config: po_box_config.PoBoxConfig) -> str:
+    """A digest of the settings `judge` reads, so held mail is judged again once they change."""
+    settings = (
+        sorted(config.trust),
+        config.github,
+        sorted(str(folder.root) for folder in config.folders if folder.hold_unverified),
+        config.unverified_note,
+        config.pin_keys,
+    )
+    return hashlib.sha256(repr(settings).encode()).hexdigest()[:16]
 
 
 def judge(

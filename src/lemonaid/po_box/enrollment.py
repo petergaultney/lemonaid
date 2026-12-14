@@ -20,13 +20,22 @@ _log = get_logger("po_box.enrollment")
 LABEL = "PO box"
 
 
-def _close(card: cards.Card, local_mailbox: Path, judge: verdict.Judge) -> None:
+def _close(root: Path, card: cards.Card, local_mailbox: Path, judge: verdict.Judge) -> None:
     local_mailbox.mkdir(parents=True, exist_ok=True)
     with store.receive_lock(local_mailbox, wait=False) as held:
         if not held:
             return  # a receiver is reading the box; the next pass closes it
 
-        moved = inbox.unread_to_local(card.inbox, local_mailbox, judge)
+        try:
+            parked_in = requests.parked(root, card)
+            moved = inbox.unread_to_local(card.inbox, local_mailbox, judge, parked_in)
+            requests.park(card, parked_in)
+        except (ValueError, OSError) as error:
+            _log.warning(
+                "can't keep %s's quarantined mail; leaving the box open: %s", card.address, error
+            )
+            return
+
         cards.remove(card)
     _log.info("closed %s's PO box, moving %d unread message(s) home", card.address, moved)
 
@@ -49,7 +58,7 @@ def _sync_one(
     card = cards.registered(folder.root, folder.owner, local_mailbox.name)
     if wanted is None:
         if card is not None:
-            _close(card, local_mailbox, judge)
+            _close(folder.root, card, local_mailbox, judge)
         return None
 
     title, area = wanted

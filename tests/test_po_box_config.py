@@ -98,3 +98,10 @@ def test_trust_is_a_table_of_trust_roots_and_other_shapes_are_refused(capsys):
 
     err = capsys.readouterr().err
     assert "trust must be a table of trust roots" in err and "not gitlab" in err
+
+
+def test_keep_held_days_defaults_to_30_and_refuses_what_isnt_a_whole_number(capsys):
+    assert parse({}).keep_held_days == 30
+    assert parse({"keep_held_days": 90}).keep_held_days == 90
+    assert parse({"keep_held_days": "soon"}).keep_held_days == 30
+    assert "keep_held_days must be a whole number of at least 1" in capsys.readouterr().err
