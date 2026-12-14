@@ -29,11 +29,13 @@ def test_receiving_labels_the_message_moves_it_to_read_and_keeps_a_local_copy(ca
 
 
 def test_read_messages_older_than_the_limit_are_deleted(card, tmp_path):
-    old, _ = inbox.claim(inbox.send(card.inbox, "old", "kim"), tmp_path / "local", 7, "old")
+    sent = inbox.send(card.inbox, "old", "kim")
+    old, _ = inbox.claim(sent, tmp_path / "local", 7, "old", card.inbox / inbox.READ / sent.name)
     stale = time.time() - 8 * 86400
     os.utime(old, (stale, stale))
 
-    kept, _ = inbox.claim(inbox.send(card.inbox, "new", "kim"), tmp_path / "local", 7, "new")
+    sent = inbox.send(card.inbox, "new", "kim")
+    kept, _ = inbox.claim(sent, tmp_path / "local", 7, "new", card.inbox / inbox.READ / sent.name)
 
     assert not old.exists() and kept.exists()
 
@@ -128,3 +130,33 @@ def test_old_read_messages_go_but_the_read_folders_note_stays(card, tmp_path):
     inbox.take_next(card.inbox, tmp_path / "mailbox" / "plan.BlessBar", keep_days=7)
 
     assert note.exists()
+
+
+def test_a_notice_names_the_file_kept_in_read_even_beside_an_older_copy(card, tmp_path):
+    message = card.inbox / "msg.md"
+    message.write_bytes(b"\xff not text")
+    older = card.inbox / inbox.READ / "msg.md"
+    older.parent.mkdir()
+    older.write_text("an older message by that name")
+
+    [(_, kept)] = inbox.destinations([message]).items()
+    notice = inbox.labeled(
+        message, kept, verdict.unjudged
+    )  # as the watcher does, before delivering
+    inbox.claim(message, tmp_path / "local", 7, notice, kept)
+
+    named = card.inbox / inbox.READ / "msg.copy-1.md"
+    assert notice.endswith(f"It is at {named}.\n")
+    assert named.read_bytes() == b"\xff not text"
+    assert older.read_text() == "an older message by that name"
+
+
+def test_a_message_moved_to_the_local_mailbox_is_kept_where_its_notice_says(card, tmp_path):
+    message = card.inbox / "msg.md"
+    message.write_bytes(b"\xff not text")
+
+    inbox.unread_to_local(card.inbox, tmp_path / "local", verdict.unjudged)
+
+    named = card.inbox / inbox.READ / "msg.md"
+    assert (tmp_path / "local" / "msg.md").read_text().endswith(f"It is at {named}.\n")
+    assert named.read_bytes() == b"\xff not text"

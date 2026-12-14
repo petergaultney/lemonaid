@@ -31,21 +31,25 @@ _log = get_logger("watch.batch_wait")
 
 def _messages(
     mailbox: Path, boxes: tuple[Path, ...], judge: po_box.verdict.Judge
-) -> list[tuple[Path, str]]:
-    """Pending mail, judged afresh under the caller's receive lock. A PO box message whose
-    name repeats one earlier in the batch, from another shared folder, waits for the next
-    pass, when the first one's record shows it as a copy."""
+) -> list[tuple[Path, str, Path | None]]:
+    """Pending mail as (path, text, where a PO box message is kept once read), judged afresh
+    under the caller's receive lock. A PO box message whose name repeats one earlier in the
+    batch, from another shared folder, waits for the next pass, when the first one's record
+    shows it as a copy."""
     first: dict[str, Path] = {}
     for box in boxes:
         for path in po_box.inbox.pending(box):
             first.setdefault(path.name, path)
     return [
         *(
-            (path, path.read_text())
+            (path, path.read_text(), None)
             for path in sorted(mailbox.glob("*.md"))
             if path.is_file() and not path.is_symlink()
         ),
-        *((path, po_box.inbox.labeled(path, judge)) for path in first.values()),
+        *(
+            (path, po_box.inbox.labeled(path, kept, judge), kept)
+            for path, kept in po_box.inbox.destinations(first.values()).items()
+        ),
     ]
 
 
@@ -235,7 +239,7 @@ def wait(
 
             with store.receive_lock(mailbox, wait=False) as held:
                 messages = _messages(mailbox, boxes, judge) if held else []
-                names = tuple(p.name for p, _ in messages)
+                names = tuple(p.name for p, _, _ in messages)
                 if names != last_messages:
                     last_messages, since = names, time.monotonic()
                 armed = all(
@@ -257,7 +261,7 @@ def wait(
                                 *(f"[{p.source}] {time.time() - p.detected:.1f}s" for p in pending),
                                 *(
                                     f"[{_source(m, mailbox)}] {time.time() - m.stat().st_mtime:.1f}s"
-                                    for m, _ in messages
+                                    for m, _, _ in messages
                                 ),
                             ]
                         ),
@@ -270,7 +274,7 @@ def wait(
                                         *(f"[{p.source}] {p.message}" for p in pending),
                                         *(
                                             f"[{_source(m, mailbox)}] {body.rstrip()}"
-                                            for m, body in messages
+                                            for m, body, _ in messages
                                         ),
                                     ]
                                 )
@@ -282,7 +286,7 @@ def wait(
                                         f"mail from {_from(body)}"
                                         if _source(m, mailbox) == "mailbox"
                                         else "PO box mail"
-                                        for m, body in messages
+                                        for m, body, _ in messages
                                     ),
                                 ]
                             ),
@@ -290,13 +294,13 @@ def wait(
                             any(p.comments for p in pending),
                         )
                     )
-                    for message, body in messages:
-                        if _source(message, mailbox) == "mailbox":
+                    for message, body, kept in messages:
+                        if kept is None:
                             store.mark_done(message)
                         else:
                             try:
                                 po_box.inbox.claim(
-                                    message, mailbox, config.po_box.keep_read_days, body
+                                    message, mailbox, config.po_box.keep_read_days, body, kept
                                 )
                             except OSError as error:
                                 _log.warning(
