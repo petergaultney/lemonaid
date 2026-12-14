@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/se
 const context = {Date};
 context.window = context;
 vm.runInNewContext(script, context);
-const {matching, unrecorded, inTime, withoutAttached} = context.groveSent;
+const {matching, unrecorded, checked, echoes, inTime, withoutAttached} = context.groveSent;
 
 const order = (items, sent) => Array.from(inTime(items, sent), ([, html]) => html);  // in this realm, for deepEqual
 const you = text => ({role: "user", text, at: "2026-11-27T18:44:08Z"});
@@ -106,4 +106,84 @@ test("only the list after a typed one comes off", () => {
   assert.equal(sent.text, typed);
   assert.equal(sent.files.map(f => f.name).join(), "Screenshot at 10.39.56_PM.png");
   assert.equal(matching(typed, [you(`${typed}\n\nAttached file:\n- ${kept}`)]), 1);
+});
+
+const unsure = {key: "k", text: "go on", seen: 0, exactly: 0, unsure: true, check: 100};
+const after = (before, entries, box, asked) => {
+  const {pending, box: text} = checked(before, unrecorded(before, entries), box, asked);
+  return {pending: JSON.parse(JSON.stringify(pending)), box: text};  // in this realm, for deepEqual
+};
+
+test("an unsure send the conversation recorded never comes back to the box", () => {
+  assert.deepEqual(after([unsure], [you("go on")], "", 200), {pending: [], box: ""});
+});
+
+test("an unsure send waits for a read asked after it gave up, then comes back once if unrecorded", () => {
+  assert.deepEqual(after([unsure], [], "", 50), {pending: [{...unsure}], box: ""});
+  const back = after([unsure], [], "more", 200);
+  assert.deepEqual(back, {pending: [{...unsure, restored: {at: 200, box: "go on\nmore", rest: "more"}}], box: "go on\nmore"});
+  assert.deepEqual(after(back.pending, [], back.box, 300), back);
+});
+
+test("a send that came back leaves the box once recorded, only if the box is as it left it", () => {
+  const back = after([unsure], [], "more", 200);
+  assert.deepEqual(after(back.pending, [you("go on")], back.box, 300), {pending: [], box: "more"});
+  assert.deepEqual(after(back.pending, [you("go on")], "go on vacation\nmore", 300).box, "go on vacation\nmore");
+});
+
+test("two sends that came back together each leave the box when recorded, in either order", () => {
+  const other = {...unsure, key: "o", text: "and more"};
+  const back = after([unsure, other], [], "", 200);
+  assert.equal(back.box, "go on\nand more");
+  const first = after(back.pending, [you("go on")], back.box, 300);
+  assert.equal(first.box, "and more");
+  assert.equal(after(first.pending, [you("go on"), you("and more")], first.box, 400).box, "");
+  const inner = after(back.pending, [you("and more")], back.box, 300);
+  assert.equal(inner.box, "go on");
+  assert.equal(after(inner.pending, [you("and more"), you("go on")], inner.box, 400).box, "");
+});
+
+test("an unsure send counts only a record that is exactly it, or it with a mail header", () => {
+  const ok = {...unsure, text: "ok"};
+  assert.equal(after([ok], [you("ok, look at this")], "", 200).box, "ok");
+  assert.equal(after([ok], [you("From: Ada (web grove)\nSent: 2026-12-13T23:00:00Z\n\nok\n")], "", 200).box, "");
+  assert.equal(after([ok], [you("From: ok (web grove)\nSent: 2026-12-13T23:00:00Z\n\nlook\n")], "", 200).box, "ok");
+  assert.equal(after([{...unsure, text: "a\nb"}], [you("a b")], "", 200).box, "");
+});
+
+test("a send still waiting on the server counts only an exact record, so a failure can still bring it back", () => {
+  const sending = {key: "k", text: "ok", seen: 0, exactly: 0, sending: true};
+  assert.equal(texts(unrecorded([sending], [you("ok, look at this")])).length, 1);
+  assert.equal(texts(unrecorded([sending], [you("ok")])).length, 0);
+  assert.equal(texts(unrecorded([{...sending, sending: false}], [you("ok, look at this")])).length, 0);
+});
+
+test("a send without a check, or one the server answered, never comes to the box", () => {
+  const sent = {key: "s", text: "hi", seen: 0};
+  assert.deepEqual(after([sent, {...unsure, check: undefined}], [], "", 200).box, "");
+});
+
+test("a message counts only as whole words of a record, around any wrapper", () => {
+  assert.equal(matching("ok", [you("look at this")]), 0);
+  assert.equal(matching("ok", [you("ok, look at this")]), 1);
+  assert.equal(matching("ok", [you("ok, look at this")], true), 0);
+  assert.equal(matching("a\nb", [you("ab")]), 1);
+  assert.equal(matching("(see #12)", [you("x(see #12)y")]), 1);
+});
+
+test("the whole message last sent arriving at once in an empty box as unfinished keyboard words is its echo", () => {
+  const last = {text: "go on\n", at: 1000};
+  assert.equal(echoes("", "go on", "insertCompositionText", last, 2000), true);
+  assert.equal(echoes("", "go on", "load", last, 2000), true);
+  assert.equal(echoes("go o", "go on", "insertText", last, 2000), false);  // typed again
+  assert.equal(echoes("", "go on", "insertFromPaste", last, 2000), false);
+  assert.equal(echoes("", "go on and on", "insertCompositionText", last, 2000), false);
+  assert.equal(echoes("", "go on", "insertCompositionText", last, 1000 + 11 * 60 * 1000), false);
+  assert.equal(echoes("", "go on", "insertCompositionText", null, 2000), false);
+  assert.equal(echoes("", "2", "insertText", {text: "2", at: 1000}, 2000), false);  // a one-key reply again
+});
+
+test("a read that puts a send back says so, so its text is a draft again", () => {
+  assert.equal(checked([unsure], [unsure], "", 200).back, true);
+  assert.equal(checked([unsure], [unsure], "", 50).back, false);
 });
