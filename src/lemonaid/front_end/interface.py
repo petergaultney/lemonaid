@@ -38,6 +38,13 @@ class File(ty.Protocol):
 Typed = abc.Callable[[db.Notification, Config, str, abc.Sequence[File]], str]  # why not, or ""
 
 
+class Press(ty.NamedTuple):
+    """One key, as tmux names it ("Enter", "Down", "3"), or with *text*, text typed as it is."""
+
+    keys: str
+    text: bool = False
+
+
 class Start(ty.Protocol):
     """Resume a lemon whose harness exited, on the text to send: why not, or "".
 
@@ -128,3 +135,8 @@ class FrontEnd:
     """Bring a pane, given (instance, pane), to the front of the caller's own terminal; why it
     couldn't, or "". Only on the caller's own instance: a pane ID means nothing on another,
     and a client the caller isn't looking at must not move."""
+    screen: abc.Callable[[db.Notification], str | None] | None = None
+    """What a lemon's terminal shows now, styled, or None when it can't be read."""
+    press: abc.Callable[[db.Notification, abc.Sequence[Press]], str] | None = None
+    """Press keys in a lemon's terminal, whatever it shows; why it couldn't, or "". The caller
+    reads `screen` first, since nothing here checks what the keys go into."""

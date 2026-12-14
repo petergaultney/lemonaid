@@ -87,6 +87,12 @@ class Notification:
         return self.status == "unread"
 
     @property
+    def reported_asking(self) -> bool:
+        """Whether its last report was a permission prompt or question, answered since or not."""
+        kind = str(self.metadata.get("notification_type", "")).lower()
+        return any(word in kind for word in _ASKING)
+
+    @property
     def asks(self) -> bool:
         """Whether its lemon is stuck on a permission prompt or question for you.
 
@@ -94,8 +100,7 @@ class Notification:
         its turn is open and its transcript hasn't moved past the prompt; the next
         hook replaces the type. A snoozed or archived row doesn't ask.
         """
-        kind = str(self.metadata.get("notification_type", "")).lower()
-        return any(word in kind for word in _ASKING) and (
+        return self.reported_asking and (
             self.is_unread
             or (self.is_read and self.turn_at is not None and self.turn_at <= self.created_at)
         )

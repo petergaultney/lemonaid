@@ -26,6 +26,7 @@ from ..bookmark import marks
 from ..brief import pr
 from ..config import Config
 from ..grove.window import api, data, edits
+from ..harness import askers
 from ..harness.openclaw import gateway
 from ..inbox import db, pins
 from ..log import get_logger
@@ -44,6 +45,7 @@ from . import (
     listen,
     notes,
     pages,
+    questions,
     stops,
 )
 from .pairing import codes, devices, gate
@@ -127,6 +129,9 @@ class _WebApi(api.Api):
     def stop(self, channel: str) -> str:
         return stops.stop(channel)
 
+    def answer(self, channel: str, asked: str, answers: abc.Sequence[dict]) -> str:
+        return questions.answer(channel, askers.of(channel), asked, answers)
+
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
 
@@ -201,6 +206,7 @@ class _WebApi(api.Api):
 # browser's to do (shim.js) and aren't here.
 _CALLS = frozenset(
     {
+        "answer",
         "attach",
         "block_refusal",
         "clear_draft",

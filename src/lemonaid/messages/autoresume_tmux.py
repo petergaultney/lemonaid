@@ -9,7 +9,7 @@ import time
 
 from ..config import BackendConfig, Config
 from ..front_end import composer, location, tmux
-from ..front_end.tmux import navigation, new_session, submit
+from ..front_end.tmux import command, navigation, new_session, submit
 from ..inbox import db
 from ..launch import window
 from ..lemon_watchers import owners
@@ -52,6 +52,11 @@ def screen(row: db.Notification) -> str | None:
 def press(row: db.Notification, pane: str, *keys: str) -> bool:
     """Send *keys*, as tmux names them, to *pane* on *row*'s server; whether tmux took them."""
     return _tmux(row, "send-keys", "-t", pane, *keys).returncode == 0
+
+
+def type_text(row: db.Notification, pane: str, text: str) -> bool:
+    """Type *text* into *pane* as it is, keys and all; whether tmux took it."""
+    return press(row, pane, "-l", "--", command.literal(text))
 
 
 def ready_for_input(screen: str) -> bool:
@@ -162,25 +167,19 @@ def submit_key(row: db.Notification, config: Config, text: str) -> str:
     return config.backends.get(row.channel.partition(":")[0], BackendConfig()).submit_key
 
 
-def _literal(line: str) -> str:
-    """*line* as one tmux argument that arrives unchanged: tmux reads a final `;` as a command
-    separator unless a backslash precedes it."""
-    return f"{line[:-1]}\\;" if line.endswith(";") else line
-
-
 def _typing(pane: str, text: str) -> list[str]:
     """A tmux command line that types *text* into *pane*. A composer drops a typed line feed, so
     each line break goes in as Ctrl-J, which Claude and Codex both take as a new line."""
     commands = [
-        command
+        args
         for i, line in enumerate(text.replace("\r\n", "\n").split("\n"))
-        for command in (
+        for args in (
             *([["send-keys", "-t", pane, "C-j"]] if i else []),
-            *([["send-keys", "-t", pane, "-l", "--", _literal(line)]] if line else []),
+            *([["send-keys", "-t", pane, "-l", "--", command.literal(line)]] if line else []),
         )
     ]
 
-    return [arg for i, command in enumerate(commands) for arg in ([";"] if i else []) + command]
+    return [arg for i, args in enumerate(commands) for arg in ([";"] if i else []) + args]
 
 
 def prompt(row: db.Notification, config: Config, text: str = wake.PROMPT) -> str:
