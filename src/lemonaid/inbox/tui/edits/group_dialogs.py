@@ -3,11 +3,11 @@
 from collections import abc
 
 from .... import brief, groups
-from ... import db, undo
+from ... import db, sections, undo
 from .. import utils
 from ..live.inbox_list import InboxList
 from ..tables import row_keys
-from . import group_picker
+from . import add_to_group_picker
 from .screens import RenameScreen
 
 
@@ -105,12 +105,22 @@ def group_tree(inbox: InboxList, notification: db.Notification, lemon_id: str) -
 def group_add(inbox: InboxList, notification: db.Notification, lemon_id: str) -> None:
     """Put the lemon in a group picked from a list, or a new one."""
     name = notification.name or notification.channel
+    frame = inbox.last_frame
+    names_drawn = (
+        sections.group_names_of(frame.active.rows, frame.active.memberships)
+        if frame
+        else frozenset()
+    )
     with db.connect(timeout=db.UI_TIMEOUT_SECONDS) as conn:
-        names = [
-            g.name for g in groups.store.all_groups(conn) if g.members and lemon_id not in g.members
-        ]
+        drawn, inactive = add_to_group_picker.split(
+            groups.store.all_groups(conn), names_drawn, lemon_id
+        )
+    screen = add_to_group_picker.AddToGroupScreen(
+        f"Add {name} to a group", drawn, inactive, inbox.show_inactive_groups
+    )
 
     def picked(group_name: str | None) -> None:
+        inbox.show_inactive_groups = screen.show_inactive
         if not group_name:
             return
 
@@ -128,4 +138,4 @@ def group_add(inbox: InboxList, notification: db.Notification, lemon_id: str) ->
             [f"{notification.id}@{edit.group.group_id}", f"group:{edit.group.group_id}"],
         )
 
-    inbox.app.push_screen(group_picker.GroupPickerScreen(f"Add {name} to a group", names), picked)
+    inbox.app.push_screen(screen, picked)

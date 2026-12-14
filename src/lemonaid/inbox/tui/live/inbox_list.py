@@ -85,6 +85,7 @@ class InboxList(Vertical):
         )
         self.grove: Grove | None = None  # the grove of that refresh, for its keys
         self.fold_open = False
+        self.show_inactive_groups = False  # whether `+` lists inactive groups, until `lma` exits
         self.zoom = ("", "")  # the typed grove key's block digit and tree letter, while it is typed
         self.attention = attention
         self.fold_name = ""  # the arranger's name for the folded group

@@ -42,7 +42,7 @@ Keys you set in `[tui.keybindings]` are untouched; only the defaults moved.
 | `r` | Rename session (clear to revert to auto-name); on a group's header, rename the group |
 | `Tab` | Collapse or open the group of the row under the cursor, its header or one of its lemons |
 | `G` | Name a new group of the session, its children and theirs ([groups.md](groups.md#editing-in-the-inbox)) |
-| `+` | Put the session in a group, picked from a list or named new |
+| `+` | Put the session in a group, picked from a list or named new; in the list, `Tab` shows or hides inactive groups ([groups.md](groups.md#editing-in-the-inbox)) |
 | `-` | Take the session out of the group it's drawn under; on a group's header, delete the group |
 | `b` | Show the session's brief in the left sidebar when available, otherwise a popup (see below) |
 | `R` | Resume the selected detached session when available |

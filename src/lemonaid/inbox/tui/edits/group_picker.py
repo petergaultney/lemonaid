@@ -8,7 +8,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Input, Label, OptionList
 from textual.widgets.option_list import Option
 
-_NEW = "\0new"  # the option id of "New group: ...", which no group name can be
+NEW = "\0new"  # the option id of "New group: ...", which no group name can be
 
 
 def choices(names: abc.Sequence[str], typed: str) -> list[tuple[str, str]]:
@@ -21,7 +21,7 @@ def choices(names: abc.Sequence[str], typed: str) -> list[tuple[str, str]]:
     if not wanted or any(name == wanted for name in names):
         return matching
 
-    return [*matching, (_NEW, f"New group: {wanted}")]
+    return [*matching, (NEW, f"New group: {wanted}")]
 
 
 class GroupPickerScreen(ModalScreen[str | None]):
@@ -115,7 +115,7 @@ class GroupPickerScreen(ModalScreen[str | None]):
             return
 
         self.dismiss(
-            self.query_one("#group-name", Input).value.strip() if option_id == _NEW else option_id
+            self.query_one("#group-name", Input).value.strip() if option_id == NEW else option_id
         )
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:

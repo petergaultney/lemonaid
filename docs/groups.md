@@ -90,7 +90,8 @@ Collapse, order and saved colors are stored in this machine's database and survi
 | `Z` | Undo the last change, a group edit included | |
 
 - **`G` asks for the group's name first,** offering the lemon's session name, with commas made spaces. Enter puts the lemon and its tree in the group of that name, making it if there's none; a name already taken means that group, never a near copy of it. Escape changes nothing.
-- **`+` lists the groups with members that the lemon isn't in.** Typing narrows the list, and a name no group has adds `New group: <name>` at the bottom. Enter takes the highlighted line. Naming a group the lemon is already in says so and changes nothing.
+- **`+` lists the groups the inbox draws outside a search that the lemon isn't in.** Typing narrows the list, and also lists, dimmed after the others, any inactive group the text matches: one with members but no current lemon. A name no group in either list has adds `New group: <name>` at the bottom. Enter takes the highlighted line; naming a group the lemon is already in says so and changes nothing.
+- **`Tab` in the `+` list shows every inactive group below a divider,** and `Tab` again hides those the typed text doesn't match. Picking one draws it again. `lma` opens `+` the same way until it exits.
 - **The cursor stays on the lemon** wherever an edit moves it: into a group, out of one, or into a collapsed group, where it stays drawn until the cursor leaves it.
 - **`C` asks for a color,** offering the saved one: `#rrggbb`, `#rgb`, `rgb(r, g, b)` or a CSS name such as `teal`. Enter saves it and the group is redrawn in it; an empty box clears the saved color, so the config's or the automatic one applies again.
 - **`-` acts at once, without asking,** and says what it did. A lemon in two groups is drawn under each, so the row you're on says which group it leaves. Deleting a group leaves its lemons as they were.
