@@ -1224,20 +1224,30 @@ function back() {
 const isFlipKey = e => e.key === flipKey || e.key.toLowerCase() === flipKey.toLowerCase();
 // The usage table, as the inbox's `usage_view` key shows it, refreshed every 30 seconds while open.
 const usageOpen = () => document.getElementById("usage").style.display === "block";
-async function showUsage() {
+function drawUsage(view) {
   const box = document.getElementById("usage"), esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
-  const asked = ++usageAsked, view = await window.pywebview.api.usage();
-  if (asked !== usageAsked) return;  // dismissed, or asked again, while Python answered
-
-  const week = view.weeklyCurve, cell = (text, color) => `<td style="color:${color || "#7c8696"}">${esc(text)}</td>`;
+  const week = view?.weeklyCurve, cell = (text, color) => `<td style="color:${color || "#7c8696"}">${esc(text)}</td>`;
   const weekCells = w => !week ? "" : !w ? "<td></td><td></td><td></td>" : cell(w.pace.text, w.pace.color) + `<td>${esc(w.elapsed)}</td>` + cell(w.projected, w.projectedColor);
-  box.innerHTML = "<h1>Usage</h1>" + (view.rows.length ? "<table><tr><th>Window</th><th>Pace</th><th>Used</th><th>Elapsed</th>" +
+  box.innerHTML = "<h1>Usage</h1>" + (!view ? "<div>Reading usage...</div>" : view.rows.length ? "<table><tr><th>Window</th><th>Pace</th><th>Used</th><th>Elapsed</th>" +
     (week ? "<th>Wk pace</th><th>Wk elapsed</th><th>Wk projected</th>" : "") + "<th>Resets</th></tr>" +
     view.rows.map(r => `<tr><td>${esc(r.window)}</td>${cell(r.pace, r.paceColor)}${cell(r.used, r.usedColor)}<td>${esc(r.elapsed)}</td>${weekCells(r.week)}<td>${esc(r.resets)}</td></tr>`).join("") +
     "</table>" : "<div>No usage recorded yet.</div>") +
-    view.charts.map(c => `<div class="chart"><div>${esc(c.window)}</div>${usageChartSvg(c, 560, 150)}<div class="legend">${usageChartLegend(c)}</div></div>`).join("");
-  box.style.display = "block";
-  document.getElementById("usage-backdrop").style.display = "block";
+    (view?.charts ?? []).map(c => `<div class="chart"><div>${esc(c.window)}</div>${usageChartSvg(c, 560, 150)}<div class="legend">${usageChartLegend(c)}</div></div>`).join("");
+}
+async function showUsage() {
+  const asked = ++usageAsked, fresh = window.pywebview.api.usage();
+  let read = false;
+  if (!usageOpen()) {  // open at once, on the last figures if Python has any, while the read runs
+    drawUsage(null);
+    document.getElementById("usage").style.display = "block";
+    document.getElementById("usage-backdrop").style.display = "block";
+    window.pywebview.api.usage_cached().then(cached => { if (asked === usageAsked && cached && !read) drawUsage(cached); }, () => {});
+  }
+  const view = await fresh;
+  read = true;
+  if (asked !== usageAsked) return;  // dismissed, or asked again, while Python answered
+
+  drawUsage(view);
   clearTimeout(usageTimer); usageTimer = setTimeout(() => usageOpen() && showUsage(), 30000);
 }
 function hideUsage() {

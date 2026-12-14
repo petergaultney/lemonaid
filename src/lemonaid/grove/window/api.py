@@ -181,6 +181,9 @@ class Api:
             "summoned": True,  # each summon opens on the whole grove
         }
 
+    def usage_cached(self) -> dict | None:
+        return usage.cached_view(self._shared.config)
+
     def usage(self) -> dict:
         return usage.view(self._shared.config)
 

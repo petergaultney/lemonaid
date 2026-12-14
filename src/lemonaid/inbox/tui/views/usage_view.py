@@ -1,5 +1,6 @@
 """The usage pace figure in the header, and the usage view's table."""
 
+import threading
 import time
 
 from rich.text import Text
@@ -29,14 +30,33 @@ _WEEK_COLUMNS = (
 _RESETS = ("Resets", 30)
 
 
-def read_samples(config: settings.UsageConfig) -> dict[str, samples.Sample]:
-    """Empty, with a log line, when the usage files can't be read."""
-    try:
-        return samples.current_samples(config)
-    except (OSError, ValueError, KeyError, TypeError):
-        _log.warning("could not read usage", exc_info=True)
+_read_lock = threading.Lock()
+_latest: tuple[float, dict[str, samples.Sample]] | None = None  # (monotonic read end, samples)
 
-        return {}
+
+def latest_samples() -> dict[str, samples.Sample] | None:
+    """What the last read returned, so a view can draw before its own read finishes."""
+    return None if _latest is None else _latest[1]
+
+
+def read_samples(config: settings.UsageConfig) -> dict[str, samples.Sample]:
+    """Empty, with a log line, when the usage files can't be read. A read that began while
+    another was running shares that one's result instead of asking Codex again."""
+    global _latest
+    asked = time.monotonic()
+    with _read_lock:
+        if _latest is not None and _latest[0] >= asked:
+            return _latest[1]
+
+        try:
+            current = samples.current_samples(config)
+        except (OSError, ValueError, KeyError, TypeError):
+            _log.warning("could not read usage", exc_info=True)
+            current = {}
+
+        _latest = (time.monotonic(), current)
+
+        return current
 
 
 def _rgb(ratio: float | None, config: settings.UsageConfig) -> str:

@@ -76,17 +76,17 @@ test("a list's other page keeps PRs and branch clear of the model, however long"
   assert.ok(!runs.some(r => r.s === "42%"), "the context is drawn on the other page");
 });
 
-function usage() {
+function usage(cached = () => Promise.resolve(null)) {
   const replies = [];
   const box = {style: {display: "none"}, innerHTML: ""};
   const backdrop = {style: {display: "none"}, listeners: {}, addEventListener: (name, handler) => { backdrop.listeners[name] = handler; }};
   const page = {
     usageAsked: 0, usageTimer: 0, timers: 0, setTimeout: () => ++page.timers, clearTimeout: () => {},
     document: {getElementById: id => id === "usage" ? box : backdrop},
-    window: {pywebview: {api: {usage: () => new Promise(resolve => replies.push(resolve))}}},
+    window: {pywebview: {api: {usage: () => new Promise(resolve => replies.push(resolve)), usage_cached: cached}}},
   };
   vm.createContext(page);
-  vm.runInContext(`const usageOpen = () => document.getElementById("usage").style.display === "block";\n${source("showUsage")}\n${source("hideUsage")}\n${source("dismissUsage")}\n${source("setupUsageBackdrop")}\nsetupUsageBackdrop(document.getElementById("usage-backdrop"));`, page);
+  vm.runInContext(`const usageOpen = () => document.getElementById("usage").style.display === "block";\n${source("drawUsage")}\n${source("showUsage")}\n${source("hideUsage")}\n${source("dismissUsage")}\n${source("setupUsageBackdrop")}\nsetupUsageBackdrop(document.getElementById("usage-backdrop"));`, page);
   return {page, box, backdrop, replies};
 }
 
@@ -137,6 +137,24 @@ test("a usage reply that comes after the box was dismissed leaves it closed", as
   await refresh;
   assert.equal(box.style.display, "none", "a refresh's answer reopened a dismissed box");
   assert.equal(page.timers, timers, "a refresh's answer restarted the timer after dismissal");
+});
+
+test("fresh usage draws even when the cached figures are rejected or arrive late", async () => {
+  const rejected = usage(() => Promise.reject(new Error("no cache")));
+  const first = vm.runInContext("showUsage()", rejected.page);
+  rejected.replies[0]({weeklyCurve: false, rows: [], charts: []});
+  await first;
+  assert.match(rejected.box.innerHTML, /No usage recorded yet/);
+
+  let late;
+  const slow = usage(() => new Promise(resolve => { late = resolve; }));
+  const second = vm.runInContext("showUsage()", slow.page);
+  assert.match(slow.box.innerHTML, /Reading usage/);
+  slow.replies[0]({weeklyCurve: false, rows: [], charts: []});
+  await second;
+  late({weeklyCurve: false, rows: [{window: "stale", pace: "1x", used: "1%", elapsed: "1%", resets: "x"}], charts: []});
+  await Promise.resolve();
+  assert.doesNotMatch(slow.box.innerHTML, /stale/);
 });
 
 function letting(saved = "") {
