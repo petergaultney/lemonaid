@@ -57,7 +57,7 @@ def _curve(thresholds: settings.UsageConfig) -> int:
     }
     first, today = curves.span(thresholds.curve_weeks, now)
     start_of_today = dt.datetime.combine(today, dt.time()).timestamp()
-    for harness, hours in sorted(curves.hours(now).items()):
+    for harness, hours in sorted(curves.hours(now)[1].items()):
         history = weekly.history(hours, first, today, None)
         starts = backtest.past_starts(
             resets.get(harness, _next_monday(now)),

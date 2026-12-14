@@ -36,8 +36,14 @@ def _cumulative(
     return shares
 
 
-def _scaled(shares: Sequence[float], at_now: float, used: float) -> list[float]:
-    return [used * share / at_now for share in shares]
+def _scaled(shares: Sequence[float], i_now: int, used: float, factor: float) -> list[float]:
+    """Before now the curve's shape through `used`; after it, at `factor` times that level."""
+    level = used / shares[i_now]
+
+    return [
+        level * share if i <= i_now else used + (share - shares[i_now]) * level * factor
+        for i, share in enumerate(shares)
+    ]
 
 
 def projection(s: samples.Sample, now: float, config: settings.UsageConfig) -> Projection | None:
@@ -48,13 +54,14 @@ def projection(s: samples.Sample, now: float, config: settings.UsageConfig) -> P
     start = pace.window_start(s)
     times = sorted({*(start + h * 3600 for h in range(s.window_minutes // 60)), now, s.resets_at})
     i_now = times.index(now)
+    factor = pace.level_factor(s, now)
     week = _cumulative(s.curve.weights, times, s.curve.tz)
     past = [
-        _scaled(shares, shares[i_now], s.used_percent)
+        _scaled(shares, i_now, s.used_percent, factor)
         for shares in (_cumulative(w, times, s.curve.tz) for w in s.curve.weeks)
         if shares[i_now] > 0
     ]
-    week_path = _scaled(week, week[i_now], s.used_percent)
+    week_path = _scaled(week, i_now, s.used_percent, factor)
 
     return Projection(
         start,

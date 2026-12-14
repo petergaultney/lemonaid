@@ -14,7 +14,7 @@ regular use.
 import datetime as dt
 import statistics
 from collections import abc, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 HOURS = 168
 _DAY = dt.timedelta(days=1)
@@ -29,6 +29,8 @@ class Curve:
     weights: tuple[float, ...]  # HOURS of them, summing to 1
     weeks: tuple[tuple[float, ...], ...]  # each full past week's own shape, for a range
     tz: dt.tzinfo | None  # None is the system's local time
+    hourly: abc.Mapping[int, float] = field(default_factory=dict)  # what it was built from
+    through: float = 0  # `hourly` holds all usage before this time, epoch seconds
 
 
 @dataclass(frozen=True)
@@ -143,7 +145,9 @@ def history(
     ]
 
     return History(
-        Curve(tuple(s / c / total for s, c in zip(sums, counts, strict=True)), tuple(full), tz),
+        Curve(
+            tuple(s / c / total for s, c in zip(sums, counts, strict=True)), tuple(full), tz, hourly
+        ),
         days,
         off,
     )

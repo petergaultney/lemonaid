@@ -11,6 +11,7 @@ def test_a_regular_week_is_predicted_better_by_its_curve_than_by_the_clock():
 
     assert score
     assert score.curve < 1 < score.clock
+    assert score.projected.curve < score.projected.clock
 
 
 def test_a_window_with_days_off_is_not_scored():

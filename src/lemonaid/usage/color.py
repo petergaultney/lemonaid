@@ -46,12 +46,13 @@ _PROJECTION_STOPS = [
 
 
 def pace_ratio(s: samples.Sample, now: float, config: settings.UsageConfig) -> float | None:
-    """None until the window is `pace.ready`, before which the ratio means nothing."""
+    """The rate expected from now on against the window's allowance; None until the window is
+    `pace.ready`, before which the ratio means nothing."""
     elapsed = pace.elapsed_percent(s, now)
     if not pace.ready(s, elapsed, config):
         return None
 
-    return s.used_percent / elapsed
+    return s.used_percent / elapsed * pace.level_factor(s, now)
 
 
 def _pace_stops(ratios: tuple[float, float, float, float]) -> Sequence[tuple[float, _RGB]]:

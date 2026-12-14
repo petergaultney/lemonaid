@@ -1,5 +1,6 @@
 """Each harness's typical week, from its transcripts, when `[usage] weekly_curve` is on."""
 
+import dataclasses
 import datetime as dt
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ from ..harness.codex import daemon_setup
 from . import hourly, paths, settings, weekly
 
 
-def hours(now: float) -> hourly.Hours:
+def hours(now: float) -> tuple[float, hourly.Hours]:
     claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     codex = daemon_setup.codex_home()
 
@@ -32,6 +33,7 @@ def curves(config: settings.UsageConfig, now: float) -> dict[str, weekly.Curve]:
         return {}
 
     first, today = span(config.curve_weeks, now)
-    built = {h: weekly.history(v, first, today, None).curve for h, v in hours(now).items()}
+    through, by_harness = hours(now)
+    built = {h: weekly.history(v, first, today, None).curve for h, v in by_harness.items()}
 
-    return {h: c for h, c in built.items() if c}
+    return {h: dataclasses.replace(c, through=through) for h, c in built.items() if c}
