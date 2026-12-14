@@ -37,6 +37,7 @@ class GroupPickerScreen(ModalScreen[str | None]):
 
     GroupPickerScreen > Vertical {
         width: 60;
+        max-width: 100%;
         height: auto;
         padding: 1 2;
         background: $surface;
