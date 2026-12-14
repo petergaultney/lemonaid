@@ -119,6 +119,7 @@ def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
             "readnews.js",
             "slash.js",
             "lemon_pages.js",
+            "question.js",
             "up.js",
         ),
     )

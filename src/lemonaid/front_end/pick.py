@@ -10,6 +10,7 @@ from ..messages import (
     autoresume_wezterm,
     draft_tmux,
     interrupt_tmux,
+    press_tmux,
 )
 from . import interface, openclaw_chat, terminals, wezterm
 from .tmux import adapter
@@ -41,6 +42,8 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 interrupt=interrupt_tmux.interrupt,
                 run_beside=adapter.run_beside,
                 focus=adapter.focus,
+                screen=autoresume_tmux.screen,
+                press=press_tmux.press,
             )
         case "wezterm":
             return interface.FrontEnd(

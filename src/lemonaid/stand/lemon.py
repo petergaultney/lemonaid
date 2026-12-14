@@ -17,12 +17,13 @@ from ..config import Config
 from ..front_end import interface, location, openclaw_chat, pick
 from ..grove import model
 from ..grove.draw import colors
+from ..harness import askers
 from ..harness.openclaw import failures, gateway, sessions
 from ..inbox import db, pins, turns
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
-from . import attachments, brief_page, drafts
+from . import attachments, brief_page, drafts, questions
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
@@ -199,6 +200,7 @@ def view(
         "how_text": _HOW.get(how, f"Types into its {how} terminal as you."),
         "attach": name != openclaw_chat.NAME
         or gateway.held(),  # an OpenClaw lemon's files need a held one
+        "question": questions.shown(row, askers.of(row.channel)),
     }
 
 
