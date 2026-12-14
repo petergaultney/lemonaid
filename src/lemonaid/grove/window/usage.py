@@ -6,10 +6,8 @@ the typical week's figures too, and each 7-day window a chart of where it is hea
 import time
 
 from ...config import Config
-from ...log import get_logger
+from ...inbox.tui.views import usage_view
 from ...usage import color, projection, samples, settings, table
-
-_log = get_logger("grove.window")
 
 
 def _hex(rgb: tuple[int, int, int]) -> str:
@@ -63,15 +61,7 @@ def _chart(window: str, p: projection.Projection) -> dict:
     }
 
 
-def view(config: Config, now: float | None = None) -> dict:
-    """No rows, with a log line, when the usage files can't be read."""
-    usage, at = config.usage, now or time.time()
-    try:
-        current = samples.current_samples(usage)
-    except (OSError, ValueError, KeyError, TypeError):
-        _log.warning("could not read usage", exc_info=True)
-        current = {}
-
+def _render(usage: settings.UsageConfig, current: dict[str, samples.Sample], at: float) -> dict:
     return {
         "weeklyCurve": usage.weekly_curve,
         "rows": [_row(r, usage) for r in table.rows(current, at, usage)],
@@ -81,3 +71,15 @@ def view(config: Config, now: float | None = None) -> dict:
             if (p := projection.projection(s, at, usage))
         ],
     }
+
+
+def cached_view(config: Config, now: float | None = None) -> dict | None:
+    """The view of the last figures any read returned, or None before one has."""
+    current = usage_view.latest_samples()
+
+    return None if current is None else _render(config.usage, current, now or time.time())
+
+
+def view(config: Config, now: float | None = None) -> dict:
+    """Reads the figures afresh; no rows, with a log line, when the usage files can't be read."""
+    return _render(config.usage, usage_view.read_samples(config.usage), now or time.time())

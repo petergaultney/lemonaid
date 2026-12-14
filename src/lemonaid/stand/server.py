@@ -238,6 +238,7 @@ _CALLS = frozenset(
         "switch",
         "talk",
         "usage",
+        "usage_cached",
         "vaults",
     }
 )

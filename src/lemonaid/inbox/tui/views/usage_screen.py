@@ -53,6 +53,7 @@ class UsageScreen(ModalScreen[None]):
     def __init__(self, config: Config) -> None:
         super().__init__()
         self._config = config
+        self._read_back = False  # once True, older figures no longer replace the table
         for key in {self._config.tui.keybindings.usage_view, "escape", "q", "backspace"}:
             self._bindings.bind(key, "dismiss", "Close", show=False)
 
@@ -71,13 +72,15 @@ class UsageScreen(ModalScreen[None]):
 
     def on_mount(self) -> None:
         usage_view.setup_table(self.query_one(DataTable), self._config.usage.weekly_curve)
+        if (latest := usage_view.latest_samples()) is not None:
+            self.call_after_refresh(self._fill_stale, latest)
         self._load()
         self.set_interval(self._config.usage.poll_seconds, self._load)
 
     def _load(self) -> None:
         def read() -> None:
             current = usage_view.read_samples(self._config.usage)
-            self.app.call_from_thread(self._fill, current)
+            self.app.call_from_thread(self._fill_read, current)
 
         self.run_worker(read, thread=True, group="usage-modal", exclusive=True)
 
@@ -90,6 +93,14 @@ class UsageScreen(ModalScreen[None]):
         ]
 
         return Text("\n\n", no_wrap=True, overflow="crop").join(charts)
+
+    def _fill_read(self, current: dict[str, samples.Sample]) -> None:
+        self._read_back = True
+        self._fill(current)
+
+    def _fill_stale(self, current: dict[str, samples.Sample]) -> None:
+        if not self._read_back:
+            self._fill(current)
 
     def _fill(self, current: dict[str, samples.Sample]) -> None:
         if self.is_mounted:

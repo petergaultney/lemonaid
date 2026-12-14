@@ -19,6 +19,7 @@ from lemonaid.harness.codex import threads as codex_threads  # noqa: E402
 from lemonaid.hooks import end_reports  # noqa: E402
 from lemonaid.inbox import db, presence  # noqa: E402
 from lemonaid.inbox.tui import app as tui_app  # noqa: E402
+from lemonaid.inbox.tui.views import usage_view  # noqa: E402
 from lemonaid.lemon_watchers import watcher  # noqa: E402
 from lemonaid.messages import service  # noqa: E402
 from lemonaid.watch import restart, scout_start  # noqa: E402
@@ -63,6 +64,11 @@ _NO_KEYCHAIN.mkdir(exist_ok=True)
 os.environ["PATH"] = f"{_NO_KEYCHAIN}{os.pathsep}{os.environ['PATH']}"
 os.environ[codex_app_server.NO_APP_SERVER] = "1"  # also for lemonaid run as a subprocess
 os.environ[scout_start.NO_HOST] = "1"  # a host would outlive the test, running its watcher
+
+
+@pytest.fixture(autouse=True)
+def _no_latest_usage(monkeypatch):
+    monkeypatch.setattr(usage_view, "_latest", None)
 
 
 @pytest.fixture(autouse=True)

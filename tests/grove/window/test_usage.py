@@ -55,3 +55,15 @@ def test_unreadable_usage_shows_no_rows(monkeypatch):
     monkeypatch.setattr(samples, "current_samples", broken)
 
     assert usage.view(load_config(), NOW)["rows"] == []
+
+
+def test_the_cached_view_is_none_until_a_read_and_then_has_its_rows(monkeypatch):
+    monkeypatch.setattr(
+        samples, "current_samples", lambda config: {"claude seven_day": front_loaded(30)}
+    )
+
+    assert usage.cached_view(load_config(), NOW) is None
+
+    fresh = usage.view(load_config(), NOW)
+
+    assert usage.cached_view(load_config(), NOW) == fresh

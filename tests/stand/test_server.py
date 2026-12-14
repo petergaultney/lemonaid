@@ -37,6 +37,9 @@ class _Calls:
     def switch(self, channel):
         return f"switched to {channel}"
 
+    def usage_cached(self):
+        return None
+
     def block_refusal(self, digit, sides, dx, dy):
         return ""
 
@@ -130,6 +133,10 @@ def test_the_icon_is_served_as_an_image(served):
 def test_api_calls_reach_the_window_api(served):
     assert _post(served + "/api/data", []) == (200, {"blocks": []})
     assert _post(served + "/api/search", ["barn"]) == (200, ["barn"])
+
+
+def test_a_cold_usage_cache_answers_null(served):
+    assert _post(served + "/api/usage_cached", []) == (200, None)
 
 
 def test_a_call_from_the_pages_own_origin_is_answered(served):
