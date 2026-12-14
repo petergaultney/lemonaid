@@ -1,9 +1,8 @@
 """Whether a doc's trigger matches what a lemon is doing.
 
-A `command` regex is searched in each simple command of a shell line, split at `&&`,
-`||`, `;`, `|` and newlines, after any leading `NAME=value` assignments, so
-`^gh pr create` matches `cd repo && GH_HOST=x gh pr create`. The split ignores quoting;
-a quoted separator splits too. A `prompt` regex is searched in the user's message.
+A `command` regex is searched in each simple command of a shell line, as `shell` splits
+it, after any leading `NAME=value` assignments, so `^gh pr create` matches
+`cd repo && GH_HOST=x gh pr create`. A `prompt` regex is searched in the user's message.
 
 An `edit` or `create` glob matches a written path: `*` and `?` within one folder, `**`
 across folders. A glob starting with `/` or `~` matches from the root; any other matches
@@ -17,9 +16,8 @@ from collections import abc
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import frontmatter
+from . import frontmatter, shell
 
-_SEPARATOR = re.compile(r"&&|\|\||[;|\n]")
 _ASSIGNMENT = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 _GLOB_PART = re.compile(r"(\*\*/|\*\*|\*|\?)")
 _GLOB = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
@@ -33,9 +31,9 @@ class Action:
     prompt: str = ""
 
 
-def _simple(commands: abc.Iterable[str]) -> abc.Iterator[str]:
+def _yield_simple(commands: abc.Iterable[str]) -> abc.Iterator[str]:
     for command in commands:
-        for part in _SEPARATOR.split(command):
+        for part in shell.yield_simple_commands(command):
             yield _ASSIGNMENT.sub("", part.strip())
 
 
@@ -60,7 +58,7 @@ def _searched(pattern: str, texts: abc.Iterable[str]) -> bool:
 
 def matches(trigger: frontmatter.Trigger, action: Action) -> bool:
     if trigger.kind == "command":
-        return _searched(trigger.pattern, _simple(action.commands))
+        return _searched(trigger.pattern, _yield_simple(action.commands))
     if trigger.kind == "prompt":
         return _searched(trigger.pattern, [action.prompt] if action.prompt else [])
 
