@@ -17,3 +17,17 @@ test("a refresh's reads have a deadline and a send does not, so a stalled read r
   assert.ok(page.includes('timedRead("talk", [channel])'));
   assert.ok(!page.includes('call("talk", [channel])'));
 });
+
+test("a send nothing answered waits for a read of the conversation before its text comes back", () => {
+  assert.ok(page.includes('settle({sending: false, unsure: true, check: Date.now()});\n  }'));
+  assert.ok(page.includes('checked(pending, unrecorded(pending, c.entries), $("text").value, c.asked)'));
+});
+
+test("a send's echo from the keyboard is noted in the stand's log and left in the box", () => {
+  assert.ok(page.includes("$(\"text\").focus(); }  // the keyboard lets go of the words it holds\n  keepSent(text);"));
+  assert.ok(page.includes('noteEcho("load");'));
+  assert.ok(page.includes('$("text").addEventListener("input", event => { noteEcho(event.inputType || "input"); keepDraft(); });'));
+  assert.ok(page.includes('return how === "load" || keepSent("");\n\n  if (window.groveNote) window.groveNote("sent-echo", {how});\n};'));
+  assert.ok(page.includes("const backToBox = () => {\n    keepSent(\"\");"));
+  assert.ok(page.includes('if (after.back) keepSent("");'));
+});

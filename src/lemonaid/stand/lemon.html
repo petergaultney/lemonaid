@@ -340,8 +340,8 @@ const pendingKey = `lemonaid-pending:${channel}`;
 const loadPending = () => { try { return JSON.parse(localStorage.getItem(pendingKey) || "[]"); } catch { return []; } };
 const savePending = list => { try { localStorage.setItem(pendingKey, JSON.stringify(list)); } catch {} };
 // A send still waiting on the server when the page closed may or may not have gone.
-let pending = loadPending().map(p => p.sending ? {...p, sending: false, unsure: true} : p);
-const {matching, unrecorded, inTime, withoutAttached} = window.groveSent;  // sent.js
+let pending = loadPending().map(p => p.sending ? {...p, sending: false, unsure: true, check: Date.now()} : p);
+const {matching, unrecorded, checked, echoes, inTime, withoutAttached} = window.groveSent;  // sent.js
 let lastEntries = [];
 // A send the server refused shows until the next send, and its text is back in the box.
 let unsent = null;
@@ -518,8 +518,10 @@ const showTalk = c => {
   lastTalk = c;
   if (!c.conversation_problem) {
     lastEntries = c.entries;
-    const left = unrecorded(pending, c.entries);
-    if (JSON.stringify(left) !== JSON.stringify(pending)) { pending = left; savePending(pending); }
+    const after = checked(pending, unrecorded(pending, c.entries), $("text").value, c.asked);
+    if (after.back) keepSent("");  // text the page put back is a draft again
+    if (after.box !== $("text").value) { $("text").value = after.box; keepDraft(); }
+    if (JSON.stringify(after.pending) !== JSON.stringify(pending)) { pending = after.pending; savePending(pending); }
   }
   const html = (c.conversation_problem ? `<div class="problem">${escape(c.conversation_problem)}</div>` : "")
     + byDay(inTime(c.conversation_problem ? [] : grouped(c.entries),
@@ -564,7 +566,7 @@ const refresh = async () => {
   if (busy) return;
   busy = true;
   if (window.groveNote) window.groveNote("refresh", {visible: document.visibilityState});
-  const at = {};
+  const at = {}, asked = Date.now();
   const shown = [
     timedRead("lemon", [channel, briefColumns()]).then(v => {
       at.view = performance.now(); showView(v);
@@ -572,7 +574,8 @@ const refresh = async () => {
       if (!v.error) slash.warm();
     }),
     shownView?.how === "mail" ? null : timedRead("draft", [channel]).then(showDraft),
-    timedRead("talk", [channel]).then(c => {
+    timedRead("talk", [channel]).then(read => {
+      const c = {...read, asked};
       at.talk = performance.now(); showTalk(c); at.drawn = performance.now();
       talkAt = Date.now();
       window.groveTalks.keep(channel, c);
@@ -606,7 +609,7 @@ const attached = window.groveAttach(channel, $("attached"), line => { $("said").
 const slash = window.groveSlash($("text"), async () => shownView?.how === "mail" ? {commands: [], problem: ""} : call("commands", [channel]));
 // What you send leaves the box at once and shows in the log as sending. Refused, it says why and its
 // text and files come back to the box; with no answer, it may have arrived, so it stays in the log
-// as unsure, and its text comes back to the box to check before sending again.
+// as unsure, and its text comes back to the box only if the next read of the conversation lacks it.
 let sends = 0;
 const post = async () => {
   if (attached.busy()) { $("said").textContent = "wait for the files to finish uploading"; return; }
@@ -614,17 +617,20 @@ const post = async () => {
   const text = $("text").value, files = attached.files(), ids = attached.ids();
   if (!text.trim() && !ids.length) return;
 
-  const sent = {key: `${Date.now()}-${sends += 1}`, text, files, at: Date.now(), seen: matching(text, lastEntries), sending: true};
+  const sent = {key: `${Date.now()}-${sends += 1}`, text, files, at: Date.now(), seen: matching(text, lastEntries), exactly: matching(text, lastEntries, true), sending: true};
   const settle = change => {
     pending = pending.flatMap(p => p.key !== sent.key ? [p] : change ? [{...p, ...change}] : []);
     savePending(pending);
   };
   const backToBox = () => {
+    keepSent("");
     $("text").value = [text, $("text").value].filter(Boolean).join("\n");
     keepDraft();
   };
   unsent = null;
   $("said").textContent = "";
+  if (composing) { $("text").blur(); $("text").focus(); }  // the keyboard lets go of the words it holds
+  keepSent(text);  // after that, whose own input would be the user's edit
   $("text").value = "";
   keepDraft();
   attached.forget(ids);
@@ -643,8 +649,7 @@ const post = async () => {
     } else settle({sending: false});
   } catch (error) {  // the request may have reached the server, so resending could say it twice
     $("said").textContent = `${error}; check the conversation before sending again`;
-    settle({sending: false, unsure: true});
-    backToBox();
+    settle({sending: false, unsure: true, check: Date.now()});
   }
   if (lastTalk) showTalk(lastTalk);
   refresh();
@@ -682,13 +687,34 @@ $("say").addEventListener("drop", event => {
 const draftKey = `lemonaid-draft:${channel}`;
 // The box grows with what's in it, up to its max-height, and shrinks again once it's sent.
 const fit = () => { const box = $("text"); box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; };
+let boxWas = "";  // what the box held when last saved, to tell an echo arriving at once
 const keepDraft = () => {
   fit();
+  boxWas = $("text").value;
   try { if ($("text").value) localStorage.setItem(draftKey, $("text").value); else localStorage.removeItem(draftKey); } catch {}
 };
+// The last message sent from the box, to note in the stand's log when it comes back: Android's
+// keyboard may still hold a dictated or half-typed message as unfinished words when it's sent, and
+// put them back in the box once the page loses focus. The echo is noted, never cleared, since a
+// deliberate repeat can look the same.
+const sentKey = `lemonaid-sent:${channel}`;
+const lastSent = () => { try { return JSON.parse(localStorage.getItem(sentKey) || "null"); } catch { return null; } };
+const keepSent = text => {
+  try { if (text) localStorage.setItem(sentKey, JSON.stringify({text, at: Date.now()})); else localStorage.removeItem(sentKey); } catch {}
+};
+let composing = false;
+$("text").addEventListener("compositionstart", () => { composing = true; });
+$("text").addEventListener("compositionend", () => { composing = false; });
+// Any other edit is the user's, and ends the watch for an echo.
+const noteEcho = how => {
+  if (!echoes(boxWas, $("text").value, how, lastSent(), Date.now())) return how === "load" || keepSent("");
+
+  if (window.groveNote) window.groveNote("sent-echo", {how});
+};
 try { $("text").value = localStorage.getItem(draftKey) || ""; } catch {}
-fit();
-$("text").addEventListener("input", keepDraft);
+noteEcho("load");  // a draft saved since the send with no edit of the user's since
+keepDraft();
+$("text").addEventListener("input", event => { noteEcho(event.inputType || "input"); keepDraft(); });
 // Arriving at a lemon, by a jump, a reload or going back, puts you in its box, after any draft.
 const toBox = () => { const box = $("text"); box.focus(); box.setSelectionRange(box.value.length, box.value.length); };
 toBox();

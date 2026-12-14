@@ -17,30 +17,51 @@
   };
   // Compared without whitespace, since a terminal may record line breaks as spaces or not at all.
   const squeezed = text => text.replace(/\s+/g, "");
-  const holds = (recorded, sent) => {
+  // The sent text within a record, as whole words: a wrapper may come before or after it, but
+  // "ok" isn't recorded by "look".
+  const word = /[\p{L}\p{N}]/u;
+  const within = (said, sent) => {
+    const chars = [...squeezed(sent)];
+    if (!chars.length) return true;
+
+    const body = chars.map(c => c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*");
+    const before = word.test(chars[0]) ? "(?<![\\p{L}\\p{N}])" : "", after = word.test(chars.at(-1)) ? "(?![\\p{L}\\p{N}])" : "";
+    return new RegExp(before + body + after, "u").test(said);
+  };
+  // A message the stand mailed comes with a header (store.py) before its text.
+  const mailHeader = /^From: [^\n]*\n(?:[^\n]*\n)*?Sent: [^\n]*\n\n/;
+  // *exact*: the record is the message and nothing else, as the stand must know before it drops
+  // the only copy of a send it never heard back about; otherwise its whole words anywhere in it.
+  const holds = (recorded, sent, exact = false) => {
     const said = withoutAttached(recorded).text;
     const head = said.endsWith(cutMarker) ? said.slice(0, -cutMarker.length).trimStart() : "";
-    if (head.trim().length < shortestCut) return squeezed(said).includes(squeezed(sent));
+    if (head.trim().length < shortestCut) {
+      return exact ? squeezed(said.replace(mailHeader, "")) === squeezed(sent) : within(said, sent);
+    }
 
     const whole = squeezed(sent), start = squeezed(head);
     return whole.length > start.length && whole.startsWith(start);
   };
   const said = entries => entries.filter(e => e.role === "user" || e.role === "other");
-  const matching = (text, entries) => said(entries).filter(e => holds(e.text, text)).length;
+  const matching = (text, entries, exact = false) => said(entries).filter(e => holds(e.text, text, exact)).length;
   // Each pending send ({text, seen}, oldest first) takes the first record holding its text after
   // the *seen* that already did when it was sent, and each record is taken once: a record taken by
   // one send counts toward the *seen* of each later send it also holds, so the later one waits
   // for a record of its own. The sends still pending come back with their *seen* brought up to date.
+  // A send still *sending*, or with a *check*, counts only an exact record, after its *exactly*
+  // (its *seen* for those): if it fails, its text may be the only copy.
   const unrecorded = (pending, entries) => {
     const records = said(entries);
-    const holding = p => records.flatMap((e, i) => holds(e.text, p.text) ? [i] : []);
-    const left = pending.map(p => ({...p, seen: p.seen ?? 0}));
+    const exact = p => Boolean(p.sending || p.check);
+    const counted = p => exact(p) ? "exactly" : "seen";
+    const holding = p => records.flatMap((e, i) => holds(e.text, p.text, exact(p)) ? [i] : []);
+    const left = pending.map(p => ({...p, seen: p.seen ?? 0, exactly: p.exactly ?? p.seen ?? 0}));
     return left.filter((p, at) => {
-      const taken = holding(p)[p.seen];
+      const taken = holding(p)[p[counted(p)]];
       if (taken === undefined) return true;
 
       for (const later of left.slice(at + 1)) {
-        if (holding(later).indexOf(taken) >= later.seen) later.seen += 1;
+        if (holding(later).indexOf(taken) >= later[counted(later)]) later[counted(later)] += 1;
       }
       return false;
     });
@@ -55,5 +76,40 @@
       return [...before, item];
     }), ...left];
   };
-  window.groveSent = {matching, unrecorded, inTime, withoutAttached};
+  // A send the page never heard back about (*check*: when it gave up) may have reached the lemon,
+  // so its text waits for a read of the conversation *asked* after that: recorded there, it's gone
+  // from *before* and never comes back to the *box*; not, it comes back once. Sends that came back
+  // together share a *restored* note of the box they made and what was there before (*rest*);
+  // each one recorded later leaves the box again only while the box is just as that note says,
+  // since anything typed since is the user's.
+  const checked = (before, left, box, asked) => {
+    const kept = new Set(left.map(p => p.key));
+    const made = (members, rest) => [...members.map(p => p.text), rest].filter(Boolean).join("\n");
+    let text = box;
+    const notes = new Map();  // a group's asked -> its note now, or null once the box isn't its own
+    for (const p of before.filter(p => p.restored && !kept.has(p.key))) {
+      const note = notes.has(p.restored.at) ? notes.get(p.restored.at) : p.restored;
+      if (note === null || text !== note.box) { notes.set(p.restored.at, null); continue; }
+
+      text = made(left.filter(q => q.restored && q.restored.at === note.at), note.rest);
+      notes.set(note.at, {...note, box: text});
+    }
+    const back = left.filter(p => p.check && !p.restored && asked > p.check);
+    const returned = back.length ? made(back, text) : text;
+    const restored = {at: asked, box: returned, rest: text};
+    return {
+      pending: left.map(p => back.includes(p) ? {...p, restored}
+        : p.restored && notes.get(p.restored.at) ? {...p, restored: notes.get(p.restored.at)} : p),
+      box: returned,
+      back: back.length > 0,
+    };
+  };
+  // Whether an input that took the box from *was* to *box* (*how*: its inputType, or "load" for a
+  // stored draft) is a keyboard putting back the message last sent (*last*: {text, at}, kept only
+  // until the box's next edit): the whole message at once into an empty box, as the keyboard's
+  // unfinished words, within *within* ms of the send. Typing, even a one-key reply, is insertText.
+  const echoes = (was, box, how, last, at, within = 10 * 60 * 1000) =>
+    Boolean(last && !was && (how === "insertCompositionText" || how === "load")
+      && box.trim() && box.trim() === last.text.trim() && at - last.at < within);
+  window.groveSent = {matching, unrecorded, checked, echoes, inTime, withoutAttached};
 })();
