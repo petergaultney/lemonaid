@@ -237,11 +237,11 @@ def test_a_signed_message_in_two_shared_folders_is_delivered_once_then_held_as_a
         po_box_config.PoBoxConfig(trust=frozenset({"ada"})), local, lambda login: public(key)
     )
 
-    [(path, text, kept)] = batch_wait._messages(local, (first.inbox, second.inbox), judge)
+    [(path, text, kept)] = batch_wait._messages(local, (first.inbox, second.inbox), judge, 30, "")
     assert "(verified)" in text
     po_box.inbox.claim(path, local, 7, text, kept)
 
-    [(_, again, _)] = batch_wait._messages(local, (first.inbox, second.inbox), judge)
+    [(_, again, _)] = batch_wait._messages(local, (first.inbox, second.inbox), judge, 30, "")
     assert "held back as forged: it is a copy of a message already received" in again
 
 
@@ -259,7 +259,7 @@ def test_a_notice_names_its_kept_file_when_an_earlier_claim_in_the_batch_expires
     (card.inbox / "b.md").write_bytes(b"\xff not text")
     local = tmp_path / "mailbox" / "plan.BlessBar"
 
-    messages = batch_wait._messages(local, (card.inbox,), po_box.verdict.unjudged)
+    messages = batch_wait._messages(local, (card.inbox,), po_box.verdict.unjudged, 30, "")
     for path, text, kept in messages:
         po_box.inbox.claim(path, local, 7, text, kept)
 

@@ -921,6 +921,7 @@ When `lemonaid tell` finds that its recipient won't read the message, because it
 root = "~/work/vault/lemon-post"  # the shared folder; unset (and no folders) means no PO boxes
 owner = "sam"                     # this machine's folder under lemons/; default $USER
 keep_read_days = 7
+keep_held_days = 30               # how long mail held back as unverified waits to be trusted
 github = "samk"                   # optional: sign mail sent from here as this GitHub user...
 signing_key = "~/.ssh/id_ed25519.pub"  # ...with this key, one of theirs on GitHub, held in ssh-agent
 trust = { github = ["ada", "bobsmith"] }  # optional: GitHub users whose signed mail counts as verified
@@ -936,7 +937,7 @@ unverified = "hold"               # default: unverified above
 
 Gives a lemon whose brief says `po-box: true` a second mailbox in a shared folder that teammates' lemonaids can write. Setting it is the only confirmation: lemons on this machine then open their own boxes as they need them. With several folders, a lemon's box opens in each, and `tell` sends through the first one, in this order, where the address has a box. See [PO boxes](po-box.md).
 
-`github` and `signing_key` together sign outgoing PO box mail; `trust` labels incoming mail verified, unverified or forged against each sender's keys on GitHub. It is keyed by trust root, so it says whom you trust and where their keys come from; `github` is the only root so far. `unverified` decides whether unsigned and unverified mail is delivered or held back, for every folder or one at a time. `pin_keys` makes a trusted user's newly added GitHub keys wait for `lemonaid po-box keys --accept`. Unset, mail is sent and labeled as before. See [Signed mail](po-box.md#signed-mail).
+`github` and `signing_key` together sign outgoing PO box mail; `trust` labels incoming mail verified, unverified or forged against each sender's keys on GitHub. It is keyed by trust root, so it says whom you trust and where their keys come from; `github` is the only root so far. `unverified` decides whether unsigned and unverified mail is delivered or held back, for every folder or one at a time; held mail waits in quarantine for `keep_held_days`, and arrives if its sender becomes trusted in that time. `pin_keys` makes a trusted user's newly added GitHub keys wait for `lemonaid po-box keys --accept`. Unset, mail is sent and labeled as before. See [Signed mail](po-box.md#signed-mail).
 
 ## `[rules]`
 

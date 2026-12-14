@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .. import po_box
 from ..brief import identity, po_box_switch
-from ..config import load_config
+from ..config import get_config_path, load_config
 from ..log import get_logger
 from ..messages import store
 from . import (
@@ -30,7 +30,11 @@ _log = get_logger("watch.batch_wait")
 
 
 def _messages(
-    mailbox: Path, boxes: tuple[Path, ...], judge: po_box.verdict.Judge
+    mailbox: Path,
+    boxes: tuple[Path, ...],
+    judge: po_box.verdict.Judge,
+    held_days: int,
+    policy: str,
 ) -> list[tuple[Path, str, Path | None]]:
     """Pending mail as (path, text, where a PO box message is kept once read), judged afresh
     under the caller's receive lock. A PO box message whose name repeats one earlier in the
@@ -38,7 +42,10 @@ def _messages(
     shows it as a copy."""
     first: dict[str, Path] = {}
     for box in boxes:
-        for path in po_box.inbox.pending(box):
+        for path in [
+            *po_box.inbox.pending(box),
+            *po_box.inbox.released(box, held_days, judge, policy, mailbox),
+        ]:
             first.setdefault(path.name, path)
     return [
         *(
@@ -47,10 +54,17 @@ def _messages(
             if path.is_file() and not path.is_symlink()
         ),
         *(
-            (path, po_box.inbox.labeled(path, kept, judge), kept)
-            for path, kept in po_box.inbox.destinations(first.values()).items()
+            (path, *po_box.inbox.labeled(path, name, judge))
+            for path, name in po_box.inbox.destinations(first.values()).items()
         ),
     ]
+
+
+def _changed_at(path: Path) -> int:
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return 0
 
 
 _HEADLINE_LABELS = 3
@@ -186,9 +200,12 @@ def wait(
     running: dict[tuple, scouts.Scout] = {}
     pending: list[scouts.Pending] = []
     wake = threading.Event()
-    unwatch = pacing.watch([path, mailbox, *harness[0]], harness[1], wake)
+    config_file = get_config_path()
+    unwatch = pacing.watch([path, mailbox, config_file, *harness[0]], harness[1], wake)
     boxes: tuple[Path, ...] = ()
-    judge = po_box.verdict.judge(config.po_box, mailbox, po_box.github_keys.from_github)
+    config_at, settings = _changed_at(config_file), config.po_box
+    judge = po_box.verdict.judge(settings, mailbox, po_box.github_keys.from_github)
+    policy = po_box.verdict.policy(settings)
     unwatch_boxes = pacing.watch([], [], wake)
     since, last_messages = 0.0, ()
     children: frozenset[tuple[str, ...]] = frozenset()
@@ -196,10 +213,14 @@ def wait(
     try:
         while still_attached():
             beat()
+            if (at := _changed_at(config_file)) != config_at:
+                config_at, settings = at, load_config(config_file).po_box
+                judge = po_box.verdict.judge(settings, mailbox, po_box.github_keys.from_github)
+                policy = po_box.verdict.policy(settings)
             inboxes = tuple(
                 card.inbox
                 for card in po_box_switch.keep(
-                    path, mailbox, config.po_box, datetime.datetime.now(datetime.UTC)
+                    path, mailbox, settings, datetime.datetime.now(datetime.UTC)
                 )
             )
             if inboxes != boxes:
@@ -238,7 +259,11 @@ def wait(
                 return True
 
             with store.receive_lock(mailbox, wait=False) as held:
-                messages = _messages(mailbox, boxes, judge) if held else []
+                messages = (
+                    _messages(mailbox, boxes, judge, settings.keep_held_days, policy)
+                    if held
+                    else []
+                )
                 names = tuple(p.name for p, _, _ in messages)
                 if names != last_messages:
                     last_messages, since = names, time.monotonic()
@@ -300,7 +325,7 @@ def wait(
                         else:
                             try:
                                 po_box.inbox.claim(
-                                    message, mailbox, config.po_box.keep_read_days, body, kept
+                                    message, mailbox, settings.keep_read_days, body, kept
                                 )
                             except OSError as error:
                                 _log.warning(
