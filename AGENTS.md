@@ -36,6 +36,11 @@ When a setting is unset, lemonaid does nothing or says nothing. It never falls b
 `~/.lemons/mailbox/<lemon-id>/`, `lemonaid mailbox watch`). The *inbox* is only the user's
 attention list (`lma`, `lemonaid inbox`). Never call the mailbox an inbox.
 
+## Commits and pull requests
+
+- **No harness attribution.** Commit messages and PR descriptions carry no "Generated with ..." line, no `Co-Authored-By` trailer naming an agent, and no "via X + agent" byline. The commit's author is the human responsible for the work.
+- **Read a PR's live body immediately before every edit.** CI writes parts of it, such as the "Diff breakdown" section (`.github/workflows/diff-stats.yml`) at the bottom. Edit the fetched body and keep those parts; never write a body from memory over the live one.
+
 ## Before Committing
 
 1. **Add one change file** to `changes/`, `YYYY-MM-DD-two-to-six-word-title.md`, dated the day the work started. Its first line is `# Patch`, `# Minor` or `# Major`; the rest is the changelog entry. See `changes/README.md`.
