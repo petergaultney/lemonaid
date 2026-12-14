@@ -8,9 +8,10 @@ held back as forged (see `verdict`).
 """
 
 import datetime
+import itertools
 import os
 import time
-import uuid
+from collections import abc
 from pathlib import Path
 
 from .. import po_box_config
@@ -73,19 +74,39 @@ def _how_to_reply(text: str) -> str:
     )
 
 
-def labeled(path: Path, judge: verdict.Judge = verdict.unjudged) -> str:
+def _unused(path: Path, taken: abc.Container[Path] = ()) -> Path:
+    """*path*, or the first free numbered name beside it when a copy of the message already took
+    it, so a replayed message never overwrites the record of the one it copies."""
+    names = itertools.chain(
+        [path], (path.with_name(f"{path.stem}.copy-{n}{path.suffix}") for n in itertools.count(1))
+    )
+    return next(free for free in names if free not in taken and not free.exists())
+
+
+def destinations(messages: abc.Iterable[Path]) -> dict[Path, Path]:
+    """Where each of *messages* will be kept in `read/`, distinct from each other and from what is
+    there now. Chosen before any is labeled, so a notice names the file its message becomes even
+    when an earlier claim in the batch expires an old one."""
+    kept: dict[Path, Path] = {}
+    for message in messages:
+        kept[message] = _unused(message.parent / READ / message.name, kept.values())
+    return kept
+
+
+def labeled(path: Path, kept: Path, judge: verdict.Judge = verdict.unjudged) -> str:
+    """*kept*: where *path* will be once read, which a notice that holds it back names."""
     size = path.stat().st_size
     if size > MAX_BYTES:
-        return f"{LABEL}\n\nA {size}-byte message, over the {MAX_BYTES}-byte limit, was not delivered. It is at {path}.\n"
+        return f"{LABEL}\n\nA {size}-byte message, over the {MAX_BYTES}-byte limit, was not delivered. It is at {kept}.\n"
 
     try:
         text = path.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
-        return f"{LABEL}\n\nA message that isn't UTF-8 text was not delivered. It is at {path}.\n"
+        return f"{LABEL}\n\nA message that isn't UTF-8 text was not delivered. It is at {kept}.\n"
 
     found = judge(path, text)
     if found.kind == "forged" or found.held:
-        return verdict.held_back(found, path)
+        return verdict.held_back(found, kept)
 
     shown = found.shown or text
     return f"{verdict.heading(found)} {_how_to_reply(shown)}\n\n{shown}"
@@ -101,32 +122,27 @@ def _forget_old(read_dir: Path, keep_days: int) -> None:
             continue
 
 
-def _unused(path: Path) -> Path:
-    """*path*, or a name beside it when a copy of the message already took it, so a replayed
-    message never overwrites the record of the one it copies."""
-    return path if not path.exists() else path.with_name(f"{path.stem}.copy-{uuid.uuid4().hex}.md")
-
-
-def claim(message: Path, local_mailbox: Path, keep_days: int, text: str) -> tuple[Path, str]:
-    """(where *message* now is in `read/`, *text*, its labeled text); it stays pending if this fails."""
+def claim(
+    message: Path, local_mailbox: Path, keep_days: int, text: str, kept: Path
+) -> tuple[Path, str]:
+    """(*kept*, where *message* now is in `read/`, *text*); it stays pending if this fails."""
     record = _unused(local_mailbox / "done" / message.name)
     record.parent.mkdir(parents=True, exist_ok=True)
     journal.write_atomic(record, text)
     read_dir = message.parent / READ
-    claimed = _unused(read_dir / message.name)
     try:
         read_dir.mkdir(exist_ok=True)
-        message.rename(claimed)
+        message.rename(kept)
     except OSError:
         record.unlink(missing_ok=True)
         raise
 
     try:
-        claimed.touch()  # its modified time becomes when it was read, for _forget_old
+        kept.touch()  # its modified time becomes when it was read, for _forget_old
         _forget_old(read_dir, keep_days)
     except OSError as error:
-        _log.warning("received %s, but cleaning up %s failed: %s", claimed.name, read_dir, error)
-    return claimed, text
+        _log.warning("received %s, but cleaning up %s failed: %s", kept.name, read_dir, error)
+    return kept, text
 
 
 def take_next(
@@ -134,7 +150,8 @@ def take_next(
 ) -> tuple[Path, str] | None:
     for path in pending(inbox):
         try:
-            return claim(path, local_mailbox, keep_days, labeled(path, judge))
+            kept = _unused(path.parent / READ / path.name)
+            return claim(path, local_mailbox, keep_days, labeled(path, kept, judge), kept)
         except FileNotFoundError:
             continue
 
@@ -214,9 +231,10 @@ def send(
 def unread_to_local(inbox: Path, local_mailbox: Path, judge: verdict.Judge) -> int:
     """Move every unread message into the local mailbox, where the lemon still reads it."""
     moved = 0
-    for path in pending(inbox):
+    for path, kept in destinations(pending(inbox)).items():
         local_mailbox.mkdir(parents=True, exist_ok=True)
-        journal.write_atomic(_unused(local_mailbox / path.name), labeled(path, judge))
-        path.unlink()
+        journal.write_atomic(_unused(local_mailbox / path.name), labeled(path, kept, judge))
+        kept.parent.mkdir(exist_ok=True)
+        path.rename(kept)
         moved += 1
     return moved

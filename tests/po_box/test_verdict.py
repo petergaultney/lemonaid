@@ -265,11 +265,12 @@ def test_a_folder_that_holds_unverified_mail_delivers_only_a_notice(card, tmp_pa
     _unsigned(card)
     judge = verdict.judge(_folder_config(card, hold_unverified=True), tmp_path / "local", str)
 
-    text = inbox.take_next(card.inbox, tmp_path / "local", 7, judge)[1]
+    kept, text = inbox.take_next(card.inbox, tmp_path / "local", 7, judge)
 
     assert "An unsigned message was held back: this folder delivers only verified mail" in text
     assert "ada" not in text
     assert _BODY not in text
+    assert text.endswith(f"It is at {kept}.\n") and _BODY in kept.read_text()
 
 
 def test_unverified_mail_that_is_delivered_carries_the_users_note(card, tmp_path):
