@@ -3,12 +3,15 @@
 import asyncio
 
 from textual.app import App
+from textual.containers import Vertical
 from textual.widgets import Label, OptionList
 
 from lemonaid.inbox.tui.edits import add_to_group_picker
 
 
-def _run(steps, drawn=("Relay", "Review"), inactive=("metrics", "explore"), show=False):
+def _run(
+    steps, drawn=("Relay", "Review"), inactive=("metrics", "explore"), show=False, size=(100, 40)
+):
     """Run *steps* on the screen; returns (what it dismissed with, its show_inactive, steps' result).
 
     What it dismissed with is a list: empty when it didn't close.
@@ -18,7 +21,7 @@ def _run(steps, drawn=("Relay", "Review"), inactive=("metrics", "explore"), show
         chosen: list[str | None] = []
         screen = add_to_group_picker.AddToGroupScreen("Add lemon to a group", drawn, inactive, show)
         app = App()
-        async with app.run_test(size=(100, 40)) as pilot:
+        async with app.run_test(size=size) as pilot:
             app.push_screen(screen, chosen.append)
             await pilot.pause()
             seen = await steps(screen, pilot)
@@ -145,3 +148,17 @@ def test_escape_dismisses_with_none_and_keeps_whether_inactive_are_shown():
 
     assert picked == [None]
     assert shown is True
+
+
+def test_the_dialog_keeps_the_pickers_look_and_fits_a_pane_narrower_than_it():
+    async def steps(screen, pilot):
+        box = screen.query_one(Vertical)
+        title = screen.query("Label").first()
+        return box.outer_size.width, box.styles.padding.left, title.size.height
+
+    *_, (width, padding, title_lines) = _run(
+        steps, drawn=("Relay",), inactive=("metrics",), size=(45, 40)
+    )
+
+    assert (width, padding) == (45, 2)
+    assert title_lines == 1  # "Add lemon to a group" fits, so no clipped title either
