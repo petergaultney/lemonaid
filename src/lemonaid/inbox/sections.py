@@ -90,6 +90,16 @@ def beside_their_lemons(
     return result
 
 
+def group_names_of(
+    rows: abc.Iterable[db.Notification], memberships: abc.Mapping[str, abc.Collection[str]]
+) -> frozenset[str]:
+    """The names of the groups some row belongs to, by its channel in *memberships*.
+
+    Given the inbox's current rows, these are the groups `layout` draws outside a search.
+    """
+    return frozenset(name for n in rows for name in memberships.get(n.channel, ()))
+
+
 def layout(
     shown: abc.Sequence[db.Notification],
     folded: abc.Sequence[db.Notification],
@@ -220,13 +230,13 @@ def layout(
             for n in grouped[group.name]
         )
 
+    with_a_lemon = group_names_of([*every, *current], memberships)
+
     def is_drawn(group: groups.store.Group) -> bool:
         if not empty_groups:
             return shows_a_row(group)
 
-        return bool(grouped[group.name]) or any(
-            group.name in memberships.get(n.channel, ()) for n in current
-        )
+        return group.name in with_a_lemon
 
     outside = [n for n in (every if fold_open else shown) if n.channel not in in_a_group]
     pins = {n.channel for n in outside if n.channel in pinned}

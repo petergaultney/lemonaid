@@ -361,3 +361,21 @@ def test_a_reply_the_fold_took_stays_folded_in_a_group_as_outside_one():
 
     assert _keys(grouped) == ["group:1", "1@1"]
     assert _keys(loose) == ["1"]
+
+
+def test_group_names_of_is_every_group_a_row_belongs_to():
+    briefed, stray, loose = _n(1, "briefed"), _n(2, "claude:stray"), _n(3, "loose")
+    memberships = {"briefed": ("A",), "claude:stray": ("B",), "gone": ("C",)}
+
+    assert sections.group_names_of([briefed, stray, loose], memberships) == {"A", "B"}
+
+
+def test_group_names_of_matches_the_groups_layout_draws_outside_a_search():
+    rows = [_n(1, "a"), _n(2, "b")]
+    memberships = {"a": ("A",), "b": ("B",), "gone": ("C",)}
+    all_groups = [_group(1, "A"), _group(2, "B"), _group(3, "C")]
+
+    entries, _ = sections.layout(rows[:1], [], set(), memberships, all_groups, {}, current=rows)
+
+    drawn = {e.group.name for e in entries if isinstance(e, sections.Header)}
+    assert drawn == sections.group_names_of(rows, memberships) == {"A", "B"}
