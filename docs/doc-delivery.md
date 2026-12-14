@@ -69,7 +69,7 @@ reminder: Open every PR as a draft.
 
 | Kind | Matches |
 |---|---|
-| `command` | A regex searched in each simple command of a shell call, after splitting at `&&`, `\|\|`, `;`, `\|` and newlines and dropping leading `NAME=value` assignments. The split ignores quoting. |
+| `command` | A regex searched in each simple command of a shell call, after splitting at `&&`, `\|\|`, `;`, `\|` and newlines and dropping leading `NAME=value` assignments. A separator inside quotes, `${...}` or `$((...))` doesn't split, and the commands inside a `$(...)` are searched on their own as well. A `#` comment isn't searched, and neither is a heredoc's body, from the line after `<<WORD` to the line that is `WORD` (the line that opens it is). A quote that never closes counts as a plain character. |
 | `edit` | A glob on a file the call writes: a Claude Code file tool's path, or a file a Codex patch adds, updates or moves to. |
 | `create` | The same, for a file the call creates. |
 | `prompt` | A regex searched in the user's message. |
