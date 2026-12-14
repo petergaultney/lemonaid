@@ -167,17 +167,18 @@ def _locked(lock: Path, now: float) -> bool:
 
 def hours(
     cache: Path, claude_roots: abc.Sequence[Path], codex_roots: abc.Sequence[Path], now: float
-) -> Hours:
-    """The cached hours, rebuilt first if they were last built before today. While another
-    process rebuilds, the cache as it stands."""
+) -> tuple[float, Hours]:
+    """When the cache was built, and its hours, which hold all usage before then (the last one
+    partly). Rebuilt first if it was last built before today; while another process rebuilds,
+    the cache as it stands."""
     built_at, cached = _load(cache)
     if built_at >= _start_of_today(now):
-        return cached
+        return built_at, cached
 
     lock = cache.with_suffix(".lock")
     cache.parent.mkdir(parents=True, exist_ok=True)
     if _locked(lock, now):
-        return cached
+        return built_at, cached
 
     try:
         started = time.monotonic()
@@ -188,4 +189,4 @@ def hours(
     finally:
         lock.unlink(missing_ok=True)
 
-    return merged
+    return now, merged

@@ -39,6 +39,16 @@ def _scores(scores: abc.Sequence[backtest.Score]) -> list[str]:
         ),
         f"    overall: {statistics.mean(s.clock for s in scores):.1f} / "
         f"{statistics.mean(s.curve for s in scores):.1f}",
+        "  projected total, mean error in percent of the window's total "
+        "(clock / typical week / with the week before):",
+        *(
+            f"    window from {dt.datetime.fromtimestamp(s.start):%a %b %d %H:%M}: "
+            f"{s.projected.clock:.0f} / {s.projected.curve:.0f} / {s.projected.level:.0f}"
+            for s in scores
+        ),
+        f"    overall: {statistics.mean(s.projected.clock for s in scores):.0f} / "
+        f"{statistics.mean(s.projected.curve for s in scores):.0f} / "
+        f"{statistics.mean(s.projected.level for s in scores):.0f}",
     ]
 
 

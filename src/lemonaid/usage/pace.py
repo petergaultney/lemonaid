@@ -4,7 +4,7 @@ week, against how that week usually goes."""
 import datetime
 from dataclasses import dataclass
 
-from . import samples, settings, weekly
+from . import level, samples, settings, weekly
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,18 @@ def elapsed_percent(s: samples.Sample, now: float) -> float:
     return weekly.share(s.curve.weights, window_start(s), now, s.curve.tz) * 100
 
 
+def level_factor(s: samples.Sample, now: float) -> float:
+    """What a typical week's projection multiplies the window's level so far by; see `level`."""
+    if not s.curve:
+        return 1.0
+
+    return level.factor(s.curve, window_start(s), s.curve.through, now)
+
+
+def _projected(used: float, elapsed_share: float, factor: float) -> float:
+    return used + (1 - elapsed_share) * used / elapsed_share * factor
+
+
 def _time_at(s: samples.Sample, percent: float) -> float:
     if not s.curve:
         return window_start(s) + percent / 100 * s.window_minutes * 60
@@ -38,12 +50,12 @@ def _time_at(s: samples.Sample, percent: float) -> float:
     return weekly.time_at_share(s.curve.weights, window_start(s), percent / 100, s.curve.tz)
 
 
-def _projected_range(s: samples.Sample, now: float) -> tuple[float, float] | None:
+def _projected_range(s: samples.Sample, now: float, factor: float) -> tuple[float, float] | None:
     if not s.curve:
         return None
 
     projections = [
-        s.used_percent / share
+        _projected(s.used_percent, share, factor)
         for week in s.curve.weeks
         if (share := weekly.share(week, window_start(s), now, s.curve.tz)) > 0
     ]
@@ -64,11 +76,13 @@ def pace(s: samples.Sample, now: float, config: settings.UsageConfig) -> Pace | 
     if not ready(s, elapsed, config) or s.used_percent <= 0:
         return None
 
+    factor = level_factor(s, now)
+
     return Pace(
         elapsed,
-        s.used_percent / elapsed * 100,
-        _time_at(s, 100 / s.used_percent * elapsed),
-        _projected_range(s, now),
+        _projected(s.used_percent, elapsed / 100, factor),
+        _time_at(s, elapsed + (100 - s.used_percent) * elapsed / (s.used_percent * factor)),
+        _projected_range(s, now, factor),
     )
 
 

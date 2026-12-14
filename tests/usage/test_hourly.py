@@ -40,7 +40,7 @@ def test_each_call_counts_once_by_weighted_tokens(tmp_path):
     (codex / "s.jsonl").write_text(f"{repeated}\n{repeated}\n{later_repeat}\n")
     (codex / "fork.jsonl").write_text(f"{repeated}\n")
 
-    found = hourly.hours(tmp_path / "hourly.json", [claude.parent], [codex], _NOW)
+    _, found = hourly.hours(tmp_path / "hourly.json", [claude.parent], [codex], _NOW)
 
     assert found["claude"] == {int(_HOUR): 10 + 0.1 * 100 + 5 * 2}
     assert found["codex"] == {int(_HOUR): 10 + 0.1 * 90 + 8 * 1}
@@ -58,8 +58,8 @@ def test_the_cache_is_reused_the_same_day_and_keeps_hours_whose_files_are_gone(t
     new = claude / "new.jsonl"
     new.write_text(_claude_line("m2", _NOW + 86400, 2) + "\n")
     os.utime(new, (_NOW + 86400 + 60, _NOW + 86400 + 60))
-    same_day = hourly.hours(cache, [claude.parent], [codex], _NOW + 60)
-    next_day = hourly.hours(cache, [claude.parent], [codex], _NOW + 2 * 86400)
+    _, same_day = hourly.hours(cache, [claude.parent], [codex], _NOW + 60)
+    _, next_day = hourly.hours(cache, [claude.parent], [codex], _NOW + 2 * 86400)
 
     assert list(same_day["claude"]) == [int(_HOUR)]
     assert sorted(next_day["claude"]) == [int(_HOUR), int((_NOW + 86400) // 3600 * 3600)]
@@ -75,6 +75,6 @@ def test_a_codex_repeat_after_a_rebuild_is_not_a_new_call(tmp_path):
     with session.open("a") as f:
         f.write(_codex_line(_NOW + 86400) + "\n")
     os.utime(session, (_NOW + 86400 + 60, _NOW + 86400 + 60))
-    found = hourly.hours(cache, [claude.parent], [codex], _NOW + 2 * 86400)
+    _, found = hourly.hours(cache, [claude.parent], [codex], _NOW + 2 * 86400)
 
     assert list(found["codex"]) == [int(_HOUR)]
