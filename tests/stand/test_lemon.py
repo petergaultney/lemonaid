@@ -255,14 +255,7 @@ def test_say_keeps_an_openclaw_send_error_off_the_mail_fallback(monkeypatch):
         db.register_working(
             conn, "openclaw:agent:main:probe", "", name="probe", switch_source="openclaw-chat"
         )
-    refuse = lambda row, config, text: "gateway timed out"  # noqa: E731
-    found = pick.named("tmux")
-    assert found is not None
-    monkeypatch.setattr(
-        lemon.pick,
-        "named",
-        lambda name: interface.FrontEnd(found.terminal, found.open_beside, None, refuse),
-    )
+    monkeypatch.setattr(lemon.chat, "send_restoring", lambda *args: "gateway timed out")
     monkeypatch.setattr(lemon.drafts, "of", lambda channel: "")
     monkeypatch.setattr(lemon, "_mail", lambda *args: pytest.fail("queued mail after an error"))
 
@@ -299,7 +292,9 @@ def test_say_puts_attached_files_paths_into_a_typing_lemons_text(worker, monkeyp
 def test_say_sends_an_openclaw_session_the_files_themselves(monkeypatch):
     sent = []
     monkeypatch.setattr(
-        lemon.chat, "send", lambda key, text, files=(): sent.append((key, text, files)) or ""
+        lemon.chat,
+        "send_restoring",
+        lambda key, text, files=(): sent.append((key, text, files)) or "",
     )
     with db.connect() as conn:
         db.register_working(

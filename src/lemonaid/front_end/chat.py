@@ -10,31 +10,57 @@ import uuid
 from collections import abc
 
 from ..config import Config
-from ..harness.openclaw import gateway, sessions
+from ..harness.openclaw import gateway, restore, sessions
 from ..inbox import db
+from ..log import get_logger
 from . import interface
+
+_log = get_logger("front_end.chat")
 
 NAME = "openclaw-chat"
 _SEND_TIMEOUT_SECONDS = 60  # the gateway answers once it has started the turn
 
 
-def send(session_key: str, text: str, attachments: abc.Sequence[dict] = ()) -> str:
-    """Send *text* into a session as its user's, with *attachments* as `chat.send` takes them
-    (`mimeType`, `fileName`, base64 `content`). Returns why not, or ""."""
+def _send(session_key: str, text: str, attachments: abc.Sequence[dict]) -> None:
     params = {
         "sessionKey": session_key,
         "message": text,
         "idempotencyKey": str(uuid.uuid4()),
         **({"attachments": list(attachments)} if attachments else {}),
     }
+    gateway.call(  # files are too large for the CLI's command line
+        sessions.cli(),
+        "chat.send",
+        params,
+        _SEND_TIMEOUT_SECONDS,
+        **({"by_cli": False} if attachments else {}),
+    )
+
+
+def send(session_key: str, text: str, attachments: abc.Sequence[dict] = ()) -> str:
+    """Send *text* into a session as its user's, with *attachments* as `chat.send` takes them
+    (`mimeType`, `fileName`, base64 `content`). Returns why not, or ""."""
     try:
-        gateway.call(  # files are too large for the CLI's command line
-            sessions.cli(),
-            "chat.send",
-            params,
-            _SEND_TIMEOUT_SECONDS,
-            **({"by_cli": False} if attachments else {}),
-        )
+        _send(session_key, text, attachments)
+    except OSError as error:
+        return f"chat.send failed: {error}"
+
+    return ""
+
+
+def send_restoring(session_key: str, text: str, attachments: abc.Sequence[dict] = ()) -> str:
+    """`send`, for text a person typed: an archived session is restored and sent to once more.
+    A second refusal is reported, not retried."""
+    try:
+        try:
+            _send(session_key, text, attachments)
+        except gateway.Refused as error:
+            if not restore.is_archived_refusal(error):
+                raise
+
+            _log.info("restoring archived session %s to deliver typed text", session_key)
+            restore.restore(sessions.cli(), session_key)
+            _send(session_key, text, attachments)
     except OSError as error:
         return f"chat.send failed: {error}"
 
