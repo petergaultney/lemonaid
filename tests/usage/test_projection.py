@@ -1,4 +1,5 @@
 import datetime as dt
+import zoneinfo
 
 import pytest
 
@@ -77,3 +78,24 @@ def test_the_range_contains_the_typical_week_all_the_way_to_the_reset(weeks):
         assert (end.low, end.week, end.high) == pytest.approx(
             (low, at_reset.projected_percent, high)
         )
+
+
+@pytest.mark.parametrize("start", [dt.date(2026, 3, 2), dt.date(2026, 10, 26)])
+def test_the_chart_ends_at_the_projection_when_the_window_crosses_a_clock_change(start):
+    """From a Monday midnight, the spring window repeats the Monday 00:00 hour at its end, and the
+    autumn one stops before the Sunday 23:00 hour."""
+    tz = zoneinfo.ZoneInfo("America/New_York")
+    even = tuple(1 / 21 if h % 24 in (0, 12, 23) else 0 for h in range(168))
+    early = tuple(v * (1.5 if h < 72 else 0.625) for h, v in enumerate(even))
+    begins = dt.datetime.combine(start, dt.time(), tz).timestamp()
+    s = samples.Sample(40, int(begins + WEEK_S), 10080, weekly.Curve(even, (even, early), tz))
+    now = begins + 72 * 3600
+
+    p = projection.projection(s, now, _CONFIG)
+    at_reset = pace.pace(s, now, _CONFIG)
+
+    assert p and at_reset and at_reset.projected_range
+    end = p.points[-1]
+    assert (end.week, end.low, end.high) == pytest.approx(
+        (at_reset.projected_percent, *at_reset.projected_range)
+    )

@@ -39,8 +39,17 @@ def level_factor(s: samples.Sample, now: float) -> float:
     return level.factor(s.curve, window_start(s), s.curve.through, now)
 
 
-def _projected(used: float, elapsed_share: float, factor: float) -> float:
-    return used + (1 - elapsed_share) * used / elapsed_share * factor
+def _remaining_share(s: samples.Sample, now: float) -> float:
+    """Not always 1 minus the share elapsed: a window that crosses a clock change repeats or
+    misses an hour of the typical week."""
+    if not s.curve:
+        return 1 - clock_elapsed_percent(s, now) / 100
+
+    return weekly.share(s.curve.weights, now, s.resets_at, s.curve.tz)
+
+
+def _projected(used: float, elapsed_share: float, remaining_share: float, factor: float) -> float:
+    return used + remaining_share * used / elapsed_share * factor
 
 
 def _time_at(s: samples.Sample, percent: float) -> float:
@@ -59,7 +68,7 @@ def _projected_range(
         return None
 
     projections = [
-        _projected(s.used_percent, share, factor)
+        _projected(s.used_percent, share, weekly.share(week, now, s.resets_at, s.curve.tz), factor)
         for week in s.curve.weeks
         if (share := weekly.share(week, window_start(s), now, s.curve.tz)) > 0
     ]
@@ -81,8 +90,7 @@ def pace(s: samples.Sample, now: float, config: settings.UsageConfig) -> Pace | 
         return None
 
     factor = level_factor(s, now)
-
-    projected = _projected(s.used_percent, elapsed / 100, factor)
+    projected = _projected(s.used_percent, elapsed / 100, _remaining_share(s, now), factor)
 
     return Pace(
         elapsed,
