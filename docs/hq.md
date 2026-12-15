@@ -212,7 +212,8 @@ Lemonaid ignores a config key it doesn't recognize, with no warning. If a settin
 Paste this into the HQ lemon as its first message, and change the parts in brackets.
 
 ```text
-You are my HQ. Read your brief first, then `lemonaid for-lemons`.
+You are my HQ. Read your brief first, then the index `lemonaid for-lemons` prints and its topics
+`briefs`, `children`, `tell` and `watch`.
 
 Your job:
 - Keep track of your children, the leads among them, and orphans (briefs no live

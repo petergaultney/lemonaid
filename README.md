@@ -137,5 +137,5 @@ Run `lma`, then start a lemon in any harness you set up and give it a prompt. It
 
 - [All the docs, by purpose](docs/README.md)
 - [Configuration reference](docs/config.md): `~/.config/lemonaid/config.toml`
-- [Lemonaid for lemons](docs/for-lemons.md): the commands and JSON output lemons use. `lemonaid for-lemons` prints it from any install.
+- [Lemonaid for lemons](docs/for-lemons.md): the commands and JSON output lemons use. `lemonaid for-lemons` prints its index from any install, and `lemonaid for-lemons <topic>` one topic.
 - [Developing lemonaid](docs/development.md) and [testing](docs/testing.md), including the watcher-isolation rule to read before touching the test suite

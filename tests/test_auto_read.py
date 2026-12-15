@@ -316,8 +316,11 @@ def test_watcher_marks_other_openclaw_turns_unread(tmp_path, monkeypatch):
 
 
 @pytest.mark.usefixtures("quiet_config")
-def test_for_lemons_lists_the_configured_patterns(capsys):
-    for_lemons.cmd_for_lemons(argparse.Namespace(path=False))
+@pytest.mark.parametrize(
+    "what", [{"topic": "auto-read", "all": False}, {"topic": None, "all": True}]
+)
+def test_for_lemons_lists_the_configured_patterns(what, capsys):
+    for_lemons.cmd_for_lemons(argparse.Namespace(path=False, **what))
 
     out = capsys.readouterr().out
     assert "## Auto-read on this machine" in out
@@ -325,6 +328,6 @@ def test_for_lemons_lists_the_configured_patterns(capsys):
 
 
 def test_for_lemons_says_when_there_are_none(capsys):
-    for_lemons.cmd_for_lemons(argparse.Namespace(path=False))
+    for_lemons.cmd_for_lemons(argparse.Namespace(path=False, topic="auto-read", all=False))
 
     assert "No `[inbox] auto_read` patterns" in capsys.readouterr().out

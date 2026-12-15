@@ -126,7 +126,13 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     lemon_subparsers = parser.add_subparsers(dest="lemon_command", required=True)
 
-    parent = lemon_subparsers.add_parser("parent", help="Show a lemon's parent, or set or clear it")
+    parent = lemon_subparsers.add_parser(
+        "parent",
+        help="Show a lemon's parent, or set or clear it",
+        description="Show a lemon's parent, or set or clear it. A parent link doesn't move a "
+        "lemon on the grove map; to put it on another lemon's tree there, use "
+        "`lemonaid grove graft`.",
+    )
     _add_target(parent)
     change = parent.add_mutually_exclusive_group()
     change.add_argument(

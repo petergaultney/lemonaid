@@ -94,7 +94,11 @@ def _cmd_list(args: argparse.Namespace) -> None:
 def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     lemon_help = "A Lemon-ID or its name (as StoveHub), a brief, a channel, or self"
     graft = grove_subparsers.add_parser(
-        "graft", help="Draw a lemon on another lemon's tree, wherever it runs"
+        "graft",
+        help="Draw a lemon on another lemon's tree, wherever it runs",
+        description="Draw a lemon on another lemon's tree on the grove map. It moves no window, "
+        "pane or directory, and changes no parent or group. A bare name is enough for either "
+        "lemon: `lemonaid grove graft self --onto SillyOil`.",
     )
     graft.add_argument("lemon", help=lemon_help)
     graft.add_argument(

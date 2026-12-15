@@ -13,6 +13,7 @@ from collections import abc
 from pathlib import Path
 
 from .config import load_config
+from .for_lemons_topics import AUTO_READ, TOPICS, index, topic_text
 
 _INSTALLED = Path(__file__).parent / "docs" / "for-lemons.md"
 # An editable install points at the source tree, where docs/ is a sibling of src/.
@@ -47,8 +48,16 @@ def auto_read_section(patterns: abc.Sequence[re.Pattern[str]]) -> str:
     )
 
 
-def cmd_for_lemons(args: argparse.Namespace) -> None:
-    """Print the programmatic-access guide."""
+_INDEX_HEADER = """\
+How to drive lemonaid, by topic. Find what you want to do, then read that topic:
+  lemonaid for-lemons <topic>   one topic
+  lemonaid for-lemons --all     the whole guide, which is long; --path prints where its file is
+  lemonaid <command> --help     a command's options
+
+"""
+
+
+def _read_guide() -> tuple[Path, str]:
     path = guide_path()
     if path is None:
         print(
@@ -58,23 +67,57 @@ def cmd_for_lemons(args: argparse.Namespace) -> None:
         )
         sys.exit(1)
 
+    return path, path.read_text()
+
+
+def _auto_read_here() -> str:
+    return auto_read_section(load_config().inbox.auto_read)
+
+
+def cmd_for_lemons(args: argparse.Namespace) -> None:
+    """Print the guide's index, one topic, or all of it."""
+    if args.topic:
+        topic = next((t for t in TOPICS if t.name == args.topic), None)
+        if topic is None:
+            print(
+                f"No topic {args.topic!r}. The topics are:\n{index(TOPICS)}",
+                file=sys.stderr,
+                end="",
+            )
+            sys.exit(1)
+
+        print(
+            _auto_read_here().lstrip()
+            if topic == AUTO_READ
+            else topic_text(_read_guide()[1], topic),
+            end="",
+        )
+        return
+
+    path, guide = _read_guide()
     if args.path:
         print(path)
         return
 
-    print(path.read_text(), end="")
-    print(auto_read_section(load_config().inbox.auto_read), end="")
+    if args.all:
+        print(guide + _auto_read_here(), end="")
+        return
+
+    print(_INDEX_HEADER + index(TOPICS), end="")
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "for-lemons",
-        help="Print the guide for lemons and other automated callers",
-        description="Everything an agent needs to drive lemonaid: the inbox JSON "
-        "surface, and how places (directories and their tmux sessions) are opened, "
-        "listed, and torn down. Read this before scripting against lemonaid.",
+        help="The guide for lemons and other automated callers: an index, or one topic",
+        description="What an agent needs to drive lemonaid, beyond each command's --help. "
+        "With no topic, prints an index saying when to read each one; --all prints the whole "
+        "guide. Read the topic that fits before scripting against lemonaid.",
     )
-    parser.add_argument(
+    what = parser.add_mutually_exclusive_group()
+    what.add_argument("topic", nargs="?", help="A topic from the index, such as graft or toss")
+    what.add_argument("--all", action="store_true", help="Print the whole guide")
+    what.add_argument(
         "--path", action="store_true", help="Print the guide's location instead of its contents"
     )
     parser.set_defaults(func=cmd_for_lemons)

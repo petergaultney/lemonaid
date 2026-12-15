@@ -147,7 +147,9 @@ def add_parser(brief_subparsers: argparse._SubParsersAction) -> None:
         "Done children are left out only when cleanup is cleaned "
         "and neither they nor their descendants have PR links or remaining cleanup work. "
         "This also applies to JSON and nested children; --all includes them. "
-        "PR links are kept without checking GitHub; whether a branch is merged is not checked.",
+        "PR links are kept without checking GitHub; whether a branch is merged is not checked. "
+        "A parent link doesn't move a lemon on the grove map; to put it on another lemon's tree "
+        "there, use `lemonaid grove graft`.",
     )
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument(
