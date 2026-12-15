@@ -101,11 +101,18 @@ def _device(key: "ed25519.Ed25519PrivateKey", token: str, nonce: str, signed_at:
     }
 
 
+class Refused(OSError):
+    """The gateway answered, with an error: asking again by another route gets the same."""
+
+
+def _refusal(error: dict) -> Refused:
+    return Refused(f"{error.get('code')}: {error.get('message')}")
+
+
 def _answer(frame: dict) -> dict:
-    """A response frame's payload. Raises OSError for an error."""
+    """A response frame's payload. Raises Refused for an error."""
     if not frame.get("ok"):
-        error = frame.get("error") or {}
-        raise OSError(f"{error.get('code')}: {error.get('message')}")
+        raise _refusal(frame.get("error") or {})
     return frame.get("payload") or {}
 
 
@@ -145,9 +152,10 @@ def _connect() -> ty.Any:
     }
     try:
         _request(socket, "connect", params, _CONNECT_SECONDS)
-    except OSError:
+    except OSError as error:
         socket.close()
-        raise
+        # A refused handshake is this connection's failure, not the call's: the CLI may still get in.
+        raise OSError(f"the gateway refused lemonaid's connection: {error}") from error
     return socket
 
 
@@ -249,6 +257,17 @@ def listen() -> None:
         _held.listen()
 
 
+def _cli_refusal(stdout: str) -> Refused | None:
+    """The gateway's error, which `--json` prints on stdout rather than stderr."""
+    try:
+        said = json.loads(stdout)
+    except json.JSONDecodeError:
+        return None
+
+    error = said.get("error") if isinstance(said, dict) else None
+    return _refusal(error) if isinstance(error, dict) and error.get("message") else None
+
+
 def _by_cli(cli: str, method: str, params: dict, timeout: float) -> dict:
     try:
         done = subprocess.run(
@@ -261,7 +280,9 @@ def _by_cli(cli: str, method: str, params: dict, timeout: float) -> dict:
         raise OSError(f"{method}: {error}") from error
 
     if done.returncode != 0:
-        raise OSError(done.stderr.strip() or f"{method} exited {done.returncode}")
+        raise _cli_refusal(done.stdout) or OSError(
+            done.stderr.strip() or f"{method} exited {done.returncode}"
+        )
 
     try:
         return json.loads(done.stdout)
@@ -281,6 +302,8 @@ def call(cli: str, method: str, params: dict, timeout: float, by_cli: bool = Tru
     if _held is not None:
         try:
             return _held.call(method, params, timeout)
+        except Refused:
+            raise
         except (OSError, ValueError, KeyError) as error:
             if not by_cli:
                 raise OSError(f"the held gateway connection failed: {error}") from error

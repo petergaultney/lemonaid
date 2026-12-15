@@ -216,3 +216,71 @@ def test_a_call_kept_off_the_cli_fails_rather_than_fall_back(monkeypatch):
     with pytest.raises(OSError, match="holds no gateway connection"):
         gateway.call("openclaw", "chat.send", {"sessionKey": "k"}, 5, by_cli=False)
     assert ran == []
+
+
+def test_a_refusal_on_the_held_connection_is_not_asked_again_by_the_cli(monkeypatch):
+    socket = _Socket({})
+    socket.send = lambda text: socket.incoming.put(  # type: ignore[method-assign]
+        json.dumps(
+            {
+                "type": "res",
+                "id": json.loads(text)["id"],
+                "ok": False,
+                "error": {"code": "INVALID_REQUEST", "message": "Session is archived."},
+            }
+        )
+    )
+    monkeypatch.setattr(gateway, "_connect", lambda: socket)
+    monkeypatch.setattr(gateway, "_held", gateway._Held())
+    ran = []
+    monkeypatch.setattr(gateway.subprocess, "run", lambda argv, **_: ran.append(argv))
+
+    with pytest.raises(gateway.Refused, match="INVALID_REQUEST: Session is archived"):
+        gateway.call("openclaw", "chat.send", {"sessionKey": "k"}, 5)
+    assert ran == []
+
+
+def test_the_cli_s_failure_says_the_gateway_s_error_from_its_json(monkeypatch):
+    printed = json.dumps(
+        {"ok": False, "error": {"code": "INVALID_REQUEST", "message": "Session is archived."}}
+    )
+    monkeypatch.setattr(
+        gateway.subprocess,
+        "run",
+        lambda argv, **_: subprocess.CompletedProcess(argv, 1, printed, ""),
+    )
+
+    with pytest.raises(gateway.Refused, match="INVALID_REQUEST: Session is archived"):
+        gateway.call("openclaw", "chat.send", {"sessionKey": "k"}, 5)
+
+
+def test_a_refused_handshake_still_falls_back_to_the_cli(monkeypatch, tmp_path):
+    config = tmp_path / "openclaw.json"
+    config.write_text(json.dumps({"gateway": {"auth": {"token": "tok"}}}))
+    monkeypatch.setenv("OPENCLAW_CONFIG_PATH", str(config))
+    monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path))
+    socket = _Socket({})
+    socket.incoming.put(json.dumps({"type": "event", "payload": {"nonce": "n", "ts": 1700}}))
+    socket.send = lambda text: socket.incoming.put(  # type: ignore[method-assign]
+        json.dumps(
+            {
+                "type": "res",
+                "id": json.loads(text)["id"],
+                "ok": False,
+                "error": {"code": "INVALID_REQUEST", "message": "protocol mismatch"},
+            }
+        )
+    )
+    socket.close = lambda: None  # type: ignore[attr-defined]
+    monkeypatch.setattr(gateway.websocket_client, "connect", lambda *_, **__: socket)
+    monkeypatch.setattr(gateway, "_held", gateway._Held())
+    ran = []
+
+    def run(argv, **_):
+        ran.append(argv)
+        return subprocess.CompletedProcess(argv, 0, '{"messages": []}', "")
+
+    monkeypatch.setattr(gateway.subprocess, "run", run)
+
+    assert gateway.call("openclaw", "chat.history", {"sessionKey": "k"}, 5) == {"messages": []}
+    assert len(ran) == 1
