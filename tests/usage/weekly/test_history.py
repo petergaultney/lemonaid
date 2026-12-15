@@ -35,7 +35,9 @@ def test_a_day_off_is_left_out_of_the_shape():
     assert history.off == {holiday}
     assert history.curve
     assert history.curve.weights == pytest.approx(_curve(working_weeks(4), 4).weights)
-    assert len(history.curve.weeks) == 3  # the holiday's week has no full shape
+    assert len(history.curve.weeks) == 4
+    for week in history.curve.weeks:  # the holiday is filled in from the other weeks
+        assert week == pytest.approx(history.curve.weights)
 
 
 def test_a_light_week_is_left_out_whole():

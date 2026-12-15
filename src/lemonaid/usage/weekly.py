@@ -27,7 +27,7 @@ _RECENT_WEEKS = 4
 @dataclass(frozen=True)
 class Curve:
     weights: tuple[float, ...]  # HOURS of them, summing to 1
-    weeks: tuple[tuple[float, ...], ...]  # each full past week's own shape, for a range
+    weeks: tuple[tuple[float, ...], ...]  # each past week's shape; `weights` averages them
     tz: dt.tzinfo | None  # None is the system's local time
     hourly: abc.Mapping[int, float] = field(default_factory=dict)  # what it was built from
     through: float = 0  # `hourly` holds all usage before this time, epoch seconds
@@ -75,7 +75,18 @@ def _off_days(days: abc.Mapping[dt.date, float]) -> frozenset[dt.date]:
     return frozenset(off)
 
 
-def _week_shape(hours: abc.Mapping[int, float]) -> tuple[float, ...]:
+def _week_shape(
+    days: abc.Mapping[dt.date, abc.Mapping[int, float]], scale: float, typical: abc.Sequence[float]
+) -> tuple[float, ...]:
+    """Days missing from the week, left out or not yet seen, go as `typical` does, times `scale`.
+
+    Filled this way, the shapes average (by weight) to the typical week at every hour, so its
+    projection can't fall outside the range of theirs.
+    """
+    seen = {day.weekday() for day in days}
+    hours = {i: v * scale for i, v in enumerate(typical) if i // 24 not in seen}
+    for by_hour in days.values():
+        hours.update(by_hour)
     total = sum(hours.values())
 
     return tuple(hours.get(i, 0) / total for i in range(HOURS))
@@ -134,20 +145,18 @@ def history(
     if len(kept) < _MIN_KEPT_DAYS or not all(counts) or total <= 0:
         return History(None, days, off)
 
-    weeks: dict[dt.date, dict[int, float]] = defaultdict(dict)
+    typical = [s / c for s, c in zip(sums, counts, strict=True)]
+    weeks: dict[dt.date, dict[dt.date, dict[int, float]]] = defaultdict(dict)
     for day in kept:
-        weeks[_monday(day)].update(by_day[day])
-    full = [
-        _week_shape(hours)
-        for monday, hours in sorted(weeks.items())
-        if all(monday + _DAY * n in days and monday + _DAY * n not in off for n in range(7))
-        and sum(hours.values()) > 0
-    ]
+        weeks[_monday(day)][day] = by_day[day]
+    shapes = tuple(
+        _week_shape(week, scales[monday], typical)
+        for monday, week in sorted(weeks.items())
+        if scales.get(monday, 0) > 0
+    )
 
     return History(
-        Curve(
-            tuple(s / c / total for s, c in zip(sums, counts, strict=True)), tuple(full), tz, hourly
-        ),
+        Curve(tuple(v / total for v in typical), shapes, tz, hourly),
         days,
         off,
     )

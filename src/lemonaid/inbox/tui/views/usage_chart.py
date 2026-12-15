@@ -1,5 +1,5 @@
 """A 7-day window's projection as a text chart: where usage is headed by the clock, by the typical
-week, and the range of the past whole weeks, from the window's start to its reset."""
+week, and the range of the past weeks, from the window's start to its reset."""
 
 import bisect
 import datetime as dt

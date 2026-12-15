@@ -1,8 +1,10 @@
+import datetime as dt
+
 import pytest
 
-from lemonaid.usage import projection, settings
+from lemonaid.usage import pace, projection, samples, settings, weekly
 
-from .shared import MID, QUARTER, front_loaded, sample
+from .shared import MID, MONDAY, QUARTER, WEEK_S, front_loaded, sample
 
 _CONFIG = settings.UsageConfig()
 
@@ -21,3 +23,57 @@ def test_the_paths_meet_at_the_current_use_and_end_at_each_projection():
     assert (end.at, end.clock, end.week) == (p.end, pytest.approx(120), pytest.approx(60))
     assert (end.low, end.high) == pytest.approx((60, 120))
     assert len(p.points) == 169  # hourly, plus now
+
+
+_DAY_S = 86400
+_WEEKS = (  # usage per day, Monday first
+    (30, 30, 40, 40, 40, 10, 5),
+    (90, 90, 30, 30, 2, 10, 5),  # a heavy start, and a Friday light enough to be left out
+    (60, 50, 50, 80, 90, 10, 5),
+    (70, 80, 120, 40, 90, 40, 10),
+)
+
+
+def _window(weeks: tuple[tuple[float, ...], ...], used: float) -> samples.Sample:
+    """A window from the Saturday of the last of `weeks`, which start on MONDAY."""
+    hourly = {
+        int(MONDAY + (w * 7 + d) * _DAY_S + h * 3600): total / 24
+        for w, week in enumerate(weeks)
+        for d, total in enumerate(week)
+        for h in range(24)
+    }
+    first = dt.datetime.fromtimestamp(MONDAY, dt.UTC).date()
+    today = first + dt.timedelta(weeks=len(weeks))
+    curve = weekly.history(hourly, first, today, dt.UTC).curve
+    assert curve
+
+    return samples.Sample(used, int(MONDAY + len(weeks) * WEEK_S + 5 * _DAY_S), 10080, curve)
+
+
+@pytest.mark.parametrize(
+    "weeks",
+    [
+        _WEEKS,
+        # the weekend of one week had no usage, so early in the window it projects nothing
+        ((90, 90, 90, 90, 90, 0, 0), *[(50, 50, 50, 50, 50, 20, 20)] * 3),
+    ],
+)
+def test_the_range_contains_the_typical_week_all_the_way_to_the_reset(weeks):
+    s = _window(weeks, 22)
+    start = s.resets_at - WEEK_S
+
+    for hours in range(12, 168, 12):
+        now = start + hours * 3600
+        p = projection.projection(s, now, _CONFIG)
+        at_reset = pace.pace(s, now, _CONFIG)
+
+        assert p and at_reset and at_reset.projected_range
+        for q in p.points:
+            if q.at >= now:
+                assert q.low - 1e-9 <= q.week <= q.high + 1e-9
+        low, high = at_reset.projected_range
+        assert low <= at_reset.projected_percent <= high
+        end = p.points[-1]
+        assert (end.low, end.week, end.high) == pytest.approx(
+            (low, at_reset.projected_percent, high)
+        )

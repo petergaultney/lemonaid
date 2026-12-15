@@ -71,7 +71,7 @@ def percent_cell(percent: float) -> str:
 
 
 def projected_cell(week: Week) -> str:
-    """For example `114% (98-132%)`, the range from the past whole weeks."""
+    """For example `114% (98-132%)`, the range from the past weeks."""
     if week.projected_percent is None:
         return "-"
 

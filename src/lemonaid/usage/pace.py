@@ -12,7 +12,7 @@ class Pace:
     elapsed_percent: float
     projected_percent: float  # at reset, if the rate so far continues
     runout_at: float  # epoch seconds when usage would reach 100%
-    projected_range: tuple[float, float] | None  # low and high, if past weeks went the same way
+    projected_range: tuple[float, float] | None  # low and high, going as each past week did
 
 
 def window_start(s: samples.Sample) -> float:
@@ -50,7 +50,11 @@ def _time_at(s: samples.Sample, percent: float) -> float:
     return weekly.time_at_share(s.curve.weights, window_start(s), percent / 100, s.curve.tz)
 
 
-def _projected_range(s: samples.Sample, now: float, factor: float) -> tuple[float, float] | None:
+def _projected_range(
+    s: samples.Sample, now: float, factor: float, typical: float
+) -> tuple[float, float] | None:
+    """`typical` counts too: a past week with no usage by now has no projection of its own, but
+    still pulls the typical week's."""
     if not s.curve:
         return None
 
@@ -60,7 +64,7 @@ def _projected_range(s: samples.Sample, now: float, factor: float) -> tuple[floa
         if (share := weekly.share(week, window_start(s), now, s.curve.tz)) > 0
     ]
 
-    return (min(projections), max(projections)) if projections else None
+    return (min(typical, *projections), max(typical, *projections)) if projections else None
 
 
 def ready(s: samples.Sample, elapsed: float, config: settings.UsageConfig) -> bool:
@@ -78,11 +82,13 @@ def pace(s: samples.Sample, now: float, config: settings.UsageConfig) -> Pace | 
 
     factor = level_factor(s, now)
 
+    projected = _projected(s.used_percent, elapsed / 100, factor)
+
     return Pace(
         elapsed,
-        _projected(s.used_percent, elapsed / 100, factor),
+        projected,
         _time_at(s, elapsed + (100 - s.used_percent) * elapsed / (s.used_percent * factor)),
-        _projected_range(s, now, factor),
+        _projected_range(s, now, factor, projected),
     )
 
 
