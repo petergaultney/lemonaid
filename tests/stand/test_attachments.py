@@ -74,23 +74,3 @@ def test_a_terminal_lemon_gets_the_paths_after_the_text():
     assert attachments.as_text("look", one) == f"look\n\nAttached file:\n- {one[0].path}"
     assert attachments.as_text("", one) == f"Attached file:\n- {one[0].path}"
     assert attachments.as_text("just words", []) == "just words"
-
-
-def test_a_chat_gets_the_files_themselves():
-    found = attachments.found(
-        [
-            attachments.save("a.png", "image/png", _b64(b"png"))["id"],
-            attachments.save("b.pdf", "application/pdf", _b64(b"pdf"))["id"],
-        ]
-    )
-    assert isinstance(found, list)
-
-    assert attachments.for_chat(found) == [
-        {"type": "image", "mimeType": "image/png", "fileName": "a.png", "content": _b64(b"png")},
-        {
-            "type": "file",
-            "mimeType": "application/pdf",
-            "fileName": "b.pdf",
-            "content": _b64(b"pdf"),
-        },
-    ]

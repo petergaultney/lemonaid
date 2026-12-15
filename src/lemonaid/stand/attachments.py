@@ -137,16 +137,3 @@ def as_text(text: str, files: abc.Sequence[Attached]) -> str:
     listed = "\n".join(f"- {each.path}" for each in files)
     head = "Attached file:" if len(files) == 1 else "Attached files:"
     return f"{text.rstrip()}\n\n{head}\n{listed}" if text.strip() else f"{head}\n{listed}"
-
-
-def for_chat(files: abc.Sequence[Attached]) -> list[dict]:
-    """*files* as OpenClaw's `chat.send` takes them."""
-    return [
-        {
-            "type": "image" if each.mime.startswith("image/") else "file",
-            "mimeType": each.mime,
-            "fileName": each.name,
-            "content": base64.b64encode(each.path.read_bytes()).decode(),
-        }
-        for each in files
-    ]
