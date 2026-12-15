@@ -1,4 +1,4 @@
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import dropped, lemons, sessions
 from lemonaid.inbox import db, no_turn
 
@@ -7,7 +7,7 @@ from .shared import KEY, NOW_MS, TURN_ENDED_MS, session
 
 def _lemon(turn_ended_ms: int | None) -> None:
     with db.connect() as conn:
-        lemons.register(conn, session(0), "", None, "/srv", chat.NAME)
+        lemons.register(conn, session(0), "", None, "/srv", openclaw_chat.NAME)
         if turn_ended_ms is not None:
             db.record_turn_times(
                 conn,

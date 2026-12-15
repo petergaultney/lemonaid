@@ -11,7 +11,7 @@ from ..messages import (
     draft_tmux,
     interrupt_tmux,
 )
-from . import chat, interface, terminals, wezterm
+from . import interface, openclaw_chat, terminals, wezterm
 from .tmux import adapter
 from .wezterm import beside as wezterm_beside
 
@@ -55,14 +55,14 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
             return interface.FrontEnd(
                 terminal, where.in_new_cmux_workspace, autoresume_cmux.start, None
             )
-        case chat.NAME:  # the gateway runs its turns, so lemonaid never resumes one
+        case openclaw_chat.NAME:  # the gateway runs its turns, so lemonaid never resumes one
             return interface.FrontEnd(
                 terminal,
                 lambda args, config: openclaw_session.beside(args),
                 None,
-                chat.prompt,
+                openclaw_chat.prompt,
                 previews=False,
-                interrupt=chat.interrupt,
+                interrupt=openclaw_chat.interrupt,
             )
         case _:
             return None

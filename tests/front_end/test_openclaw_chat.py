@@ -5,7 +5,7 @@ import json
 import stat
 
 from lemonaid.config import Config
-from lemonaid.front_end import chat, pick
+from lemonaid.front_end import openclaw_chat, pick
 from lemonaid.harness.openclaw import gateway, sessions
 from lemonaid.inbox import db
 
@@ -13,21 +13,21 @@ KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
 
 
 def test_showing_a_chat_lemon_does_nothing():
-    assert chat.terminal().show({"session_key": KEY}, Config(), None) is False
+    assert openclaw_chat.terminal().show({"session_key": KEY}, Config(), None) is False
 
 
 def test_the_chat_front_end_prompts_but_never_starts():
-    found = pick.named(chat.NAME)
+    found = pick.named(openclaw_chat.NAME)
 
     assert found is not None
-    assert found.terminal.name == chat.NAME
-    assert found.start is None and found.prompt is chat.prompt
+    assert found.terminal.name == openclaw_chat.NAME
+    assert found.start is None and found.prompt is openclaw_chat.prompt
     assert found.terminal.exists("/dev/ttys1", None, None) is None
 
 
 def _row(channel: str) -> db.Notification:
     with db.connect() as conn:
-        return db.register_working(conn, channel, "", switch_source=chat.NAME)
+        return db.register_working(conn, channel, "", switch_source=openclaw_chat.NAME)
 
 
 def test_prompt_sends_the_text_with_chat_send(tmp_path, monkeypatch):
@@ -42,7 +42,7 @@ def test_prompt_sends_the_text_with_chat_send(tmp_path, monkeypatch):
     cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setattr(sessions, "cli", lambda: str(cli))
 
-    assert chat.prompt(_row(f"openclaw:{KEY}"), Config(), "how is the deck?") == ""
+    assert openclaw_chat.prompt(_row(f"openclaw:{KEY}"), Config(), "how is the deck?") == ""
 
     argv = json.loads(log.read_text())
     assert argv[:3] == ["gateway", "call", "chat.send"]
@@ -57,7 +57,10 @@ def test_prompt_says_why_when_the_gateway_refuses(tmp_path, monkeypatch):
     cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setattr(sessions, "cli", lambda: str(cli))
 
-    assert chat.prompt(_row(f"openclaw:{KEY}"), Config(), "hi") == "chat.send failed: gateway down"
+    assert (
+        openclaw_chat.prompt(_row(f"openclaw:{KEY}"), Config(), "hi")
+        == "chat.send failed: gateway down"
+    )
 
 
 def _gateway(tmp_path, monkeypatch, answer: dict):
@@ -77,7 +80,7 @@ def _gateway(tmp_path, monkeypatch, answer: dict):
 def test_interrupt_aborts_the_sessions_turn_with_chat_abort(tmp_path, monkeypatch):
     log = _gateway(tmp_path, monkeypatch, {"ok": True, "aborted": True, "runIds": ["r"]})
 
-    assert chat.interrupt(_row(f"openclaw:{KEY}")) == ""
+    assert openclaw_chat.interrupt(_row(f"openclaw:{KEY}")) == ""
 
     argv = json.loads(log.read_text())
     assert argv[:3] == ["gateway", "call", "chat.abort"]
@@ -87,7 +90,7 @@ def test_interrupt_aborts_the_sessions_turn_with_chat_abort(tmp_path, monkeypatc
 def test_interrupt_says_so_when_no_turn_was_running(tmp_path, monkeypatch):
     _gateway(tmp_path, monkeypatch, {"ok": True, "aborted": False, "runIds": []})
 
-    assert chat.interrupt(_row(f"openclaw:{KEY}")) == "no turn was running"
+    assert openclaw_chat.interrupt(_row(f"openclaw:{KEY}")) == "no turn was running"
 
 
 _ARCHIVED = gateway.Refused(
@@ -120,7 +123,7 @@ _LISTED = [{"key": KEY, "sessionId": "sid-1", "lifecycleRevision": "rev-1"}]
 def test_send_restoring_restores_an_archived_session_and_sends_once_more(monkeypatch):
     calls = _archiving_gateway(monkeypatch, 1, _LISTED)
 
-    assert chat.send_restoring(KEY, "hello") == ""
+    assert openclaw_chat.send_restoring(KEY, "hello") == ""
 
     assert [method for method, _ in calls] == [
         "chat.send",
@@ -140,7 +143,7 @@ def test_send_restoring_restores_an_archived_session_and_sends_once_more(monkeyp
 def test_send_restoring_does_not_loop_when_the_resend_is_refused_too(monkeypatch):
     calls = _archiving_gateway(monkeypatch, 2, _LISTED)
 
-    assert "is archived" in chat.send_restoring(KEY, "hello")
+    assert "is archived" in openclaw_chat.send_restoring(KEY, "hello")
 
     assert [method for method, _ in calls].count("chat.send") == 2
     assert [method for method, _ in calls].count("sessions.patch") == 1
@@ -156,7 +159,8 @@ def test_send_restoring_leaves_other_refusals_alone(monkeypatch):
     monkeypatch.setattr(gateway, "call", call)
 
     assert (
-        chat.send_restoring(KEY, "hello") == "chat.send failed: INVALID_REQUEST: message too long"
+        openclaw_chat.send_restoring(KEY, "hello")
+        == "chat.send failed: INVALID_REQUEST: message too long"
     )
     assert calls == ["chat.send"]
 
@@ -164,5 +168,5 @@ def test_send_restoring_leaves_other_refusals_alone(monkeypatch):
 def test_prompt_does_not_restore_an_archived_session(monkeypatch):
     calls = _archiving_gateway(monkeypatch, 1, _LISTED)
 
-    assert "is archived" in chat.prompt(_row(f"openclaw:{KEY}"), Config(), "mail wake")
+    assert "is archived" in openclaw_chat.prompt(_row(f"openclaw:{KEY}"), Config(), "mail wake")
     assert [method for method, _ in calls] == ["chat.send"]

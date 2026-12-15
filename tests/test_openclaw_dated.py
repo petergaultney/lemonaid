@@ -3,7 +3,7 @@ whenever the gateway says the session changed."""
 
 import time
 
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import dated, sessions, sync
 from lemonaid.inbox import db
 
@@ -26,7 +26,7 @@ def _reader(at: float, asked: list[str]) -> dated.NewestMessage:
 
 def _sync(found: sessions.Session, newest: dated.NewestMessage) -> None:
     with db.connect() as conn:
-        sync.sync(conn, [found], AGENTS, chat.NAME, {}, {SIGNAL: found}, newest=newest)
+        sync.sync(conn, [found], AGENTS, openclaw_chat.NAME, {}, {SIGNAL: found}, newest=newest)
 
 
 def _time() -> float:
@@ -102,12 +102,12 @@ def test_no_write_lock_is_held_while_a_conversation_is_read(tmp_path):
         return now - 5
 
     with db.connect() as conn:
-        sync.sync(conn, found, AGENTS, chat.NAME, {}, {f.key: f for f in found})
+        sync.sync(conn, found, AGENTS, openclaw_chat.NAME, {}, {f.key: f for f in found})
         sync.sync(
             conn,
             found,
             AGENTS,
-            chat.NAME,
+            openclaw_chat.NAME,
             {},
             {f.key: f._replace(updated_ms=f.updated_ms + 1) for f in found},
             newest=newest,

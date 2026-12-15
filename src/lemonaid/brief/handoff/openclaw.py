@@ -10,7 +10,7 @@ import sqlite3
 from collections import abc
 from pathlib import Path
 
-from ...front_end import chat
+from ...front_end import openclaw_chat
 from ...harness.openclaw import lemons, sessions, sync
 from ...inbox import db
 from ...launch import handoff, openclaw_session
@@ -44,7 +44,7 @@ def start(conn: sqlite3.Connection, row: sqlite3.Row, launched: abc.Callable[[st
         f"lemonaid brief handoff accept {row['token']}. "
         "Your brief will attach only after that acknowledgement."
     )
-    if error := chat.send(found.key, openclaw_session.first_message(found.key, prompt)):
+    if error := openclaw_chat.send(found.key, openclaw_session.first_message(found.key, prompt)):
         raise OSError(error)
 
 

@@ -6,7 +6,7 @@ import argparse
 import pytest
 
 from lemonaid.brief import lemon
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import cli, lemons, sessions
 from lemonaid.inbox import db
 
@@ -33,11 +33,11 @@ def inside_openclaw(monkeypatch, tmp_path):
 
 def test_register_records_the_session_and_its_thread(inside_openclaw):
     with db.connect() as conn:
-        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", chat.NAME)
+        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
         row = db.get_by_channel(conn, f"openclaw:{KEY}", unread_only=False)
 
     assert row is not None
-    assert row.switch_source == chat.NAME
+    assert row.switch_source == openclaw_chat.NAME
     assert row.metadata["session_key"] == KEY
     assert row.metadata["codex_thread"] == THREAD
     assert row.metadata["agent_id"] == "garden"
@@ -45,15 +45,15 @@ def test_register_records_the_session_and_its_thread(inside_openclaw):
 
 def test_self_channel_inside_openclaw_is_the_registered_session(inside_openclaw):
     with db.connect() as conn:
-        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", chat.NAME)
+        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
 
         assert lemon.self_channel(conn) == f"openclaw:{KEY}"
 
 
 def test_self_channel_follows_a_new_thread_after_reregistering(inside_openclaw, monkeypatch):
     with db.connect() as conn:
-        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", chat.NAME)
-        lemons.register(conn, FOUND, "01a2-new-thread", inside_openclaw, "/srv", chat.NAME)
+        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
+        lemons.register(conn, FOUND, "01a2-new-thread", inside_openclaw, "/srv", openclaw_chat.NAME)
         monkeypatch.setenv("CODEX_THREAD_ID", "01a2-new-thread")
 
         assert lemon.self_channel(conn) == f"openclaw:{KEY}"
@@ -61,9 +61,9 @@ def test_self_channel_follows_a_new_thread_after_reregistering(inside_openclaw, 
 
 def test_a_thread_belongs_to_the_session_that_last_registered_with_it(inside_openclaw):
     with db.connect() as conn:
-        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", chat.NAME)
-        lemons.register(conn, CHILD, THREAD, inside_openclaw, "/srv", chat.NAME)
-        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", chat.NAME)
+        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
+        lemons.register(conn, CHILD, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
+        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
 
         assert lemon.self_channel(conn) == f"openclaw:{KEY}"
 
@@ -91,7 +91,7 @@ def test_a_session_key_wins_over_a_thread_registered_to_another_session(
 ):
     monkeypatch.setenv(sessions.SESSION_KEY_ENV, CHILD_KEY)
     with db.connect() as conn:
-        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", chat.NAME)
+        lemons.register(conn, FOUND, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
 
         assert lemon.self_channel(conn) == f"openclaw:{CHILD_KEY}"
 
@@ -151,7 +151,7 @@ def test_a_lemon_registering_another_session_leaves_both_threads_alone(
 def test_claim_takes_back_a_thread_another_session_was_given(inside_openclaw, monkeypatch):
     _register(monkeypatch, KEY, THREAD)
     with db.connect() as conn:
-        lemons.register(conn, CHILD, THREAD, inside_openclaw, "/srv", chat.NAME)
+        lemons.register(conn, CHILD, THREAD, inside_openclaw, "/srv", openclaw_chat.NAME)
 
     _register(monkeypatch, KEY, THREAD)
     assert _self_channel(monkeypatch, THREAD) == f"openclaw:{CHILD_KEY}"

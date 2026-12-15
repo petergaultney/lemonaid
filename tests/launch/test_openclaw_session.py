@@ -11,7 +11,7 @@ import lemonaid.harness.openclaw.cli
 import lemonaid.launch.cli
 import lemonaid.launch.passthrough
 from lemonaid.brief import attached, identity, store
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import gateway, lemons, sessions, sync
 from lemonaid.inbox import db
 from lemonaid.launch import openclaw_session
@@ -65,7 +65,7 @@ def _start(capsys, *argv: str) -> dict:
 def test_a_new_root_session_of_the_callers_agent_gets_its_brief_and_parent(capsys, gateway_calls):
     with db.connect() as conn:
         parent = sessions.Session(PARENT_KEY, "sid-1", "garden", "group", "done", 0, 0, 0)
-        lemons.register(conn, parent, PARENT_THREAD, None, "/srv/garden", chat.NAME)
+        lemons.register(conn, parent, PARENT_THREAD, None, "/srv/garden", openclaw_chat.NAME)
         attached.attach(conn, sessions.channel(PARENT_KEY), _brief("lead"))
     path = _brief("beds")
 
@@ -84,7 +84,7 @@ def test_a_new_root_session_of_the_callers_agent_gets_its_brief_and_parent(capsy
     with db.connect() as conn:
         row = db.get_by_channel(conn, sessions.channel(key), unread_only=False)
         assert (row.switch_source, row.name, row.metadata["cwd"]) == (
-            chat.NAME,
+            openclaw_chat.NAME,
             "Tend the beds",
             "/srv/garden",
         )

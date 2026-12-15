@@ -1,4 +1,4 @@
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import lemons, sessions
 from lemonaid.inbox import db, no_turn
 
@@ -10,7 +10,7 @@ FOUND = sessions.Session(KEY, "sid-1", "garden", "direct", "done", 0, 0, 0)
 
 def _row(**turns: float) -> db.Notification:
     with db.connect() as conn:
-        lemons.register(conn, FOUND, "", None, "/srv", chat.NAME)
+        lemons.register(conn, FOUND, "", None, "/srv", openclaw_chat.NAME)
         no_turn.record(conn, CHANNEL, AT, "it started no turn")
         if turns:
             db.record_turn_times(

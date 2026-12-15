@@ -6,7 +6,7 @@ import time
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import lemons, sessions, sync
 from lemonaid.inbox import db
 
@@ -62,7 +62,7 @@ def test_a_main_session_someone_wrote_in_is_a_conversation_named_apart_from_its_
     written = _heartbeat(_session(BARN_MAIN), NOW)
     kept = sync.conversations({BARN_MAIN: written}, NOW, 14 * DAY, sync.CHATS)
     with db.connect() as conn:
-        sync.sync(conn, [*kept, _session(BARN_ROOM)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [*kept, _session(BARN_ROOM)], AGENTS, openclaw_chat.NAME, {}, {})
 
     rows = _rows()
     assert kept == [written]
@@ -78,7 +78,7 @@ def test_sync_adds_each_conversation_named_for_its_agent_in_its_workspace():
             conn,
             [_session(ROOM), _session(SIGNAL), _session(BARN_ROOM)],
             AGENTS,
-            chat.NAME,
+            openclaw_chat.NAME,
             {},
             {},
         )
@@ -92,14 +92,14 @@ def test_sync_adds_each_conversation_named_for_its_agent_in_its_workspace():
     assert rows[sessions.channel(SIGNAL)].name == "Ada - Signal"
     assert rows[sessions.channel(BARN_ROOM)].name == "garden"
     assert rows[sessions.channel(BARN_ROOM)].metadata["cwd"] == "/srv/garden"
-    assert rows[sessions.channel(ROOM)].switch_source == chat.NAME
+    assert rows[sessions.channel(ROOM)].switch_source == openclaw_chat.NAME
 
 
 def test_sync_leaves_a_session_that_registered_itself_alone():
     with db.connect() as conn:
-        lemons.register(conn, _session(SIGNAL), "thread-1", None, "/home/me", chat.NAME)
-        added, _ = sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
-        added_later, archived = sync.sync(conn, [], AGENTS, chat.NAME, {}, {})
+        lemons.register(conn, _session(SIGNAL), "thread-1", None, "/home/me", openclaw_chat.NAME)
+        added, _ = sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
+        added_later, archived = sync.sync(conn, [], AGENTS, openclaw_chat.NAME, {}, {})
 
     assert (added, added_later, archived) == ([], [], [])
     assert _rows()[sessions.channel(SIGNAL)].metadata["codex_thread"] == "thread-1"
@@ -107,13 +107,13 @@ def test_sync_leaves_a_session_that_registered_itself_alone():
 
 def test_a_quiet_conversation_is_archived_unless_it_has_a_brief(tmp_path):
     with db.connect() as conn:
-        sync.sync(conn, [_session(ROOM), _session(SIGNAL)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [_session(ROOM), _session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
         path = brief_store.briefs_dir() / "room.md"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# Room\n")
         attached.attach(conn, sessions.channel(ROOM), path)
 
-        _, archived = sync.sync(conn, [], AGENTS, chat.NAME, {}, {})
+        _, archived = sync.sync(conn, [], AGENTS, openclaw_chat.NAME, {}, {})
 
     assert archived == [sessions.channel(SIGNAL)]
     assert _rows()[sessions.channel(SIGNAL)].is_archived
@@ -121,9 +121,9 @@ def test_a_quiet_conversation_is_archived_unless_it_has_a_brief(tmp_path):
 
 def test_a_conversation_that_wakes_again_comes_back():
     with db.connect() as conn:
-        sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
-        sync.sync(conn, [], AGENTS, chat.NAME, {}, {})
-        added, _ = sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
+        sync.sync(conn, [], AGENTS, openclaw_chat.NAME, {}, {})
+        added, _ = sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
 
     assert added == [sessions.channel(SIGNAL)]
     assert not _rows()[sessions.channel(SIGNAL)].is_archived
@@ -133,10 +133,17 @@ def test_a_conversations_lemon_is_dated_by_its_last_message():
     an_hour_ago = int(time.time() * 1000) - 3_600_000
     spoke = _session(SIGNAL)._replace(interacted_ms=an_hour_ago)
     with db.connect() as conn:
-        sync.sync(conn, [spoke], AGENTS, chat.NAME, {}, {SIGNAL: spoke})
+        sync.sync(conn, [spoke], AGENTS, openclaw_chat.NAME, {}, {SIGNAL: spoke})
         added = _rows()[sessions.channel(SIGNAL)].created_at
-        sync.sync(conn, [spoke], AGENTS, chat.NAME, {}, {SIGNAL: spoke._replace(interacted_ms=NOW)})
-        sync.sync(conn, [spoke], AGENTS, chat.NAME, {}, {SIGNAL: spoke})
+        sync.sync(
+            conn,
+            [spoke],
+            AGENTS,
+            openclaw_chat.NAME,
+            {},
+            {SIGNAL: spoke._replace(interacted_ms=NOW)},
+        )
+        sync.sync(conn, [spoke], AGENTS, openclaw_chat.NAME, {}, {SIGNAL: spoke})
 
     row = _rows()[sessions.channel(SIGNAL)]
     assert added == an_hour_ago / 1000
@@ -145,11 +152,11 @@ def test_a_conversations_lemon_is_dated_by_its_last_message():
 
 def test_a_thread_the_sync_added_is_archived_and_its_messages_bring_it_back_no_more():
     with db.connect() as conn:
-        sync.sync(conn, [_session(THREAD)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [_session(THREAD)], AGENTS, openclaw_chat.NAME, {}, {})
         talking = _session(THREAD)._replace(interacted_ms=NOW * 2)
 
-        _, archived = sync.sync(conn, [], AGENTS, chat.NAME, {}, {THREAD: talking})
-        again = sync.sync(conn, [], AGENTS, chat.NAME, {}, {THREAD: talking})
+        _, archived = sync.sync(conn, [], AGENTS, openclaw_chat.NAME, {}, {THREAD: talking})
+        again = sync.sync(conn, [], AGENTS, openclaw_chat.NAME, {}, {THREAD: talking})
 
     assert (archived, again) == ([sessions.channel(THREAD)], ([], []))
     assert _rows()[sessions.channel(THREAD)].is_archived
@@ -172,14 +179,16 @@ def test_a_heartbeat_brings_back_no_archived_main_session():
     written = _session(BARN_MAIN)._replace(updated_ms=an_hour_ago, interacted_ms=an_hour_ago)
     later = int(time.time() * 1000) + 60_000
     with db.connect() as conn:
-        sync.sync(conn, [written], AGENTS, chat.NAME, {}, {BARN_MAIN: written})
+        sync.sync(conn, [written], AGENTS, openclaw_chat.NAME, {}, {BARN_MAIN: written})
         db.archive_channel(conn, sessions.channel(BARN_MAIN), "stale", cause="archived", by="grove")
         by_hand = sync.sync(
-            conn, [written], AGENTS, chat.NAME, {}, {BARN_MAIN: _heartbeat(written, later)}
+            conn, [written], AGENTS, openclaw_chat.NAME, {}, {BARN_MAIN: _heartbeat(written, later)}
         )
 
-        sync.sync(conn, [written], AGENTS, chat.NAME, {}, {})
-        quiet = sync.sync(conn, [], AGENTS, chat.NAME, {}, {BARN_MAIN: _heartbeat(written, later)})
+        sync.sync(conn, [written], AGENTS, openclaw_chat.NAME, {}, {})
+        quiet = sync.sync(
+            conn, [], AGENTS, openclaw_chat.NAME, {}, {BARN_MAIN: _heartbeat(written, later)}
+        )
 
     assert (by_hand, quiet) == (([], []), ([], []))
     assert _rows()[sessions.channel(BARN_MAIN)].is_archived
@@ -187,9 +196,9 @@ def test_a_heartbeat_brings_back_no_archived_main_session():
 
 def test_a_conversation_someone_archived_stays_archived():
     with db.connect() as conn:
-        sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
         db.archive_channel(conn, sessions.channel(SIGNAL), "stale", cause="archived", by="grove")
-        added, _ = sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
+        added, _ = sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
 
     assert added == []
     assert _rows()[sessions.channel(SIGNAL)].is_archived
@@ -197,11 +206,11 @@ def test_a_conversation_someone_archived_stays_archived():
 
 def test_a_session_that_registers_itself_after_the_sync_added_it_is_not_archived():
     with db.connect() as conn:
-        sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
     with db.connect() as other:
-        lemons.register(other, _session(SIGNAL), "thread-1", None, "/home/me", chat.NAME)
+        lemons.register(other, _session(SIGNAL), "thread-1", None, "/home/me", openclaw_chat.NAME)
     with db.connect() as conn:
-        _, archived = sync.sync(conn, [], AGENTS, chat.NAME, {}, {})
+        _, archived = sync.sync(conn, [], AGENTS, openclaw_chat.NAME, {}, {})
 
     assert archived == []
     assert _rows()[sessions.channel(SIGNAL)].metadata["codex_thread"] == "thread-1"
@@ -221,7 +230,7 @@ def test_the_sync_holds_the_write_lock_from_its_check_to_its_write(monkeypatch):
 
     monkeypatch.setattr(lemons, "register", register_while_locked)
     with db.connect() as conn:
-        sync.sync(conn, [_session(SIGNAL)], AGENTS, chat.NAME, {}, {})
+        sync.sync(conn, [_session(SIGNAL)], AGENTS, openclaw_chat.NAME, {}, {})
 
     assert seen == ["database is locked"]
 
@@ -232,9 +241,11 @@ def test_each_sync_records_a_conversations_model_and_context_use_from_the_gatewa
     )
     later = first._replace(total_tokens=180_000, model="gpt-5.6-sol")
     with db.connect() as conn:
-        sync.sync(conn, [first], AGENTS, chat.NAME, {}, {SIGNAL: first})
-        sync.sync(conn, [later], AGENTS, chat.NAME, {}, {SIGNAL: later})
-        sync.sync(conn, [later], AGENTS, chat.NAME, {}, {SIGNAL: later._replace(total_tokens=0)})
+        sync.sync(conn, [first], AGENTS, openclaw_chat.NAME, {}, {SIGNAL: first})
+        sync.sync(conn, [later], AGENTS, openclaw_chat.NAME, {}, {SIGNAL: later})
+        sync.sync(
+            conn, [later], AGENTS, openclaw_chat.NAME, {}, {SIGNAL: later._replace(total_tokens=0)}
+        )
 
     metadata = _rows()[sessions.channel(SIGNAL)].metadata
     assert (metadata["model"], metadata["model_provider"]) == ("gpt-5.6-sol", "openai")

@@ -16,7 +16,7 @@ import typing as ty
 
 from ...config import load_config
 from ...conversation import openclaw as conversation
-from ...front_end import chat
+from ...front_end import openclaw_chat
 from ...inbox import db
 from ...log import get_logger
 from ...watch import scout_roster, scout_start
@@ -31,7 +31,7 @@ _SETTLE_SECONDS = 60.0
 def _discover(cli: str, days: float) -> None:
     try:
         found = sessions.listed(cli)
-        sync.refresh(cli, days, sync.CHATS, chat.NAME, found)
+        sync.refresh(cli, days, sync.CHATS, openclaw_chat.NAME, found)
     except sessions.Unavailable as error:
         _log.warning("can't list OpenClaw sessions: %s", error)
         return

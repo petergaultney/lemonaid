@@ -4,7 +4,7 @@ its session, without registering."""
 import json
 import sqlite3
 
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import lemons, sessions, sync, threads
 from lemonaid.inbox import db
 
@@ -52,7 +52,7 @@ def test_each_lemon_is_bound_to_its_sessions_thread_and_finds_itself(tmp_path, m
             conn,
             found.values(),
             AGENTS,
-            chat.NAME,
+            openclaw_chat.NAME,
             {},
             found,
             threads.running(tmp_path / "state.sqlite"),
@@ -66,8 +66,10 @@ def test_each_lemon_is_bound_to_its_sessions_thread_and_finds_itself(tmp_path, m
 
 def test_a_thread_moves_to_the_session_now_running_it():
     with db.connect() as conn:
-        lemons.register(conn, _session(ROOM, "s-room"), "thread-1", None, "/srv", chat.NAME)
-        sync.sync(conn, [_session(DAM, "s-dam")], AGENTS, chat.NAME, {}, {})
+        lemons.register(
+            conn, _session(ROOM, "s-room"), "thread-1", None, "/srv", openclaw_chat.NAME
+        )
+        sync.sync(conn, [_session(DAM, "s-dam")], AGENTS, openclaw_chat.NAME, {}, {})
         bound = threads.bind(
             conn, [_session(DAM, "s-dam")], {"s-dam": threads.Thread("thread-1", "")}
         )
