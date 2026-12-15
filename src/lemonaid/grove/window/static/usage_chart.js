@@ -1,5 +1,5 @@
 // A 7-day window's projection as an SVG chart: where usage is headed by the clock (gray), by the
-// typical week (yellow), and the range of the past whole weeks (the band), from the window's start
+// typical week (yellow), and the range of the past weeks (the band), from the window's start
 // to its reset. `chart` is one of `usage.view`'s charts; points are [at, clock, week, low, high].
 
 const CHART_COLORS = {week: "#f2d94e", clock: "#9aa4b2", band: "rgba(242,217,78,0.18)", limit: "#ff3228", now: "#4a5262", axis: "#7c8696"};

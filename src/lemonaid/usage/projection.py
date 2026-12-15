@@ -13,7 +13,7 @@ class Point:
     at: float  # epoch seconds
     clock: float  # used percent, if usage follows the clock through the window
     week: float  # used percent, if it follows the typical week
-    low: float  # the lowest and highest, if it follows one of the past whole weeks
+    low: float  # the lowest and highest, if it follows the typical week or any past one
     high: float
 
 
@@ -56,12 +56,15 @@ def projection(s: samples.Sample, now: float, config: settings.UsageConfig) -> P
     i_now = times.index(now)
     factor = pace.level_factor(s, now)
     week = _cumulative(s.curve.weights, times, s.curve.tz)
-    past = [
-        _scaled(shares, i_now, s.used_percent, factor)
-        for shares in (_cumulative(w, times, s.curve.tz) for w in s.curve.weeks)
-        if shares[i_now] > 0
-    ]
     week_path = _scaled(week, i_now, s.used_percent, factor)
+    paths = [
+        week_path,
+        *(
+            _scaled(shares, i_now, s.used_percent, factor)
+            for shares in (_cumulative(w, times, s.curve.tz) for w in s.curve.weeks)
+            if shares[i_now] > 0
+        ),
+    ]
 
     return Projection(
         start,
@@ -73,8 +76,8 @@ def projection(s: samples.Sample, now: float, config: settings.UsageConfig) -> P
                 t,
                 s.used_percent * (t - start) / (now - start),
                 week_path[i],
-                min((p[i] for p in past), default=week_path[i]),
-                max((p[i] for p in past), default=week_path[i]),
+                min(p[i] for p in paths),
+                max(p[i] for p in paths),
             )
             for i, t in enumerate(times)
         ),
