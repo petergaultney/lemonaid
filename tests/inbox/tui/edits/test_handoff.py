@@ -32,7 +32,7 @@ def test_selection_confirm_cancel(monkeypatch, recovery, cancel_at, size):
             assert isinstance(app.screen, HandoffScreen)
             if cancel_at == "selection":
                 if size[1] == 10:
-                    app.screen.query_one("#cancel").scroll_visible(animate=False)
+                    app.screen.query_one("#cancel").scroll_visible(animate=False, immediate=True)
                     await pilot.pause()
                     await pilot.click("#cancel")
                 else:
@@ -42,7 +42,7 @@ def test_selection_confirm_cancel(monkeypatch, recovery, cancel_at, size):
                 app.screen.query_one("#handoff-mode", Select).value = (
                     "recovery" if recovery else "cooperative"
                 )
-                app.screen.query_one("#review").scroll_visible(animate=False)
+                app.screen.query_one("#review").scroll_visible(animate=False, immediate=True)
                 await pilot.pause()
                 await pilot.click("#review")
                 await pilot.pause()
@@ -52,13 +52,15 @@ def test_selection_confirm_cancel(monkeypatch, recovery, cancel_at, size):
                 start.assert_not_called()
                 if cancel_at == "confirmation":
                     if size[1] == 10:
-                        app.screen.query_one("#cancel").scroll_visible(animate=False)
+                        app.screen.query_one("#cancel").scroll_visible(
+                            animate=False, immediate=True
+                        )
                         await pilot.pause()
                         await pilot.click("#cancel")
                     else:
                         await pilot.press("escape")
                 else:
-                    app.screen.query_one("#confirm").scroll_visible(animate=False)
+                    app.screen.query_one("#confirm").scroll_visible(animate=False, immediate=True)
                     await pilot.pause()
                     assert await pilot.click("#confirm")
             await pilot.pause()
@@ -89,12 +91,14 @@ def test_top_inbox_shortcut_scrolls_buttons_into_view(monkeypatch):
             assert isinstance(app.screen, HandoffScreen)
             app.screen.query_one("#handoff-mode", Select).value = "recovery"
             app.screen.query_one("#review").focus()
+            await pilot.pause()
             await pilot.wait_for_scheduled_animations()
             await pilot.pause()
             await pilot.click("#review")
             await pilot.pause()
             assert isinstance(app.screen, HandoffConfirm)
             app.screen.query_one("#confirm").focus()
+            await pilot.pause()
             await pilot.wait_for_scheduled_animations()
             await pilot.pause()
             assert await pilot.click("#confirm")
