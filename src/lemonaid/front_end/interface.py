@@ -22,6 +22,22 @@ Metadata = dict[str, ty.Any]
 Revive = abc.Callable[[db.Notification, Config, str], str]  # with the text to send; why not, or ""
 
 
+class File(ty.Protocol):
+    """A file attached to a message a person typed."""
+
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def mime(self) -> str: ...
+
+    @property
+    def path(self) -> Path: ...
+
+
+Typed = abc.Callable[[db.Notification, Config, str, abc.Sequence[File]], str]  # why not, or ""
+
+
 class Start(ty.Protocol):
     """Resume a lemon whose harness exited, on the text to send: why not, or "".
 
@@ -82,6 +98,9 @@ class FrontEnd:
     """`lemon start` with no target: the caller's neighbor, as (JSON result, error)."""
     start: Start | None  # resume a lemon whose harness exited, where it was
     prompt: Revive | None  # type into a lemon idle at its prompt
+    typed: Typed | None = None
+    """Deliver what a person typed, with any files, where that differs from `prompt` (which
+    mail wake-ups also use). None: `prompt`, with the files' paths in the text."""
     draft: abc.Callable[[db.Notification], str | None] | None = None
     """The text left typed in a lemon's composer, "" when it is empty, None when unreadable."""
     clear_draft: abc.Callable[[db.Notification], str] | None = None  # why it couldn't, or ""

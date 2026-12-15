@@ -296,19 +296,17 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
     if row is None:
         return f"No live lemon on {channel}"
 
-    name, found = _front_end(row)
+    _, found = _front_end(row)
     if not (found and found.prompt):
         return _mail(channel, attachments.as_text(text, files))
 
-    key = sessions.session_key(row.channel)
-    if name == openclaw_chat.NAME and key:
-        problem = openclaw_chat.send_restoring(key, text, attachments.for_chat(files))
+    if found.typed:
+        problem = found.typed(row, config, text, files)
     else:
         body = attachments.as_text(text, files)
         problem = found.prompt(row, config, body)
-        # Mail only for a terminal's refusal: an OpenClaw error may follow a request it took.
-        # A draft stays, for the user to clear.
-        if problem and name != openclaw_chat.NAME and not drafts.of(channel):
+        # Mail only for a terminal's refusal. A draft stays, for the user to clear.
+        if problem and not drafts.of(channel):
             return _mail(channel, body)
 
     if not problem:  # answering it read it, and an unread lemon never shows mid-turn

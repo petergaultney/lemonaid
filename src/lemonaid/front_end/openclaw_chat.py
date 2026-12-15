@@ -6,6 +6,7 @@ own chat clients make for what their user types. A command an OpenClaw session r
 this front end, and `lemon start` from it opens a new session of the same agent.
 """
 
+import base64
 import uuid
 from collections import abc
 
@@ -65,6 +66,31 @@ def send_restoring(session_key: str, text: str, attachments: abc.Sequence[dict] 
         return f"chat.send failed: {error}"
 
     return ""
+
+
+def _attachments(files: abc.Sequence[interface.File]) -> list[dict]:
+    return [
+        {
+            "type": "image" if each.mime.startswith("image/") else "file",
+            "mimeType": each.mime,
+            "fileName": each.name,
+            "content": base64.b64encode(each.path.read_bytes()).decode(),
+        }
+        for each in files
+    ]
+
+
+def typed(
+    row: db.Notification, config: Config, text: str, files: abc.Sequence[interface.File]
+) -> str:
+    key = sessions.session_key(row.channel)
+    if not key:
+        return f"{row.channel} is not an OpenClaw session"
+
+    try:
+        return send_restoring(key, text, _attachments(files))
+    except OSError as error:
+        return f"can't read an attached file: {error}"
 
 
 def prompt(row: db.Notification, config: Config, text: str) -> str:

@@ -61,6 +61,7 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 lambda args, config: openclaw_session.beside(args),
                 None,
                 openclaw_chat.prompt,
+                typed=openclaw_chat.typed,
                 previews=False,
                 interrupt=openclaw_chat.interrupt,
             )

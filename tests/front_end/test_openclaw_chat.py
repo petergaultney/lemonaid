@@ -3,6 +3,8 @@ through the gateway's `chat.send`."""
 
 import json
 import stat
+import typing as ty
+from pathlib import Path
 
 from lemonaid.config import Config
 from lemonaid.front_end import openclaw_chat, pick
@@ -170,3 +172,36 @@ def test_prompt_does_not_restore_an_archived_session(monkeypatch):
 
     assert "is archived" in openclaw_chat.prompt(_row(f"openclaw:{KEY}"), Config(), "mail wake")
     assert [method for method, _ in calls] == ["chat.send"]
+
+
+def test_typed_text_goes_with_its_files_as_chat_send_takes_them(tmp_path, monkeypatch):
+    image, doc = tmp_path / "a.png", tmp_path / "b.pdf"
+    image.write_bytes(b"png")
+    doc.write_bytes(b"pdf")
+    sent = []
+    monkeypatch.setattr(openclaw_chat, "send_restoring", lambda *args: sent.append(args) or "")
+    files = [_File("a.png", "image/png", image), _File("b.pdf", "application/pdf", doc)]
+
+    assert openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files) == ""
+
+    assert sent == [
+        (
+            KEY,
+            "look",
+            [
+                {"type": "image", "mimeType": "image/png", "fileName": "a.png", "content": "cG5n"},
+                {
+                    "type": "file",
+                    "mimeType": "application/pdf",
+                    "fileName": "b.pdf",
+                    "content": "cGRm",
+                },
+            ],
+        )
+    ]
+
+
+class _File(ty.NamedTuple):
+    name: str
+    mime: str
+    path: Path
