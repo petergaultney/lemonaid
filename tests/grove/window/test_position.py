@@ -143,6 +143,17 @@ def test_the_floating_chip_puts_it_back_over_the_terminal(monkeypatch, shared):
     assert settings.frame(DESK) is None and mac.calls[-1] == "cover" and shared.over
 
 
+def test_the_chip_covers_the_terminal_even_when_the_window_thinks_it_already_is(
+    monkeypatch, shared
+):
+    mac = _Mac(monkeypatch, window_frame=[3000, 0, 600, 800])  # left on another Space, still "over"
+    monkeypatch.setattr(threading, "Thread", lambda target, args, daemon: _Run(target, args))
+    shared.over = True
+
+    position.stick(_Window(), shared)
+    assert mac.calls == ["cover"] and mac.frame == TERMINAL and shared.over
+
+
 class _Run:
     def __init__(self, target, args):
         self.target, self.args = target, args
