@@ -174,6 +174,7 @@ function showHelp() {
     [usageKey, "usage"],
     ["esc, backspace", zoomed ? "back to the grove" : "back to the terminal, as space does"],
     ["space", "back to the terminal; a floating window stays up"],
+    ["T", "put the window back over the terminal that summoned it"],
     ["q", "close the window"],
   ];
   help.innerHTML = `<h1>Keys</h1><table>${rows.map(([k, what]) => `<tr><th>${escaped(k)}</th><td>${escaped(what)}</td></tr>`).join("")}</table>`;
