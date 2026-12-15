@@ -185,7 +185,10 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "never looking above the session's directory: "
         "the one named for the lemon's LEMON_NAME, backend, or session if there is one, "
         "otherwise every brief there, newest first. Falls back to .z/state.md when "
-        "there is no brief.",
+        "there is no brief. When the inbox has lemons in the session, each shows only its "
+        "own: a .z/ brief named for it, or an unnamed brief.md, that no lemon above it already "
+        "shows. A lemon with none, or with several, says so instead, and a brief named for "
+        "nobody there is left out; print one with --file.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     which = show_parser.add_mutually_exclusive_group()

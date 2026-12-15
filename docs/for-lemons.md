@@ -2,8 +2,10 @@
 
 Programmatic access to lemonaid for LLMs and other automated tools.
 
-Print this guide from anywhere with `lemonaid for-lemons` — it ships with the package, so you
-don't need to know where a checkout lives. Every command below also has `--help`.
+`lemonaid for-lemons` prints an index of this guide's topics, `lemonaid for-lemons <topic>`
+prints one of them, and `lemonaid for-lemons --all` prints the whole guide. It ships with the
+package, so you don't need to know where a checkout lives. Every command below also has
+`--help`, which describes its options; this guide adds what `--help` doesn't say.
 
 ## Inbox Commands
 
@@ -60,8 +62,8 @@ lemonaid inbox read 42
 ```
 
 A session whose turn ends with a final message matching the user's `[inbox] auto_read`
-patterns is marked read automatically. `lemonaid for-lemons` lists this machine's patterns
-at the end of this guide.
+patterns is marked read automatically. `lemonaid for-lemons auto-read` lists this machine's
+patterns.
 
 ### Add a notification
 
@@ -119,14 +121,12 @@ lemonaid inbox unpin --lemon hq.LemonAce
 lemonaid inbox unarchive --lemon hq.LemonAce          # an archived row returns unread
 ```
 
-All three take the targets of `rename` (`--self`, `--id`, `--channel`, `--lemon`) and `--json`. `--move up` and `down` trade places with the neighbouring pin as the inbox lists pins now, and refuse at the end of the list or for a snoozed pin. Archiving drops a pin, so `pin` refuses an archived row, and `unarchive` does not bring the pin back. `unarchive` changes only the inbox row: it does not restart the harness or re-attach a brief, the watcher archives it again if its pane is gone, and it refuses a row that is not archived. A `brief handoff`, `/clear` and `brief attach` onto a new channel carry the pin.
+All three take the targets of `rename` (`--self`, `--id`, `--channel`, `--lemon`) and `--json`. `--move up` and `down` refuse at the end of the list or for a snoozed pin. `pin` refuses an archived row, and `unarchive` does not bring back the pin that archiving dropped. `unarchive` changes only the inbox row: it does not restart the harness or re-attach a brief, the watcher archives it again if its pane is gone, and it refuses a row that is not archived. A `brief handoff`, `/clear` and `brief attach` onto a new channel carry the pin.
 
 ### Snoozing yourself
 
 `inbox snooze` holds your row out of the user's active inbox until a time, as the TUI's `S`
-key does. It takes the TUI's syntax: a duration (`45m`, `2h`, `3d`, `1w`; a bare number is
-minutes) or `morning`. Days and weeks count mornings at `[inbox] snooze_day_starts` (09:00
-unless set): `1d` and `morning` end at the next one, `3d` at the third. It takes the same targets as `rename` and `emoji`.
+key does. It takes the same targets as `rename` and `emoji`.
 
 ```bash
 lemonaid inbox snooze --self 2h
@@ -134,14 +134,12 @@ lemonaid inbox snooze --self morning
 lemonaid inbox snooze --self --clear   # back in the inbox now
 ```
 
-- The snooze lasts through the end of your turns, including the one you set it in. A turn
-  that ends while you're snoozed updates your row but leaves it snoozed.
-- When it wakes, your row comes back unread if any of those turns ended unread, and read
-  if every one matched `[inbox] auto_read`.
-- A permission prompt or a question wakes it at once. So does the user, from the TUI's
-  snoozed list (`S`).
+- A turn that ends while you're snoozed, including the one you set it in, updates your row but
+  leaves it snoozed. A turn whose final message matches `[inbox] auto_read` doesn't count as
+  unread when it wakes.
+- The user can wake it from the TUI's snoozed list (`S`).
 - If a later turn has something the user should see now, run `--clear` before you end it.
-- Snoozing again moves the wake time. An archived session is refused.
+- An archived session is refused.
 
 `--json` prints `{"channel", "snooze_until", "wakes", "woke", "error"}`: `snooze_until` is
 epoch seconds, `wakes` the same time as local ISO, and `woke` whether `--clear` woke a
@@ -193,20 +191,14 @@ Restore plans only lemons lost with their tmux server, or whose harness crashed:
 stopped without reporting a quit through its `SessionEnd` hook while its pane and server
 ran. A row's `metadata.ended` (`{at, cause, by, detail}`) says why it stopped being a
 running lemon; `cause` is `server-lost` or `crashed` for a row restore will bring back,
-which stays active. A crashed lemon goes back into its own pane when that pane is idle
-at a shell. A lemon recorded on another tmux server than the one restore opens windows
-on is `not restored`.
+which stays active.
 
-`lemonaid tmux restore` and `lemonaid restore tmux` are the same command. Only tmux restores lemons yet; a lemon lost in another terminal is `not restored`. It brings back the lost lemons not already running,
-each in its recorded window or the next free index (a running session gains only the windows it
-lacks), resumed with the model and effort it was started with. A lemon counts as restored only when
-its own process runs in that window; one that fails twice stays lost, with the reason in
+`lemonaid tmux restore` and `lemonaid restore tmux` are the same command. Only tmux restores lemons yet; a lemon lost in another terminal is `not restored`. One that fails to start twice stays lost, with the reason in
 `metadata.ended.detail` and in the inbox row `lemonaid:restore`. Each lemon's `outcome` is
 `subscribed` (its push scout reaches it, so it got no prompt), `working`, `stuck`, `exited`,
 `no brief`, `nothing to rearm`, `rearm by hand`, `brief detached`, `already running` or
 `not restored`, with a `detail` for the ones that need a hand. It exits 1 for any outcome but
-`subscribed`, `working`, `no brief`, `nothing to rearm` and `already running`. Run it again at any
-time; it does only what is still undone. `--dry-run` lists each lemon's planned window under
+`subscribed`, `working`, `no brief`, `nothing to rearm` and `already running`. `--dry-run` lists each lemon's planned window under
 `lemons` and the ones it can't start under `not_restored`.
 
 Restore checks each lemon again just before starting it, under a per-lemon start lock that
@@ -303,14 +295,8 @@ lemonaid place acquire <key> --json   # {"key", "dir", "root", "error"}
 lemonaid place acquire <key>          # just the directory, one line
 ```
 
-Runs the root's `create` hook if the directory doesn't exist, prints where it is, and creates
-no tmux session. Idempotent: an existing directory is printed rather than re-created, and
-that is not an error, so don't check first.
-
-Nothing is recorded when a directory is acquired. Ownership is worked out from tmux at the
-moment it's asked, so a directory acquired this way, made by hand, or opened as a place are
-indistinguishable afterward — `place list` reports all three and `place toss` releases all
-three.
+It creates no tmux session. An existing directory is printed rather than re-created, so don't
+check first.
 
 ### Getting a session for a place
 
@@ -323,9 +309,7 @@ lemonaid place open <key> --detach --json  # ... without stealing the terminal
 lemonaid place open <key> --preset codex --prompt 'read .z/brief.md' --json
 ```
 
-Idempotent: the directory is acquired only if it doesn't exist, its session is switched to
-only if there isn't one, and neither case is an error. Always safe to run without checking
-first, so don't probe for existence beforehand. `--json` returns
+Always safe to run without checking first. `--json` returns
 `{"key", "session", "dir", "root", "brief", "lemon_id", "parent", "error"}`, where
 `session` is the tmux session opened or switched to.
 
@@ -334,7 +318,7 @@ way to acquire a directory. Use it when a session is wanted but the terminal sho
 An unattached session nobody asked for is worse than no session: it clutters the session
 list and competes for the directory when something later tries to resolve who works there.
 
-`--preset NAME` selects a named lemon from `[launch.presets.NAME]`. `--harness NAME` preserves existing `[tmux-session.templates].NAME` entries, then tries preset names, and otherwise names an executable directly. The selectors are mutually exclusive. With neither, `[launch] default` selects the lemon or the legacy `default` template applies.
+`--preset NAME` selects a named lemon from `[launch.presets.NAME]`. `--harness NAME` preserves existing `[tmux-session.templates].NAME` entries, then tries preset names, and otherwise names an executable directly. With neither, `[launch] default` selects the lemon or the legacy `default` template applies.
 
 Select session shape separately with `--shape NAME`, or `[launch] shape`. New `[tmux-session.shapes.NAME]` entries define `windows` and a zero-based `lemon_window`. Without a selected shape, legacy templates keep their layout; new presets/executables use the legacy default layout or one shell window. See [config](config.md#independent-session-shapes-and-lemon-presets).
 
@@ -345,15 +329,9 @@ lemonaid place open feat/thing --preset sonnet --shape work --brief <file> --par
 lemonaid place open feat/thing --preset codex --shape work --dry-run --json -- --no-daemon -m custom
 ```
 
-Put all lemonaid options before `--`; every token after it passes to the harness, appended after preset defaults. Tokens preserve their order and boundaries, including repeated options, empty strings and flags such as `--json` that also name lemonaid options. The harness decides their meaning and precedence. Repeatable `--lemon-arg=TOKEN` remains available before the separator, with `=` required for tokens starting with `-`; those arguments precede the passthrough tail when both forms are used. Presets optionally include a `description` and `tags` for scanning. The list includes legacy templates marked `legacy: true`; `--preset` disambiguates a new preset from a legacy template of the same name.
+Tokens after `--` keep their order and boundaries, including repeated options, empty strings and flags such as `--json` that also name lemonaid options. The harness decides their meaning and precedence. `--lemon-arg=TOKEN` needs the `=` for a token starting with `-`, and those arguments precede the ones after `--`. Presets optionally include a `description` and `tags` for scanning. The list includes legacy templates marked `legacy: true`; `--preset` disambiguates a new preset from a legacy template of the same name.
 
 `presets show` prints `lemon`, `shape`, `lemon_window` (zero-based), resolved `windows`, `command`, `environment` and `directory`. The command includes Codex's trust, update and writable-root overrides. `place open --dry-run` and `lemon start --dry-run` print the same fields plus a note that the current directory is used, without directory hooks, tmux queries or brief attachment. Use `presets show --directory PATH` to resolve for the eventual working directory.
-
-`--docs classic|packages` sets which docs this one lemon loads at start, in place of the `docs-mode` in its brief's frontmatter or [`[docs] mode`](config.md#docs); it reaches the harness as `LEMONAID_DOCS`, and the session keeps it through resumes. `packages` starts the lemon with its packages instead of the always-loaded docs; a Claude lemon gets them in its system prompt, through `--append-system-prompt-file`. A lemon whose packages can't be built starts in `classic`, with a warning.
-
-When the docs hook refuses a tool call with a rule as the reason, read the rule and make the call again, changed if the rule says so; it runs the second time. A harness lemonaid has no hooks for gets docs through its own plugin, which runs `lemonaid hooks docs-event` ([doc-delivery.md](doc-delivery.md#other-harnesses)).
-
-`lemonaid docs --self` lists the docs your session has been given so far, and by which package or trigger, with `shadow` on those its mode only logged. `lemonaid docs who DOC` lists the live lemons holding a doc, and `lemonaid docs table` every package and trigger ([doc-delivery.md](doc-delivery.md)). `lemonaid docs mode --self classic|packages` changes your own mode, and `lemonaid docs mode SESSION MODE` a child's; it prints when the change takes effect, which for Claude is its next resume through lemonaid and for Codex its next compaction or resume ([doc-delivery.md](doc-delivery.md#changing-a-lemons-mode)).
 
 `--prompt TEXT` reaches the lemon command as one positional argument through its window environment. All startup options affect only creation. If a session already exists, `open` switches to it without starting another harness or sending the prompt.
 
@@ -387,16 +365,21 @@ actual name.
 Acquiring a directory can take minutes — it may install dependencies. Don't set a short
 timeout and don't retry on a timeout; a second call would just wait on the same work.
 
+### Which docs a lemon loads
+
+`--docs classic|packages`, on `place open` or `lemon start`, sets which docs this one lemon loads at start, in place of the `docs-mode` in its brief's frontmatter or [`[docs] mode`](config.md#docs); it reaches the harness as `LEMONAID_DOCS`, and the session keeps it through resumes. `packages` starts the lemon with its packages instead of the always-loaded docs; a Claude lemon gets them in its system prompt, through `--append-system-prompt-file`. A lemon whose packages can't be built starts in `classic`, with a warning.
+
+When the docs hook refuses a tool call with a rule as the reason, read the rule and make the call again, changed if the rule says so; it runs the second time. A harness lemonaid has no hooks for gets docs through its own plugin, which runs `lemonaid hooks docs-event` ([doc-delivery.md](doc-delivery.md#other-harnesses)).
+
+`lemonaid docs --self` lists the docs your session has been given so far, and by which package or trigger, with `shadow` on those its mode only logged. `lemonaid docs who DOC` lists the live lemons holding a doc, and `lemonaid docs table` every package and trigger ([doc-delivery.md](doc-delivery.md)). `lemonaid docs mode --self classic|packages` changes your own mode, and `lemonaid docs mode SESSION MODE` a child's; it prints when the change takes effect, which for Claude is its next resume through lemonaid and for Codex its next compaction or resume ([doc-delivery.md](doc-delivery.md#changing-a-lemons-mode)).
+
 ### A lemon in another window: `lemon start`
 
 To start a lemon in a window of a session that already exists (a reviewer in window 4, or a
-lemon whose window died), use `lemon start` rather than typing a launch line into a pane.
-`:4` is window 4 of your own tmux session, found from your pane, so it keeps working after the
-session is renamed; `<session>:4` names another session.
-With no window at all, it starts beside you, in the current directory: a new window of your
-own tmux session in tmux, a new tab beside your pane in WezTerm, or a new unfocused workspace
-in cmux, named for `--name` or the directory. It says where. Run from an OpenClaw session, it
-opens a new, ordinary session of the same agent instead (see
+lemon whose window died), or beside you, use `lemon start` rather than typing a launch line into
+a pane. With no window it starts beside you in the current directory, in a new tmux window,
+WezTerm tab or unfocused cmux workspace named for `--name` or the directory. Run from an OpenClaw
+session, it opens a new, ordinary session of the same agent instead (see
 [openclaw.md](openclaw.md#starting-a-lemon-from-a-session)); never use OpenClaw's
 `sessions_spawn` for a lemon.
 
@@ -405,21 +388,19 @@ lemonaid lemon start :4 --preset codex --prompt 'REVIEW #12. Instructions are in
     --brief <file> --parent <self|parent> --name 'REVIEW #12 thing' --json
 ```
 
-It resolves the same lemon command as `place open`, with `--preset`, `--shape` and `-- <harness arguments>` available. It runs only that command in the session's directory, leaving other shape windows alone. The window is made if it doesn't exist and respawned if its panes are dead; a window
-with anything running in it is refused. `--brief`, `--parent` and `--name` work as on
-`place open`. The new shell gets a `LEMONAID_LAUNCH_TOKEN`, which the lemon's hooks record,
+It resolves the same lemon command as `place open`, with `--preset`, `--shape` and `-- <harness
+arguments>` available (`lemonaid for-lemons open`), and runs only that command, leaving other
+shape windows alone. `--brief`, `--parent` and `--name` work as on `place open`. The new shell
+gets a `LEMONAID_LAUNCH_TOKEN`, which the lemon's hooks record,
 and the brief and the name go to the first lemon that records it, in any terminal. In tmux the
 brief also waits on the window, for a lemon the inbox places there before any hook has run.
-Afterwards it checks a tmux pane once and fails if the lemon is stuck at a startup dialog;
-`--no-check` skips that. It prints the window and the directory it started in. A lemon that
+Afterwards it checks a tmux pane once and fails if the lemon is stuck at a startup dialog. A lemon that
 never takes up the brief, or goes idle without touching it, is reported to whoever watches it
 (see [watch](watch.md#watching-other-lemons)). `--json` returns `{"front_end", "where", "dir", "harness", "brief",
 "lemon_id", "parent", "name", "error"}`, where `front_end` is `tmux` or `wezterm` and `where` is
 a phrase like `tmux window work:5`, plus the front end's own keys: `session`, `window` and
 `window_id` for tmux, `wezterm_pane` and `wezterm_workspace` for WezTerm, `cmux_workspace` for cmux,
 `session_key` and `channel` for `openclaw-chat`.
-
-`brief handoff --to NAME` accepts a named lemon running Claude, Codex or OpenClaw, as well as the original backend names. It keeps the preset name for command selection and the resolved backend for session identity and acceptance.
 
 ### A session to try something out: untracked
 
@@ -441,10 +422,7 @@ never imports it from Claude's project index. Unset, or `0`, `false`, `no` or `o
 OpenClaw's own sessions don't take the variable, since its gateway, not the session, runs the hooks.
 
 To stop tracking a lemon that is already running, find its channel (`lemonaid key <key>`) and run
-`lemonaid lemon untrack <channel>` (`--self` for your own). It deletes the lemon's inbox rows,
-pin, emoji, group, parent and tree links, the channel a brief archived or handed off to, and marks the channel so no later hook or watcher
-restart records it again. A lemon with a brief attached is refused. The deleted records do not
-come back; `lemonaid lemon track <channel>` only lets its next hook record it afresh.
+`lemonaid lemon untrack <channel>` (`--self` for your own). What it deletes does not come back.
 
 ### Bringing one back: `lemon resume`
 
@@ -455,11 +433,10 @@ the terminal it ran in:
 lemonaid lemon resume <lemon> [--prompt '<what it should do on waking>']
 ```
 
-A dead lemon is resumed in a new window of its recorded tmux session (a new tab of its WezTerm
-workspace, or a new cmux workspace) and an idle one has the prompt typed into its pane, as `tell`'s autoresume does (see
-[messages](messages.md#will-it-be-read)). The default prompt names you and tells it to read its
-inbox and rearm its waiters. Unlike autoresume, this resumes a lemon marked `done` or archived:
-you decided. A lemon that is listening or mid-turn is left alone (exit 0); one stopped at a
+It works as `tell`'s autoresume does (see
+[messages](messages.md#will-it-be-read)), except that it also resumes a lemon marked `done` or
+archived: you decided. The default prompt names you and tells it to read its inbox and rearm its
+waiters. A lemon that is listening or mid-turn is left alone (exit 0); one stopped at a
 question for its user is refused, as is one started too often recently, or one lost with its
 terminal while a restore runs, which brings it back (exit 1). Each start,
 and each failed start, adds a line to the user's inbox.
@@ -523,11 +500,8 @@ lemonaid lemon move <lemon> <key-or-directory> [--root ROOT] [--force] --json
 lemonaid lemon move --status <operation-id> --json
 ```
 
-Move stops a live Claude or dedicated Codex lemon and resumes the same native session in
-another place, with its Lemon-ID, brief, parent, groups and subscriptions unchanged. A
-destination starting with `/`, `~` or `.` is a directory; anything else is a place key,
-acquired through the root's hooks when missing. In tmux the lemon joins the session already
-working in that directory, or a new one; its old pane closes when only a shell is left there.
+Move works on a live Claude or dedicated Codex lemon. In tmux the lemon joins the session already
+working in that directory, or a new one.
 Use it when asked to move yourself into another place, rather than moving tmux windows: a
 moved window keeps its old directory and process. Moving yourself needs `--force`. A Claude
 lemon moves only into a directory Claude already trusts, or one under a places root with
@@ -547,20 +521,15 @@ lemonaid lemon end --status <operation-id> --json
 End each reviewer you started as soon as it is fully done, usually right after its PR
 merges, instead of leaving it for a place toss. When one of your PRs merges or closes, its
 event names each lemon you may now end, with this command; run it then. `brief children
---self` lists them too, each with its command. `end` ends a lemon only when its brief's
-Status is one you expect: `done` unless you pass `--expect`, which you may repeat
-(`--expect none` for no Status). Otherwise it prints the actual Status and does nothing;
-look at the lemon before you expect that Status too. It doesn't wait for a turn in
+--self` lists them too, each with its command. `end` refuses a lemon whose Status isn't one you
+expect (`done` unless you pass `--expect`); look at the lemon before you expect another. It
+doesn't wait for a turn in
 progress. A lemon alone in its tmux session is its place's lemon: toss the place
 instead (`place toss <key>`); the merge event doesn't name such a lemon, and `lemon end`
 says so if you run it.
 
-It stops the harness (SIGTERM to the recorded process, as `lemon restart` does), its
-watcher, push scout and hand-started waiters, archives its inbox card, and moves its brief
-to the attic. It closes the lemon's own pane once only its shell is left there, and the
-window with it when that was the window's last pane; any other pane, a session's last
-pane, and a protected session stay open, and the output says why. Its parent's watch
-doesn't report it gone, and `brief children` leaves it out. See [ending a lemon](lemon-end.md).
+Its parent's watch doesn't report it gone, and `brief children` leaves it out. See
+[ending a lemon](lemon-end.md).
 
 ### Checking on lemons: `lemon doctor`
 
@@ -573,13 +542,11 @@ lemonaid lemon doctor --stalls                      # open PRs whose next move i
 
 `doctor` reports what lemonaid can see and leaves the judging to you. An orphan is a lemon with
 no parent, or whose parent's tmux session is gone, as in `watch briefs --orphans`; a lead's
-children become orphans when it dies. `--all` takes every attached lemon, at the cost of a `ps`
-and a pane capture each. Text output starts with a count, then lists only lemons that are `deaf`,
-`parked` or `dead` and whose brief isn't `done` or archived; a lemon `asking` its user is left out, since
-that is how a lemon waiting on a person looks. `--verbose` lists every lemon. `--json` gives
-`{"lemons", "skipped", "error"}`, with every fact for every lemon in scope, and `skipped` the
-names that matched no attached lemon. It exits 1 when any lemon in scope is `deaf`, `parked` or
-`dead` and not `done` or archived, and 2 on an error. Like every brief lookup, it attaches a brief waiting
+children become orphans when it dies. A `parked` lemon is listed, and counts for the exit code, as
+a `deaf` or `dead` one does; a lemon `asking` its user is left out of the text output, since
+that is how a lemon waiting on a person looks. `--json` gives
+`{"lemons", "skipped", "error"}`, with `skipped` the
+names that matched no attached lemon. Like every brief lookup, it attaches a brief waiting
 for a lemon that has since started.
 
 | Fact | Where it comes from | How it misleads |
@@ -648,13 +615,10 @@ lemonaid place toss <key> --json --yes       # tear down
 lemonaid place log <key> --json              # who opened or tossed it, and the outcome
 ```
 
-**`--json` alone previews and exits 2** (`error: ... Pass --yes to tear down`), closing nothing; its JSON is the same as `--dry-run --json`'s. An unattended teardown needs `--yes`, with or without `--json`; an interactive toss asks instead. A toss
-closes the tmux windows (or the whole session) sitting in the place, ends the lemons running
-there, and releases the directory (worktree and branch, per the root's `destroy` hook).
-`--dry-run` (with or without `--json`) lists exactly that and every reason a real toss would
+**An unattended teardown needs `--yes`:** `--json` alone only previews, and exits 2. The preview
+lists what would close and every reason a real toss would
 be refused (unfinished work, an editable-install source, a client with nowhere to switch to,
-a protected or hybrid workspace), closes nothing, and exits 0 when a real toss would proceed
-and 1 when it would be refused, and its output reminds you that `--yes` applies it. Its JSON has the toss fields below plus `dry_run`,
+a protected or hybrid workspace). Its JSON has the toss fields below plus `dry_run`,
 `would_proceed`, `refusals`, `warnings` (lemons awaiting action, clients that would move) and
 `clients`.
 
@@ -689,7 +653,7 @@ you are in. Under `--yes` or `--json` it also refuses to close the session the c
 in, or one it cannot tell apart from it (no `TMUX_PANE`): a lemon tearing down its own
 session names it, `place toss <key> --json --yes`.
 
-**`--json --yes` does not prompt** (`--json` alone previews). It still refuses when the root's
+**`--json --yes` does not prompt.** It still refuses when the root's
 `inspect` command reports uncommitted or unpushed work; `--force` overrides that. **Do not
 pass `--force` on a user's behalf without being asked to** — it is the difference between
 tearing down unattended and discarding work.
@@ -710,7 +674,7 @@ protected session that sits in the place is never closed; the confirmation lists
 staying open, in a released directory.
 
 Teardown finishes after the command returns — releasing a large directory is slow, so it
-runs detached. Its output goes to `~/.local/state/lemonaid/reap.log`.
+runs detached.
 
 ## Teammates' lemons: PO boxes
 
@@ -747,56 +711,44 @@ A brief is how a parent hands a lemon its task, and how that lemon reports where
 
 ```bash
 lemonaid brief new --self "Fix the thing"      # create ~/.lemons/brief/<today>-fix-the-thing.md, attach it
-lemonaid brief new --child "Fix the thing"     # create it for a lemon not started yet; see Child briefs
 lemonaid brief attach --self <file>            # attach an existing one (relative names are in ~/.lemons/brief/)
 lemonaid brief attach --session work:4 <file>  # on another lemon's behalf; the window picks one of several
-lemonaid brief attach --force --self <file>    # take a brief another running session holds (refused otherwise)
-lemonaid brief id --channel <channel>          # print the stable ID stored in its brief
-lemonaid brief id --self --reroll              # new random WordyBin; the old ID keeps working (--set AuditInk picks one)
-lemonaid brief new --child --name-words audit,check,ink,web "Review it"  # name it from these words; see Names
-lemonaid brief status --self blocked            # Status: blocked  (running | blocked | merge | approve | outside | alert | done | clear)
-lemonaid brief bullet add --self "Next" "open the PR"       # under any heading; Done adds at the top
+lemonaid brief status --self blocked           # one word, or clear; see `lemonaid brief status --help`
+lemonaid brief now --self "Current progress..."  # replace progress, keep omitted PRs/Docs (- reads stdin)
+lemonaid brief bullet add --self "Next" "open the PR"        # under any heading
 lemonaid brief bullet set --self "open the PR" "PR #12 open" # replace the one bullet starting with that text
-lemonaid brief bullet rm --self "PR #12"                     # remove it; an emptied heading goes too
-lemonaid brief pr add --self <url> "Delivery service" --review <vault doc>  # a row in PRs (new sections use ##);
+lemonaid brief pr add --self <url> "Delivery service" --review <vault doc>  # a row in PRs;
                                                # a review doc path is also watched in Docs for All edits
 lemonaid brief pr rm --self 12                 # by number, or by URL when two repos share it
-lemonaid brief waiter add --self "lemonaid watch pr --wait https://github.com/owner/repo/pull/12 --comments --once"  # a bullet in ## Watching
-lemonaid brief waiter add --self "lemonaid watch repo --wait owner/repo --label needs-review --once"  # every PR in a repo, not one
-lemonaid brief waiter add --self "lemonaid watch reviews --wait --scope org:acme --once"  # PRs requesting your review or assigned to you, from now on;
-                                               # with --backlog, a lemon's first subscription reports the ones already open
-lemonaid brief waiter add --self "lemonaid watch mentions --wait --scope org:acme --once"  # direct @mentions of you on PRs no lemon hears comments on
-lemonaid brief waiter add --self "lemonaid watch notifications --wait --every 30"  # new unread GitHub notifications, batched, for triage
-lemonaid brief waiter set --self "wait 12" --head e4f5a6b  # seed a standalone waiter; unified waits prefer their saved head
-lemonaid brief waiter set --self "wait 12" "<command>"  # or replace its whole command
-lemonaid brief waiter rm --self "wait 12"       # remove the one waiter whose command contains that
 lemonaid brief check --self                    # what is wrong with the brief; exit 1 if anything is
-lemonaid brief check --all                     # every brief of a session that isn't archived
-lemonaid brief now --self "Current progress..."       # replace progress, keep omitted PRs/Docs (- reads stdin);
-                                               # refuses to drop other sub-headings unless --replace-all
-lemonaid brief hide --self [--show]          # add or remove `Hidden: yes`: out of the inbox default list
-lemonaid brief po-box (--self | --channel CH) [--off]   # open or close a PO box teammates can write
-lemonaid brief detach --self                   # the file stays
-lemonaid brief archive <Lemon-ID|brief>        # move it and its mailbox to ~/.lemons/attic/YYYY-MM/
-lemonaid brief archive --idle-days 30 --dry-run  # every brief unused for 30 days (drop --dry-run to move them)
-lemonaid brief archive --idle-days 30 --max 20   # move none if more than 20 are idle
-lemonaid brief revive <Lemon-ID>               # move it back, unattached
-lemonaid brief list --json                     # every brief file and the session it belongs to
-lemonaid place open feat/thing --brief <file>  # attach to the first lemon that starts in the new session
-lemonaid place open feat/thing --brief <file> --parent self  # and record yourself as its parent
-lemonaid lemon children --self --json          # your children, with their brief Status:
-lemonaid brief children --self                 # your children's places, sessions, PRs, and cleanup
-lemonaid brief reparent CHILD --to BRIEF       # hand a child to another lemon; a lead does this before it ends
-lemonaid brief handoff --to codex               # replace this harness in its tmux pane
-lemonaid brief handoff --to claude              # from a Claude lemon: a fresh Claude session there
-lemonaid brief handoff --to claude --brief FILE # request a handoff for another lemon's brief
-lemonaid brief handoff --to codex --brief FILE  # explicitly select a source for staged handoff
-lemonaid brief handoff status TOKEN             # phase, channels, missing check, exact user phrases
-lemonaid brief handoff ready TOKEN              # outgoing lemon's explicit acknowledgement
-lemonaid brief handoff accept TOKEN             # incoming lemon's explicit acknowledgement
+lemonaid lemon children --self --json          # your children, with their brief Status
+lemonaid brief archive --idle-days 30 --dry-run  # list every brief unused for 30 days
+lemonaid brief archive --idle-days 30 --max 20   # archive them, or none if more than 20 are idle
 ```
 
-**Frontmatter.** A brief keeps its metadata in a YAML frontmatter block at the top of the file, above the `# Title`:
+`lemonaid brief --help` lists the other verbs, such as `hide`, `detach`, `archive` (which moves a
+brief and its mailbox to `~/.lemons/attic/YYYY-MM/`) and `revive`.
+
+`--self` is the calling lemon, resolved the same way as `inbox emoji --self`.
+`--channel <channel>` or `--id <id>` names a session by its inbox channel or row. `--session SESSION:WINDOW` naming a window no lemon has started in yet
+waits for the first lemon live there that wasn't live when the brief was attached, including one
+resumed from the archive; this is also what `place open --brief` does. The window is an index or a
+tmux window name, and it is followed if tmux renumbers it. A lemon already running there that
+the inbox hasn't placed in the window yet gets the brief once it is. A Codex on the shared
+app-server is never placed, so for one of those the command fails and asks for `--channel`. Every command
+takes `--json`.
+
+A brief's real path must be inside the active brief folder: `attach`, `place open --brief`, and the
+edit verbs refuse anything else, including a symlink that points out of it, since they write for lemons
+whose sandbox would otherwise stop them.
+
+`brief list --json` is how a tool maps a brief file back to its session: one entry per brief, with
+`path`, `channel`, `id` (the inbox row), `name`, `archived`, `tmux_session`, `tmux_window`, and
+`pending` (true while it waits for a lemon to start; `channel` is then null).
+
+### Frontmatter
+
+A brief keeps its metadata in a YAML frontmatter block at the top of the file, above the `# Title`:
 
 ```yaml
 ---
@@ -830,124 +782,117 @@ name-words:
 
 Parent links are between Lemon-IDs; see `docs/lineage.md`.
 
+### Status and Now
+
+**Keep `Status:` and `## Now` current if you work from a brief.** They are what a person reads without
+switching to your session. Leave `Status:` out unless one of the words in `brief status` applies:
+
+```markdown
+## Now
+
+Current progress.
+
+### Needs you
+
+- <a decision or action from a person>
+
+### Waiting on
+
+- <who or what has the next move>
+
+## Questions
+
+## Next
+
+- <what you will do next>
+
+## PRs
+
+## Docs
+
+## Done
+
+- <what is finished, with PR links>
+```
+
+Older labelled bullets and `### Next`, `### Done`, `### PRs`, and `### Docs` inside Now
+remain readable. `### Running` names a long process and its tmux session:window. `Needs` may name who it needs (`Needs you`); readers show it first
+whatever order you write, and show the live state of any `PR #N` or pull-request URL you mention when the user has configured `[brief] pr_state`.
+
+`brief status` takes only the state and writes one word after `Status:`; `clear` removes the
+line. A brief sets a status only when its lemon's judgment is needed. Without one, the inbox
+shows the lemon's own state: `active`, `idle`, `deaf` or `dead`. `working` and `waiting` are
+read as no status, and `brief status` clears the line when given either. See
+`docs/brief-status.md`. Put notes in `## Now` with `brief bullet`. Readers still recognize older
+`Status: done - PR #12` lines as `done`.
+`outside` is refused without a `### Waiting on` bullet that names who, as `Caleb: changes on #674`, and the inbox shows `outside · Caleb`. `review` is an alias for it.
+For `approve`, name the PR under `Needs`; it sorts and reminds like `merge`. For `running`, name the process
+and its tmux `session:window` under `Running`, whose first line its card shows.
+
+While your Status is `blocked`, `alert`, `merge` or `approve`, lemonaid reminds you what it waits on once a turn: a
+Codex lemon at the end of each message queued into its thread, and a Claude lemon on the first
+tool call of each turn, when the `status-note` hook is installed. Update Status if the turn
+answers or changes one of them; otherwise ignore it.
+
+On your first turn of each day (from 06:00 local, unless configured) lemonaid adds one line with the time, weekday and date
+("It's 9:14am Thursday, 2026-10-01."). Trust it over the date your session started with.
+
 ### Harness handoff
 
-Select another lemon with `--source LemonAce` or its full stable Lemon-ID:
+A handoff moves a lemon's brief, and its identity, to a new harness session. It needs an attached
+brief and a live outgoing inbox row.
 
 ```sh
-lemonaid brief handoff --source LemonAce --to codex
-lemonaid brief handoff --source LemonAce.control-center --to codex-low
+lemonaid brief handoff --to codex                        # this lemon, in its own tmux pane
+lemonaid brief handoff --to claude                       # from a Claude lemon: a fresh Claude session there
+lemonaid brief handoff --source LemonAce --to codex      # another lemon, by name
+lemonaid brief handoff --source LemonAce.control-center --to codex-low  # or full Lemon-ID, to a configured preset
+lemonaid brief handoff --source LemonAce --to codex --recover --yes   # it can't take a final turn
+lemonaid brief handoff status TOKEN                      # phase, channels, missing check, exact user phrases
 ```
 
-A short name must identify exactly one attached lemon. `--brief FILE` remains supported
-and also accepts these IDs. Explicit source selection opts out of controlling-TTY
-selection. Destinations can be Claude, Codex, OpenClaw, or configured presets for them.
+The destination is Claude, Codex, OpenClaw, or a configured preset that runs one of them.
+`--brief FILE` selects a source too, and also accepts Lemon-IDs; naming a source either way opts
+out of finding the one stopped on your terminal (below).
 
-`--to openclaw` starts the receiver as a new, ordinary OpenClaw session, as `lemon start` does
-from one, once the outgoing lemon is ready: a session of the outgoing lemon's agent when it is
-an OpenClaw lemon, else of the gateway's default agent. It runs on the gateway's machine. An outgoing
-lemon in a tmux pane is stopped first, as recovery stops one: its harness process is terminated
-and confirmed gone, then the pane's shell is replaced by a placeholder that names the handoff and
-the old session's resume command, and only then does the receiver start. `brief handoff ready
-TOKEN` from the outgoing lemon only records that it is ready; the background handoff process
-does the stop and the start, since a command running in the sender's terminal can't stop it. If the receiver never starts, the old session is resumed in its pane; if one may be
-running, the handoff fails without resuming it, and its status gives the resume command. An
-outgoing OpenClaw session is not stopped, since it runs only when sent a turn; its lemon is
-archived when the receiver accepts. An archived OpenClaw
-lemon can be handed off too: the request restores it to the inbox, since its session still
-takes turns.
+**The outgoing lemon** gets a request with a random token. It writes a fresh `## Handoff` section
+with at most five bullets, from its current brief, without rereading files when that brief is
+already current. It stops its waiters and ends the section with `Handoff-Ready: TOKEN` on its own
+line. `brief handoff ready TOKEN`, or the same standalone line in its final reply, works instead.
+The brief must pass `brief check`. Lemonaid then replaces the outgoing process in that exact
+pane, so the old process ends right away; its session can be resumed by its original ID.
 
-Recovery is selected manually. Lemonaid does not detect exhausted credits or choose
-recovery automatically. If the outgoing lemon cannot take a final turn, select Recovery
-in the inbox and confirm, or explicitly request it from the CLI:
+**The incoming lemon** reads the brief, rearms the waiters, and runs `brief handoff accept TOKEN`.
+It must run inside the new harness, with its own session ID. Either user can instead type the
+whole message `lemonaid handoff ready TOKEN` or `lemonaid handoff accept TOKEN`.
 
-```sh
-lemonaid brief handoff --source LemonAce --to codex --recover --yes
-```
+**If it fails or takes over ten minutes,** the source keeps the brief, and the original harness is
+resumed in its pane. If another process has taken the pane, status says manual recovery is needed
+and gives a `resume_command`: run it in the same terminal, then rearm the old waiters before
+making a new `--to` request.
 
-Recovery replaces the outgoing harness in its **existing pane and window**. It checks
-its recorded native session, exact process generation, terminal ownership and other
-jobs before sending SIGTERM to that process. If ownership is missing or ambiguous,
-it refuses to stop anything. Run the recovery command from the inbox or another
-terminal, outside the outgoing harness.
+**Recovery** (`--recover`) is for an outgoing lemon that can't take a final turn. Choose it
+yourself: lemonaid doesn't detect exhausted credits. Run it outside the outgoing harness. It stops
+the outgoing process after checking that it owns it, and refuses when ownership is missing or
+ambiguous. The saved brief must pass `brief check` and stay unchanged until the destination
+accepts. Its context may be incomplete, and the replacement's prompt says so. A failure before the
+source is stopped allows a confirmed retry. If the source may have stopped, or the pane may have
+been replaced, the attempt stays pending even after it expires: inspect the pane and the saved
+resume command before another attempt. Recovery never restarts the old process by itself.
 
-The confirmation authorizes interruption without a fresh handoff note or outgoing
-acknowledgement. The saved brief must pass `brief check` and remain unchanged until
-the destination accepts the token. Its context may be incomplete; the replacement
-prompt says so. Identity, lineage, groups and manual inbox state transfer through
-the same transaction as cooperative handoff. The outgoing process is stopped; no
-second live lemon or extra window is kept. Its transcript remains ordinary session
-history, and its inbox row is archived after transfer.
+**To OpenClaw,** the receiver is a new, ordinary OpenClaw session on the gateway's machine: of the
+outgoing lemon's agent when it is an OpenClaw lemon, else of the gateway's default agent. An
+outgoing lemon in a tmux pane is stopped first, and its pane is left with a placeholder that names
+the handoff and the old session's resume command. If the receiver never starts, the old session is
+resumed in its pane; if one may be running, the handoff fails without resuming it, and its status
+gives the resume command. An archived OpenClaw lemon can be handed off too: the request restores
+it to the inbox, since its session still takes turns.
 
-If recovery fails, the brief stays attached to the source record. A failure before
-stopping the source allows a confirmed retry. If the source may have stopped or the
-pane may have been replaced, the attempt remains pending even after expiry: inspect
-the pane and saved resume command before another attempt. Recovery does not restart
-the old process automatically.
+**From a shell, after Ctrl-Z,** `lemonaid brief handoff --to codex` finds the one attached live
+lemon stopped on that terminal, and refuses to guess when there are several. Under xonsh, do not
+use `fg` during a handoff: it can leave part of the harness stopped.
 
-In the inbox, **Alt+h** opens destination and mode selection for the selected live lemon.
-A second dialog identifies the source and destination and requires confirmation. Escape
-or Cancel at either step leaves everything unchanged. `[tui.keybindings] handoff` changes
-the binding (one key name, default `"alt+h"`; empty disables it).
-
-
-`brief handoff --to claude|codex` needs an attached brief and a live outgoing
-inbox row. The destination can be the lemon's own harness: the replacement is then
-a fresh session of that harness, with a new context, in the same pane. It sends the outgoing lemon a request with a random token.
-The outgoing lemon writes a fresh `## Handoff` section with at most five bullets,
-using its current brief without rereading files when that brief is already current.
-It stops its waiters and ends that section with `Handoff-Ready: TOKEN` on its
-own line. A completed final reply from Claude or Codex can use the same
-standalone line instead. Lemonaid checks the file is stable and passes `brief
-check` in either case. With a live tmux pane, it first checks that the outgoing
-session has a usable resume command. It then replaces the outgoing process in that exact
-pane with the configured target harness. The pane and window IDs do not change.
-The new lemon reads the brief, rearms the waiters, and runs
-`brief handoff accept TOKEN`. This tmux replacement ends the old process
-immediately after the handoff passes readiness; its session can be resumed by
-the original session ID if needed.
-
-After Ctrl-Z returns control from the outgoing harness to an interactive shell,
-the intended command is:
-
-```sh
-lemonaid brief handoff --to codex
-```
-
-Lemonaid requires exactly one attached live lemon and one stopped process group
-for that harness on the controlling TTY. It refuses to guess if either is
-ambiguous. The command does not depend on shell functions, job-table commands,
-or startup files. Its isolated PTY test runs the command from `sh`, Bash, and
-fish, including with a simulated `TMUX_PANE` environment. Those tests verify
-process ordering, foreground ownership, terminal-mode restoration, and
-rollback. A signal-aware mock TUI confirms Bash `fg` restores the saved mode
-before the app re-enters cbreak mode. An isolated xonsh 0.22.8 test on macOS
-showed `fg` resuming the mock Python app while leaving its native child stopped;
-the direct CLI process-group resume woke both in accepted and rollback flows.
-These tests do not verify Claude/Codex's own suspend-resume behavior. The
-maintainer reported successful live trials in both directions on 2026-10-06.
-The CLI resumes a
-stopped process group directly. Before transferring foreground ownership, the
-CLI saves the terminal settings it inherited from the shell; after a return or
-rollback, it restores those settings before returning control to the shell.
-Isolated PTY tests cover a signal-aware TUI that restores the shell's mode
-before stopping and re-enters cbreak mode on `SIGCONT`, as well as target exit
-and rollback when the target leaves the terminal raw. They cover process flow
-in `sh`, Bash, fish, and xonsh 0.22.8. The existing tmux pane replacement path
-for a running harness, without Ctrl-Z, remains separate.
-
-Under xonsh 0.22.8 on macOS, do not use `fg` during a handoff: it resumed the
-mock Python TUI while leaving a native child stopped. Lemonaid's direct
-process-group resume passed that isolated case.
-
-For a manually staged handoff without a live tmux pane, status prints a
-`start_command` and `start_prompt` once readiness passes. Run the command in a terminal to start
-the destination harness in the outgoing working directory. It uses the configured
-harness template's command when present, or `claude`/`codex` if no template is
-configured. To select an attached source explicitly and use this staged flow,
-pass `--brief FILE`; the file must have exactly one attached outgoing channel.
-This opts out of the controlling-TTY supervisor described above. From the shell
-with the source suspended:
+**Without a live tmux pane,** stage it by hand:
 
 1. Run `lemonaid brief handoff --to codex --brief FILE` (or `--to claude`) and
    save the token it prints.
@@ -956,51 +901,19 @@ with the source suspended:
    the reported `start_command`. It passes the token and prompts the target to
    read the brief, rearm waiters, and accept.
 
-In a desktop or remote-control app, open the destination session using its UI
-and give it `start_prompt`; same-window placement depends on that app. Manual
-`accept TOKEN` must run inside that harness with its own session ID; the token
-is required, and an inherited token must match if present. The handoff waits
-for the target inbox row before transferring state.
-If a manual launch fails or the handoff times out, the source keeps the brief.
-Status includes `resume_command` built from the outgoing session's configured
-resume command. Run it in the same terminal, then rearm the old waiters before
-making a new `--to` request.
-Lemonaid cannot replace a desktop app's process or force a remote-control app
-to reuse a particular window. Its manual mode provides the prompt and command
-for the app or terminal to run sequentially.
+In a desktop or remote-control app, open the destination session in its UI and give it the
+`start_prompt` that status prints. Lemonaid can't replace a desktop app's process or choose its
+window.
 
-While a handoff is pending and unexpired, Claude's Stop hook allows the outgoing
-session to stop its mailbox waiter. Brief validation still runs. If the handoff
-fails before replacement, the usual waiter requirement returns and lemonaid
-prompts the outgoing Claude in its original pane to rearm. After replacement,
-tmux retains the pane if the target exits. A target exit or acceptance timeout
-resumes the original harness in that pane using its configured resume command.
-If another process has taken the pane, status reports that manual recovery is
-needed rather than replacing that process.
+A handoff carries over the brief, Lemon-ID, parent, groups, an active snooze and the rest of the
+inbox state.
 
-The command prints JSON with a durable token and phase. `brief handoff status TOKEN`
-reports what is still missing and can resume coordination after an interruption.
-Concurrent status calls and the background coordinator serialize work for that token,
-so they replace the outgoing process only once.
-Handoffs into Codex also work when the outgoing working directory has Unicode
-characters in its name.
-The outgoing or incoming user can instead type the whole message
-`lemonaid handoff ready TOKEN` or `lemonaid handoff accept TOKEN` in the respective
-harness. Claude's submit hook and the Codex transcript detect these messages.
-The CLI `ready` and `accept` verbs use the same checks if prompt detection is
-unavailable. A ten-minute deadline stops automatic coordination. A failed
-handoff releases the brief for a new request after the source is resumed.
+In the inbox, `Alt+h` on a live lemon does the same: one dialog asks for the destination and the
+mode, and a second names the source and destination and asks for confirmation. Escape or Cancel in
+either changes nothing. `handoff` under `[tui.keybindings]` sets another key, or disables it when
+empty.
 
-After both acknowledgements, one transaction moves the brief and manual inbox
-state. The new channel retains its own notification and session metadata. The old
-channel is archived. The replacement remains in the original pane and window.
-The pane's previous exit setting is restored after a successful transfer.
-An active snooze on the old channel carries over, including its wake time and
-through-turns setting. A real outgoing session title carries over if the new
-channel still has a placeholder title; a title supplied by the new harness wins.
-Both backend transcripts and session IDs stay intact; resuming the old backend
-session by its original ID reclaims the brief and manual state without stopping
-the replacement session.
+How lemonaid checks ownership, terminal modes and concurrent calls is in [handoff.md](handoff.md).
 
 ### Fresh context after `/clear`
 
@@ -1035,6 +948,9 @@ and manual state in place.
 
 ### Children and their cleanup
 
+A parent link says who handed a lemon its work. It doesn't move the lemon on the grove map: to put
+it on another lemon's tree there, use `lemonaid grove graft` (`lemonaid for-lemons graft`).
+
 `brief children --self` lists each of your children, with its own children (its reviewers)
 nested under it:
 
@@ -1054,11 +970,9 @@ A lemon whose brief names you as `parent:` while its parent link names another (
 you started with `--parent parent`) is listed after your children, with an `end` line
 giving the `lemon end` command; the session it shares with you doesn't hold its cleanup.
 A child whose brief is in the attic has ended (`lemon end`, a toss or the idle sweep): it
-shows `cleaned` and is left out, and holds up no parent's cleanup. Other done children are
-left out only when `cleanup` is `cleaned` and neither they nor their descendants have PR
-links or remaining cleanup work. This applies to nested children and
-`--json` too; `--all` includes them. Surviving places, held cleanup, and PR links stay
-visible. PR links are retained without querying GitHub, so remove closed PRs from the brief.
+shows `cleaned` and is left out, and holds up no parent's cleanup. Other done children are left
+out only when nothing of theirs remains to clean up or link to (`--help` has the rule), so remove
+closed PRs from the brief.
 `--json` gives the same tree, with the reasons in `held_by`.
 `ready` says nothing about the branch. lemonaid knows nothing about git, so before you tear a
 place down, check yourself that its work is on the trunk.
@@ -1139,21 +1053,30 @@ Block 0 can hold a home group as well as the lemons in no group: its `show --jso
 `group` empty and `home` naming that group. `lemonaid grove home` prints it; set or clear it only
 when the person asks.
 
+### Putting a lemon on another's tree
+
 A tree is a terminal workspace unless a graft puts a lemon on another lemon's tree. When the
 person asks to put a lemon on another's tree, or to combine two trees, graft each lemon onto the
-other tree's main lemon:
+other tree's main lemon. "Tree" here is the grove map, not parents and children, which
+`brief children` also draws as a tree.
 
 ```bash
-lemonaid grove graft StoveHub --onto SillyOil   # Lemon-IDs, names, channels or self
+lemonaid grove graft self --onto SillyOil       # put yourself on SillyOil's tree
+lemonaid grove graft StoveHub --onto SillyOil   # or another lemon
 lemonaid grove ungraft StoveHub                 # back on its own tree
 lemonaid grove grafts --json                    # lemon, onto, grafted_at, waiting
 ```
 
+A bare name is enough, and easier to get right than a full Lemon-ID: some IDs put the name last
+(`some-area.SillyOil`) and others put it first (`SillyOil.some-area`).
+
 A graft changes only the drawing: it moves no window, pane or directory, and the lemon keeps its
-group. It is kept in lemonaid's database by Lemon-ID (by channel without a brief), so it holds
+group and its parent. It is kept in lemonaid's database by Lemon-ID (by channel without a brief), so it holds
 across restarts, resumes and renamed trees. While the host isn't live (`waiting`), the lemon
 stands on its own tree. In `grove show --json`, a grafted lemon stands on its host's tree and its
 `grafted_onto` names the host; it is `""` for a lemon on its own tree.
+
+### Gardening the grove
 
 Gardening means laying out a block's trees so that, zoomed in, each tree stands on top of its
 lemon list, its tag clear of its neighbors in the grove view, and the block's lead nearest the
@@ -1203,17 +1126,15 @@ With `[tasks] enabled = true`, the review template refuses to run without `--tas
 belongs to; `--observe` leaves its holder alone. A teammate's PR that none of your tasks covers takes `--new-task`
 instead (see `tasks.md`). With tasks disabled, omit all three task options: they are refused.
 
-The file has frontmatter (see Frontmatter) with its own `brief-id`, `created`, and `parent: <your Lemon-ID>`, then the title and the template's sections. It has no `## Now`; the child
-writes that. `--parent` names a parent other than yourself (a Lemon-ID, channel, or brief), or `parent` for your own parent.
-`--area apps/checkout-flow` sets `area`, naming the part of the project the work is
-in; brief cards show it after the project (`my-monorepo: apps/checkout-flow`). A worker
+The file has frontmatter (`lemonaid for-lemons briefs`) with its own `brief-id`, `created`, and `parent: <your Lemon-ID>`, then the title and the template's sections. It has no `## Now`; the child
+writes that. `--area` is shown on brief cards after the project (`my-monorepo: apps/checkout-flow`). A worker
 without one can add an `Area:` line through `brief now`, or the key by hand.
-`--output-doc <path>` (any template) names the document the work produces. It fills the
+`--output-doc <path>` works with any template. It fills the
 `$output_doc*` placeholders and is recorded as `output-doc: <absolute path>` in the frontmatter, which
 `lemonaid.brief.output_doc.of_brief` reads back. With `--pr`, it also fills an empty Review cell
 in that PR's row in your brief (or `--parent`'s) and `--author`'s, so the doc is watched for body edits. `--review-doc` is the old name: it
 still works and warns; templates must use `$output_doc*` now.
-`--slug` replaces the title's slug in the filename. An existing file is never overwritten.
+An existing file is never overwritten.
 
 A template contains optional header fields followed by the brief's sections, with `$name`
 placeholders (`$$` is a literal `$`). Lemonaid packages two:
@@ -1233,26 +1154,7 @@ adds a new one. Placeholders: `$title`, `$date`, `$lemon_id`, `$wordybin` (the c
 `$pr_link`; with `--output-doc`, `$output_doc` (absolute), `$output_doc_arg` (shell-quoted) and `$output_doc_link`. A template
 that uses a value whose flag is missing is refused before any file is written.
 
-`--self` is the calling lemon, resolved the same way as `inbox emoji --self`.
-`--channel <channel>` or `--id <id>` names a session by its inbox channel or row. `--session SESSION:WINDOW` naming a window no lemon has started in yet
-waits for the first lemon live there that wasn't live when the brief was attached, including one
-resumed from the archive; this is also what `place open --brief` does. The window is an index or a
-tmux window name, and it is followed if tmux renumbers it. A lemon already running there that
-the inbox hasn't placed in the window yet gets the brief once it is. A Codex on the shared
-app-server is never placed, so for one of those the command fails and asks for `--channel`. Every command
-takes `--json`.
-
-`brief status` takes only the state and writes one word after `Status:`; `clear` removes the
-line. A brief sets a status only when its lemon's judgment is needed. Without one, the inbox
-shows the lemon's own state: `active`, `idle`, `deaf` or `dead`. `working` and `waiting` are
-read as no status, and `brief status` clears the line when given either. See
-`docs/brief-status.md`. Put notes in `## Now` with `brief bullet`. Readers still recognize older
-`Status: done - PR #12` lines as `done`.
-Use `outside` when the next move is someone outside the grove's, such as a teammate's approving review; name them under `### Waiting on` as `Caleb: changes on #674`. The status is refused without that bullet, and the inbox shows `outside · Caleb`. `review` is accepted as an alias.
-Use `approve` when you reviewed a teammate's PR, recommend approving it, and the only move left is
-your user's Approve on GitHub; name the PR under `Needs`. It sorts and reminds like `merge`.
-Use `running` when nothing waits on your user but you are minding a pipeline run or another long
-process; name it and its tmux `session:window` under `Running`, whose first line its card shows.
+### Names
 
 New briefs include a name and a readable slug, such as
 `Lemon-ID: SkullHen.billing-retries`, generated from two random bytes and
@@ -1261,8 +1163,6 @@ the brief filename. Older briefs put the slug first
 apart because a slug is always lowercase letters, digits and `-`, and a name never is. The slug omits the leading date and is trimmed to about
 40 characters at a hyphen boundary. `[brief] name` in the config replaces the
 WordyBin with whatever a command prints; see `docs/config.md`.
-
-### Names
 
 The name half is how a lemon signs, so a new one never matches the name of an
 active lemon, whatever its slug. A lemon is active while a session attached to its
@@ -1300,6 +1200,8 @@ An ID's shape is not validated; only folder safety is checked. It must be
 non-empty, at most 255 UTF-8 bytes, and have no slash, backslash, control
 character, or leading dot.
 
+### Editing a brief
+
 Keep `## Now` for current prose, `### Needs <who>`, `### Running` and `### Waiting on`. Different people may have separate Needs headings; duplicate heading names are refused without regard to case.
 Use level-2 sections for `Next`, `PRs`, `Docs` and `Done`. The canonical writing order is
 header, Now, Questions, Next, PRs, Docs, Done, the parent's sections, then Watching.
@@ -1307,24 +1209,21 @@ This order is a convention; readers and editors do not sort sections.
 
 Readers accept both the older subheadings inside Now and separate sections. Nothing
 migrates automatically, including `brief now`. `lemonaid brief migrate --self` promotes
-exactly those four old names; `--all` handles active attached and pending briefs.
-A duplicate heading name refuses migration with both locations listed.
+exactly those four old names. A duplicate heading name refuses migration with both locations listed.
 
-Use `brief section show|set|rm --self "<heading>"` for arbitrary headings. `set` takes its
-body from stdin by default, or an optional argument (`-` also means stdin). Existing
+Use `brief section show|set|rm --self "<heading>"` for arbitrary headings. Existing
 headings keep their level and location; new ones default to level 2. To create a subheading,
 pass `--level 3 --parent "<existing heading>"`. Replacing or removing a section includes its
 descendants. Ambiguous names are refused with the candidate headings, parents and line numbers.
 
-`brief bullet add --self "<heading>" "<text>"` appends a direct bullet under any heading;
-Done additions go at the top. Missing headings default to level 2, except Needs, Running,
+`brief bullet add --self "<heading>" "<text>"` appends a direct bullet under any heading, or at
+the top of Done. Missing headings default to level 2, except Needs, Running,
 Waiting on and Lemons, which are created under Now. `set` and `rm` match the start of one
 bullet anywhere in the brief, ignoring case. Use `--heading "<heading>"` to scope them.
 Fenced examples are ignored. An emptied heading is removed, and other sections stay as written.
 Bare URLs and vault paths in a bullet become short links, as in the brief view.
 
-`pr add` takes the PR's URL, or its number when `[brief] pr_url` is set
-(`docs/config.md`); adding a PR again updates its row, keeping its review link unless
+`pr add` on a PR already listed updates its row, keeping its review link unless
 `--review` gives a new one. `--review` takes a URL or a `.md` path under a `[brief] vaults`
 root, which becomes an `obsidian://` link. `pr` and `doc` edit either layout and create
 level-2 sections when missing.
@@ -1342,8 +1241,15 @@ keeps the command and changes its `--head` (filling a `<head SHA>` placeholder, 
 flag) for custom recorded commands. Adding a command already
 listed changes nothing.
 
-`brief check` (`--self`, another target, a file, or `--all` for every brief attached to a session
-that isn't archived or waiting for one) reports what is wrong with a brief:
+A sandboxed lemon (Codex writes only inside its workspace) keeps its brief current with these
+verbs; any other lemon may do the same or edit the file directly. The edit verbs change one section
+and replace the file whole; if it is saved in between (in an editor, say), they re-apply the change
+to the newer text.
+
+### Checking a brief
+
+`brief check` reports what is wrong with a brief:
+
 - more or fewer than one `# ` title, or a `## ` section that appears twice;
 - a repeated or unknown `Status:` word (a missing one is fine);
 - a malformed `Lemon-ID` line, or one that differs from the ID the database records for the file;
@@ -1382,27 +1288,13 @@ exists but is empty. The warning does not fail the check or block a status edit.
 without that heading remain valid. Before marking work done, workers fill the section with at most
 1–3 paragraphs and any absolutely critical table; review briefs put their verdict there.
 
-A sandboxed lemon (Codex writes only inside its workspace) keeps its brief current with these
-verbs; any other lemon may do the same or edit the file directly.
-
-A brief's real path must be inside the active brief folder: `attach`, `place open --brief`, and the
-edit verbs refuse anything else, including a symlink that points out of it, since they write for lemons
-whose sandbox would otherwise stop them. The edit verbs change one section and replace the file
-whole; if it is saved in between (in an editor, say), they re-apply the change to the newer text.
-
-`brief list --json` is how a tool maps a brief file back to its session: one entry per brief, with
-`path`, `channel`, `id` (the inbox row), `name`, `archived`, `tmux_session`, `tmux_window`, and
-`pending` (true while it waits for a lemon to start; `channel` is then null).
+### Showing a brief, and Questions
 
 ```bash
 lemonaid brief show                  # the briefs of every lemon in the calling window, as markdown
 lemonaid brief show --self           # only your own attached brief, not the other lemons' in your window
 lemonaid brief show <session>[:<window>]  # another session's; the window picks one lemon in it
 lemonaid brief show --file <path>    # a brief file, without asking tmux
-lemonaid brief show --dir <path>     # a directory's .z/, without asking tmux
-lemonaid brief show --dir <path> --place <dir>  # also .z/ above <path>, up to <dir>
-lemonaid brief show <session> --popup  # in a tmux popup over your own client
-lemonaid brief show --no-questions   # hide matched Questions entries for a compact text view
 ```
 
 Output for a recorded session starts with its identity and the brief's `Status:` line, then its `Needs` part as a
@@ -1413,8 +1305,7 @@ opens the same popup for the selected session.
 
 A `## Questions` entry is a `###` heading named with the label of the `Needs` bullet it
 explains: the bullet's text up to its first colon, or the whole bullet, ignoring bold and case.
-`brief show` displays matched entries under their Needs bullets by default; `--questions` remains
-accepted, and `--no-questions` hides matched entries in text output. A Questions heading with no
+`brief show` displays matched entries under their Needs bullets. A Questions heading with no
 matching Needs bullet is flagged in both text and popup views, and `brief check` reports it.
 A bullet may instead link to a heading in a Markdown file (a path or an `obsidian://` link,
 resolved through `[brief] vaults`); that section's body becomes its entry, and a `## Questions`
@@ -1424,64 +1315,16 @@ An existing mismatch does not prevent an unrelated `brief status`, `bullet`, `pr
 edit; an edit that creates a new mismatch is refused.
 When the person answers from the
 brief view, or asks for more detail, the lemon gets a message in its mailbox:
-`Answer to <label>: <text>`, or `More detail needed on <label>: rewrite that entry in
-## Questions`, from the person's `$USER`. While your Status is `blocked`, `alert`, `merge` or
+`Answer to <label>: <text>`, or
+`More detail needed on <label>: rewrite that entry in ## Questions`, from the person's `$USER`. While your Status is `blocked`, `alert`, `merge` or
 `approve`, an answer ends with a line naming the `Needs` labels it leaves, as a reminder to update
 Status if the answer changes it.
 
-While your Status is one of those four, lemonaid reminds you what it waits on once a turn: a
-Codex lemon at the end of each message queued into its thread, and a Claude lemon on the first
-tool call of each turn, when the `status-note` hook is installed. Update Status if the turn
-answers or changes one of them; otherwise ignore it.
-
-On your first turn of each day (from 06:00 local, unless configured) lemonaid adds one line with the time, weekday and date
-("It's 9:14am Thursday, 2026-10-01."). Trust it over the date your session started with.
-
 A session with no attached brief falls back to `.z/`, for sessions started before briefs moved out of
-it. It looks in the working directory of each lemon the inbox has in that session, then the session's
-own directory, and uses the first that has a brief. When that directory has several, the one named
-after the lemon's `LEMON_NAME`, its backend (`brief-codex.md`), or the tmux session is shown; failing
-that, all of them, newest first, each with only its Status and Now. The backend counts only when the
-session holds one lemon. With no brief, `.z/state.md` stands in.
-
-The session's directory is the place, and the `.z/` search never leaves it. A lemon working in a
-subdirectory finds the place's `.z/`, but a `.z/` above the place, or in a lemon's working directory
-outside it, belongs to other work, so a place without a `.z/` of its own has no brief.
-
-**Keep `Status:` and `## Now` current if you work from a brief.** They are what a person reads without
-switching to your session. Leave `Status:` out unless one of the words in `brief status` applies:
-
-```markdown
-## Now
-
-Current progress.
-
-### Needs you
-
-- <a decision or action from a person>
-
-### Waiting on
-
-- <who or what has the next move>
-
-## Questions
-
-## Next
-
-- <what you will do next>
-
-## PRs
-
-## Docs
-
-## Done
-
-- <what is finished, with PR links>
-```
-
-Older labelled bullets and `### Next`, `### Done`, `### PRs`, and `### Docs` inside Now
-remain readable. `### Running` names a long process and its tmux session:window. `Needs` may name who it needs (`Needs you`); readers show it first
-whatever order you write, and show the live state of any `PR #N` or pull-request URL you mention when the user has configured `[brief] pr_state`.
+it; `--help` gives the order it looks in. The session's directory is the place, and the search never
+leaves it. A lemon working in a subdirectory finds the place's `.z/`, but a `.z/` above the place, or
+in a lemon's working directory outside it, belongs to other work, so a place without a `.z/` of its
+own has no brief.
 
 ## Tasks
 
@@ -1497,17 +1340,15 @@ ID also identifies self without tmux. Otherwise, lemonaid resolves the current
 tmux pane and refuses ambiguous matches. Pass `--channel <your-channel>` to
 override receive identity. Both print one message and move it to `done/`;
 watch waits until one exists, or use `--timeout <seconds>` to bound the wait.
-`tell` also prints on stderr whether the recipient will read the message. A
-recipient whose harness exited (`dead`), or an idle Claude or Codex lemon with no mailbox
-waiter (`deaf`), is started on a prompt to read its mailbox, unless its brief
-says `done` or its row is archived. In tmux, an idle prompt is recognized from
+`tell` says on stderr whether the recipient will read the message. One whose harness exited (`dead`),
+or an idle one with no mailbox waiter (`deaf`), is started on a prompt to read its mailbox, as
+`tell --help` says. In tmux, an idle prompt is recognized from
 the empty composer, ignoring the faint placeholder or suggested prompt a harness
 draws there (Codex's `› Ask Codex to do anything`). A Claude
 lemon whose conversation Claude Code moved to a background job (`parked`) is
 left alone. So is a Codex lemon whose messages Codex has held for a minute on an
-idle thread (`parked`), for example after an Esc interrupt. `tell` exits 1 when the recipient still
-won't read it, and its stderr line says what to do instead. The message stays
-queued either way, so don't send it again. Each such message is also logged to
+idle thread (`parked`), for example after an Esc interrupt. When `tell` exits 1, the message stays
+queued, so don't send it again. Each such message is also logged to
 `dead-letters.jsonl` in the mailbox root (see [messages](messages.md#will-it-be-read)). See [messages](messages.md#will-it-be-read) for every state.
 A Codex lemon with an armed mailbox waiter can receive queued messages while
 idle. Without one, `tell` treats it as deaf and prompts it to read its mailbox.
@@ -1520,7 +1361,7 @@ reminder to stderr when they link a child, saying to check
 lemon's `waiter-check` Stop hook refuses to let the turn end while it has a child with a brief
 and no watcher is running. A Codex lemon has no Stop hook, so the reminder is all it gets.
 A lemon with a brief gets its messages from the one watcher for its brief (see
-[Watch everything in your attached brief](#watch-everything-in-your-attached-brief)).
+`lemonaid for-lemons watch`).
 Don't run `lemonaid mailbox watch --self` beside it: while that watcher runs, the
 command prints `push scout running` or `watcher running` and exits 0. A Claude lemon without a scout runs
 `lemonaid watch --self` as a background task; if the `waiter-check` Stop hook is
@@ -1539,32 +1380,20 @@ described in [Codex setup](codex.md#3-allow-brief-and-message-commands-under-the
 
 ### Stopping your waiters
 
-`lemonaid watch stop --self` stops every waiter you started (`mailbox watch`, `watch pr`,
-`doc`, `file`, `briefs`, `slack` and the rest) and removes each from your brief's `## Watching`. Name one to stop
-only that: `lemonaid watch stop --self pr 12`, `... doc <path>`, `... mailbox`. Each waiter
-registers under your channel while it runs and holds that entry locked, so `stop` signals
-only processes that are still your waiters. A waiter started before lemonaid 0.90.1 isn't
+`lemonaid watch stop --self` stops every waiter you started and removes each from your brief's
+`## Watching`. Name one to stop only that: `lemonaid watch stop --self pr 12`, `... doc <path>`,
+`... mailbox`. It signals only processes that are still your waiters. A waiter started before lemonaid 0.90.1 isn't
 registered; stop it with `TaskStop` or its pid.
 
 Never use `pkill -f` with a waiter command such as `lemonaid mailbox watch --self`: the
 pattern matches every lemon's waiter on the machine.
 
-`lemonaid watch restart --self` (or Lemon-IDs, or `--all`) restarts a running `watch --self`
-waiter or push scout into the installed lemonaid without dropping what it has detected; you
-need not rearm it. A new lemonaid version does this for every older waiter by itself.
-
 `lemonaid watch restart <Lemon-ID>` restarts every waiter that lemon has, so a parent can
-reset a child's waiters without the child doing anything; `--self` does the same for you.
-It restarts the lemon's watcher, or starts a push scout if it has none. Then it stops each
-waiter the lemon started by hand (`watch pr`, `watch slack` and the rest) whose source the
-running watcher reads from the brief, and leaves any other running. `--all` restarts
-watchers only. `watch stop` stops only your own waiters. Steps:
-[watch.md](watch.md#restarting-one-lemons-waiters).
-
-A watcher that doesn't restart within `--wait` seconds (default 30), or that predates the
-restart signal, is stopped, and its push scout is started again; any other stopped waiter
-prints the command its lemon rearms. Steps:
-[watch.md](watch.md#restarting-watchers-after-an-upgrade).
+reset a child's waiters without the child doing anything; `--self` does the same for you. You need
+not rearm a watcher it restarts, and a new lemonaid version restarts older ones by itself. A
+hand-started waiter it stops prints the command its lemon rearms. `watch stop` stops only your own
+waiters. Steps: [one lemon](watch.md#restarting-one-lemons-waiters),
+[after an upgrade](watch.md#restarting-watchers-after-an-upgrade).
 
 A waiter stopped by SIGTERM prints who stopped it and the command that rearms it, then exits
 143 (Claude Code reports the task as exit 144). Who is the command (`watch stop` or `watch
@@ -1624,8 +1453,10 @@ names what was omitted so the lemon can read the source.
 `watch doc` supports text documents only; binary files and byte ranges are not
 supported. Use `watch file` for binary-file change notifications without ranges.
 
-`lemonaid watch pr --wait <n> --head <sha you handled> --comments --me "<signature>" --once` does
-the same for a GitHub PR: a push, merge or close, draft or review-decision change, new
+## Watching a PR
+
+`lemonaid watch pr --wait <n> --head <sha you handled> --comments --me "<signature>" --once` blocks
+until something happens on a GitHub PR, prints one line, and exits: a push, merge or close, draft or review-decision change, new
 comment from someone else, conflict with the base, or failed CI (the last three only with `--comments`, which `--role author` implies).
 Sign each GitHub comment right after the marker, `🍋 MotorHoe (Author): ...`, and pass that
 signature as `--me` (`--legacy` for older ones): only comments signed that way are skipped as yours. A waiter reports only what changes after it starts, never what is already true, so read the PR (`gh pr view`, `gh pr checks`) before your first one. Your waiter remembers the head it last reported, so a push made while none ran still wakes you; `--head` set to the head you just handled overrides it, and with `lemonaid hooks install` your own pushes never wake you. Never push with `-q` or `--quiet`, or with stderr sent to `/dev/null`: the hooks recognize your push by the heads `git push` prints, so they drop `-q`/`--quiet` from a Claude Code push and refuse any other push that would print none.
@@ -1648,12 +1479,13 @@ No checks is not a completion. A CI result that finished before your first waite
 is not reported; check `gh pr checks` first. Keep `--ci` across rearms until the head is
 validated, then remove it. Every check counts, including checks that are not required for merging.
 
+## Watching a file or directory
+
 `lemonaid watch file --wait <path> [--wait <path> ...] --me <name> --once` waits for a file
 to change, or for a file directly in a directory to be added, removed, or rewritten.
-Add `--ignore-removed` to wake only on arrivals and changes: a lemon that handles a
-message by moving it into a subfolder (as `mailbox watch` does into `done/`) is then not woken
-again by that removal. Add `--deadline 45m` (or an ISO time) to be told once if nothing has changed
-by then; a duration counts from the first arm, not each rearm.
+Add `--ignore-removed` if you handle a message by moving it into a subfolder (as `mailbox watch`
+does into `done/`), so that the removal doesn't wake you again. Add `--deadline 45m` to be told once
+if nothing has changed by then; a duration counts from the first arm, not each rearm.
 
 ## Waiting on a long command
 
@@ -1691,16 +1523,10 @@ lemonaid reads Slack as your user and never writes to it. To answer, draft the r
 ## Watching children
 
 `lemonaid watch briefs --children --self --once` waits for a direct child to enter
-`merge` or `done`. Repeat `--to STATUS` (for example, `--to blocked --to done`) to select
-other destination statuses. Needs-only changes never wake; ignored changes still
-advance the saved state. Use `--codex-thread` for Codex delivery and `--status` to check
-for a running waiter, with the same `--to` options. An explicit parent Lemon-ID,
-channel, or brief name can replace `--self`. The first run takes existing children as
-its baseline; rearms report changes between waiters and newly linked children in a
-selected status without duplicates. Read the changed briefs, act, then rearm. State is
-independent per database, parent, optional `--me` name, and target-status set. Add
-`--orphans` to also watch briefs no live lemon owns (default `--to`: `blocked`, `alert`,
-`merge`, `approve`, `outside`, `done`; Needs asks wake too). Details:
+`merge` or `done`; `--to STATUS` selects others and `--orphans` adds briefs no live lemon owns
+(`--help` has their defaults). Read the changed briefs, act, then rearm. Changes between waiters are
+reported without duplicates. State is
+independent per database, parent, optional `--me` name, and target-status set. Details:
 [watch.md](watch.md#watching-childrens-briefs).
 
 A push scout or `lemonaid watch --self` reads a `watch briefs` command under your brief's
@@ -1797,6 +1623,18 @@ lemonaid brief doc rm --self /path/to/design.md
 lemonaid brief watching add --self "lemonaid watch file --wait /tmp/run.log --quiet 2"
 lemonaid brief watching rm --self "run.log"
 lemonaid brief check --self
+```
+
+Other sources to list, each under `## Watching`:
+
+```bash
+lemonaid brief waiter add --self "lemonaid watch pr --wait https://github.com/owner/repo/pull/12 --comments --once"
+lemonaid brief waiter add --self "lemonaid watch repo --wait owner/repo --label needs-review --once"  # every PR in a repo, not one
+lemonaid brief waiter add --self "lemonaid watch reviews --wait --scope org:acme --once"  # PRs requesting your review or assigned to you, from now on;
+                                               # with --backlog, a lemon's first subscription reports the ones already open
+lemonaid brief waiter add --self "lemonaid watch mentions --wait --scope org:acme --once"  # direct @mentions of you on PRs no lemon hears comments on
+lemonaid brief waiter add --self "lemonaid watch notifications --wait --every 30"  # new unread GitHub notifications, batched, for triage
+lemonaid brief waiter set --self "wait 12" --head e4f5a6b  # seed a standalone waiter; unified waits prefer their saved head
 ```
 
 List lemons to watch besides your children under `### Lemons`, with

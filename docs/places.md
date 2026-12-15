@@ -113,7 +113,7 @@ The defaults and legacy behavior are described in [the configuration reference](
 
 `--brief <file>` attaches a brief (a path, or a name in `~/.lemons/brief/`) to the
 first lemon that starts in the session's harness window. Without `--prompt`, that
-lemon's first prompt tells it to read the brief and do the work, led by the lemon's title (`--name`, else the brief's first heading). See `lemonaid for-lemons` for the `brief` commands. `--parent self` (or a Lemon-ID) also records the caller as that brief's lemon's parent; see [parent links](lineage.md).
+lemon's first prompt tells it to read the brief and do the work, led by the lemon's title (`--name`, else the brief's first heading). See `lemonaid for-lemons briefs` for the `brief` commands. `--parent self` (or a Lemon-ID) also records the caller as that brief's lemon's parent; see [parent links](lineage.md).
 
 The prompt is set as `LEMONAID_PROMPT` in the environment of the window's shell, and the
 command in the shape's `lemon_window` (or the legacy `harness_window`, falling back to `resume_window`) gets
@@ -141,7 +141,7 @@ directory is the intended place. Pass `--root` to select a root explicitly. A ro
 Add `--detach` to skip switching to it, and `--json` to any of these for machine-readable
 output. `list --json` includes each place's key and its live tmux session name (empty when
 nothing is running there), which is what an agent needs to act on a listed place. See
-[for-lemons.md](for-lemons.md) for the full programmatic surface.
+[for-lemons.md](for-lemons.md#places) for the full programmatic surface, or `lemonaid for-lemons places`, `open` and `toss`.
 
 A root's `list` hook may occasionally report a valid directory outside the
 configured root, for example a temporary git worktree. Lemonaid ignores and

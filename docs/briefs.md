@@ -47,7 +47,7 @@ The name half of a Lemon-ID (`SkullHen` in `SkullHen.billing-retries`) is bold w
 
 You edit a copy. When you quit, lemonaid merges it with whatever the lemon wrote meanwhile, and tells the lemon what you changed.
 
-Lemons edit their briefs with [commands](for-lemons.md#briefs) rather than by hand:
+Lemons edit their briefs with [commands](for-lemons.md#editing-a-brief) rather than by hand:
 
 - `brief section` replaces any heading's body, and `brief bullet` changes one bullet.
 - `brief pr` and `brief doc` keep the watched PR and document tables, and `brief waiter` edits `## Watching`.
@@ -76,6 +76,8 @@ A handoff lets a different assistant program pick up a lemon's work from its bri
 For a Claude or Codex destination in tmux, the new harness replaces the old one in the same pane once it is ready. No second lemon or extra window is left behind, and the old session stays available under its original ID. If the cutover fails, the old session resumes in its pane.
 
 For an OpenClaw destination, the new lemon starts as an OpenClaw session on the gateway's machine. The old pane is left with a placeholder that names the handoff and the old session's resume command ([OpenClaw handoffs](for-lemons.md#harness-handoff)).
+
+What lemonaid checks along the way is in [how a handoff works](handoff.md).
 
 A handoff from Claude to Claude, or Codex to Codex, gives the lemon a fresh session in the same pane, as `/clear` does in a Claude lemon.
 

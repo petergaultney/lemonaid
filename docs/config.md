@@ -688,7 +688,7 @@ auto_read = ['^\(quiet\)', '^Nothing new']
 Claude sessions are read from the Stop and `idle_prompt` hooks (the final
 message comes from the transcript), Codex from `notify`'s
 `last-assistant-message`, OpenCode from `session.idle`, and OpenClaw from the
-transcript watcher. `lemonaid for-lemons` lists the configured patterns, so
+transcript watcher. `lemonaid for-lemons auto-read` lists the configured patterns, so
 lemons on the machine can learn the convention.
 
 `day_starts` sets when a lemon's day begins. Its first turn at or after that

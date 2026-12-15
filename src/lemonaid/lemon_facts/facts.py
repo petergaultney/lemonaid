@@ -1,7 +1,7 @@
 """What lemonaid can see about one lemon, without judging it.
 
 Each fact comes from a cheap local check and can mislead in a known way (see
-docs/for-lemons.md). Deciding what they add up to is left to the reader.
+`lemonaid for-lemons doctor`). Deciding what they add up to is left to the reader.
 """
 
 import dataclasses

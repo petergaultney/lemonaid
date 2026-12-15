@@ -255,7 +255,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "shell command declared per repo root, so run `place hooks --json` rather "
         "than assuming a tool. `toss` releases a place and closes the tmux windows "
         "sitting in it, and the session too when it is dedicated to the place. Full "
-        "guide for automated callers: `lemonaid for-lemons`.",
+        "guide for automated callers: `lemonaid for-lemons places`, `open` and `toss`.",
     )
     place_subparsers = place_parser.add_subparsers(dest="place_command")
 

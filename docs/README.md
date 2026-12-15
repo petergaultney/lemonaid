@@ -66,5 +66,6 @@ For installation and harness setup, start with the [README](../README.md).
 ## Reference and development
 
 - [Configuration](config.md)
-- [Lemonaid for lemons](for-lemons.md): every command's JSON and scripting surface
+- [Lemonaid for lemons](for-lemons.md): the commands' JSON and scripting surface; `lemonaid for-lemons` prints an index of it
+- [How a handoff works](handoff.md): what lemonaid checks when a brief moves to a new session
 - [Developing lemonaid](development.md) and [testing](testing.md)

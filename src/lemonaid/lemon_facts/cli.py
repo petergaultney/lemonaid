@@ -188,7 +188,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "deaf or dead and whose brief isn't done or archived; --verbose lists them all, and "
         "--json gives every fact for every lemon in scope. Exits 1 when any lemon in scope is "
         "deaf or dead and not done or archived, 2 on an error. What the facts mean, and where "
-        "they mislead, is in docs/for-lemons.md.",
+        "they mislead: `lemonaid for-lemons doctor`.",
     )
     parser.add_argument("lemons", nargs="*", help="Lemon-IDs, channels, or brief names")
     parser.add_argument(

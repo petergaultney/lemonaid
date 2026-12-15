@@ -97,7 +97,9 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "grove",
         help="The grove map: groups as blocks, places as trees",
         description="Draw the grove the inbox's grove view shows, or print its layout as JSON. "
-        "See docs/grove.md.",
+        "A lemon's tree is the terminal workspace it runs in, not its parent's: to put it on "
+        "another lemon's tree, use `grove graft`; setting its parent doesn't move it here. "
+        "See docs/grove.md, or `lemonaid for-lemons grove` and `graft`.",
     )
     grove_subparsers = parser.add_subparsers(dest="grove_command", required=True)
     show = grove_subparsers.add_parser("show", help="Draw the grove, or one block of it")
