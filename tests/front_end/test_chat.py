@@ -6,7 +6,7 @@ import stat
 
 from lemonaid.config import Config
 from lemonaid.front_end import chat, pick
-from lemonaid.harness.openclaw import sessions
+from lemonaid.harness.openclaw import gateway, sessions
 from lemonaid.inbox import db
 
 KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
@@ -88,3 +88,81 @@ def test_interrupt_says_so_when_no_turn_was_running(tmp_path, monkeypatch):
     _gateway(tmp_path, monkeypatch, {"ok": True, "aborted": False, "runIds": []})
 
     assert chat.interrupt(_row(f"openclaw:{KEY}")) == "no turn was running"
+
+
+_ARCHIVED = gateway.Refused(
+    f'INVALID_REQUEST: Session "{KEY}" is archived. Restore it before starting new work.'
+)
+
+
+def _archiving_gateway(monkeypatch, refusals: int, listed: list[dict] | None = None) -> list[tuple]:
+    """Make `chat.send` refuse as archived *refusals* times, then succeed; returns the calls."""
+    calls: list[tuple] = []
+    refused = iter([_ARCHIVED] * refusals)
+
+    def call(cli, method, params, timeout, by_cli=True):
+        calls.append((method, params))
+        if method == "chat.send" and (error := next(refused, None)):
+            raise error
+
+        if method == "sessions.list":
+            return {"sessions": listed or []}
+
+        return {}
+
+    monkeypatch.setattr(gateway, "call", call)
+    return calls
+
+
+_LISTED = [{"key": KEY, "sessionId": "sid-1", "lifecycleRevision": "rev-1"}]
+
+
+def test_send_restoring_restores_an_archived_session_and_sends_once_more(monkeypatch):
+    calls = _archiving_gateway(monkeypatch, 1, _LISTED)
+
+    assert chat.send_restoring(KEY, "hello") == ""
+
+    assert [method for method, _ in calls] == [
+        "chat.send",
+        "sessions.list",
+        "sessions.patch",
+        "chat.send",
+    ]
+    assert calls[2][1] == {
+        "key": KEY,
+        "archived": False,
+        "expectedSessionId": "sid-1",
+        "expectedLifecycleRevision": "rev-1",
+    }
+    assert [params["message"] for method, params in calls if method == "chat.send"] == ["hello"] * 2
+
+
+def test_send_restoring_does_not_loop_when_the_resend_is_refused_too(monkeypatch):
+    calls = _archiving_gateway(monkeypatch, 2, _LISTED)
+
+    assert "is archived" in chat.send_restoring(KEY, "hello")
+
+    assert [method for method, _ in calls].count("chat.send") == 2
+    assert [method for method, _ in calls].count("sessions.patch") == 1
+
+
+def test_send_restoring_leaves_other_refusals_alone(monkeypatch):
+    calls: list[str] = []
+
+    def call(cli, method, params, timeout, by_cli=True):
+        calls.append(method)
+        raise gateway.Refused("INVALID_REQUEST: message too long")
+
+    monkeypatch.setattr(gateway, "call", call)
+
+    assert (
+        chat.send_restoring(KEY, "hello") == "chat.send failed: INVALID_REQUEST: message too long"
+    )
+    assert calls == ["chat.send"]
+
+
+def test_prompt_does_not_restore_an_archived_session(monkeypatch):
+    calls = _archiving_gateway(monkeypatch, 1, _LISTED)
+
+    assert "is archived" in chat.prompt(_row(f"openclaw:{KEY}"), Config(), "mail wake")
+    assert [method for method, _ in calls] == ["chat.send"]

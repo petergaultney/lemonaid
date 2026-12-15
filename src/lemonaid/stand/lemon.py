@@ -300,8 +300,8 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         return _mail(channel, attachments.as_text(text, files))
 
     key = sessions.session_key(row.channel)
-    if files and name == chat.NAME and key:
-        problem = chat.send(key, text, attachments.for_chat(files))
+    if name == chat.NAME and key:
+        problem = chat.send_restoring(key, text, attachments.for_chat(files))
     else:
         body = attachments.as_text(text, files)
         problem = found.prompt(row, config, body)
