@@ -7,7 +7,7 @@ the host comes back.
 import typing as ty
 from collections import abc
 
-from ...front_end import chat, location
+from ...front_end import location, openclaw_chat
 from ...inbox import db
 
 
@@ -23,7 +23,7 @@ def _workspace(n: db.Notification) -> tuple[str, str]:
     """
     where = location.of(n.metadata, n.switch_source)
     if (
-        where.front_end == chat.NAME
+        where.front_end == openclaw_chat.NAME
     ):  # each conversation is its own; many share an agent's directory
         return n.channel, n.name or n.channel
 

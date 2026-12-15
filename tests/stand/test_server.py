@@ -16,7 +16,7 @@ import pytest
 from lemonaid import grove_name
 from lemonaid.brief import pr
 from lemonaid.config import BriefConfig, Config, load_config
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.grove.layout import state
 from lemonaid.grove.source import blocks, live
 from lemonaid.grove.window import api, data
@@ -198,7 +198,7 @@ def test_a_jump_opens_the_lemons_page():
             "",
             name="garden",
             metadata={"session_key": ROOM_KEY},
-            switch_source=chat.NAME,
+            switch_source=openclaw_chat.NAME,
         )
     window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag", "home"), lambda: None)
     calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)

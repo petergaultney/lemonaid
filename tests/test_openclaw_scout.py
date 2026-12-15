@@ -9,7 +9,7 @@ import pytest
 import lemonaid.watch.cli
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.harness.openclaw import run_records, sessions
 from lemonaid.inbox import db, no_turn
 from lemonaid.messages import cli, recipient, store, tell_delivery, waiter
@@ -37,7 +37,7 @@ def _attach() -> str:
             CHANNEL,
             "",
             metadata={"session_key": KEY, "cwd": "/srv/garden"},
-            switch_source=chat.NAME,
+            switch_source=openclaw_chat.NAME,
         )
         attached.attach(conn, CHANNEL, path)
         return identity.ensure(conn, path)

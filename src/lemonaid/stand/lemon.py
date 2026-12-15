@@ -14,7 +14,7 @@ from pathlib import Path
 from .. import conversation, groups
 from ..brief import attached, family, identity, pr, render, target
 from ..config import Config
-from ..front_end import chat, interface, location, pick
+from ..front_end import interface, location, openclaw_chat, pick
 from ..grove import model
 from ..grove.draw import colors
 from ..harness.openclaw import failures, gateway, sessions
@@ -194,7 +194,8 @@ def view(
         "pages": _pages(path),
         "how": how,
         "how_text": _HOW.get(how, f"Types into its {how} terminal as you."),
-        "attach": name != chat.NAME or gateway.held(),  # an OpenClaw lemon's files need a held one
+        "attach": name != openclaw_chat.NAME
+        or gateway.held(),  # an OpenClaw lemon's files need a held one
     }
 
 
@@ -300,14 +301,14 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         return _mail(channel, attachments.as_text(text, files))
 
     key = sessions.session_key(row.channel)
-    if name == chat.NAME and key:
-        problem = chat.send_restoring(key, text, attachments.for_chat(files))
+    if name == openclaw_chat.NAME and key:
+        problem = openclaw_chat.send_restoring(key, text, attachments.for_chat(files))
     else:
         body = attachments.as_text(text, files)
         problem = found.prompt(row, config, body)
         # Mail only for a terminal's refusal: an OpenClaw error may follow a request it took.
         # A draft stays, for the user to clear.
-        if problem and name != chat.NAME and not drafts.of(channel):
+        if problem and name != openclaw_chat.NAME and not drafts.of(channel):
             return _mail(channel, body)
 
     if not problem:  # answering it read it, and an unread lemon never shows mid-turn

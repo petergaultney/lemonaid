@@ -15,7 +15,7 @@ from ..inbox import db
 from ..log import get_logger
 from . import interface
 
-_log = get_logger("front_end.chat")
+_log = get_logger("front_end.openclaw_chat")
 
 NAME = "openclaw-chat"
 _SEND_TIMEOUT_SECONDS = 60  # the gateway answers once it has started the turn

@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 
 from .. import brief
-from ..front_end import chat
+from ..front_end import openclaw_chat
 from ..harness.openclaw import gateway, lemons, sessions, sync
 from ..inbox import db
 from ..watch import children_waiter, openclaw_scout
@@ -74,7 +74,7 @@ def new_session(conn: sqlite3.Connection, agent: sync.Agent, title: str) -> sess
         total_tokens=0,
         context_tokens=0,
     )
-    lemons.register(conn, found, "", None, agent.workspace, chat.NAME, title or agent.name)
+    lemons.register(conn, found, "", None, agent.workspace, openclaw_chat.NAME, title or agent.name)
     return found
 
 
@@ -123,7 +123,7 @@ def beside(args: argparse.Namespace) -> tuple[dict, str]:
         print(children_waiter.reminder(), file=sys.stderr)
 
     result = {
-        "front_end": chat.NAME,
+        "front_end": openclaw_chat.NAME,
         "where": f"OpenClaw session {key}",
         "session_key": key,
         "channel": sessions.channel(key),
@@ -135,5 +135,5 @@ def beside(args: argparse.Namespace) -> tuple[dict, str]:
         "groups": list(given.groups),
         "name": given.name or None,
     }
-    sent = chat.send(key, first_message(key, handoff.first_prompt(given, args.prompt)))
+    sent = openclaw_chat.send(key, first_message(key, handoff.first_prompt(given, args.prompt)))
     return result, f"the session started, but its first message wasn't sent: {sent}" if sent else ""

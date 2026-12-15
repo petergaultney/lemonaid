@@ -4,7 +4,7 @@ import argparse
 import os
 from pathlib import Path
 
-from ...front_end import chat
+from ...front_end import openclaw_chat
 from ...inbox import db
 from . import hook, lemons, observe, plugin_cli, sessions, sync
 from .notify import dismiss_session, handle_dismiss, handle_notification, handle_register
@@ -56,7 +56,7 @@ def _register_key(key: str, claim: bool) -> int:
             held if lent else thread,
             sessions.hosted_codex_home(),
             os.getcwd(),
-            chat.NAME,
+            openclaw_chat.NAME,
             kept.name or "" if kept else "",
         )
 
@@ -84,7 +84,7 @@ def cmd_register(args: argparse.Namespace) -> None:
 
 def cmd_sync(args: argparse.Namespace) -> None:
     try:
-        added, archived = sync.refresh(sessions.cli(), args.days, sync.CHATS, chat.NAME)
+        added, archived = sync.refresh(sessions.cli(), args.days, sync.CHATS, openclaw_chat.NAME)
     except sessions.Unavailable as error:
         raise SystemExit(f"not synced: {error}") from error
 

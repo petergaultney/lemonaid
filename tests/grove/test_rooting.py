@@ -1,4 +1,4 @@
-from lemonaid.front_end import chat
+from lemonaid.front_end import openclaw_chat
 from lemonaid.grove.source import rooting
 from lemonaid.inbox import db
 
@@ -56,7 +56,7 @@ def test_each_chat_conversation_is_its_own_tree_though_they_share_a_directory():
             message="",
             name=name,
             metadata={"cwd": "/srv/agent-home"},
-            switch_source=chat.NAME,
+            switch_source=openclaw_chat.NAME,
         )
         for n, name in ((1, "Dam valves"), (2, "Tree map"))
     ]

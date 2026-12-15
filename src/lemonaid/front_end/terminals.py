@@ -4,7 +4,7 @@ import lemonaid.front_end.cmux.adapter
 import lemonaid.front_end.tmux.adapter
 import lemonaid.front_end.wezterm.adapter
 
-from . import chat, interface
+from . import interface, openclaw_chat
 
 
 def all_terminals() -> tuple[interface.Terminal, ...]:
@@ -13,7 +13,7 @@ def all_terminals() -> tuple[interface.Terminal, ...]:
         lemonaid.front_end.tmux.adapter.terminal(),
         lemonaid.front_end.wezterm.adapter.terminal(),
         lemonaid.front_end.cmux.adapter.terminal(),
-        chat.terminal(),
+        openclaw_chat.terminal(),
     )
 
 
