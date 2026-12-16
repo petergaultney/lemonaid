@@ -98,14 +98,14 @@ def caches() -> inputs.Caches:
     return inputs.Caches()
 
 
-def current_blocks(
-    config: Config, switch_source: str | None, caches: inputs.Caches | None = None
-) -> tuple[Block, ...]:
+def _current(
+    config: Config, switch_source: str | None, caches: inputs.Caches | None
+) -> tuple[inputs.Inputs, tuple[Block, ...]]:
     with db.connect() as conn:
         read = inputs.read(conn, config, switch_source, caches)
     read = dataclasses.replace(read, jump_problems=go.jump_problems(read.rows))
     saved = state.load()
-    return blocks.blocks(
+    return read, blocks.blocks(
         read,
         config.tui.context_threshold,
         home=home(saved),
@@ -116,6 +116,12 @@ def current_blocks(
     )
 
 
+def current_blocks(
+    config: Config, switch_source: str | None, caches: inputs.Caches | None = None
+) -> tuple[Block, ...]:
+    return _current(config, switch_source, caches)[1]
+
+
 def preview(
     config: Config,
     switch_source: str | None,
@@ -123,6 +129,8 @@ def preview(
     caches: inputs.Caches | None = None,
 ) -> Grove:
     """The grove as `fresh` would lay it out, without saving anything new."""
-    found = current_blocks(config, switch_source, caches)
+    read, found = _current(config, switch_source, caches)
     saved = landmarks.with_packhouse(state.load(where), config.tui.grove_packhouse)
-    return Grove(found, *arrange.arrange(found, saved))
+    return Grove(
+        found, *arrange.arrange(found, saved), rows={row.channel: row for row in read.rows}
+    )

@@ -203,24 +203,24 @@ test("a block number backed out of with backspace doesn't begin the next one", (
 test("a lemon with a jump problem still asks Python, which may resume it", () => {
   const asked = [];
   const context = {
-    hideCard: () => {}, wholeGrove: () => {}, draw: () => {}, document: {getElementById: () => ({})},
+    hideCard: () => {}, wholeGrove: () => {}, draw: () => {}, toast: () => {}, performance,
     window: {pywebview: {api: {jump: channel => { asked.push(channel); return Promise.resolve(""); }}}},
   };
   vm.createContext(context);
-  vm.runInContext(source("jumpTo"), context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
 
   vm.runInContext("jumpTo({channel: 'claude:gone', jump_problem: 'Recorded tmux pane is gone or ambiguous; no jump made'})", context);
   assert.deepEqual(asked, ["claude:gone"]);
 });
 
 test("a jump that works goes back to the whole grove; one that fails stays to say why", async () => {
-  const msg = {}, whole = [];
+  const told = [], whole = [];
   const context = {
-    hideCard: () => {}, wholeGrove: () => whole.push(true), draw: () => {}, document: {getElementById: () => msg},
+    hideCard: () => {}, wholeGrove: () => whole.push(true), draw: () => {}, toast: text => { if (text) told.push(text); }, performance,
     window: {pywebview: {api: {jump: channel => Promise.resolve(channel === "claude:here" ? "" : "Can't jump")}}},
   };
   vm.createContext(context);
-  vm.runInContext(source("jumpTo"), context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
 
   vm.runInContext("jumpTo({channel: 'claude:here'})", context);
   await new Promise(setImmediate);
@@ -228,7 +228,56 @@ test("a jump that works goes back to the whole grove; one that fails stays to sa
   vm.runInContext("jumpTo({channel: 'claude:gone'})", context);
   await new Promise(setImmediate);
   assert.equal(whole.length, 1);
-  assert.equal(msg.textContent, "Can't jump");
+  assert.deepEqual(told, ["Can't jump"]);
+});
+
+test("a slow jump is logged", async () => {
+  const logged = [];
+  let now = 0;
+  const context = {
+    hideCard: () => {}, wholeGrove: () => {}, draw: () => {}, toast: () => {}, performance: {now: () => now},
+    window: {pywebview: {api: {jump: async () => { now = 2400; return ""; }, log: line => logged.push(line)}}},
+  };
+  vm.createContext(context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
+
+  vm.runInContext("jumpTo({channel: 'claude:ada'})", context);
+  await new Promise(setImmediate);
+  assert.deepEqual(logged, ["slow jump 2400ms"]);
+});
+
+test("a jump answered after a newer one changes nothing on the page", async () => {
+  const told = [], whole = [], answers = [];
+  const context = {
+    hideCard: () => {}, wholeGrove: () => whole.push(true), draw: () => {}, toast: text => { if (text) told.push(text); }, performance,
+    window: {pywebview: {api: {jump: () => new Promise(resolve => answers.push(resolve)), log: () => {}}}},
+  };
+  vm.createContext(context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
+
+  vm.runInContext("jumpTo({channel: 'claude:old'}); jumpTo({channel: 'claude:new'})", context);
+  answers[1]("");
+  answers[0]("Can't jump");
+  await new Promise(setImmediate);
+  assert.equal(whole.length, 1);
+  assert.deepEqual(told, []);
+});
+
+test("a toast goes after its time, and a newer one gets its own time", () => {
+  const box = {style: {}}, timers = new Map();
+  let last = 0;
+  const context = {
+    document: {getElementById: () => box},
+    setTimeout: run => { timers.set(++last, run); return last; }, clearTimeout: id => timers.delete(id),
+  };
+  vm.createContext(context);
+  vm.runInContext(`let toastTimer = 0;\n${source("toast")}`, context);
+
+  context.toast("Can't jump to ada");
+  context.toast("Can't jump to bea");
+  assert.deepEqual([box.style.display, box.textContent, timers.size], ["block", "Can't jump to bea", 1]);
+  timers.get(last)();
+  assert.equal(box.style.display, "none");
 });
 
 function listing() {

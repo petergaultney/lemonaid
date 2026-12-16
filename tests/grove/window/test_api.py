@@ -1,9 +1,14 @@
 import os
+import threading
+import time
 from pathlib import Path
+
+import pytest
 
 from lemonaid import grove_name
 from lemonaid.config import load_config
-from lemonaid.grove.window import api, data
+from lemonaid.grove.window import api, data, jump
+from lemonaid.inbox import db
 
 
 def _api(grove=None):
@@ -31,18 +36,83 @@ def test_before_the_first_load_the_page_gets_no_grove_and_no_drop_is_taken():
     assert calls == []
 
 
-def test_a_jump_tells_the_window_only_when_it_switched_the_client(monkeypatch):
+def test_a_jump_leaves_for_the_terminal_only_when_it_switched_the_client(monkeypatch):
     page_api, calls = _api()
     asked = []
     monkeypatch.setattr(
-        data, "jump", lambda channel, client, _config: asked.append((channel, client)) or ""
+        jump, "to", lambda channel, client, *_rest: asked.append((channel, client)) or ""
     )
 
     assert page_api.jump("claude:1") == ""
-    monkeypatch.setattr(data, "jump", lambda *_args: "No live lemon on claude:2")
+    monkeypatch.setattr(jump, "to", lambda *_args: "No live lemon on claude:2")
     assert page_api.jump("claude:2") == "No live lemon on claude:2"
     assert asked == [("claude:1", "/dev/ttys004")]
     assert calls == ["leave"]
+
+
+def test_the_window_stays_until_a_slow_jump_is_made(monkeypatch):
+    page_api, calls = _api()
+    looking, answer = threading.Event(), threading.Event()
+
+    def slow(*_args):
+        looking.set()
+        answer.wait(5)
+        return ""
+
+    monkeypatch.setattr(jump, "to", slow)
+    jumping = threading.Thread(target=page_api.jump, args=("claude:1",))
+    jumping.start()
+    assert looking.wait(5)
+    time.sleep(0.3)
+    assert calls == []
+
+    answer.set()
+    jumping.join(5)
+    assert calls == ["leave"]
+
+
+@pytest.mark.parametrize("older_stops", ["before it switches", "after it switches"])
+def test_a_newer_jump_stops_an_older_one_from_switching_or_hiding_the_window(
+    monkeypatch, older_stops
+):
+    page_api, calls = _api()
+    older_waits, newer_made, switched = threading.Event(), threading.Event(), []
+
+    def to(channel, _client, _config, _known, acting, _step):
+        def wait():
+            if channel == "claude:old":
+                older_waits.set()
+                newer_made.wait(5)
+
+        if older_stops == "before it switches":
+            wait()
+        with acting():
+            switched.append(channel)
+        if older_stops == "after it switches":
+            wait()
+        return ""
+
+    monkeypatch.setattr(jump, "to", to)
+    older = threading.Thread(target=page_api.jump, args=("claude:old",))
+    older.start()
+    assert older_waits.wait(5)
+    assert page_api.jump("claude:new") == ""
+    newer_made.set()
+    older.join(5)
+
+    assert switched[-1] == "claude:new"
+    assert calls == ["leave"]
+
+
+def test_a_jump_is_given_the_row_the_grove_was_loaded_with(monkeypatch):
+    with db.connect() as conn:
+        db.add(conn, "claude:1", "hi", "maple", {"tty": "/dev/ttys7"}, switch_source="tmux")
+    page_api, _calls = _api(data.load(load_config()))
+    given = []
+    monkeypatch.setattr(jump, "to", lambda *args: given.append(args[3]) or "")
+
+    page_api.jump("claude:1")
+    assert given[0].name == "maple" and given[0].metadata["tty"] == "/dev/ttys7"
 
 
 def test_a_drop_reloads_the_grove_only_when_it_was_saved(monkeypatch):
