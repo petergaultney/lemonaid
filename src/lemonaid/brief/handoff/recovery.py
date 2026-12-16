@@ -35,7 +35,10 @@ def validate(
     conn: sqlite3.Connection, path: Path, session: str, pane_id: str, channel: str, window_id: str
 ) -> None:
     if not session or not pane_id:
-        raise ValueError("Recovery needs an identifiable live tmux source pane")
+        raise ValueError(
+            "Recovery needs an identifiable live tmux source pane, or a lemon whose conversation "
+            "its harness has recorded as gone"
+        )
     text = path.read_text()
     if problems := [*check.structure(text), *check.recorded(conn, path, text)]:
         raise ValueError("brief check failed: " + "; ".join(problems))

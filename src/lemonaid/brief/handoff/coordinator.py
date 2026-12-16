@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ...inbox import db
 from .. import attached
-from . import harnesses, recovery, self_started
+from . import gone, harnesses, recovery, self_started
 from . import launch as handoff_launch
 from . import pane as handoff_tmux
 from . import report as handoff_report
@@ -65,6 +65,8 @@ def recover_source(conn, row, reason: str) -> str:
     if row["recovery_hash"]:
         error = (
             f"recovery {reason}; brief retained; inspect the original pane and saved resume command"
+            if row["source_pane_id"]
+            else gone.failure(row, reason)
         )
         if row["phase"] == "prepared":
             conn.execute(
@@ -122,7 +124,7 @@ def recover_source(conn, row, reason: str) -> str:
 
 
 def _launch(conn, row) -> None:
-    if row["recovery_hash"]:
+    if row["recovery_hash"] and row["source_pane_id"]:
         recovery.launch(conn, row)
     elif (start := harnesses.named(row["harness"]).start) is not None:
         self_started.start(conn, row, start)

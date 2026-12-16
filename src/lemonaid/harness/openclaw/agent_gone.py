@@ -1,6 +1,6 @@
 """An OpenClaw lemon whose agent was removed from the gateway, which refuses every message to its
-sessions and no longer has the conversation. Its brief stays attached; `brief attach --channel`
-moves it to the room's new session."""
+sessions and no longer has the conversation. Its brief stays attached; `brief handoff --recover`
+moves it to a new session."""
 
 import sqlite3
 from collections import abc
@@ -18,7 +18,7 @@ def resumable(row: db.Notification) -> bool:
     return not unreachable.reason(row)
 
 
-def _agent(channel: str) -> str:
+def agent_id(channel: str) -> str:
     parts = sessions.session_key(channel).split(":", 2)
     return parts[1] if len(parts) > 1 else ""
 
@@ -37,7 +37,7 @@ def mark(conn: sqlite3.Connection, agent_ids: abc.Collection[str]) -> list[str]:
         " FROM notifications WHERE channel LIKE ? AND status != 'archived'",
         (sessions.PREFIX + "%",),
     ).fetchall():
-        agent = _agent(channel)
+        agent = agent_id(channel)
         reason = REASON if agent and agent not in agent_ids else ""
         if reason == recorded:
             continue
