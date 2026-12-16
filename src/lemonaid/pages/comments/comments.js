@@ -44,7 +44,15 @@ textarea { resize:vertical; }
 const tag = document.querySelector("script[data-lemonaid-comments]");
 const off = document.querySelector('meta[name="lemonaid-comments"]')?.content === "off"
   || location.ancestorOrigins?.[0] === "null";  // a frame inside a page, which has its own comments
+const onAsk = answer => addEventListener("message", event => { if (event.source === parent && event.data?.lemonaidAsks) answer(); });
+const token = import.meta.url.match(/\/p\/([0-9a-f]+)\//)?.[1];  // a link can show another page in the same frame
+const toStand = report => { if (parent !== window) parent.postMessage({lemonaidComments: {...report, page: token}}, "*"); };
 if (tag && !off) start();
+else if (tag) {  // the stand would otherwise wait for an answer to be drawn on the page it opens
+  const report = () => toStand({off: tag.dataset.lemonaidComments === "index.html"});
+  report();
+  onAsk(report);
+}
 
 function start() {
   const file = tag.dataset.lemonaidComments, at = new URL("comments", import.meta.url);
@@ -61,6 +69,19 @@ function start() {
   const root = host.attachShadow({mode: "open"});
   for (const type of ["keydown", "keyup", "keypress", "input", "paste", "pointerdown", "mousedown", "click", "wheel"])
     root.addEventListener(type, event => event.stopPropagation());  // the page's shortcuts stay its own
+  // The stand (lemon_pages.js) holds back a new version of the page while there is unsent text here,
+  // and takes the lemon's last answer for seen once it is drawn. It asks whenever its frame has loaded.
+  let told = "", answer;
+  const report = asked => {
+    const now = {writing: [...root.querySelectorAll("textarea")].some(each => each.value.trim()), answer};
+    const text = JSON.stringify(now);
+    if (!asked && text === told) return;
+
+    told = text;
+    toStand(now);
+  };
+  onAsk(() => report(true));
+  root.addEventListener("input", () => report());
   root.append(el("style", {textContent: STYLE}));
   document.documentElement.append(host);
   const marks = new CSSStyleSheet();
@@ -103,6 +124,8 @@ function start() {
 
     threads = found.threads;
     draw();
+    answer = found.answer;
+    report();
   };
   let polling = false;
   const poll = async () => {
@@ -143,6 +166,7 @@ function start() {
         problem.hidden = true;
         take(found);
         made.dispatchEvent(new Event("sent"));
+        report();
       } catch (error) {
         problem.textContent = `Not sent: ${error.message}`;
         problem.hidden = false;
@@ -161,6 +185,7 @@ function start() {
     if (draft.dataset.id) engine.remove(draft.dataset.id);
     draft.dataset.id = "";
     draft.replaceChildren();
+    report();
   };
   const compose = about => {
     discard();
@@ -272,7 +297,8 @@ function start() {
       if (c.top.parentNode !== into) into.append(c.top);  // moving a card would take the focus from its box
     }
     const left = threads.filter(t => !t.resolved).length;
-    open.textContent = left ? `Comments (${left})` : "Comments";
+    const answered = threads.filter(t => !t.resolved && t.comments.at(-1).by === "lemon").length;
+    open.textContent = left ? `Comments (${left}${answered ? `, ${answered} answered` : ""})` : "Comments";
     done.hidden = left === threads.length;
     done.firstElementChild.textContent = `Resolved (${threads.length - left})`;
   };

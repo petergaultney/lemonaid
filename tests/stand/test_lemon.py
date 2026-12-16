@@ -16,6 +16,7 @@ from lemonaid.harness.openclaw import turns
 from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
 from lemonaid.pages import state, store
+from lemonaid.pages.comments import log
 from lemonaid.stand import attachments, lemon, stops
 
 CHANNEL = "claude:abc"
@@ -105,6 +106,7 @@ def test_the_page_lists_its_briefs_pages_and_is_told_when_one_is_replaced(worker
             "title": "Cost by week",
             "token": state.token("worker", "cost"),
             "changed": str(page.changed),
+            "latest": str(page.changed),
             "new": True,
         }
     ]
@@ -126,6 +128,40 @@ def test_a_page_opened_on_any_device_is_no_longer_new_until_it_is_replaced(worke
     source.write_text("<title>Cost by week, again</title>")
     store.add("worker", "cost", source)
     assert lemon.view(CHANNEL, Config(), pr.no_state)["pages"][0]["new"] is True
+
+
+def test_a_lemons_answer_makes_a_page_new_and_a_persons_comment_does_not(worker, tmp_path):
+    source = tmp_path / "chart.html"
+    source.write_text("<title>Cost by week</title>")
+    page, _ = store.add("worker", "cost", source)
+    token = state.token("worker", "cost")
+    shown = lambda: lemon.view(CHANNEL, Config(), pr.no_state)["pages"][0]  # noqa: E731
+    lemon.page_seen(token, shown()["latest"])
+
+    asked = log.add(page, "Ada", "why?")[0]
+    assert asked and shown()["new"] is False
+    before = lemon.mark(CHANNEL)
+
+    log.add(page, "Pine", "a backfill", asked["id"], by="lemon")
+    assert shown()["new"] is True and lemon.mark(CHANNEL) != before
+    lemon.page_seen(token, shown()["latest"])
+    assert shown()["new"] is False
+
+
+def test_an_idle_page_doesnt_read_its_comments_again(worker, tmp_path, monkeypatch):
+    source = tmp_path / "chart.html"
+    source.write_text("<title>Cost by week</title>")
+    page, _ = store.add("worker", "cost", source)
+    asked = log.add(page, "Ada", "why?")[0]
+    before = lemon.mark(CHANNEL)
+    reads = []
+    read = log.read
+    monkeypatch.setattr(log, "read", lambda page: reads.append(page) or read(page))
+
+    assert lemon.mark(CHANNEL) == before and reads == []
+    log.add(page, "Pine", "a backfill", asked["id"], by="lemon")
+    reads.clear()
+    assert lemon.mark(CHANNEL) != before and len(reads) == 1
 
 
 def test_talk_reads_the_conversation(worker):

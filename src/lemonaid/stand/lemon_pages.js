@@ -2,17 +2,21 @@
 // (docs/pages.md). A page runs in a sandboxed frame with an opaque origin, which the server's
 // CSP header gives it too, so it can't reach this page, its storage or the grove's calls.
 // The page chosen is kept per lemon in this browser; `?page=<name>` in the address picks one.
-// A page whose current version no device has opened (the stand's `new`) is marked on its chip and
-// on *tab* (the phone's brief button), which also counts the pages; *opened*(token, changed) tells
-// the stand when this browser opens one.
+// A page with a version or a lemon's answer no device has opened (the stand's `new`) is marked on its
+// chip and on *tab* (the phone's brief button), which also counts the pages; *opened*(token, latest)
+// tells the stand when this browser shows it. The page's own script (pages/comments/comments.js)
+// reports whether someone is writing a comment, which keeps the version they have until they send or
+// discard it, and which answer it has drawn, which is what makes an answer opened.
 window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   let frame = firstFrame;
   const key = `lemonaid-page:${channel}`;
   const asked = new URLSearchParams(location.search).get("page");
   let chosen = asked ?? (() => { try { return localStorage.getItem(key) || ""; } catch { return ""; } })();
   let pages = [], drawnList = "", waiting = "";
-  const shown = new Set();  // versions opened here, until the stand's next view says so too
-  const fresh = page => page.new && !shown.has(`${page.name}:${page.changed}`);
+  const SILENT_MS = 1000;  // how long a loaded document has to say it has comments
+  let said = {}, heard = false, plain = false, silence = 0;  // of the frame: its last report, whether it made any, whether its page loaded without one
+  const shown = new Set();  // what was opened here, until the stand's next view says so too
+  const fresh = page => page.new && !shown.has(`${page.name}:${page.latest}`);
   const mark = () => {
     if (!tab) return;
 
@@ -20,29 +24,69 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     else tab.removeAttribute("data-pages");
     tab.classList.toggle("fresh", pages.some(fresh));
   };
+  const address = page => `p/${page.token}/?v=${page.changed}`;  // a new `changed` is a replaced page: load it again
+  const look = () => {
+    const page = pages.find(p => p.name === chosen);
+    if (!page || document.hidden || !pane.clientWidth || !fresh(page) || frame.getAttribute("src") !== address(page)) return;
+
+    const drawn = said.answer ? `${page.changed}:${said.answer}` : page.changed;
+    if (!said.off && (drawn !== page.latest || (said.answer === undefined && !plain))) return;
+
+    shown.add(`${page.name}:${page.latest}`);
+    opened?.(page.token, page.latest);
+    for (const each of chips.children) if (each.dataset?.page === page.name) each.classList.toggle("new", false);
+    mark();
+  };
+  const hear = report => {
+    const held = said.writing;
+    said = report;
+    if (held && !said.writing) draw();
+    look();
+  };
+  // A link can take the frame to a document without comments, which never says that a draft is gone.
+  const listen = made => made.addEventListener("load", () => {
+    if (made !== frame || made.getAttribute("src") === null) return;
+
+    clearTimeout(silence);
+    silence = setTimeout(() => { plain = !heard; hear({}); }, SILENT_MS);
+    made.contentWindow.postMessage({lemonaidAsks: true}, "*");
+  });
   // A page loaded into a hidden pane (a phone's chat tab) lays itself out at no size; it loads once
   // the pane is shown.
-  const load = (src, page) => {
+  const load = src => {
     waiting = pane.clientWidth ? "" : src;
     if (waiting) return;
 
     if (frame.getAttribute("src") !== src) {
+      if (said.writing && frame.getAttribute("src").split("?")[0] === src.split("?")[0]) return;
+
+      clearTimeout(silence);
+      said = {};
+      heard = plain = false;
       if (frame.getAttribute("src") === null) frame.setAttribute("src", src);
       else {  // changing a loaded frame's src adds a back-history entry; a new frame's first load doesn't
         const next = frame.cloneNode(false);
         next.setAttribute("src", src);
         frame.replaceWith(next);
         frame = next;
+        listen(frame);
       }
     }
-    if (!fresh(page)) return;
-
-    shown.add(`${page.name}:${page.changed}`);
-    opened?.(page.token, page.changed);
-    for (const each of chips.children) if (each.dataset?.page === page.name) each.classList.toggle("new", false);
-    mark();
+    look();
   };
-  new ResizeObserver(() => { if (waiting) draw(); }).observe(pane);
+  listen(frame);
+  new ResizeObserver(() => { if (waiting) draw(); else look(); }).observe(pane);
+  document.addEventListener("visibilitychange", look);
+  window.addEventListener("message", event => {
+    const report = event.data?.lemonaidComments;
+    if (event.source !== frame.contentWindow || !report) return;
+
+    clearTimeout(silence);
+    heard = true;
+    plain = false;
+    const own = frame.getAttribute("src").startsWith(`p/${report.page}/`);  // not another page a link led to
+    hear({writing: report.writing === true, ...(own ? {answer: report.answer, off: report.off === true} : {})});
+  });
   const choose = name => {
     chosen = name;
     try { localStorage.setItem(key, name); } catch {}
@@ -81,7 +125,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     mark();
     if (!page) return;
 
-    load(`p/${page.token}/?v=${page.changed}`, page);  // a new `changed` is a replaced page: load it again
+    load(address(page));
   };
   return {
     // Whether a plain click in the chat is on a link to the root of one of this lemon's pages, which it

@@ -10,10 +10,11 @@ const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/le
 const element = () => {
   const classes = new Set(), heard = {};
   return {
-    hidden: false, attributes: {}, children: [], dataset: {},
+    hidden: false, contentWindow: {asked: 0, postMessage() { this.asked += 1; }}, attributes: {}, children: [], dataset: {},
     classList: {toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: name => classes.has(name)},
     addEventListener: (kind, run) => { heard[kind] = run; },
     click: () => heard.click(),
+    loaded: () => heard.load(),
     getAttribute(name) { return this.attributes[name] ?? null; },
     setAttribute(name, value) { this.attributes[name] = value; },
     removeAttribute(name) { delete this.attributes[name]; },
@@ -24,22 +25,26 @@ const element = () => {
 };
 
 const page = (search = "") => {
-  const observed = [];
+  const observed = [], heard = {}, timers = [];
   const context = {
     location: {search}, URLSearchParams,
     localStorage: {kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; }},
-    document: {createElement: element},
+    document: {createElement: element, hidden: false, addEventListener: (kind, run) => { heard[kind] = run; }},
+    addEventListener: (kind, run) => { heard[kind] = run; },
+    setTimeout: run => timers.push(run), clearTimeout: id => { if (id) timers[id - 1] = null; },
     ResizeObserver: class { constructor(run) { observed.push(run); } observe() {} },
   };
   context.window = context;
   vm.runInNewContext(script, context);
   const pane = {...element(), clientWidth: 400}, chips = element(), frame = element(), tab = element(), told = [];
-  const pages = context.grovePages("claude:abc", pane, chips, frame, tab, (token, changed) => told.push(`${token}:${changed}`));
+  const pages = context.grovePages("claude:abc", pane, chips, frame, tab, (token, latest) => told.push(`${token}:${latest}`));
   const live = () => { let each = frame; while (each.replacedBy) each = each.replacedBy; return each; };
-  return {pages, pane, chips, frame, live, tab, told, context, resized: () => observed.forEach(run => run())};
+  const say = (comments, source = live().contentWindow) => heard.message({source, data: {lemonaidComments: {page: live().getAttribute("src").split("/")[1], ...comments}}});
+  const waited = () => timers.splice(0, timers.length, ...timers.map(() => null)).forEach(run => run?.());
+  return {pages, pane, chips, frame, live, tab, told, context, heard, say, waited, resized: () => observed.forEach(run => run())};
 };
 
-const listed = [{name: "cost", title: "Cost by week", token: "t1", changed: "5", new: true}, {name: "form", title: "Form", token: "t2", changed: "7", new: true}];
+const listed = [{name: "cost", title: "Cost by week", token: "t1", changed: "5", latest: "5", new: true}, {name: "form", title: "Form", token: "t2", changed: "7", latest: "7", new: true}];
 
 test("without pages there are no chips and the brief stays", () => {
   const {pages, chips, pane, frame} = page();
@@ -93,7 +98,7 @@ test("switching pages replaces the frame, since a changed src on a loaded frame 
 });
 
 test("a page no device has opened is marked new until this one opens it, which tells the stand", () => {
-  const {pages, chips, tab, pane, told} = page("?page=cost");
+  const {pages, chips, tab, pane, told, say} = page("?page=cost");
   pane.clientWidth = 0;
   pages.show(listed);
   assert.equal(tab.getAttribute("data-pages"), "2");
@@ -103,17 +108,152 @@ test("a page no device has opened is marked new until this one opens it, which t
 
   pane.clientWidth = 400;
   chips.children[1].click();
+  assert.deepEqual(told, []);  // not before its comments are drawn
+  say({writing: false, answer: ""});
   assert.deepEqual(told, ["t1:5"]);
   assert.deepEqual(chips.children.slice(0, 3).map(c => c.classList.contains("new")), [false, false, true]);
 
   pages.show([{...listed[0], new: false}, {...listed[1], new: false}]);  // opened on another device
   assert.equal(tab.classList.contains("fresh"), false);
 
-  pages.show([{...listed[0], changed: "6", new: true}, {...listed[1], new: false}]);
-  assert.equal(tab.classList.contains("fresh"), false);  // shown at once: the frame has it open
+  pages.show([{...listed[0], changed: "6", latest: "6", new: true}, {...listed[1], new: false}]);
+  say({writing: false, answer: ""});
+  assert.equal(tab.classList.contains("fresh"), false);
   assert.deepEqual(told, ["t1:5", "t1:6"]);
   pages.show([]);
   assert.equal(tab.getAttribute("data-pages"), null);
+});
+
+const drafting = {writing: true, answer: ""}, done = {writing: false, answer: ""};
+
+test("a page someone is writing a comment on keeps its version, and its dot, until they are done", () => {
+  const {pages, chips, live, told, say} = page("?page=cost");
+  pages.show(listed);
+  say(done);
+  say(drafting);
+  pages.show([{...listed[0], changed: "6", latest: "6"}, listed[1]]);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+  assert.equal(chips.children[1].classList.contains("new"), true);
+
+  say(done, {});  // another window has no say
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+
+  say(done);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=6");
+  say(done);
+  assert.deepEqual(told, ["t1:5", "t1:6"]);
+
+  say(drafting);
+  chips.children[2].click();  // another page is the person's own choice
+  assert.equal(live().getAttribute("src"), "p/t2/?v=7");
+});
+
+test("a draft lost to a document without comments stops holding the page back", () => {
+  const {pages, live, say, waited} = page("?page=cost");
+  pages.show(listed);
+  live().loaded();
+  say(drafting);
+  pages.show([{...listed[0], changed: "6", latest: "6"}, listed[1]]);
+
+  live().loaded();
+  assert.equal(live().contentWindow.asked, 2);
+  say(drafting);  // the document still has it, as after going back
+  waited();
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+
+  live().loaded();
+  waited();
+  assert.equal(live().getAttribute("src"), "p/t1/?v=6");
+});
+
+test("a page without comments is opened once it has loaded", () => {
+  const {pages, live, told, waited} = page("?page=cost");
+  pages.show(listed);
+  live().loaded();
+  assert.deepEqual(told, []);
+
+  waited();
+  assert.deepEqual(told, ["t1:5"]);
+});
+
+test("an answer stays marked when a page loads without saying what it drew", () => {
+  const {pages, live, told, waited} = page("?page=cost");
+  pages.show([{...listed[0], latest: "5:k7f"}, listed[1]]);
+  live().loaded();
+  waited();
+  assert.deepEqual(told, []);
+});
+
+test("a page that turned comments off is opened without its answers, but not by a file it links to", () => {
+  const {pages, chips, told, say} = page("?page=cost");
+  pages.show([{...listed[0], latest: "5:k7f"}, {...listed[1], latest: "7:m2x"}]);
+  say({off: true});
+  say({off: true});
+  assert.deepEqual(told, ["t1:5:k7f"]);
+
+  chips.children[2].click();
+  say({off: false});  // a file with comments off, before the page's first one said anything
+  assert.deepEqual(told, ["t1:5:k7f"]);
+});
+
+test("another page that a link shows in the frame doesn't speak for this one, but may hold a draft", () => {
+  const {pages, live, told, say} = page("?page=cost");
+  pages.show([{...listed[0], latest: "5:k7f"}, listed[1]]);
+  say({page: "t2", off: true});
+  say({page: "t2", writing: false, answer: "k7f"});
+  assert.deepEqual(told, []);
+
+  say({page: "t2", writing: true, answer: ""});
+  pages.show([{...listed[0], changed: "6", latest: "6:k7f"}, listed[1]]);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+});
+
+test("a document without comments that a page links to doesn't open the page's answers", () => {
+  const {pages, live, told, say, waited} = page("?page=cost");
+  pages.show(listed);
+  live().loaded();
+  say(done);
+  live().loaded();
+  waited();
+  pages.show([{...listed[0], latest: "5:k7f"}, listed[1]]);
+  assert.deepEqual(told, ["t1:5"]);
+});
+
+test("an answer stays marked when the reader leaves before the page has drawn it", () => {
+  const {pages, chips, live, told, say} = page("?page=cost");
+  pages.show(listed);
+  say(done);
+  const left = live().contentWindow;
+  pages.show([{...listed[0], latest: "5:k7f"}, listed[1]]);
+  chips.children[2].click();
+  say({writing: false, answer: "k7f"}, left);
+  assert.equal(chips.children[1].classList.contains("new"), true);
+  assert.deepEqual(told, ["t1:5"]);
+
+  chips.children[1].click();
+  say({writing: false});  // its comments haven't been fetched
+  assert.deepEqual(told, ["t1:5"]);
+  say({writing: false, answer: "k7f"});
+  assert.equal(chips.children[1].classList.contains("new"), false);
+  assert.deepEqual(told, ["t1:5", "t1:5:k7f"]);
+});
+
+test("an answer drawn out of sight is marked until the window and the pane are looked at", () => {
+  const {pages, pane, chips, told, heard, context, say, resized} = page("?page=cost");
+  pages.show(listed);
+  say(done);
+  context.document.hidden = true;
+  pane.clientWidth = 0;
+  pages.show([{...listed[0], latest: "5:k7f"}, listed[1]]);
+  say({writing: false, answer: "k7f"});
+  context.document.hidden = false;
+  heard.visibilitychange();
+  assert.equal(chips.children[1].classList.contains("new"), true);
+
+  pane.clientWidth = 400;
+  resized();
+  assert.equal(chips.children[1].classList.contains("new"), false);
+  assert.deepEqual(told, ["t1:5", "t1:5:k7f"]);
 });
 
 const token = "0123456789abcdef0123456789abcdef";
@@ -124,7 +264,7 @@ const withPage = () => {
   const made = page();
   made.context.location.href = "https://grove.example/lemon";
   made.context.URL = URL;
-  made.pages.show([{name: "cost", title: "Cost", token, changed: "1", new: false}]);
+  made.pages.show([{name: "cost", title: "Cost", token, changed: "1", latest: "1", new: false}]);
   return made;
 };
 

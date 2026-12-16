@@ -192,3 +192,23 @@ def test_the_lemon_hears_of_comments_with_the_users_own_instructions(tmp_path, m
     ((owner, name, body),) = heard
     assert (owner, name) == ("brief-a", "form")
     assert "> brown fox" in body and "> why?" in body and "\nDo it.\n" in body
+
+
+def test_an_answer_written_during_a_read_isnt_named_before_its_thread_has_it(tmp_path, monkeypatch):
+    on = page(tmp_path)
+    asked = log.add(on, "Ada", "why?")[0]
+    read = log.read
+
+    def answered_after(page):
+        found = read(page)
+        monkeypatch.setattr(log, "read", read)
+        log.add(page, "Pine", "a backfill", asked["id"], by="lemon")
+        return found
+
+    monkeypatch.setattr(log, "read", answered_after)
+    first = web.get(on, "").content
+    assert [c["body"] for c in first["threads"][0]["comments"]] == ["why?"]
+    assert first["answer"] == ""
+
+    then = web.get(on, f"stamp={first['stamp']}").content
+    assert then["answer"] == then["threads"][0]["comments"][-1]["id"]
