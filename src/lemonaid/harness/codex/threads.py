@@ -38,6 +38,9 @@ def get(threads: abc.Iterable[str], running: bool = False) -> dict[str, Thread |
         return {}
 
     snapshot.interested(wanted)
+    if running:
+        for thread in wanted:
+            snapshot.running(thread)
     known = snapshot.read()
     answers = {
         thread: known[thread]

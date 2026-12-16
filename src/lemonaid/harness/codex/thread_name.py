@@ -41,6 +41,7 @@ def push(thread: str) -> None:
 
     A name Codex replaced since the snapshot was read is left to the service's next refresh,
     since asking Codex here would start an app-server at every prompt."""
+    snapshot.running(thread)
     record = snapshot.read().get(thread)
     with db.connect() as conn:
         title = session_title.pending(

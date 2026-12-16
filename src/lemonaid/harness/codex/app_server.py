@@ -86,6 +86,9 @@ class Server:
 
     def ask(self, calls: abc.Sequence[Call], timeout: float) -> list[dict[str, ty.Any]]:
         """Each call's reply, `result` or `error`, in the order of *calls*."""
+        if not calls:
+            return []
+
         ids = [next(self._ids) for _ in calls]
         outgoing = self._unsent + b"".join(
             _line({"id": number, "method": method, "params": params})
