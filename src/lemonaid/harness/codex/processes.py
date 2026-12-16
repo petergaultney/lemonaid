@@ -11,7 +11,6 @@ threads at once, may pass a *max_age* to share one answer with the other callers
 process. A caller about to act on where a lemon runs lists afresh.
 """
 
-import json
 import os
 import subprocess
 import threading
@@ -20,8 +19,8 @@ import typing as ty
 from pathlib import Path
 
 from ... import process_table
-from ...launch.restart import process, state
 from ...log import get_logger
+from . import process_records
 
 _log = get_logger("codex.processes")
 _TIMEOUT = 1
@@ -74,29 +73,6 @@ def _resumed(argv: list[str]) -> str:
     return next((argv[i + 1] for i, arg in enumerate(argv[:-1]) if arg == "resume"), "")
 
 
-def _recorded(since: float) -> list[tuple[float, str, process.Identity]]:
-    """(when, thread, process) for every Codex process a hook recorded since *since*."""
-    found = []
-    try:
-        entries = list(os.scandir(state.root()))
-    except FileNotFoundError:
-        return found
-
-    for entry in entries:
-        try:
-            if not entry.name.startswith("native-") or (when := entry.stat().st_mtime) < since:
-                continue
-
-            binding = json.loads(Path(entry.path).read_text())
-            identity = process.Identity(**binding["identity"])
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
-
-        if Path(identity.executable).name == "codex" and isinstance(binding.get("session_id"), str):
-            found.append((when, binding["session_id"], identity))
-    return found
-
-
 def _epoch(started: str) -> float:
     try:
         return float(started)
@@ -116,7 +92,9 @@ def _running() -> list[Running] | None:
         return None
 
     # A record written before the oldest of them started can't be about any of them.
-    recorded = sorted(_recorded(min((_epoch(f.started) for f in live.values()), default=0.0)))
+    recorded = sorted(
+        process_records.since(min((_epoch(f.started) for f in live.values()), default=0.0))
+    )
     reported: dict[int, list[tuple[str, str]]] = {}  # pid: [(thread, executable)], oldest first
     for _, thread, identity in recorded:
         found = live.get(identity.pid)
@@ -164,7 +142,7 @@ def switched(found: Running) -> bool:
 
     reported = [
         (when, thread)
-        for when, thread, identity in _recorded(_epoch(found.started))
+        for when, thread, identity in process_records.since(_epoch(found.started))
         if identity.pid == found.pid and process_table.same_start(identity.started, found.started)
     ]
     return bool(reported) and max(reported)[1] != found.thread
