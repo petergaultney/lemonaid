@@ -141,6 +141,10 @@ const ageCell = l => l.unread
   ? `<span class="age" style="background:${esc(l.fresh)};color:${esc(l.fresh_ink)}" title="unread">${esc(ageOf(l))}</span>`
   : `<span class="age" style="color:${esc(l.fresh_text)}">${esc(ageOf(l))}</span>`;
 const colorOf = l => STATUS[l.status] || "#9aa3ad";
+// An `outside` status shows who it waits on: the full name when it fits, else the first word, cut to fit.
+const shortParty = (party, room) => { if (party.length <= room) return party; const first = party.split(/\s+/)[0]; return first.length <= room ? first : first.slice(0, room - 1) + "…"; };
+const shownStatus = (l, room) => l.status === "outside" && l.party ? shortParty(l.party, room) : l.status;
+const statusTip = l => l.status === "outside" && l.party ? `outside: waiting on ${l.party}` : l.status || "";
 
 // The inbox's colors for a context reading (inbox/context_color.py) and a model (provider_color.py).
 const STOPS = [[0, [75, 0, 130]], [15, [50, 130, 255]], [40, [0, 200, 100]], [70, [255, 220, 0]], [100, [255, 60, 30]], [130, [255, 0, 255]]];
@@ -155,7 +159,7 @@ const MODEL = {anthropic: "#d88760", openai: "#c0c4c8"};
 // then what it is doing (status, Brief-ID, PRs, branch) and what it runs on (model, context).
 function lemonRow(l, cls, gut) {
   const sub = [
-    l.status ? `<span style="color:${colorOf(l)}">${esc(l.status)}</span>` : "",
+    l.status ? `<span style="color:${colorOf(l)}" title="${esc(statusTip(l))}">${esc(shownStatus(l, 12))}</span>` : "",
     l.brief_id ? `<span class="id">${esc(l.brief_id)}</span>` : "",
     ...(l.prs || []).map(([number]) => `<span class="pr">#${esc(number)}</span>`),
     l.branch ? `<span class="br">${esc(l.branch.split("/").pop())}</span>` : "",

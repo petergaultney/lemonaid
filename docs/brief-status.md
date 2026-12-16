@@ -18,7 +18,7 @@ asks lemons to write it down.
 | `outside` | someone outside the grove: a teammate, a maintainer, an outside party |
 | `done` | nobody's; the work is finished |
 
-`outside` needs a bullet under `### Waiting on` that names who has the next move, as `Caleb: changes on #674`; `brief check` and `brief status` refuse it without one, and the inbox and `brief show` print the name beside the status (`outside · Caleb`). `review`, the word it replaced, is still accepted and read as `outside`.
+`outside` needs a bullet under `### Waiting on` that names who has the next move, as `Caleb: changes on #674`; `brief check` and `brief status` refuse it without one, and wherever a surface shows the status word (the inbox card, `brief show`, the web pages, the grove's lists) an `outside` lemon shows that name in its place, in the `outside` color, cut to its first name where it does not fit; the status is still `outside` everywhere else, and a hover shows it on the web pages. The name is the label before the first colon of the first bullet, ignoring colons inside links and URLs, and only when it is at most four words. That cap is a heuristic: a bullet with no colon outside a link (`Amanda to respond to [the thread](https://...)`) names no one, so the word stays and `brief check` asks for `Name: what they owe`, but short prose before a colon still reads as a name. `review`, the word it replaced, is still accepted and read as `outside`.
 
 `[[brief.statuses]]` entries in the config change these or add words, each with its colors, glyph, rank and description (see [config](config.md#brief-statuses)); `done` is built in.
 

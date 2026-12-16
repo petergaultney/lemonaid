@@ -15,6 +15,8 @@ from ....brief.colors import RUNNING_TEXT_COLOR, RUNNING_TEXT_COLOR_LIGHT
 from ... import turns
 from .. import utils
 
+_PARTY_ROOM = 12  # cells an `outside` card gives the name, so the age after it keeps its room
+
 
 def status_text_style(state: str, default: str = "") -> str:
     return colors.status_text_style(state, default, light=utils.light_theme())
@@ -151,11 +153,18 @@ class CardBrief:
 
         return brief_status.age(max(0.0, now - (self.since or self.mtime)))
 
+    @property
+    def party(self) -> str:
+        """Who an `outside` brief waits on, cut to fit beside the age; "" for any other status."""
+        if self.status != "outside":
+            return ""
+
+        return brief_now.short_party(brief_now.outside_party(self.waiting_on), _PARTY_ROOM)
+
     def _words(self) -> list[str]:
-        """The words the age line opens with: a `deaf` or `dead` mark, the status, and for
-        `outside` who has the next move."""
-        party = brief_now.outside_party(self.waiting_on) if self.status == "outside" else ""
-        return [word for word in (self.mark, self._word(), party) if word]
+        """The words the age line opens with: a `deaf` or `dead` mark, then the status, which
+        for `outside` is the name of who has the next move when the brief gives one."""
+        return [word for word in (self.mark, self.party or self._word()) if word]
 
     def age(self, now: float) -> str:
         """The status and how long it has held it: `idle 1h`, `done 1m ago`, `dead · idle 3h`."""
@@ -166,9 +175,14 @@ class CardBrief:
         text = Text(self.age(now), style=style)
         start = 0
         for word in self._words():
-            if word == self.mark or word == self.status:
-                text.stylize(status_text_style(word, "dim"), start, start + len(word))
-            if word == self.status and self.contested:
+            is_status = word == (self.party or self.status)
+            if word == self.mark or is_status:
+                text.stylize(
+                    status_text_style(self.status if is_status else word, "dim"),
+                    start,
+                    start + len(word),
+                )
+            if is_status and self.contested:
                 text.stylize("strike", start, start + len(word))
             start += len(word) + len(" · ")
         return text

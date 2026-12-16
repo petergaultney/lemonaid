@@ -221,6 +221,9 @@ const channel = new URLSearchParams(location.search).get("channel") || "";
 // The page's own elements, found once before any rendered content can carry the same ids.
 const own = Object.fromEntries([...document.querySelectorAll("[id]")].map(element => [element.id, element]));
 const $ = id => own[id];
+// An `outside` status shows who it waits on: the full name when it fits, else the first word, cut to fit.
+const shortParty = (party, room) => { if (party.length <= room) return party; const first = party.split(/\s+/)[0]; return first.length <= room ? first : first.slice(0, room - 1) + "…"; };
+const shownStatus = (l, room) => l.status === "outside" && l.party ? shortParty(l.party, room) : l.status;
 // A read the page repeats gives up after READ_SECONDS, so one the server never answers can't hold
 // the next refresh off. A send has no limit: it may be slow on a weak network and still arrive.
 const READ_SECONDS = 20;
@@ -456,7 +459,8 @@ const showView = v => {
   else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
   $("group").textContent = v.group || "";
   $("group").style.setProperty("--group", v.color || "transparent");
-  $("status").textContent = v.status || "";
+  $("status").textContent = shownStatus(v, 14) || "";
+  $("status").title = v.status === "outside" && v.party ? `outside: waiting on ${v.party}` : "";
   const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", outside: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
   $("status").style.background = tone;
   document.querySelector("header").style.borderBottomColor = tone || "transparent";

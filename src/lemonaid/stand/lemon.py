@@ -186,6 +186,7 @@ def view(
         "name": row.name or channel,
         "brief_path": path,
         "status": own.state if own else "",
+        "party": own.party if own else "",
         "brief_id": identity.brief_name(own.lemon_id) if own and own.lemon_id else "",
         "pinned": pinned,
         "unread": row.is_unread,

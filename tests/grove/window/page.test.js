@@ -303,7 +303,7 @@ for (const many of [12, 20]) test(`each of ${many} lemons in a tree opened on a 
     fruitHits: () => {}, txtAt: () => {}, mix: c => c,
   };
   vm.createContext(context);
-  vm.runInContext(source("drawFocus"), context);
+  vm.runInContext(page.match(/const shortParty = [^\n]*\nconst shownStatus = [^\n]*/)[0] + "\n" + source("drawFocus"), context);
   assert.equal(context.drawFocus(), true);
   const rows = context.hits.filter(h => h.lemon);
   assert.equal(rows.length, many);
