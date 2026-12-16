@@ -93,6 +93,7 @@ def run(config: Config) -> None:
 
     def started() -> None:
         AppHelper.callAfter(native.accessory)
+        AppHelper.callAfter(native.follow_spaces, window.native)
         AppHelper.callAfter(native.on_moved, window.native, lambda: position.moved(window, shared))
         AppHelper.callAfter(
             native.on_displays_changed, lambda: position.displays_changed(window, shared)

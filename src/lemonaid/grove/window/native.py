@@ -16,6 +16,7 @@ from AppKit import (
     NSEventTrackingRunLoopMode,
     NSNotificationCenter,
     NSScreen,
+    NSWindowCollectionBehaviorMoveToActiveSpace,
     NSWindowDidEndLiveResizeNotification,
     NSWindowDidMoveNotification,
     NSWorkspace,
@@ -52,6 +53,14 @@ def _front_window(pid: int) -> tuple[float, float, float, float] | None:
 def accessory() -> None:
     """No Dock icon, while still able to take the keyboard."""
     NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+
+
+def follow_spaces(window: Any) -> None:
+    """Show *window* on the Space in front rather than the one it was last on, which would switch
+    Spaces to reach it."""
+    window.setCollectionBehavior_(
+        window.collectionBehavior() | NSWindowCollectionBehaviorMoveToActiveSpace
+    )
 
 
 def terminal_frame(app: Any) -> list[float] | None:
