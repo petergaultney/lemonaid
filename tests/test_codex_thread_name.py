@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from lemonaid.harness.codex import notify, thread_name
+from lemonaid.harness.codex import notify, snapshot, thread_name
 from lemonaid.inbox import db, emoji
 from tests import codex_fakes
 
@@ -64,11 +64,19 @@ def test_a_rename_reaches_the_thread_at_the_next_prompt_only(stored, names):
     assert names == [(_THREAD, "Renamed (FilmyBoy)")]
 
 
-def test_a_name_codex_replaced_is_set_again_whatever_the_snapshot_says(
-    codex_records, stored, names
-):
+def test_a_prompt_asks_codex_nothing_when_the_snapshot_has_the_name(monkeypatch):
     _lemon("Remote names")
-    codex_records[_THREAD] = codex_fakes.thread(_THREAD, name="Remote names (FilmyBoy)")
+    snapshot.write({_THREAD: codex_fakes.thread(_THREAD, name="Remote names (FilmyBoy)")})
+    monkeypatch.setattr(
+        thread_name.app_server, "once", lambda *_: pytest.fail("started an app-server")
+    )
+
+    _hook("UserPromptSubmit")
+
+
+def test_a_name_the_snapshot_has_wrong_is_set(stored, names):
+    _lemon("Remote names")
+    snapshot.write({_THREAD: codex_fakes.thread(_THREAD, name="Codex's generated title")})
     stored[_THREAD] = "Codex's generated title"
 
     thread_name.push(_THREAD)
