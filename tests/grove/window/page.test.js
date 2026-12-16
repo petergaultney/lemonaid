@@ -573,3 +573,36 @@ test("the packhouse's label size is its own once changed, else the shared block 
   context.zoomed = null;
   assert.equal(vm.runInContext("labelScale()", context), 0.85);
 });
+
+test("taking the focus back keeps the block, and only a summon or a hide returns to the whole grove", () => {
+  const listeners = {}, shown = [];
+  const context = {
+    zoomed: "2", DATA: {}, summoned: true, shown: false, drawn: 0, typed: "x", drag: {}, press: {}, moving: {}, search: {text: "q"}, selecting: {mode: "a"},
+    fitW: 1, fitH: 1, DPR: 1, innerWidth: 1, innerHeight: 1, devicePixelRatio: 1, refit: () => {}, draw: () => { context.drawn++; },
+    wholeGrove: () => shown.push("whole"), window: {addEventListener: (n, f) => { listeners[n] = f; }},
+  };
+  vm.createContext(context);
+  vm.runInContext(page.match(/window\.setShown = v => \{[^]*?\n\};/)[0], context);
+  vm.runInContext(page.match(/window\.addEventListener\("focus",[^]*?\n\}\);/)[0], context);
+
+  listeners.focus();
+  assert.deepEqual(shown, [], "a click or cmd+tab back to the window keeps its view");
+  assert.equal(context.zoomed, "2");
+  assert.deepEqual([context.typed, context.drag, context.press, context.moving], ["", null, null, null], "a press whose release went elsewhere is dropped");
+  assert.equal(context.search.text, "q");
+  assert.equal(context.drawn, 1, "the frame is redrawn without the cancelled drag");
+
+  context.summoned = false;
+  listeners.focus();
+  assert.equal(context.search, null, "a browser page still clears a search and select mode");
+  assert.equal(context.selecting, null);
+  context.summoned = true;
+
+  context.window.setShown(true);
+  context.window.setShown(false);
+  assert.deepEqual(shown, ["whole", "whole"], "a summon and a hide both open on the whole grove");
+
+  context.summoned = false;
+  context.window.setShown(true);
+  assert.deepEqual(shown, ["whole", "whole"], "a page that stays open keeps its block when shown");
+});
