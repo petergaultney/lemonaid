@@ -100,7 +100,7 @@ A failed `threads` call reads as `incomplete` with no threads. lemonaid keeps ev
 
 ## Relay Comments
 
-The [Relay](https://relay.md) Obsidian plugin writes a thread as an optional `{==highlight==}` followed by blocks `{{authorId="..." author="...">>text<<}}` with nothing in between. A thread waits on the reader until its last block's `author` (else `authorId`) is one of the reader's names. Its body keeps highlighted text and removes the blocks. Its keys are the same digests waiters saved before Relay was a plugin, so an upgrade reports nothing twice. The reply format lemons follow is in the packaged `watch-doc` skill.
+The [Relay](https://relay.md) Obsidian plugin writes a thread as an optional `{==highlight==}` followed by blocks `{{authorId="..." author="...">>text<<}}` with nothing in between. A thread waits on the reader until its last block's `author` (else `authorId`) is one of the reader's names. Its body keeps highlighted text and removes the blocks. Its `text` lines open with the passage the thread is about, quoted and labeled as the document's text with its line number and nearest heading: the highlight, or for a comment with no highlight the line it sits on. A passage is cut at 1500 characters; the comment is cut only at 4000. Its keys are the same digests waiters saved before Relay was a plugin, so an upgrade reports nothing twice. The reply format lemons follow is in the packaged `watch-doc` skill.
 
 ## Testing a plugin
 

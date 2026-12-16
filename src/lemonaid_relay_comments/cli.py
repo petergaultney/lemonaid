@@ -14,14 +14,14 @@ _HELLO: ty.Final = b"lemonaid-doc-plugin 1\n"
 
 
 def _thread_lines(text: str, mine: abc.Set[str]) -> abc.Iterator[str]:
-    for thread in threads.threads(text):
+    for thread, passage in threads.passages(text):
         author = threads.last_block(thread)[0]
         yield f"thread {threads.key(thread)}"
         yield f"last {' '.join(author.splitlines())}"
         if author not in mine:
             yield "waiting"
         yield f"gist {threads.gist(thread)}"
-        yield from (f"text {line}" for line in threads.full_text(thread).split("\n"))
+        yield from (f"text {line}" for line in threads.full_text(thread, passage).split("\n"))
 
 
 def answer(operation: str, text: str, names: abc.Set[str]) -> str:
