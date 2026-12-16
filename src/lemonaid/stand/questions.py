@@ -14,9 +14,11 @@ from ..front_end import interface, location, pick
 from ..harness.questions import Answer, Asked, Asker, Step
 from ..inbox import db
 
-_SETTLE_SECONDS = 0.5  # for the dialog to draw the next question
-_TRIES = 6
-_RECORDED_TRIES = 20  # of _SETTLE_SECONDS, for the harness to record the answer
+_POLL_SECONDS = 0.1
+_TRIES = 30  # of _POLL_SECONDS, for the dialog to draw the next question
+_TYPED_PAUSE_SECONDS = 0.3  # after typed text, so a key after it isn't read with it as a paste
+_REDRAW_TRIES = 5  # of _POLL_SECONDS, for the screen to show a key
+_RECORDED_TRIES = 100  # of _POLL_SECONDS, for the harness to record the answer
 CANT = "lemonaid can't answer in this lemon's terminal; answer it there"
 BUSY = "another answer to this lemon is being typed"
 
@@ -79,6 +81,17 @@ def _still_asked(row: db.Notification, asker: Asker, asked_id: str) -> bool:
     return found is not None and found.id == asked_id
 
 
+def _redrawn(
+    row: db.Notification, screen: abc.Callable[[db.Notification], str | None], before: str
+) -> None:
+    """Wait for a key to change the screen, which a key that needs no change may never do."""
+    for _ in range(_REDRAW_TRIES):
+        if (screen(row) or "") != before:
+            return
+
+        time.sleep(_POLL_SECONDS)
+
+
 def _step(
     row: db.Notification,
     asker: Asker,
@@ -93,7 +106,7 @@ def _step(
         if not (why := asker.ready(screen(row) or "", step.question)):
             break
 
-        time.sleep(_SETTLE_SECONDS)
+        time.sleep(_POLL_SECONDS)
     if why:
         return why
 
@@ -101,11 +114,17 @@ def _step(
         if not _still_asked(row, asker, asked_id):
             return "it isn't waiting on that question any more"
 
-        if at and (why := asker.still(screen(row) or "", step.question)):
+        before = screen(row) or ""
+        if why := (asker.still if at else asker.ready)(before, step.question):
             return why
 
         if why := press(row, [each]):
             return why
+
+        if each.text:
+            time.sleep(_TYPED_PAUSE_SECONDS)
+        else:
+            _redrawn(row, screen, before)
 
     return ""
 
@@ -121,7 +140,7 @@ def _recorded(row: db.Notification, asker: Asker, asked_id: str) -> str:
                 else f"lemonaid typed the answers, but {asker.name} recorded them as refused"
             )
 
-        time.sleep(_SETTLE_SECONDS)
+        time.sleep(_POLL_SECONDS)
     return (
         f"lemonaid typed the answers, but {asker.name} hasn't recorded taking them;"
         " look at its terminal before answering again"

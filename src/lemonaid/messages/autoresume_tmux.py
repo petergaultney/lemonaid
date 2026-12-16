@@ -26,7 +26,7 @@ def _tmux(row: db.Notification, *args: str) -> subprocess.CompletedProcess[str]:
     return tmux.run(args, row.metadata.get("tmux_socket"))
 
 
-def _pane(row: db.Notification) -> str:
+def pane_of(row: db.Notification) -> str:
     tty = str(row.metadata.get("tty") or "")
     if not tty:
         return ""
@@ -41,7 +41,7 @@ def _pane(row: db.Notification) -> str:
 
 def screen(row: db.Notification) -> str | None:
     """What *row*'s pane shows now, styled, or None when its pane can't be found."""
-    pane = _pane(row)
+    pane = pane_of(row)
     if not pane:
         return None
 
@@ -144,7 +144,7 @@ def start(row: db.Notification, config: Config, text: str = wake.PROMPT, held: s
 
 def typable(row: db.Notification) -> tuple[str, str]:
     """(*row*'s pane, "") when that pane runs *row*'s lemon, or ("", why not)."""
-    pane = _pane(row)
+    pane = pane_of(row)
     if not pane:
         return "", "its tmux pane could not be found"
 

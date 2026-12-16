@@ -113,7 +113,8 @@ class _Terminal:
 def _front_end(monkeypatch, terminal: _Terminal) -> None:
     found = pick.named("tmux")
     assert found is not None
-    monkeypatch.setattr(questions, "_SETTLE_SECONDS", 0)
+    monkeypatch.setattr(questions, "_POLL_SECONDS", 0)
+    monkeypatch.setattr(questions, "_TYPED_PAUSE_SECONDS", 0)
     monkeypatch.setattr(questions, "_RECORDED_TRIES", 2)
     monkeypatch.setattr(
         questions.pick,
