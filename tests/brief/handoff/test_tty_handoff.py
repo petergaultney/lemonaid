@@ -319,11 +319,20 @@ def test_bare_cli_handoff_runs_in_same_terminal_and_recovers(
             if select.select([fd], [], [], 0.1)[0]:
                 output.extend(os.read(fd, 4096))
         assert source_ready.exists(), bytes(output).decode(errors="replace")
+
+        # The shell may redraw its prompt as it runs the command, so the prompt that
+        # proves it took the terminal back must come after the source has stopped.
+        while select.select([fd], [], [], 0)[0]:
+            output.extend(os.read(fd, 4096))
+        output.clear()
         os.write(fd, b"\x1a")
-        stopped = until(prompt)
         source_pid, source_pgid = map(int, source_pidfile.read_text().split())
-        process = handoff_shell._job_process(source_pid)
-        assert process and process[0] == source_pgid and "T" in process[2], (stopped, process)
+        deadline = time.monotonic() + 5
+        while (process := handoff_shell._job_process(source_pid)) and "T" not in process[2]:
+            assert time.monotonic() < deadline, process
+            time.sleep(0.01)
+        assert process and process[0] == source_pgid, process
+        until(prompt)
         os.write(fd, f"{sys.executable} {driver}\r".encode())
         until(b"TARGET_STARTED", 15)
         if not target_accepts:
