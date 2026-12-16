@@ -7,7 +7,7 @@ import time
 import pytest
 
 from lemonaid import groups
-from lemonaid.brief import attached, identity, pr
+from lemonaid.brief import archive, attached, identity, pr
 from lemonaid.brief import store as brief_store
 from lemonaid.config import Config
 from lemonaid.front_end import interface, pick
@@ -499,3 +499,42 @@ def test_stop_says_why_where_the_front_end_cant_interrupt(worker, monkeypatch):
 
     assert stops.stop(CHANNEL) == "lemonaid can't stop a turn in this lemon's terminal"
     assert stops.stop("claude:gone") == "No live lemon on claude:gone"
+
+
+def _archived_while_running(worker):
+    with db.connect() as conn:
+        identity.ensure(conn, worker)
+        archive.archive(conn, worker, time.time(), {CHANNEL}, why="test")
+
+
+def test_a_lemon_whose_brief_is_archived_is_still_typed_into(worker):
+    _archived_while_running(worker)
+
+    shown = lemon.view(CHANNEL, Config(), pr.no_state)
+
+    assert (shown["how"], shown["unreachable"]) == ("tmux", "")
+
+
+def test_a_mail_only_lemon_with_an_archived_brief_has_no_box(worker, monkeypatch):
+    _archived_while_running(worker)
+    monkeypatch.setattr(lemon.pick, "named", lambda name: None)
+
+    assert lemon.view(CHANNEL, Config(), pr.no_state)["unreachable"]
+
+
+def test_say_reports_both_refusals_when_neither_terminal_nor_mail_takes_it(worker, monkeypatch):
+    _archived_while_running(worker)
+    monkeypatch.setattr(lemon.drafts, "of", lambda channel: "")
+    _refusing_front_end(monkeypatch)
+
+    problem = lemon.say(CHANNEL, "hello", Config())
+
+    assert problem.startswith("pane %1 doesn't show an empty prompt; and it can't be mailed")
+
+
+def test_view_says_why_a_lemon_nothing_can_reach_has_no_box(monkeypatch):
+    with db.connect() as conn:
+        db.register_working(conn, "claude:lost", "", name="lost", switch_source="cmux")
+    monkeypatch.setattr(lemon.pick, "named", lambda name: None)
+
+    assert "claude:lost" in lemon.view("claude:lost", Config(), pr.no_state)["unreachable"]

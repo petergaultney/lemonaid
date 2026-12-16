@@ -82,6 +82,21 @@ def _conversation(row: db.Notification) -> list[conversation.entry.Entry]:
     raise OSError(f"lemonaid can't read a conversation on {row.channel}")
 
 
+def _unreachable(row: db.Notification, found: interface.FrontEnd | None) -> str:
+    """Why nothing sent from the page could reach *row*'s lemon, or "" when it can be typed
+    into or mailed."""
+    if found and found.prompt:
+        return ""
+
+    try:
+        with db.connect() as conn:
+            tell_delivery.resolve(conn, row.channel)
+    except (LookupError, ValueError) as error:
+        return str(error)
+
+    return ""
+
+
 def _brief(
     row: db.Notification, config: Config, prs: pr.Lookup, width: int
 ) -> tuple[str, dict, render.Section | None]:
@@ -198,6 +213,7 @@ def view(
         "brief": brief,
         "pages": _pages(path),
         "how": how,
+        "unreachable": _unreachable(row, found),
         "how_text": _HOW.get(how, f"Types into its {how} terminal as you."),
         "attach": name != openclaw_chat.NAME
         or gateway.held(),  # an OpenClaw lemon's files need a held one
@@ -313,7 +329,10 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         problem = found.prompt(row, config, body)
         # Mail only for a terminal's refusal. A draft stays, for the user to clear.
         if problem and not drafts.of(channel):
-            return _mail(channel, body)
+            if not (unmailed := _mail(channel, body)):
+                return ""
+
+            return f"{problem}; and it can't be mailed: {unmailed}"
 
     if not problem:  # answering it read it, and an unread lemon never shows mid-turn
         with db.connect() as conn:
