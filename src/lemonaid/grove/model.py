@@ -35,6 +35,7 @@ class Lemon:
     lead: bool = False  # the lead of its group
     parent: str = ""  # the channel of its nearest live ancestor, or ""
     bookmark: bool = False  # a terminal `lemonaid mark` named, where no lemon runs
+    party: str = ""  # who an `outside` status waits on, as its brief names them
 
 
 @dataclasses.dataclass(frozen=True)

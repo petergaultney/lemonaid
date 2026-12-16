@@ -352,7 +352,7 @@ def view(
 
 def status_text(section: Section) -> str:
     if section.state:
-        return f"{section.state} · {section.party}" if section.party else section.state
+        return section.party or section.state
 
     word = section.raw_status.split(maxsplit=1)[0].lower() if section.raw_status.strip() else ""
     return "no Status: active or idle" if word in ("", *store.RETIRED) else section.raw_status

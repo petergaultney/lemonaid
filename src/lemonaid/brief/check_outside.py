@@ -3,8 +3,9 @@
 from . import now, status
 
 PROBLEM = (
-    "Status `outside` needs a bullet under `### Waiting on` that names who has the next move,"
-    " as `Caleb: changes on #674`"
+    "Status `outside` needs a first bullet under `### Waiting on` that names who has the next move,"
+    " written `Name: what they owe`, as `Caleb: changes on #674`; a name is at most four words"
+    " and a colon inside a link doesn't count"
 )
 
 

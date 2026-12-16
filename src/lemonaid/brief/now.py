@@ -13,6 +13,8 @@ import re
 import textwrap
 from collections import abc
 
+from rich.cells import cell_len, set_cell_size
+
 _LABELS = {
     "running": "running",
     "waiting on": "waiting_on",
@@ -81,12 +83,34 @@ def parse(now: str) -> Now:
     return Now(needs_label=needs_label if cleaned["needs"] else "Needs", **cleaned)
 
 
+_LINK = re.compile(r"\[(?P<text>[^\]]*)\]\((?:[^()]|\([^()]*\))*\)")
+_OPAQUE = re.compile(rf"{_LINK.pattern}|\b\w+://\S*")
+_URL = re.compile(r"\b\w+://\S*")
+_MAX_NAME_WORDS = 4
+
+
 def outside_party(waiting_on: str) -> str:
-    """Who an `outside` brief waits on: the label before the colon of the first `### Waiting on`
-    line (`Caleb: changes on #674`), or "" when it names no one."""
+    """Who an `outside` brief waits on: the short label before the first colon outside any link
+    or URL in the first `### Waiting on` line (`Caleb: changes on #674`), or "" when it names no
+    one. A run of prose of more than a few words is not a name."""
     first = next((line for line in waiting_on.splitlines() if line.strip()), "")
-    label, colon, _ = re.sub(r"^\s*[-*+]\s+", "", first).partition(":")
-    return label.strip().strip("*_").strip() if colon else ""
+    line = re.sub(r"^\s*[-*+]\s+", "", first)
+    masked = _OPAQUE.sub(lambda m: "\0" * len(m[0]), line)
+    colon = masked.find(":")
+    if colon < 0:
+        return ""
+
+    name = _URL.sub("", _LINK.sub(r"\g<text>", line[:colon])).strip().strip("*_").strip()
+    return name if len(name.split()) <= _MAX_NAME_WORDS else ""
+
+
+def short_party(party: str, room: int) -> str:
+    """*party* when it fits in *room* terminal cells, else its first word, cut with an ellipsis to fit."""
+    if cell_len(party) <= room:
+        return party
+
+    first = party.split()[0]
+    return first if cell_len(first) <= room else set_cell_size(first, room - 3).rstrip() + "..."
 
 
 def is_list(text: str) -> bool:

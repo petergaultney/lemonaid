@@ -60,6 +60,8 @@ window.onerror = (m, src, line, col) => { try { window.pywebview.api.log(`error 
 const BG = "#0b0e13", TEXT = "#e6ebf2", TAG = "#4a5260", TRUNK = "#8a6239", TRUNK_SHADE = "#5a3c24", OUTLINE = "#14241a";
 const LEAF = ["#2b5230", "#3d7039", "#548f45", "#79b25a"], LEAD_LEAF = ["#33602f", "#4a8540", "#66a850", "#93cc68"];
 const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", outside:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
+const shortParty = (party, room) => { if (party.length <= room) return party; const first = party.split(/\s+/)[0]; return first.length <= room ? first : first.slice(0, room - 1) + "…"; };  // an `outside` lemon's status shows who it waits on
+const shownStatus = (l, room) => l.status === "outside" && l.party ? shortParty(l.party, room) : l.status;
 const RANK = ["alert", "blocked", "merge", "approve", "outside", "running", "done"];
 const FLOOR = "#1d1f24", ROOF = "#7a3b2e";
 
@@ -728,7 +730,7 @@ function drawFocus() {
   if (named) hits.push({x: CW, y: top, w: cw * title.length, h: RH * k, block: f.b, ground: true, blockMenu: true});
   f.t.lemons.forEach((l, j) => {
     const x = CW + colW * Math.floor(j / per), right = x + colW - CW, ry = top + rh * (j % per + 1.3), fruit = box.fruit.find(fr => fr.lemon === l), c = STATUS[l.status] || "#9aa3ad";
-    const key = j ? `.${f.t.letter}${j}` : f.t.letter, ask = ASKS.includes(l.status) ? l.status : "";
+    const key = j ? `.${f.t.letter}${j}` : f.t.letter, ask = ASKS.includes(l.status) ? shownStatus(l, 10) : "";
     if (fruit) {
       ctx.strokeStyle = mix(c, BG, 0.4); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(fruit.x + fruit.w / 2, fruit.y + fruit.h / 2); ctx.lineTo(x - CW * 0.4, ry + RH * k / 2); ctx.stroke();
@@ -866,7 +868,7 @@ function drawList(b, t, x, y, w, parts) {
     const name = l.name || l.session, room = nameW - (l.emoji ? 2 : 0);
     if (l.emoji) txt(l.emoji, left + CW * 6, ly, TEXT, null, 500);
     txt(name.length > room ? name.slice(0, room - 1) + "…" : name, left + CW * (l.emoji ? 8 : 6), ly, TEXT, null, 700);
-    if (ASKS.includes(l.status)) txt(l.status, right - CW * 25, ly, c, null, 700);
+    if (ASKS.includes(l.status)) txt(shownStatus(l, 8), right - CW * 25, ly, c, null, 700);
     txt((l.brief_id || "").slice(0, 10), right - CW * 16, ly, "#7c8696", null, 500);
     const used = (l.context || "").slice(-4), pct = parseInt(used, 10);
     txt(used, right - CW * used.length, ly, pct >= 80 ? "#e5534b" : pct >= 60 ? "#f2c14e" : "#9aa3ad", null, 600);
@@ -1155,7 +1157,7 @@ function showCard(e, b, t) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const key = t.key !== t.label ? ` <span style="color:#7c8696">${esc(t.key)}</span>` : "";
   card.innerHTML = `<div><b>${b.digit}${esc(t.letter)}</b> ${esc(t.label)}${key}</div>` + t.lemons.map((l, j) =>
-    `<div style="color:${STATUS[l.status] || '#9aa3ad'}">${esc(t.letter)}${j || ""} ${esc(l.status || "·")} ${esc(l.brief_id)} <span style="color:#e6ebf2">${esc(l.name)}</span> · ${esc(l.model)} ${esc(l.context)} · ${esc(l.age)}${l.jump_problem ? " · no jump" : ""}</div>`).join("");
+    `<div style="color:${STATUS[l.status] || '#9aa3ad'}">${esc(t.letter)}${j || ""} ${esc(l.status || "·")}${l.party ? " " + esc(l.party) : ""} ${esc(l.brief_id)} <span style="color:#e6ebf2">${esc(l.name)}</span> · ${esc(l.model)} ${esc(l.context)} · ${esc(l.age)}${l.jump_problem ? " · no jump" : ""}</div>`).join("");
   card.dataset.tree = JSON.stringify(t);
   if (!e) return;  // the same tree's lines, where the card already is
 
