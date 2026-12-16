@@ -8,6 +8,7 @@ The records are marj's (github.com/calebgregory/marj): a comment has `id`, `auth
 """
 
 import datetime as dt
+import functools
 import json
 import os
 import random
@@ -113,6 +114,22 @@ def roots(records: abc.Iterable[Record]) -> dict[str, str]:
             if not answered or answered in found:
                 found[record["id"]] = found[answered] if answered else record["id"]
     return found
+
+
+def last_answer(records: abc.Sequence[Record]) -> str:
+    """The id of the lemon's last comment, or ""."""
+    return next((r["id"] for r in reversed(records) if r.get("by") == "lemon" and "id" in r), "")
+
+
+@functools.lru_cache(maxsize=512)
+def _last_answer_on(page: store.Page, stamp: str) -> str:  # *stamp* only says when to read again
+    return last_answer(read(page))
+
+
+def latest(page: store.Page) -> str:
+    """What there is to see on *page*: its version and, after a lemon's answer, that answer's id."""
+    answer = _last_answer_on(page, stamp(page))
+    return f"{page.changed}:{answer}" if answer else str(page.changed)
 
 
 def _body_problem(body: str) -> str:

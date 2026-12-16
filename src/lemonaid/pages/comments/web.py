@@ -46,11 +46,12 @@ def tag(page: store.Page, file: str, reader: readers.Reader) -> bytes:
 
 def _shown(page: store.Page) -> dict[str, ty.Any]:
     stamp = log.stamp(page)  # before the read, so a change during it is fetched again
+    records = log.read(page)
     found = [
         {**each._asdict(), "waiting": each.waiting, "comments": [_public(c) for c in each.comments]}
-        for each in threads.of(log.read(page))
+        for each in threads.of(records)
     ]
-    return {"stamp": stamp, "threads": found}
+    return {"stamp": stamp, "threads": found, "answer": log.last_answer(records)}
 
 
 def _public(record: log.Record) -> log.Record:

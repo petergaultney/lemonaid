@@ -21,6 +21,7 @@ from ..harness.openclaw import failures, gateway, sessions
 from ..inbox import db, pins, turns
 from ..messages import tell_delivery
 from ..pages import state, store
+from ..pages.comments import log
 from . import attachments, brief_page, drafts
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
@@ -124,19 +125,21 @@ def _pages(brief: str) -> list[dict]:
             "title": p.title,
             "token": state.token(owner, p.name),
             "changed": str(p.changed),
-            "new": store.seen(owner, p.name) != str(p.changed),
+            "latest": latest,
+            "new": store.seen(owner, p.name) != latest,
         }
         for p in store.of(owner)
+        for latest in (log.latest(p),)
     ]
 
 
-def page_seen(token: str, changed: str) -> str:
-    """Mark version *changed* of the page at *token* opened, so no device shows it as new."""
+def page_seen(token: str, latest: str) -> str:
+    """Mark the page at *token* opened as of *latest* (`log.latest`), so no device shows it as new."""
     page = state.by_token(token)
     if not page:
         return "no such page"
 
-    store.see(page.owner, page.name, changed)
+    store.see(page.owner, page.name, latest)
     return ""
 
 
@@ -218,7 +221,7 @@ def mark(channel: str) -> str:
         written = 0
     shown = (
         ",".join(
-            f"{p.name}:{p.changed}:{store.seen(p.owner, p.name)}" for p in store.of(brief.stem)
+            f"{p.name}:{log.latest(p)}:{store.seen(p.owner, p.name)}" for p in store.of(brief.stem)
         )
         if brief
         else ""

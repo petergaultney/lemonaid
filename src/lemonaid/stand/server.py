@@ -130,8 +130,8 @@ class _WebApi(api.Api):
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
 
-    def page_seen(self, token: str, changed: str) -> str:
-        return lemon.page_seen(str(token), str(changed))
+    def page_seen(self, token: str, latest: str) -> str:
+        return lemon.page_seen(str(token), str(latest))
 
     def attach(self, name: str, mime: str, content: str) -> dict | str:
         return attachments.save(name, mime, content)

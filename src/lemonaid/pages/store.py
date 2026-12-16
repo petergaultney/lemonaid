@@ -168,18 +168,18 @@ def _seen_file(owner: str, name: str) -> Path:
 
 
 def seen(owner: str, name: str) -> str:
-    """The `changed` of the page's version last opened, on any device, or ""."""
+    """What was last opened of the page, on any device, as `comments.log.latest` gives it, or ""."""
     try:
         return _seen_file(owner, name).read_text().strip()
     except OSError:
         return ""
 
 
-def see(owner: str, name: str, changed: str) -> None:
+def see(owner: str, name: str, latest: str) -> None:
     if name_problem(name) or not folder(owner, name).is_dir():
         return
 
-    _seen_file(owner, name).write_text(changed)
+    _seen_file(owner, name).write_text(latest)
 
 
 def remove(owner: str, name: str) -> bool:
