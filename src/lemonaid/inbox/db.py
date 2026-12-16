@@ -13,7 +13,7 @@ from typing import Any, Self
 from .. import untracked
 from ..bookmark import marks
 from ..log import get_logger
-from . import ended
+from . import ended, write_ahead
 
 _log = get_logger(__name__)
 # Words in a notification type that mean the lemon stopped to ask you for something,
@@ -153,6 +153,24 @@ def _init_schema(conn: sqlite3.Connection) -> None:
 
 
 _initialized_dbs: set[Path] = set()
+_warned_dbs: set[Path] = set()
+
+
+def _warn_if_corruptible(conn: sqlite3.Connection, db_path: Path) -> None:
+    """Asked at each connection, since another process can switch the mode at any time."""
+    if (
+        write_ahead.can_corrupt(sqlite3.sqlite_version_info)
+        and db_path not in _warned_dbs
+        and write_ahead.is_on(conn)
+    ):
+        _log.warning(
+            "%s is in write-ahead mode, which this process's SQLite %s can corrupt; use %s",
+            db_path,
+            sqlite3.sqlite_version,
+            write_ahead.SAFE,
+        )
+        _warned_dbs.add(db_path)
+
 
 UI_TIMEOUT_SECONDS = 5.0
 
@@ -170,6 +188,7 @@ def connect(db_path: Path | None = None, *, timeout: float = 30.0) -> Iterator[s
 
     conn = sqlite3.connect(db_path, timeout=timeout)
     conn.row_factory = sqlite3.Row
+    _warn_if_corruptible(conn, db_path)
 
     if db_path not in _initialized_dbs:
         from . import migrations

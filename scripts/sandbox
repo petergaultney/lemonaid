@@ -23,11 +23,13 @@ redirect ~/.claude or the Claude binary. So is `watch openclaw start`, whose
 waiter runs as a systemd unit outside this environment.
 """
 
+import contextlib
 import os
 import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -51,6 +53,8 @@ LIVE_CONFIG = Path(
     os.environ.get("LEMONAID_CONFIG") or "~/.config/lemonaid/config.toml"
 ).expanduser()
 
+_BUSY_SECONDS = 10
+
 _REFUSED = [
     ("claude", "hooks"),
     ("claude", "patch"),
@@ -61,19 +65,45 @@ _REFUSED = [
 ]
 
 
+def _copy(source: sqlite3.Connection, target: sqlite3.Connection) -> None:
+    """Exits, leaving *target* as it was, if SQLite refuses or either stays busy: `backup` itself
+    retries forever."""
+    deadline = time.monotonic() + _BUSY_SECONDS
+
+    def step(status: int, _remaining: int, _total: int) -> None:
+        if status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > deadline:
+            raise TimeoutError
+
+    try:
+        source.backup(target, progress=step)
+    except TimeoutError:
+        sys.exit(
+            f"sandbox: not snapshotted, since {LIVE_DB} or {DB} stayed busy for {_BUSY_SECONDS}"
+            " seconds. Stop what is using the sandbox (`scripts/sandbox --kill` stops its tmux"
+            " server) and try again."
+        )
+    except sqlite3.Error as error:  # such as a page size a write-ahead target can't change to
+        sys.exit(
+            f"sandbox: not snapshotted: {error}. Stop what is using the sandbox, delete"
+            f" {SANDBOX}, and try again."
+        )
+
+
 def _snapshot() -> None:
     SANDBOX.mkdir(parents=True, exist_ok=True)
     STATE.mkdir(exist_ok=True)
-    DB.unlink(missing_ok=True)
-
-    if LIVE_DB.exists():
-        # The backup API gives a consistent copy while live hooks keep writing,
-        # and mode=ro means this can never write to the live file.
-        with (
-            sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True) as live,
-            sqlite3.connect(DB) as copy,
-        ):
-            live.backup(copy)
+    # The backup API gives a consistent copy while live hooks keep writing, and mode=ro means this
+    # can never write to the live file. It replaces what an earlier sandbox database holds, so a
+    # process that still has that one open sees the new copy.
+    with (
+        contextlib.closing(
+            sqlite3.connect(f"file:{LIVE_DB}?mode=ro", uri=True)
+            if LIVE_DB.exists()
+            else sqlite3.connect(":memory:")
+        ) as live,
+        contextlib.closing(sqlite3.connect(DB)) as copy,
+    ):
+        _copy(live, copy)
     if LIVE_CONFIG.exists():
         shutil.copyfile(LIVE_CONFIG, CONFIG)
 
@@ -153,7 +183,7 @@ def main(argv: list[str]) -> int:
     if argv == ["--kill"]:
         return _end_server()
 
-    if not DB.exists():
+    if not DB.exists() or not DB.stat().st_size:  # a snapshot that failed leaves it empty
         _snapshot()
 
     if argv == ["attach"]:

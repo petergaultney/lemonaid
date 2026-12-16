@@ -820,7 +820,7 @@ not call the hook.
 
 | Variable | Effect |
 |----------|--------|
-| `LEMONAID_DB` | Path to the inbox database, replacing `~/.local/share/lemonaid/lemonaid.db`. A second `lma` pointed at its own file cannot archive rows in your real inbox, which is what makes demos and experiments safe - `scripts/demo-inbox.py` uses it. |
+| `LEMONAID_DB` | Path to the inbox database, replacing `~/.local/share/lemonaid/lemonaid.db`. A second `lma` pointed at its own file cannot archive rows in your real inbox, which is what makes demos and experiments safe - `scripts/demo-inbox.py` uses it. [Back the database up](recovery.md#back-the-database-up) through SQLite, not with `cp`. |
 | `LEMONAID_CONFIG` | Path to the config file, replacing `~/.config/lemonaid/config.toml`. |
 | `LEMONAID_STATE_DIR` | Directory for scratch-pane and back-location state, replacing `~/.local/state/lemonaid`. |
 | `LEMONAID_LEMONS_DIR` | Home of briefs and mailboxes, replacing `~/.lemons` (see `docs/home.md`). |

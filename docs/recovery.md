@@ -58,9 +58,47 @@ lemonaid types nothing into the pane for you. See [codex](codex.md#messages-code
 
 - **An OpenClaw lemon:** OpenClaw logs why a turn didn't start only at its verbose level, so start with the gateway's diagnostics, such as `openclaw gateway call diagnostics.stability` right after sending the lemon a message. One known cause is a full session that OpenClaw won't compact, such as one created by `sessions_spawn`. To move such a lemon, fork its session from just before the unanswered message (`openclaw gateway call sessions.fork`); a fork is a root session. Send the fork a message asking it to run `lemonaid openclaw register --session-key <the fork's key>`, then run `lemonaid brief attach --channel openclaw:<the fork's key> --force <brief>` and send the unanswered message again.
 
+## Back the database up
+
+Copy the database through SQLite, not with `cp`:
+
+```sh
+sqlite3 ~/.local/share/lemonaid/lemonaid.db ".backup '$HOME/lemonaid.db.bak-2026-12-16'"
+```
+
+With [write-ahead logging](#when-lemonaid-waits-on-its-database) on, recent changes sit in a second file, `lemonaid.db-wal`, so a plain copy of `lemonaid.db` alone can be missing them. A backup that takes a snapshot of the whole disk gets both files.
+
+To put a backup back, which loses everything saved since it was made:
+
+1. Stop what uses the database: inboxes, grove windows, watchers, and the agents whose hooks write to it. One still running can save over the restored data, or go on showing the old.
+2. Restore through SQLite too, so that a leftover `-wal` file isn't applied to the backup:
+
+   ```sh
+   sqlite3 ~/.local/share/lemonaid/lemonaid.db ".restore '$HOME/lemonaid.db.bak-2026-12-16'"
+   ```
+
+3. Start them again once it succeeds.
+
+## When lemonaid waits on its database
+
+With many lemons, keys and commands can stall for seconds, mostly just after lemonaid restarts, and log `database is locked`. SQLite's default is that a process saving a change waits until nobody is reading, and nobody can start reading while it waits. With write-ahead logging, reading and saving don't wait for each other; two processes that save at once still take turns.
+
+```sh
+lemonaid inbox write-ahead      # say whether it is on
+lemonaid inbox write-ahead on
+lemonaid inbox write-ahead off
+```
+
+It is off until you switch it on, and the setting stays with the database file. Running lemonaid processes pick it up without a restart.
+
+- **SQLite versions before 3.51.3,** other than 3.50.7 and 3.44.6, have [a bug](https://sqlite.org/wal.html#walresetbug) that can, rarely, corrupt a write-ahead database. Every program that writes to the database needs a fixed version, and `on` can check only its own: it refuses under an affected one. A lemonaid process using one on a write-ahead database logs a warning, but versions of lemonaid from before this command don't. `python -c 'import sqlite3; print(sqlite3.sqlite_version)'` says which a Python has.
+- **Keep the database on a local disk.** Write-ahead logging doesn't work over a network filesystem.
+- **A sandboxed process needs to write in the database's folder** to open it when no other process has it open, even only to read.
+- **`off` needs every other process using the database stopped,** and says so if one isn't.
+
 ## Repair the database by hand
 
-Use a command where one exists. For a brief attached to the wrong lemon, see [A brief attached to the wrong thread](hq.md#a-brief-attached-to-the-wrong-thread); for a Codex session with no tty, see [Codex through the shared daemon](hq.md#codex-through-the-shared-daemon). For the rest, the database is `~/.local/share/lemonaid/lemonaid.db` (`LEMONAID_DB` replaces it). Copy it to a dated `.bak-` file first, and open it with `sqlite3 -cmd ".timeout 5000"` so a busy `lma` doesn't make the write fail.
+Use a command where one exists. For a brief attached to the wrong lemon, see [A brief attached to the wrong thread](hq.md#a-brief-attached-to-the-wrong-thread); for a Codex session with no tty, see [Codex through the shared daemon](hq.md#codex-through-the-shared-daemon). For the rest, the database is `~/.local/share/lemonaid/lemonaid.db` (`LEMONAID_DB` replaces it). [Back it up](#back-the-database-up) first, and open it with `sqlite3 -cmd ".timeout 5000"` so a busy `lma` doesn't make the write fail.
 
 - **An archived lemon is missing from the inbox but still running.** Archiving hides a row even when its lemon is alive and pinned. Pressing `Z` in the same `lma` session undoes it; later, set the lemon's newest row back:
 

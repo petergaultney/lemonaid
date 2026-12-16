@@ -11,7 +11,7 @@ import lemonaid.inbox.arrange.cli
 import lemonaid.messages.cli
 
 from ..audit import events
-from . import db, decorate_cli, lemon_items, pin_cli, show_cli, snooze_cli
+from . import db, decorate_cli, lemon_items, pin_cli, show_cli, snooze_cli, write_ahead_cli
 
 
 def _notification_to_json(n: db.Notification) -> dict:
@@ -209,6 +209,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     decorate_cli.add_parsers(inbox_subparsers)
     snooze_cli.add_parser(inbox_subparsers)
     pin_cli.add_parsers(inbox_subparsers)
+    write_ahead_cli.add_parser(inbox_subparsers)
     lemonaid.inbox.arrange.cli.add_parser(inbox_subparsers)
 
     # inbox snoozed
