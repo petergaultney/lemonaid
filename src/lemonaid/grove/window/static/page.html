@@ -155,7 +155,7 @@ function wholeGrove() {
 window.setShown = v => {
   shown = v;
   if (v && (fitW !== innerWidth || fitH !== innerHeight || DPR !== (devicePixelRatio || 1))) refit();  // placed while hidden: its resize event is still debouncing
-  if (!v && DATA) wholeGrove();
+  if (DATA && (v ? summoned : true)) wholeGrove();  // a summon opens on the whole grove, and a hide leaves it there
   if (DATA) draw();
 };
 const sprite = document.createElement("canvas");  // a crown or lemon at a pixel a cell, before stamp scales it up
@@ -1604,7 +1604,11 @@ window.addEventListener("resize", () => {
 // canvas would keep drawing at the old scale: a media query on the current one says when it stops holding.
 const watchScale = () => matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`).addEventListener("change", () => { refit(); watchScale(); }, {once: true});
 watchScale();
-window.addEventListener("focus", () => { typed = ""; drag = press = moving = search = dot = selecting = null; if (DATA && summoned) { goTo(null); draw(); } });  // a summon opens on the whole grove
+window.addEventListener("focus", () => {  // the mouseup of a press may have gone to another window; the summoned window keeps its view and what is under way in it
+  typed = ""; drag = press = moving = null;
+  if (!summoned) search = dot = selecting = null;
+  if (DATA) draw();
+});
 </script>
 <script src="paths.js"></script>
 <script src="menu.js"></script>
