@@ -1,0 +1,290 @@
+// Comments on a lemon's page (docs/pages.md#comments). The stand adds this script to each HTML file
+// it serves, with who is reading in the script element's data. It draws in a shadow root of its
+// own, and marks text with the browser's highlights, so the page's elements stay as they were.
+import {t as annotate} from "./penciled.js";
+
+const POLL_MS = 4000;
+const MARKS = `
+::highlight(lemonaid-comment-open) { background-color:#fce59e; color:#382800; }
+::highlight(lemonaid-comment-active) { background-color:#fac964; color:#241606; }
+`;
+const STYLE = `
+:host { all:initial; position:static; color-scheme:light dark; --bg:light-dark(#fff,#1d2226); --fg:light-dark(#1c2225,#e6eaec); --dim:light-dark(#5c686e,#9aa7ad); --line:light-dark(#d5dcdf,#3a4348); --go:light-dark(#14504f,#8fd0cc); --on:light-dark(#fff,#0c2423); }
+@media print { :host { display:none; } }
+[hidden] { display:none !important; }
+* { box-sizing:border-box; }
+button, textarea, input, #panel { font:15px/1.45 system-ui,sans-serif; color:var(--fg); }
+button { min-height:36px; padding:0 14px; border:0; border-radius:18px; background:var(--go); color:var(--on); font-weight:600; cursor:pointer; }
+button:disabled { opacity:.5; }
+button.plain { background:none; color:var(--go); padding:0 8px; }
+:focus-visible { outline:2px solid var(--go); outline-offset:2px; }
+#open, #add { position:fixed; z-index:2147483646; box-shadow:0 2px 10px #0004; }
+#open { right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--bg); color:var(--go); border:1px solid var(--line); }
+#add { background:#fac964; color:#241606; border-radius:8px; white-space:nowrap; }
+#panel { position:fixed; z-index:2147483647; inset:0 0 0 auto; width:min(360px,100vw); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; background:var(--bg); border-left:1px solid var(--line); box-shadow:-4px 0 18px #0002; }
+header { display:flex; align-items:center; justify-content:space-between; }
+h2 { margin:0; font-size:17px; }
+blockquote { margin:0 0 8px; padding:2px 0 2px 10px; border-left:3px solid #dda63a; font-size:14px; max-height:6em; overflow:hidden; overflow-wrap:anywhere; cursor:pointer; }
+blockquote.whole { color:var(--dim); cursor:default; }
+article, #draft:not(:empty) { margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:10px; }
+article.active { border-color:#dda63a; }
+.said { margin:8px 0; }
+.said.lemon { padding-left:10px; border-left:2px solid var(--go); }
+.said p { margin:2px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+time, .note, summary { color:var(--dim); font-size:13px; }
+.note { margin:0 0 6px; }
+.note:empty { display:none; }
+textarea, input { display:block; width:100%; margin:6px 0; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); font-size:16px; }
+textarea { resize:vertical; }
+.row { display:flex; gap:6px; align-items:center; }
+#trouble, .problem { margin:6px 0; color:light-dark(#a32020,#ff9d94); font-size:14px; }
+@media (max-width:600px) { #panel { inset:auto 0 0 0; width:100%; max-height:65vh; border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); } }
+@media (pointer:coarse) { #add { left:14px !important; top:auto !important; bottom:calc(68px + env(safe-area-inset-bottom)); } button { min-height:44px; } }
+`;
+const tag = document.querySelector("script[data-lemonaid-comments]");
+const off = document.querySelector('meta[name="lemonaid-comments"]')?.content === "off"
+  || location.ancestorOrigins?.[0] === "null";  // a frame inside a page, which has its own comments
+if (tag && !off) start();
+
+function start() {
+  const file = tag.dataset.lemonaidComments, at = new URL("comments", import.meta.url);
+  const pass = tag.dataset.pass;
+  let name = pass ? tag.dataset.name : "", stamp = "", threads = [], picked = null, active = "";
+
+  const el = (kind, props = {}, ...children) => {
+    const made = Object.assign(document.createElement(kind), props);
+    made.append(...children);
+    return made;
+  };
+  const host = el("lemonaid-comments");
+  host.setAttribute("data-penciled", "");  // Penciled leaves our own text out of the page's
+  const root = host.attachShadow({mode: "open"});
+  for (const type of ["keydown", "keyup", "keypress", "input", "paste", "pointerdown", "mousedown", "click", "wheel"])
+    root.addEventListener(type, event => event.stopPropagation());  // the page's shortcuts stay its own
+  root.append(el("style", {textContent: STYLE}));
+  document.documentElement.append(host);
+  const marks = new CSSStyleSheet();
+  marks.replaceSync(MARKS);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, marks];
+  const engine = annotate(document.body, {storage: "memory", documentId: "lemonaid", colors: ["open"]});
+
+  const open = el("button", {id: "open", type: "button"});
+  const add = el("button", {id: "add", type: "button", textContent: "+ Add comment", hidden: true});
+  const list = el("div", {id: "threads"});
+  const done = el("details", {id: "done"}, el("summary"), el("div"));
+  const trouble = el("p", {id: "trouble", hidden: true});
+  trouble.setAttribute("role", "status");
+  const close = el("button", {type: "button", className: "plain", textContent: "Close"});
+  const whole = el("button", {type: "button", className: "plain", textContent: "Comment on the whole page"});
+  const draft = el("div", {id: "draft"});
+  const panel = el("section", {id: "panel", hidden: true}, el("header", {}, el("h2", {textContent: "Comments"}), close), trouble, draft, whole, list, done);
+  panel.setAttribute("aria-label", "Comments");
+  root.append(add, open, panel);
+
+  const show = shown => { panel.hidden = !shown; open.hidden = shown; if (!shown) { active = ""; engine.blur(); } };
+  open.addEventListener("click", () => show(true));
+  const leave = () => { if (!writing()) discard(); show(false); };
+  close.addEventListener("click", leave);
+  panel.addEventListener("keydown", event => { if (event.key === "Escape") leave(); });
+
+  const say = problem => { trouble.textContent = problem; trouble.hidden = !problem; };
+  const ask = async (sent, seen = stamp) => {
+    const url = new URL(at);
+    if (!sent) url.searchParams.set("stamp", seen);
+    const answer = await fetch(url, sent && {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({pass, name, ...sent}),
+    });
+    if (!answer.ok) throw new Error(await answer.text());
+    return answer.json();
+  };
+  const take = found => {
+    stamp = found.stamp;
+    if (!found.threads) return;
+
+    threads = found.threads;
+    draw();
+  };
+  let polling = false;
+  const poll = async () => {
+    if (document.hidden || polling) return;
+
+    polling = true;
+    try {
+      take(await ask());
+      say("");
+    } catch {
+      say("Can't reach the stand. Trying again.");
+    }
+    polling = false;
+  };
+
+  // A box to write in, which keeps its text and its key until the stand has the comment, so a
+  // failed send can be sent again without a second copy.
+  const box = (label, send, sent) => {
+    const text = el("textarea", {rows: label === "Reply" ? 1 : 3, placeholder: label});
+    text.addEventListener("focus", () => { text.rows = 3; });
+    text.setAttribute("aria-label", label);
+    const typed = el("input", {placeholder: "Your name (optional)", maxLength: 40, hidden: Boolean(pass), value: name});
+    typed.setAttribute("aria-label", "Your name");
+    const button = el("button", {type: "button", textContent: send});
+    const problem = el("p", {className: "problem", hidden: true});
+    let key = "";
+    const go = async () => {
+      if (!text.value.trim() || button.disabled) return;
+
+      key ||= Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
+      if (!pass) name = typed.value;
+      const held = [...made.querySelectorAll("button")];  // nothing may change what is being sent
+      for (const each of held) each.disabled = true;
+      text.readOnly = true;
+      try {
+        const found = await ask(sent(text.value, key));
+        text.value = key = "";
+        problem.hidden = true;
+        take(found);
+        made.dispatchEvent(new Event("sent"));
+      } catch (error) {
+        problem.textContent = `Not sent: ${error.message}`;
+        problem.hidden = false;
+      }
+      text.readOnly = false;
+      for (const each of held) each.disabled = false;
+    };
+    button.addEventListener("click", go);
+    text.addEventListener("input", () => { key = ""; });
+    text.addEventListener("keydown", event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) go(); });
+    const made = el("div", {className: "box"}, text, typed, problem, el("div", {className: "row"}, button));
+    return made;
+  };
+
+  const discard = () => {
+    if (draft.dataset.id) engine.remove(draft.dataset.id);
+    draft.dataset.id = "";
+    draft.replaceChildren();
+  };
+  const compose = about => {
+    discard();
+    draft.dataset.id = about?.id || "";
+    const anchor = about && Object.fromEntries(["quote", "prefix", "suffix", "start", "end"].map(k => [k, about[k]]));
+    const made = box("Write a comment", "Comment", (body, key) => ({do: "comment", body, key, file, anchor: anchor || null}));
+    const cancel = el("button", {type: "button", className: "plain", textContent: "Cancel"});
+    cancel.addEventListener("click", discard);
+    made.addEventListener("sent", discard);
+    made.querySelector(".row").append(cancel);
+    draft.replaceChildren(el("blockquote", {textContent: about ? about.quote : "The whole page", className: about ? "" : "whole"}), made);
+    show(true);
+    draft.scrollIntoView({block: "nearest"});
+    made.querySelector("textarea").focus();
+  };
+  const writing = () => Boolean(draft.querySelector("textarea")?.value.trim());
+  const resume = () => {
+    show(true);
+    draft.scrollIntoView({block: "nearest"});
+    draft.querySelector("textarea").focus();
+  };
+  whole.addEventListener("click", () => writing() ? resume() : compose(null));
+
+  // Selecting text offers a comment on it, beside the selection, or at the foot of a touch screen,
+  // whose own menu takes the place beside it.
+  engine.on("select", found => {
+    picked = found && !found.annotation ? found.range.cloneRange() : null;
+    add.hidden = !picked;
+    if (!picked) return;
+
+    const where = picked.getBoundingClientRect();
+    add.style.left = `${Math.max(8, Math.min(innerWidth - 160, where.right - 50))}px`;
+    add.style.top = `${where.bottom + 52 > innerHeight ? Math.max(8, where.top - 48) : where.bottom + 8}px`;
+  });
+  // A long press can select text and only then be cancelled. Penciled ignores a selection made during
+  // a press, and reads it when a press is lifted but not when it is cancelled.
+  document.addEventListener("pointercancel", () => document.dispatchEvent(new Event("selectionchange")));
+  add.addEventListener("pointerdown", event => event.preventDefault());  // keeps the selection
+  add.addEventListener("click", () => {
+    if (!picked) return;
+
+    add.hidden = true;
+    if (writing()) {
+      resume();
+      return;
+    }
+
+    const made = engine.create(picked);
+    getSelection()?.removeAllRanges();
+    if (cards.has(made?.id)) reveal(made.id);  // exactly the text of a thread there already is
+    else if (made) compose(made);
+  });
+  document.addEventListener("click", event => {
+    if (event.target.closest?.("a, button, input, select, textarea, label, summary")) return;
+
+    const found = engine.annotationAt(event.clientX, event.clientY);
+    if (found && found.id === draft.dataset.id) resume();
+    else if (found && cards.has(found.id)) reveal(found.id);
+  });
+
+  const cards = new Map();
+  const when = at => new Date(at).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
+  const reveal = id => {
+    active = id;
+    show(true);
+    for (const [each, card] of cards) card.top.classList.toggle("active", each === id);
+    const card = cards.get(id).top;
+    if (done.contains(card)) done.open = true;
+    card.scrollIntoView({block: "nearest"});
+  };
+  const card = id => {
+    const quote = el("blockquote"), moved = el("p", {className: "note"}), said = el("div");
+    const settle = el("button", {type: "button", className: "plain"});
+    const reply = box("Reply", "Reply", (body, key) => ({do: "comment", thread: id, body, key}));
+    const top = el("article", {}, quote, moved, said, reply);
+    reply.querySelector(".row").append(settle);
+    quote.addEventListener("click", () => { if (engine.getRange(id)) { engine.focus(id); reveal(id); } });
+    settle.addEventListener("click", async () => {
+      settle.disabled = true;
+      try { take(await ask({do: settle.dataset.act, thread: id})); } catch (error) { say(`Not done: ${error.message}`); }
+      settle.disabled = false;
+    });
+    return {top, quote, moved, said, settle, reply};
+  };
+  const note = thread => {
+    if (thread.file !== file) return `On another file of this page: ${thread.file}`;
+    if (thread.anchor && !thread.resolved && !engine.getRange(thread.id)) return "This text has changed or is gone from the page.";
+    return "";
+  };
+  const draw = () => {
+    const mine = threads.filter(t => t.anchor && !t.resolved && t.file === file);
+    const drafted = draft.querySelector("textarea") && engine.get(draft.dataset.id);
+    const now = new Date().toISOString();
+    engine.import([
+      ...mine.map(t => ({version: 1, color: "open", createdAt: now, updatedAt: now, ...t.anchor, id: t.id})),
+      ...(drafted ? [drafted] : []),
+    ], {mode: "replace"});
+    for (const id of [...cards.keys()]) if (!threads.some(t => t.id === id)) { cards.get(id).top.remove(); cards.delete(id); }
+    for (const thread of threads) {
+      if (!cards.has(thread.id)) cards.set(thread.id, card(thread.id));
+      const c = cards.get(thread.id), into = thread.resolved ? done.lastElementChild : list;
+      c.quote.textContent = thread.anchor ? thread.anchor.quote : "The whole page";
+      c.quote.classList.toggle("whole", !thread.anchor);
+      c.moved.textContent = note(thread);
+      c.said.replaceChildren(...thread.comments.map(r => el("div", {className: r.by === "lemon" ? "said lemon" : "said"},
+        el("b", {textContent: r.author}), " ", el("time", {textContent: when(r.at), dateTime: r.at}), el("p", {textContent: r.body}))));
+      c.settle.textContent = thread.resolved ? "Reopen" : "Resolve";
+      c.settle.dataset.act = thread.resolved ? "reopen" : "resolve";
+      if (c.top.parentNode !== into) into.append(c.top);  // moving a card would take the focus from its box
+    }
+    const left = threads.filter(t => !t.resolved).length;
+    open.textContent = left ? `Comments (${left})` : "Comments";
+    done.hidden = left === threads.length;
+    done.firstElementChild.textContent = `Resolved (${threads.length - left})`;
+  };
+  // The page may redraw its text long after it loaded, which finds or loses what a comment is on.
+  let noting = 0;
+  new MutationObserver(() => {
+    clearTimeout(noting);
+    noting = setTimeout(() => { for (const t of threads) cards.get(t.id).moved.textContent = note(t); }, 1500);
+  }).observe(document.body, {childList: true, subtree: true, characterData: true});
+
+  draw();
+  engine.ready.then(poll);
+  setInterval(poll, POLL_MS);
+  document.addEventListener("visibilitychange", poll);
+}

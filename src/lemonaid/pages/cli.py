@@ -1,4 +1,4 @@
-"""`lemonaid page`: publish, list, read back and open a lemon's pages."""
+"""`lemonaid page`: publish, list, read back, open and discuss a lemon's pages."""
 
 import argparse
 import json
@@ -9,19 +9,8 @@ from pathlib import Path
 
 from ..brief import command
 from ..config import load_config
-from . import state, store, where
-
-
-def _owner(args: argparse.Namespace) -> tuple[str, str]:
-    """(brief stem, problem) of the lemon *args* names: a page belongs to its brief."""
-    path, problem = command.own_brief(args)
-    return (path.stem, "") if path else ("", problem)
-
-
-def _page(args: argparse.Namespace) -> tuple[store.Page | None, str]:
-    owner, problem = _owner(args)
-    found = next((p for p in store.of(owner) if p.name == args.name), None) if owner else None
-    return found, problem or ("" if found else f"No page named {args.name!r}")
+from . import named, state, store, where
+from .comments import cli as comments
 
 
 def _as_json(page: store.Page) -> dict:
@@ -35,7 +24,7 @@ def _as_json(page: store.Page) -> dict:
 
 
 def _cmd_add(args: argparse.Namespace) -> None:
-    owner, problem = _owner(args)
+    owner, problem = named.owner(args)
     page = None
     if not problem:
         page, problem = store.add(owner, args.name, args.source.expanduser())
@@ -47,7 +36,7 @@ def _cmd_add(args: argparse.Namespace) -> None:
 
 
 def _cmd_rm(args: argparse.Namespace) -> None:
-    owner, problem = _owner(args)
+    owner, problem = named.owner(args)
     if not problem and not store.remove(owner, args.name):
         problem = f"No page named {args.name!r}"
     command.finish(args, {"removed": not problem}, problem, "" if problem else "removed")
@@ -55,7 +44,7 @@ def _cmd_rm(args: argparse.Namespace) -> None:
 
 def _cmd_list(args: argparse.Namespace) -> None:
     targeted = args.use_self or args.session or args.channel or args.id
-    owner, problem = _owner(args) if targeted else ("", "")
+    owner, problem = named.owner(args) if targeted else ("", "")
     found = store.of(owner) if targeted and not problem else []
     found = found if targeted else list(store.everyone())
     lines = "\n".join(
@@ -66,7 +55,7 @@ def _cmd_list(args: argparse.Namespace) -> None:
 
 
 def _cmd_state(args: argparse.Namespace) -> None:
-    page, problem = _page(args)
+    page, problem = named.page(args)
     saved: object = None
     if page and args.key:
         try:
@@ -86,7 +75,7 @@ def _has_display() -> bool:
 
 
 def _cmd_open(args: argparse.Namespace) -> None:
-    page, problem = _page(args)
+    page, problem = named.page(args)
     if page is None:
         command.finish(args, {}, problem)
         return
@@ -111,7 +100,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     add.add_argument("name", help="lowercase letters, digits and -")
     add.add_argument("source", type=Path, help="an HTML file, or a folder with an index.html")
     add.set_defaults(func=_cmd_add)
-    rm = _parser(verbs, "rm", "Remove a page and what it saved")
+    rm = _parser(verbs, "rm", "Remove a page, what it saved and its comments")
     rm.add_argument("name")
     rm.set_defaults(func=_cmd_rm)
     listed = _parser(verbs, "list", "A lemon's pages, or every lemon's without a target")
@@ -124,3 +113,4 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     opened.add_argument("name")
     opened.add_argument("--print", action="store_true", help="print where, don't open it")
     opened.set_defaults(func=_cmd_open)
+    comments.add_verbs(verbs)

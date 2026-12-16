@@ -7,6 +7,8 @@ page. Only a short list of web file types is copied, and never a symlink, so the
 nothing from outside the folder it was given.
 """
 
+import contextlib
+import fcntl
 import os
 import re
 import secrets
@@ -123,6 +125,15 @@ def _files(source: Path) -> tuple[list[tuple[Path, str]], str]:
     return found, ""
 
 
+@contextlib.contextmanager
+def locked(owner: str, name: str) -> abc.Iterator[None]:
+    """The page's comments, and whether it exists, to the caller alone across threads and
+    processes. The lock file outlives the page, or two writers could hold different locks."""
+    with open(root() / owner / f".{name}.comments.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def add(owner: str, name: str, source: Path) -> tuple[Page | None, str]:
     """Copy *source*, a file (its `index.html`) or a folder holding one, in as *owner*'s page
     *name*, replacing any page of that name. Returns the page, or why not."""
@@ -144,9 +155,10 @@ def add(owner: str, name: str, source: Path) -> tuple[Page | None, str]:
         (staged / inside).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, staged / inside)
     old = target.parent / f".{name}.old.{secrets.token_hex(4)}"
-    if target.exists():
-        target.rename(old)
-    staged.rename(target)
+    with locked(owner, name):
+        if target.exists():
+            target.rename(old)
+        staged.rename(target)
     shutil.rmtree(old, ignore_errors=True)
     return _page(owner, target), ""
 
@@ -171,12 +183,14 @@ def see(owner: str, name: str, changed: str) -> None:
 
 
 def remove(owner: str, name: str) -> bool:
-    """Remove the page and its store; whether there was one."""
+    """Remove the page, its store and its comments; whether there was one."""
     target = folder(owner, name)
     if name_problem(name) or not target.is_dir():
         return False
 
-    shutil.rmtree(target)
+    with locked(owner, name):
+        shutil.rmtree(target)
+        (target.parent / f"{name}.comments.jsonl").unlink(missing_ok=True)
     shutil.rmtree(target.parent / f"{name}.state", ignore_errors=True)
     _seen_file(owner, name).unlink(missing_ok=True)
     return True
