@@ -8,7 +8,7 @@ import dataclasses
 import json
 from importlib import resources
 
-from .. import web_config
+from .. import grove_name, web_config
 from ..grove.window import page
 from . import icons
 
@@ -33,6 +33,10 @@ class Grove:
 
     name: str = "lemonaid"
     color: str = ""
+
+
+def grove_of(named: grove_name.GroveName) -> Grove:
+    return Grove(named.name or Grove.name, named.color)
 
 
 def _links(grove: Grove) -> str:
