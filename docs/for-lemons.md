@@ -417,7 +417,7 @@ claims a brief.
 
 Every tracking hook command run inside the session then does nothing: no inbox row, no grove or
 stand entry, no group, no waiters or push scout. The hook that delivers docs still runs, so the
-session gets its instructions. A Claude session also marks its own channel, so `claude bootstrap`
+session gets its instructions. A Claude session also marks its own channel, so `claude import`
 never imports it from Claude's project index. Unset, or `0`, `false`, `no` or `off`, means tracked.
 OpenClaw's own sessions don't take the variable, since its gateway, not the session, runs the hooks.
 

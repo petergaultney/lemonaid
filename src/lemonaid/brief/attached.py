@@ -38,6 +38,7 @@ class Attachment:
     notification: db.Notification | None
     attached_at: float = 0.0  # 0 while pending
     requested_at: float = 0.0  # when a pending brief was requested; 0 once attached
+    pending_window_id: str = ""  # the tmux window a pending brief waits on
 
 
 def attach(conn: sqlite3.Connection, channel: str, path: Path) -> str:
@@ -175,6 +176,12 @@ def _first_lemon_after(
     return row["channel"] if row else ""
 
 
+def forget_pending(conn: sqlite3.Connection, path: Path) -> None:
+    """Stop *path* waiting for a lemon, when the one it was started for is gone."""
+    conn.execute("DELETE FROM pending_briefs WHERE path = ?", (str(path),))
+    conn.commit()
+
+
 def claim_pending(conn: sqlite3.Connection) -> None:
     """Hand each waiting brief to its lemon, if that lemon has started.
 
@@ -261,6 +268,7 @@ def _attachments(
             row["tmux_window"],
             None,
             requested_at=row["requested_at"],
+            pending_window_id=row["tmux_window_id"] or "",
         )
         for row in conn.execute(
             f"SELECT * FROM pending_briefs p WHERE {where.format(table='p')} ORDER BY requested_at",

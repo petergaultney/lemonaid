@@ -66,7 +66,7 @@ Swap `emacsclient -nw .` for your editor, or an empty string for a plain shell. 
 
 ### Existing Claude sessions
 
-`lemonaid claude bootstrap` imports Claude sessions from before lemonaid was installed into the archive. It reads the legacy `sessions-index.json`, which current Claude versions no longer write, so it finds only older sessions. It never makes a running session appear. `--dry-run` shows what it would import.
+`lemonaid claude import` imports Claude sessions from before lemonaid was installed into the archive. It reads the legacy `sessions-index.json`, which current Claude versions no longer write, so it finds only older sessions. It never makes a running session appear. `--dry-run` shows what it would import.
 
 A session that is already running appears in the inbox when it next takes a prompt or stops, so sending it a message is enough; no restart is needed. A session nobody has spoken to since lemonaid was installed is invisible until then, which is a known gap. `lemonaid inbox list --json` shows unread rows only, so a lemon that is idle or read won't be in it; `lemonaid tmux doctor --unknown` lists running panes the inbox doesn't know about.
 

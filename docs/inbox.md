@@ -115,7 +115,7 @@ lemonaid inbox show
 
 `h` opens your session history, every archived session across all projects. You can filter it by name, directory or branch, and `Enter` resumes a session or `c` copies its resume command.
 
-`lemonaid claude bootstrap` adds the Claude sessions you ran before installing lemonaid.
+`lemonaid claude import` adds the Claude sessions you ran before installing lemonaid.
 
 [`lemonaid go`](go.md) switches to a lemon from outside the inbox, by Lemon-ID or channel, and `--link` prints a link that does the same when clicked.
 
