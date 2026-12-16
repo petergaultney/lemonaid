@@ -151,6 +151,7 @@ form { display:flex; flex-direction:column; gap:6px; padding:var(--s2) 10px; }
 #question .act button:disabled { opacity:.45; }
 #question .said { color:#aab3c2; font-size:12px; }
 .compose { display:flex; align-items:flex-end; gap:4px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:22px; padding:2px 2px 2px 9px; transition:border-color .15s; }
+.compose[hidden], nav.tabs .send[hidden] { display:none; }
 .compose:focus-within { border-color:var(--muted); }
 form.dropping .compose { border-color:var(--accent); border-style:dashed; }
 textarea { flex:1; box-sizing:border-box; font:inherit; line-height:1.4; background:none; color:#e6ebf2; border:0; outline:none; resize:none; padding:7px 4px; min-height:1.4em; max-height:40vh; overflow-y:auto; }
@@ -463,7 +464,9 @@ const showView = v => {
   if (tone) document.documentElement.style.setProperty("--status", tone); else document.documentElement.style.removeProperty("--status");
   $("bid").textContent = v.brief_id || "";
   shownView = v; $("edit").hidden = false;
-  $("how").textContent = v.how === "mail" ? v.how_text : "";  // only a message that won't arrive as you says how
+  // only a message that won't arrive as you says how; a lemon nothing can reach has no box, and says why
+  $("how").textContent = v.unreachable || (v.how === "mail" ? v.how_text : "");
+  document.querySelector(".compose").hidden = document.querySelector("nav.tabs button.send").hidden = Boolean(v.unreachable);
   $("text").placeholder = v.name;
   $("attach").hidden = $("attachPhotos").hidden = v.attach === false;
   $("dot").hidden = !v.working;
