@@ -14,12 +14,12 @@ from pathlib import Path
 from .. import conversation, groups
 from ..brief import attached, family, identity, pr, render, target
 from ..config import Config
-from ..front_end import interface, location, openclaw_chat, pick
+from ..front_end import interface, location, openclaw_chat, pick, reach
 from ..grove import model
 from ..grove.draw import colors
 from ..harness import askers
 from ..harness.openclaw import failures, gateway, sessions
-from ..inbox import db, pins, turns
+from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
@@ -85,6 +85,9 @@ def _conversation(row: db.Notification) -> list[conversation.entry.Entry]:
 def _unreachable(row: db.Notification, found: interface.FrontEnd | None) -> str:
     """Why nothing sent from the page could reach *row*'s lemon, or "" when it can be typed
     into or mailed."""
+    if why := reach.why_not(row, found):
+        return why
+
     if found and found.prompt:
         return ""
 
@@ -255,7 +258,7 @@ def mark(channel: str) -> str:
         if brief
         else ""
     )
-    return f"{talked}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}"
+    return f"{talked}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}|{unreachable.reason(row)}"
 
 
 _read: dict[str, tuple[str, list[conversation.entry.Entry]]] = {}  # by channel, with its mark
@@ -329,6 +332,9 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         return f"No live lemon on {channel}"
 
     _, found = _front_end(row)
+    if why := reach.why_not(row, found):
+        return why
+
     if not (found and found.prompt):
         return _mail(channel, attachments.as_text(text, files))
 

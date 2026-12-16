@@ -114,6 +114,8 @@ Opinions about how one person works go in that person's own overlays and instruc
 
 ## Keeping tmux replaceable
 
+A harness that knows a lemon's conversation is gone records why in the row's `unreachable` metadata (`inbox/unreachable.py`). Callers ask `front_end/reach.py` whether text can reach a lemon, which uses the front end's own `reach` when it has one and that recorded reason otherwise, and `harness/resumable.py` whether a restart could resume it. Neither names a harness.
+
 Code outside `src/lemonaid/front_end/tmux/` should not run `tmux` or import `lemonaid.front_end.tmux`, other than tmux's front end (`front_end/tmux/adapter.py`), so another terminal UI can take its place.
 `tests/test_tmux_ratchet.py` fails when a file outside `front_end/tmux/` does either unless the file is in its `_ALLOWED` set, which holds the files that still do.
 A change that removes the last such use from a file deletes the file from `_ALLOWED` (the test also fails on stale entries), and a new file may not be added.

@@ -12,7 +12,7 @@ from collections import abc
 
 from ..config import Config
 from ..harness.openclaw import gateway, restore, sessions
-from ..inbox import db
+from ..inbox import db, unreachable
 from ..log import get_logger
 from . import interface
 
@@ -80,22 +80,27 @@ def _attachments(files: abc.Sequence[interface.File]) -> list[dict]:
     ]
 
 
+def reach(row: db.Notification) -> str:
+    if not sessions.session_key(row.channel):
+        return f"{row.channel} is not an OpenClaw session"
+
+    return unreachable.reason(row)
+
+
 def typed(
     row: db.Notification, config: Config, text: str, files: abc.Sequence[interface.File]
 ) -> str:
-    key = sessions.session_key(row.channel)
-    if not key:
-        return f"{row.channel} is not an OpenClaw session"
+    if why := reach(row):
+        return why
 
     try:
-        return send_restoring(key, text, _attachments(files))
+        return send_restoring(sessions.session_key(row.channel), text, _attachments(files))
     except OSError as error:
         return f"can't read an attached file: {error}"
 
 
 def prompt(row: db.Notification, config: Config, text: str) -> str:
-    key = sessions.session_key(row.channel)
-    return send(key, text) if key else f"{row.channel} is not an OpenClaw session"
+    return reach(row) or send(sessions.session_key(row.channel), text)
 
 
 def interrupt(row: db.Notification) -> str:

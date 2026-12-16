@@ -178,6 +178,9 @@ def respond(found: Recipient, state: recipient.State, config: Config) -> tuple[s
             else _CLAUDE_RECOVERY,
         ), False
 
+    if state.state == recipient.GONE:
+        return f"queued, but {found.lemon_id} won't read it. {state.detail}", False
+
     if state.state == recipient.MOVED:
         return (
             f"queued, but {found.lemon_id} {state.detail}, so lemonaid won't start a second "

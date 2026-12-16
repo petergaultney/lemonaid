@@ -17,7 +17,7 @@ from collections import abc
 from ...conversation import openclaw as conversation
 from ...inbox import db, ended
 from ...log import get_logger
-from . import archived, dated, lemons, sessions, threads
+from . import agent_gone, archived, dated, lemons, sessions, threads
 
 _log = get_logger("openclaw.sync")
 
@@ -185,6 +185,7 @@ def sync(
     for each in chats.values():
         lemons.record_readings(conn, each)
     quiet = _archive_quiet(conn, {each.key for each in keep})
+    agent_gone.mark(conn, by_id.keys())
     _log.info(
         "synced OpenClaw sessions: %d added, %d restored, %d archived in OpenClaw, %d quiet",
         len(added),

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from .. import slash
+from ..front_end import location, pick, reach
 from ..harness.openclaw import sessions
 from ..inbox import db
 
@@ -54,6 +55,9 @@ def of(channel: str) -> dict:
         row = db.get_by_channel(conn, channel, unread_only=False)
     if row is None:
         return {"commands": [], "problem": f"No live lemon on {channel}"}
+
+    if reach.why_not(row, pick.named(location.of(row.metadata, row.switch_source).front_end)):
+        return {"commands": [], "problem": ""}
 
     key, now = _keyed(row), time.monotonic()
     with _lock:

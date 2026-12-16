@@ -105,6 +105,9 @@ class FrontEnd:
     """`lemon start` with no target: the caller's neighbor, as (JSON result, error)."""
     start: Start | None  # resume a lemon whose harness exited, where it was
     prompt: Revive | None  # type into a lemon idle at its prompt
+    reach: abc.Callable[[db.Notification], str] | None = None
+    """Why text can't be delivered to a lemon now, or "". None: the reason its harness recorded
+    on the row, if it did (`reach.why_not`)."""
     typed: Typed | None = None
     """Deliver what a person typed, with any files, where that differs from `prompt` (which
     mail wake-ups also use). None: `prompt`, with the files' paths in the text."""
