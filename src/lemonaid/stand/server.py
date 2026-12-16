@@ -600,7 +600,6 @@ def serve(
     config: Config,
     places: abc.Callable[[], listen.Place | None],
     port: int,
-    tls: ssl.SSLContext | None,
     told: abc.Callable[[listen.Place | None], None],
     every: float,
     pushable: abc.Callable[[], abc.Container[str]] | None,
@@ -637,4 +636,4 @@ def serve(
         page_policy=sandbox.policy(config.web.page_cdns),
         page_saved=wake.waker(),
     )
-    listen.run(places, port, handler_for, tls, told, every)
+    listen.run(places, port, handler_for, told, every)

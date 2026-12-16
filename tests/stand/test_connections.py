@@ -35,10 +35,9 @@ def test_a_request_is_logged_from_admission_to_close_under_one_connection_id(tmp
     thread = threading.Thread(
         target=listen.run,
         args=(
-            lambda: ("127.0.0.1", gate.OPEN),
+            lambda: listen.Place("127.0.0.1", gate.OPEN),
             port,
             lambda g: _Hello,
-            None,
             lambda place: up.set(),
             0.02,
             stop.is_set,
