@@ -65,12 +65,13 @@ thread `<emoji> <name> (<WordyBin>)` from the session's `inbox emoji`, its name 
 brief's WordyBin, so the Codex app's thread list shows the name lemonaid does, as Claude's
 does (see [claude.md](claude.md)). Lemonaid reads the thread's name from Codex and sets
 its own with the app-server's `thread/name/set` when they differ: when the thread starts or
-resumes, at each prompt, and each time the Codex service re-reads the thread. Codex titles a new thread from its first prompt, a few seconds after
+resumes, at a prompt when the name it last read differs, and each time the Codex service
+re-reads the thread. Codex titles a new thread from its first prompt, a few seconds after
 SessionStart, and saves that title only if the thread's name hasn't changed since it
 started, so lemonaid's name usually stays. If Codex's title wins anyway, someone renames the
 thread in Codex, or a lemon is renamed while idle, the Codex service (below) sets
-lemonaid's name within a minute, or the next prompt does sooner. A thread with neither an
-emoji nor a brief keeps the name Codex gave it.
+lemonaid's name within about a minute; a renamed lemon's next prompt may do it sooner. A
+thread with neither an emoji nor a brief keeps the name Codex gave it.
 
 Codex treats a blocking Stop response as a request to continue the turn.
 
@@ -171,8 +172,14 @@ them each minute, and sooner for a thread it
 hasn't read. Hooks, the inbox and commands read that file. A thread not in it yet is asked
 of a short-lived app-server, which also starts the scout host. With no Codex to ask, a thread
 counts as unknown, never as gone. The handoff ready marker and typed phrases come from
-`thread/turns/list`, hook trust from `hooks/list`, and rate limits from
-`account/rateLimits/read`.
+`thread/turns/list` and hook trust from `hooks/list`.
+
+Rate limits come from `account/rateLimits/read`. While something asks for them, the same
+server re-reads them each minute into `limits.json` in that directory. With no answer from
+the last five minutes there, a short-lived app-server is asked, at most once in five minutes
+whether or not it answers, and one that answers starts the scout host. When the service's own
+server doesn't answer about them, it is replaced and the limits are asked again five minutes
+later.
 
 Which Codex process runs which thread comes from what Codex's hooks recorded: each hook
 records the process it runs under, and one still running (the same pid, started at the same

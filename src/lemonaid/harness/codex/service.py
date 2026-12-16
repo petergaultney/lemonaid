@@ -1,9 +1,12 @@
 """The Codex service: one warm app-server in the scout host, keeping the snapshot current.
 
-It re-reads every thread someone has asked about each `INTERVAL`, and sooner when someone
-asks about a thread it hasn't read. It starts a new server when the old one dies or stops answering, and when
-the `codex` executable changes, so an upgraded Codex answers. It keeps the host up for
-`KEEP_UP` after the last question, since with none asked there is nothing to keep current.
+It re-reads every thread someone has asked about each `INTERVAL`, and the account's rate
+limits while someone is asking for them, and sooner for something asked that it hasn't read.
+It starts a new server when the old one dies or stops answering, when the `codex` executable
+changes, so an upgraded Codex answers, and when Codex's login changes, so the limits are the
+current account's. A question Codex didn't answer waits for the next refresh, and the rate
+limits, which Codex reads over the network, for `snapshot.STALE`. It keeps the host up for `KEEP_UP` after the last question, since with
+none asked there is nothing to keep current.
 """
 
 import dataclasses
@@ -11,10 +14,12 @@ import os
 import shutil
 import threading
 import time
+from collections import abc
+from pathlib import Path
 
 from ...log import get_logger
 from ...watch import host_services
-from . import app_server, snapshot, stored, thread_name
+from . import app_server, daemon_setup, limits, snapshot, stored, thread_name
 
 _log = get_logger("codex.service")
 
@@ -27,72 +32,114 @@ _TIMEOUT = 30.0
 @dataclasses.dataclass
 class _State:
     server: app_server.Server | None = None
-    executable: tuple[str, int] = ("", 0)  # path and mtime of the `codex` it started
-    refreshed: float = 0.0  # Unix seconds of the last refresh
+    codex: tuple[str, int, int] = ("", 0, 0)  # what it started: see `_codex`
+    attempted: float = 0.0  # Unix seconds when the last refresh started, answered or not
     worker: threading.Thread | None = None
     tried: set[str] = dataclasses.field(default_factory=set)  # threads the last refresh asked
     looked: float = 0.0  # Unix seconds of the last look for new questions
-    recent: int = 0  # threads asked about within KEEP_UP, as of that look
-    unavailable: bool = False  # the last refresh could not start or ask Codex
+    recent: int = 0  # threads, and the rate limits, asked about within KEEP_UP, as of that look
+    limits_tried: bool = False
+    limits_failed: float = 0.0  # Unix seconds of the last time Codex didn't answer about them
+    unavailable: bool = False  # Codex didn't start or answer about threads: don't stay up for it
 
 
-def _executable() -> tuple[str, int]:
-    path = shutil.which("codex") or ""
+def _mtime(path: str | Path) -> int:
     try:
-        return path, os.stat(path).st_mtime_ns if path else 0
+        return os.stat(path).st_mtime_ns
     except OSError:
-        return path, 0
+        return 0
+
+
+def _codex() -> tuple[str, int, int]:
+    """The `codex` on PATH, when it was installed, and when its login was last written."""
+    path = shutil.which("codex") or ""
+    return path, _mtime(path), _mtime(daemon_setup.codex_home() / "auth.json")
 
 
 def _server(state: _State) -> app_server.Server | None:
-    executable = _executable()
-    if state.server is not None and (not state.server.alive() or executable != state.executable):
+    codex = _codex()
+    if state.server is not None and (not state.server.alive() or codex != state.codex):
         state.server.close()
         state.server = None
     if state.server is None:
-        state.server, state.executable = app_server.start(_TIMEOUT), executable
+        state.server, state.codex = app_server.start(_TIMEOUT), codex
     return state.server
 
 
-def _refresh(state: _State, threads: set[str]) -> None:
-    started = time.time()
-    state.tried = threads  # tried, answered or not, so an unavailable Codex isn't new work
-    if (server := _server(state)) is None:
-        state.unavailable = True
-        return
-
+def _refresh_threads(server: app_server.Server, threads: set[str]) -> bool:
+    """Whether Codex answered."""
     try:
         answers = stored.read(server, threads, _TIMEOUT)
     except (app_server.NoAnswer, OSError, ValueError, KeyError, TypeError) as error:
         _log.warning("codex app-server did not answer for %d threads: %s", len(threads), error)
-        server.close()
-        state.server, state.unavailable = None, True
-        return
+        return False
 
     snapshot.write(answers)
-    state.refreshed, state.unavailable = started, False
     try:
         thread_name.catch_up(server, answers)
     except (app_server.NoAnswer, OSError, ValueError, KeyError, TypeError) as error:
         _log.warning("codex app-server did not take a thread name: %s", error)
+    return True
+
+
+def _refresh(state: _State, threads: set[str], with_limits: bool) -> None:
+    # Tried, answered or not, so an unavailable Codex isn't new work.
+    state.tried, state.limits_tried = threads, with_limits
+    if (server := _server(state)) is None:
+        state.unavailable = True
+        return
+
+    if threads and not _refresh_threads(server, threads):
+        server.close()
+        state.server, state.unavailable = None, True
+        return
+
+    state.unavailable = False
+    if with_limits:
+        try:
+            limits.refresh(server)
+        except (app_server.NoAnswer, OSError, ValueError, KeyError, TypeError) as error:
+            _log.warning("codex app-server did not answer about rate limits: %s", error)
+            server.close()
+            state.server, state.limits_failed = None, time.time()
+
+
+def _limits_wanted(state: _State, now: float) -> bool:
+    return now - limits.asked() < KEEP_UP and now - state.limits_failed >= snapshot.STALE
+
+
+def _new(state: _State, asked: abc.Mapping[str, float], limits_asked: bool) -> bool:
+    """Whether something is asked about that the last refresh didn't ask Codex."""
+    return not asked.keys() <= state.tried or (limits_asked and not state.limits_tried)
 
 
 def tick(state: _State, quitting: threading.Event) -> int:
-    """Start a refresh when one is due; how many threads were asked about lately."""
+    """Start a refresh when one is due; how many things were asked about lately."""
     now = time.time()
     if quitting.is_set() or now - state.looked < _LOOK:
         return state.recent
 
     state.looked = now
     asked = snapshot.interest()
+    limits_asked = _limits_wanted(state, now)
     # With no Codex to ask, the service doesn't keep the host up by itself.
     state.recent = (
-        0 if state.unavailable else sum(1 for when in asked.values() if now - when < KEEP_UP)
+        0
+        if state.unavailable
+        else limits_asked + sum(1 for when in asked.values() if now - when < KEEP_UP)
     )
-    due = now - state.refreshed >= INTERVAL or not asked.keys() <= state.tried
-    if due and asked and not (state.worker is not None and state.worker.is_alive()):
+    due = now - state.attempted >= INTERVAL or _new(state, asked, limits_asked)
+    if (
+        due
+        and (asked or limits_asked)
+        and not (state.worker is not None and state.worker.is_alive())
+    ):
+        state.attempted = now
         state.worker = threading.Thread(
-            target=_refresh, args=(state, set(asked)), name="codex-service", daemon=True
+            target=_refresh,
+            args=(state, set(asked), limits_asked),
+            name="codex-service",
+            daemon=True,
         )
         state.worker.start()
     return state.recent
@@ -110,5 +157,5 @@ def service() -> host_services.Service:
     return host_services.Service(
         lambda quitting: tick(state, quitting),
         join,
-        lambda: not snapshot.interest().keys() <= state.tried,
+        lambda: _new(state, snapshot.interest(), _limits_wanted(state, time.time())),
     )

@@ -181,9 +181,9 @@ def test_the_service_keeps_one_server_and_refreshes_what_was_asked(codex):
     codex(**_PLAN)
     state = service._State()
 
-    service._refresh(state, {_LIVE, _UNKNOWN, _ODD})
+    service._refresh(state, {_LIVE, _UNKNOWN, _ODD}, False)
     first = state.server
-    service._refresh(state, {_LIVE, _UNKNOWN, _ODD})
+    service._refresh(state, {_LIVE, _UNKNOWN, _ODD}, False)
 
     assert first is not None and state.server is first and first.alive()
     assert snapshot.read() == {_LIVE: _thread(_LIVE), _UNKNOWN: None}
@@ -194,11 +194,11 @@ def test_the_service_keeps_one_server_and_refreshes_what_was_asked(codex):
 def test_the_service_replaces_a_server_that_died(codex):
     codex(**_PLAN)
     state = service._State()
-    service._refresh(state, {_LIVE})
+    service._refresh(state, {_LIVE}, False)
     assert state.server is not None
     state.server.close()
 
-    service._refresh(state, {_LIVE})
+    service._refresh(state, {_LIVE}, False)
 
     assert state.server is not None and state.server.alive()
     state.server.close()
@@ -206,8 +206,8 @@ def test_the_service_replaces_a_server_that_died(codex):
 
 def test_the_service_refreshes_early_only_for_a_thread_it_has_not_read(monkeypatch):
     refreshed: list[set[str]] = []
-    monkeypatch.setattr(service, "_refresh", lambda state, asked: refreshed.append(asked))
-    state = service._State(refreshed=time.time(), tried={_LIVE})
+    monkeypatch.setattr(service, "_refresh", lambda state, asked, _limits: refreshed.append(asked))
+    state = service._State(attempted=time.time(), tried={_LIVE})
     snapshot.interested([_LIVE])
 
     assert service.tick(state, threading.Event()) == 1
@@ -222,7 +222,7 @@ def test_the_service_refreshes_early_only_for_a_thread_it_has_not_read(monkeypat
 
 def test_the_snapshot_leaves_the_file_an_older_lemonaid_reads():
     """An older lemonaid fails on a record with `source`, and may still run after an upgrade."""
-    older = snapshot._root() / "threads.json"
+    older = snapshot.root() / "threads.json"
     older.parent.mkdir(parents=True, exist_ok=True)
     older.write_text(json.dumps({_UNKNOWN: None}))
 

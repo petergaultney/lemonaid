@@ -4,14 +4,14 @@ Codex keeps a thread's name in its store, and any app-server can set it there wi
 `thread/name/set`, whichever process has the thread loaded. A TUI saves the title it
 generates only if the stored name is still the one it started with, so a name set before
 it looks usually stays. One that loses that race, or a lemon renamed while idle, is set by
-the next prompt or by the Codex service's next refresh, whichever comes first.
+the next prompt or the Codex service's next refresh.
 """
 
 from collections import abc
 
 from ...inbox import db, session_title
 from ...log import get_logger
-from . import app_server, channels, stored
+from . import app_server, channels, snapshot, stored
 
 _log = get_logger("codex.thread_name")
 _TIMEOUT = 5.0
@@ -39,10 +39,13 @@ def push(thread: str) -> None:
     """Give *thread* lemonaid's title for its lemon, unless Codex already has it. A thread
     with no inbox row, or whose lemon has neither an emoji nor a brief, keeps its name.
 
-    Codex's name is read fresh rather than from the snapshot, which can still hold a name
-    Codex has since replaced."""
+    A name Codex replaced since the snapshot was read is left to the service's next refresh,
+    since asking Codex here would start an app-server at every prompt."""
+    record = snapshot.read().get(thread)
     with db.connect() as conn:
-        title = session_title.pending(conn, channels.channel(thread), "")
+        title = session_title.pending(
+            conn, channels.channel(thread), "" if record is None else record.name
+        )
     if title and app_server.once(
         lambda server: _rename(server, thread, title), thread, False, _TIMEOUT
     ):

@@ -29,17 +29,17 @@ _THREAD_ID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")  
 Answers = dict[str, stored.Thread | None]
 
 
-def _root() -> Path:
+def root() -> Path:
     state = os.environ.get("LEMONAID_STATE_DIR") or "~/.local/state/lemonaid"
     return Path(state).expanduser() / "codex"
 
 
 def _path() -> Path:
-    return _root() / "threads-v2.json"  # `threads.json` holds records without `source`
+    return root() / "threads-v2.json"  # `threads.json` holds records without `source`
 
 
 def _interest() -> Path:
-    return _root() / "interest"
+    return root() / "interest"
 
 
 def read() -> Answers:
