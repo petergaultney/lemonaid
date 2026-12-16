@@ -10,19 +10,21 @@ Install lemonaid and make sure `lma` starts. See the [README](../README.md#insta
 
 ### Claude hooks
 
-The [notification hooks](claude.md#1-add-hooks-to-claude-settings) are the base. Then let lemonaid add its own:
-
 ```bash
-lemonaid claude hooks --dry-run      # say what would change
-lemonaid claude hooks --waiter-check --status-note --own-edits
+lemonaid hooks install --dry-run      # say what would change
+lemonaid hooks install                # Claude Code and Codex; --harness picks one
+lemonaid claude hooks --status-note   # optional
 ```
 
-- **No flag (SessionStart)** registers every Claude session, and where it runs, the moment it starts or is resumed. Without it a session nobody has spoken to yet is invisible, and that is the session a restore needs to find.
-- **`--waiter-check`** adds a Stop hook that stops a lemon with a brief from ending its turn while no watcher runs for its brief: its push scout, or a `lemonaid watch --self` task. See [messages](messages.md#will-it-be-read).
-- **`--status-note`** reminds a lemon whose brief is `blocked`, `alert`, `merge` or `approve` what it is waiting on, once per turn.
-- **`--own-edits`** records a lemon's own edits to the documents it watches, by any tool, and its own `git push`es, so `watch doc` and `watch pr` don't wake it for them.
+`hooks install` adds everything an HQ needs. In Claude Code its hooks:
 
-`lemonaid hooks install` adds the Stop check, the own-edit hooks and a SessionStart reminder of the brief's waiters to Claude Code and Codex at once (`--harness claude` or `codex` for one). Codex needs its new hooks trusted in `/hooks`.
+- register every session, and where it runs, when it starts or is resumed, and mark it when it is working or needs you.
+- stop a lemon with a brief from ending its turn while no watcher runs for its brief: its push scout, or a `lemonaid watch --self` task. See [messages](messages.md#will-it-be-read).
+- record a lemon's own edits to the documents it watches, by any tool, and its own `git push`es, so `watch doc` and `watch pr` don't wake it for them.
+
+**`--status-note`** reminds a lemon whose brief is `blocked`, `alert`, `merge` or `approve` what it is waiting on, once per turn.
+
+Codex needs its new hooks trusted in `/hooks`, and a `notify` line of its own ([below](#codex)).
 
 Editing is additive and idempotent, and `--uninstall` removes what lemonaid added.
 

@@ -902,15 +902,14 @@ conversation, so `--skip-guesses` takes only the certain ones.
 ### The SessionStart hook
 
 ```bash
-lemonaid claude hooks              # install
-lemonaid claude hooks --dry-run    # say what would change
-lemonaid claude hooks --uninstall  # remove lemonaid's hook, leave yours
+lemonaid hooks install --harness claude            # with lemonaid's other Claude hooks
+lemonaid hooks install --harness claude --dry-run  # say what would change
+lemonaid claude hooks                              # this hook alone; --uninstall removes it
 ```
 
 Without it, a session is recorded only when it speaks - so a session you have
 not talked to yet is invisible, and those are exactly the ones whose position
-you will not remember. It is opt-in because it changes what the inbox holds:
-sessions that exist, rather than sessions that have said something.
+you will not remember.
 
 Sessions register as working, never as unread. One that has not spoken is not
 asking for anything.

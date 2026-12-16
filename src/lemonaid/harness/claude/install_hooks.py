@@ -1,21 +1,19 @@
 """Add lemonaid's hooks to Claude Code's settings, without disturbing yours.
 
-SessionStart is opt-in because it changes what the inbox contains: every session
-registers itself at birth, so the inbox stops being "sessions that spoke to you"
-and becomes "sessions that exist". That is the point - a session nobody has
-talked to yet is exactly what a restore needs to find - but it is a different
-inbox than the one you had, so it is a thing you turn on.
-
 Edits are additive and idempotent: an existing hook with the same command is
 left alone, and hooks lemonaid did not write are never touched.
 """
 
 import json
+import re
 import shlex
 import typing as ty
 from pathlib import Path
 
-_SESSION_START_COMMAND = "lemonaid claude session-start"
+REGISTER_COMMAND = "lemonaid claude session-start"
+# Registers every session at birth, so one nobody has talked to yet can be restored.
+SUBMIT_COMMAND = "lemonaid claude submit"
+NOTIFY_COMMAND = "lemonaid claude notify"
 WAITER_CHECK_COMMAND = "lemonaid claude waiter-check"
 SESSION_END_COMMAND = "lemonaid claude session-end"
 _STATUS_NOTE_SCRIPT = "; ".join(
@@ -52,13 +50,51 @@ def load(path: Path) -> dict:
         raise ValueError(f"{path} is not valid JSON ({e}); fix it before installing hooks") from e
 
 
+def _runs(hook: object, command: str) -> bool:
+    return isinstance(hook, dict) and hook.get("command") == command
+
+
 def has_command(entries: ty.Iterable[dict], command: str) -> bool:
+    return any(_runs(hook, command) for entry in entries for hook in entry.get("hooks", []))
+
+
+_IGNORE_MATCHERS = ("UserPromptSubmit", "Stop")
+# The harnesses run these events' hooks whatever their entry's matcher says.
+
+
+def _matches(pattern: str, value: str) -> bool:
+    """Whether a hook entry's matcher covers `value`, or every value when that is empty.
+
+    Claude reads a matcher of plain words and `|` as exact names, and any other as a regex.
+    """
+    if pattern in ("", "*"):
+        return True
+
+    if not value:
+        return False
+
+    if re.fullmatch(r"[\w|]+", pattern):
+        return value in pattern.split("|")
+
+    try:
+        return re.search(pattern, value) is not None
+    except re.error:
+        return False
+
+
+def covers(entries: ty.Iterable[dict], event: str, command: str, matcher: str = "") -> bool:
+    """Whether `command` runs on `event` for what `matcher` names, not only for something else."""
     return any(
-        hook.get("command") == command
+        has_command([entry], command)
+        and (event in _IGNORE_MATCHERS or _matches(entry.get("matcher") or "", matcher))
         for entry in entries
-        for hook in entry.get("hooks", [])
-        if isinstance(hook, dict)
     )
+
+
+def _present(
+    entries: ty.Iterable[dict], event: str, command: str, matcher: str, keep_scope: bool
+) -> bool:
+    return has_command(entries, command) if keep_scope else covers(entries, event, command, matcher)
 
 
 def _with_hook(
@@ -67,24 +103,22 @@ def _with_hook(
     command: str,
     matcher: str = "",
     fields: ty.Mapping[str, object] = {},
+    keep_scope: bool = True,
 ) -> tuple[dict, bool]:
     """`settings` plus a hook for `command` carrying `fields`, and whether anything changed.
-    A field set to None is removed from the hook."""
+    A field set to None is removed from the hook. `keep_scope` is as in `install`."""
     hooks = settings.setdefault("hooks", {})
     entries = hooks.setdefault(event, [])
 
     existing = [
-        hook
-        for entry in entries
-        for hook in entry.get("hooks", [])
-        if isinstance(hook, dict) and hook.get("command") == command
+        hook for entry in entries for hook in entry.get("hooks", []) if _runs(hook, command)
     ]
-    if existing:
-        stale = [hook for hook in existing if any(hook.get(k) != v for k, v in fields.items())]
-        for hook in stale:
-            hook.update({k: v for k, v in fields.items() if v is not None})
-            for key in [k for k, v in fields.items() if v is None]:
-                hook.pop(key, None)
+    stale = [hook for hook in existing if any(hook.get(k) != v for k, v in fields.items())]
+    for hook in stale:
+        hook.update({k: v for k, v in fields.items() if v is not None})
+        for key in [k for k, v in fields.items() if v is None]:
+            hook.pop(key, None)
+    if _present(entries, event, command, matcher, keep_scope):
         return settings, bool(stale)
 
     entries.append(
@@ -122,24 +156,30 @@ def install(
     dry_run: bool = False,
     matcher: str = "",
     fields: ty.Mapping[str, object] = {},
+    purpose: str = "",
+    keep_scope: bool = True,
 ) -> str:
     """Add a hook running `command` on `event` (for tools `matcher` names), or set `fields` on it.
 
-    Returns the line to print.
+    With `keep_scope`, a hook the user limited with another matcher counts as installed.
+    Without it, one that misses what `matcher` names gets an entry beside it.
+    Returns the line to print, which says the hook's `purpose` in place of its command.
     """
     path = path or settings_path()
     settings = load(path)
-    present = has_command(settings.get("hooks", {}).get(event, []), command)
-    settings, changed = _with_hook(settings, event, command, matcher, fields)
+    present = _present(
+        settings.get("hooks", {}).get(event, []), event, command, matcher, keep_scope
+    )
+    settings, changed = _with_hook(settings, event, command, matcher, fields, keep_scope)
 
     if not changed:
         return f"{event} hook already installed in {path}"
 
     if dry_run:
-        return f"would {'update' if present else 'add'} {event} -> {command} in {path}"
+        return f"would {'update' if present else 'add'} {event} -> {purpose or command} in {path}"
 
     _write(path, settings)
-    return f"{'updated' if present else 'installed'} {event} -> {command} in {path}"
+    return f"{'updated' if present else 'installed'} {event} -> {purpose or command} in {path}"
 
 
 def uninstall(event: str, command: str, path: Path | None = None) -> str:
@@ -148,9 +188,15 @@ def uninstall(event: str, command: str, path: Path | None = None) -> str:
     settings = load(path)
     entries = settings.get("hooks", {}).get(event, [])
 
-    kept = [entry for entry in entries if not has_command([entry], command)]
-    if len(kept) == len(entries):
+    if not has_command(entries, command):
         return f"no lemonaid {event} hook in {path}"
+
+    kept = [
+        {**entry, "hooks": others} if has_command([entry], command) else entry
+        for entry in entries
+        if (others := [h for h in entry.get("hooks", []) if not _runs(h, command)])
+        or not has_command([entry], command)
+    ]
 
     if kept:
         settings["hooks"][event] = kept
@@ -162,8 +208,8 @@ def uninstall(event: str, command: str, path: Path | None = None) -> str:
 
 
 def install_session_start(path: Path | None = None, dry_run: bool = False) -> str:
-    return install("SessionStart", _SESSION_START_COMMAND, path, dry_run)
+    return install("SessionStart", REGISTER_COMMAND, path, dry_run, keep_scope=False)
 
 
 def uninstall_session_start(path: Path | None = None) -> str:
-    return uninstall("SessionStart", _SESSION_START_COMMAND, path)
+    return uninstall("SessionStart", REGISTER_COMMAND, path)

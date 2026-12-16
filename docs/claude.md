@@ -6,58 +6,15 @@ Lemonaid's hooks put each [Claude Code](https://claude.ai/claude-code) session i
 
 ### 1. Add hooks to Claude settings
 
-Add to `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lemonaid claude submit"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lemonaid claude notify"
-          }
-        ]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "matcher": "AskUserQuestion",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lemonaid claude notify"
-          }
-        ]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "permission_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lemonaid claude notify"
-          }
-        ]
-      }
-    ]
-  }
-}
+```bash
+lemonaid hooks install --harness claude --dry-run   # say what would change
+lemonaid hooks install --harness claude
 ```
 
-This gives you:
+This adds lemonaid's hooks to `~/.claude/settings.json` beside yours. Running it again changes nothing, and `--uninstall` removes only lemonaid's. Sessions started afterwards appear in the inbox.
+
+These hooks put sessions in the inbox:
+- **SessionStart hook**: Registers each session, and where it runs, when it starts or is resumed, so one you haven't talked to yet can be found and restored.
 - **UserPromptSubmit hook**: Registers the session in the inbox the moment you submit a prompt, as a read/working entry (not flagged for attention). This is what makes a session appear while it's still working, rather than only once it stops.
 
   The same hook names the Claude session `<emoji> <name> (<WordyBin>)`, using the session's `inbox emoji`, its name and its brief's WordyBin, so the Claude app's remote session list shows the same name lemonaid does. It returns `sessionTitle` only when that differs from the transcript's current title, and only on prompt submit: `inbox rename` and `inbox emoji` show up in Claude on the next prompt. Lemonaid always wins, so a rename made in Claude is overwritten by the next prompt. A session with neither an emoji nor a brief keeps the title Claude gave it.
@@ -65,7 +22,7 @@ This gives you:
 - **PermissionRequest hook**: Notification when Claude asks a question mid-turn via the `AskUserQuestion` tool (the interactive picker). Without this, questions go unnoticed if you've tabbed away - `Stop` doesn't fire because Claude hasn't finished its turn.
 - **Notification hook**: Notification when Claude needs tool permission
 
-A session enters the inbox only when a hook fires. Without the `UserPromptSubmit` hook, a session is invisible until its first `Stop` or permission prompt - so a long-running turn (especially in auto-accept mode, where permission prompts never fire) won't show up until it pauses.
+The rest serve lemons with a [brief](briefs.md): they start the [push scout](#3-let-lemonaid-push-events-into-each-lemon), check that a lemon is watched before its turn ends, keep its own edits and pushes from waking it, record a quit, and deliver [docs](doc-delivery.md).
 
 ### 2. Keep background waiters running
 
@@ -95,8 +52,7 @@ and writes every batch of watch events and `tell`
 messages into the session through Claude Code's inbox socket. The lemon keeps no
 background task, so it gets none of the harness's check-in prompts about quiet tasks.
 
-lemonaid's SessionStart hook and Stop check start the scout, so install them with
-`lemonaid hooks install --harness claude`. `lemonaid tell` and the live inbox also start
+lemonaid's SessionStart hook and Stop check start the scout. `lemonaid tell` and the live inbox also start
 one for a lemon that has none, and so does `lemonaid watch --self --push`.
 
 A session in bypass-permissions mode holds a pushed message for approval instead of

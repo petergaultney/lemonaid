@@ -9,6 +9,7 @@ than discovered afterwards.
 import pytest
 
 from lemonaid.config import Config
+from lemonaid.harness.claude import install_hooks
 from lemonaid.inbox import db, doctor
 
 
@@ -188,6 +189,25 @@ def test_adopting_records_the_window(monkeypatch):
     assert (row.metadata["tmux_session"], row.metadata["tmux_window"]) == ("relay", "2")
 
     assert doctor._restorable(row, Config(), set()) == (True, "restorable")
+
+
+def test_another_tools_session_start_hook_is_not_lemonaids(monkeypatch, tmp_path):
+    settings = tmp_path / "settings.json"
+    monkeypatch.setattr(install_hooks, "settings_path", lambda: settings)
+    monkeypatch.setattr(doctor, "live_panes", lambda: [])
+    install_hooks.install("SessionStart", "say hello", settings)
+
+    assert any("NOT installed" in line for line in doctor.report())
+
+    install_hooks.install(
+        "SessionStart", install_hooks.REGISTER_COMMAND, settings, matcher="resume"
+    )
+
+    assert any("NOT installed" in line for line in doctor.report())
+
+    install_hooks.install_session_start(settings)
+
+    assert "  installed" in doctor.report()
 
 
 def test_the_report_says_what_to_do(monkeypatch):

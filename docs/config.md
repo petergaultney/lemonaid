@@ -172,7 +172,7 @@ Put lemonaid options before `--`. Everything after that separator passes to the 
 
 Repeatable `--lemon-arg=TOKEN` is also available before the separator. Use the equals sign for tokens starting with `-`; when both forms are used, these tokens precede the passthrough tail.
 
-`--preset NAME` requires a configured preset or legacy template. `--harness NAME` first selects an existing legacy template, then a preset, and otherwise treats NAME as an executable. If both namespaces contain a name, `--preset` selects the new preset and `--harness` preserves the old template. These two selectors are mutually exclusive. With neither, `[launch] default` selects the lemon, falling back to the legacy `default` template.
+`--preset NAME` requires a configured preset or legacy template. `--harness NAME` first selects an existing legacy template, then a preset, and otherwise treats NAME as an executable. If both namespaces contain a name, `--preset` selects the new preset and `--harness` preserves the old template. These two selectors are mutually exclusive. With neither, `[launch] default` selects the lemon, falling back to the legacy `default` template, or to plain `claude` when the config has no preset or template at all.
 
 `--shape NAME` selects a new shape or uses a legacy template as a layout. With no explicit shape, `[launch] shape` applies. Without that setting, a legacy lemon keeps its own layout, while a new preset or executable uses the legacy `default` layout if present, otherwise one shell window. `lemon start` runs only the lemon command in the requested existing session window; the shape's other windows are shown for inspection and are not created.
 
