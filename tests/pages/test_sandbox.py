@@ -35,7 +35,7 @@ def port(woken):
             {"grove": (b"<html>grove</html>", "text/html")},
             changes.Changes(),
             gate.Gate(pairing=True),
-            page_policy=sandbox.policy(["https://cdn.example"]),
+            page_cdns=["https://cdn.example"],
             page_saved=lambda owner, name, key: woken.append((owner, name, key)),
         ),
     )
@@ -73,6 +73,36 @@ def test_a_page_is_served_sandboxed_to_an_unpaired_browser_by_its_token(port, pa
         _ask(port, "POST", "/api/look", b"[]", {"Content-Type": "application/json"})[0].status
         == 401
     )
+
+
+@pytest.mark.parametrize(
+    ("host", "secure", "allowed"),
+    [
+        ("stand.example:8770", False, "connect-src 'self' http://stand.example:8770;"),
+        ("stand.example", True, "connect-src 'self' https://stand.example;"),
+        ("[fd7a::1]:8770", False, "connect-src 'self';"),
+        ("stand.example:1; script-src *", False, "connect-src 'self';"),
+        ("", False, "connect-src 'self';"),
+    ],
+)
+def test_a_page_may_fetch_from_the_address_it_was_asked_for_at(host, secure, allowed):
+    policy = sandbox.policy([], host, secure)
+
+    assert allowed in policy
+    assert policy.count("script-src") == 1
+
+
+@pytest.mark.parametrize(
+    ("forwarded", "address"),
+    [
+        ({}, "http://stand.example:8443"),
+        ({"X-Forwarded-Proto": "https"}, "https://stand.example:8443"),
+    ],
+)
+def test_the_policy_names_the_address_the_browser_used(port, page, forwarded, address):
+    response, _ = _ask(port, "GET", _at(page), headers={"Host": "stand.example:8443", **forwarded})
+
+    assert f" {address};" in response.getheader("Content-Security-Policy")
 
 
 def test_a_wrong_token_or_a_path_out_of_the_page_finds_nothing(port, page):
