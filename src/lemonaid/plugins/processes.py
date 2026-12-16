@@ -14,6 +14,7 @@ import threading
 import time
 from collections import abc
 
+from .. import slots
 from . import running
 from .command import Plugin
 
@@ -112,7 +113,7 @@ def _started(launch: Launch) -> running.Running:
 def ask(launch: Launch, header: str, fields: abc.Sequence[tuple[str, str]], text: str) -> str:
     """The plugin's answer, or running.Failed with what went wrong (running.Refused for an
     `error` answer)."""
-    with _locks[launch]:
+    with slots.yielded(), _locks[launch]:
         try:
             return _started(launch).ask(header, fields, text)
         except running.Refused as error:
