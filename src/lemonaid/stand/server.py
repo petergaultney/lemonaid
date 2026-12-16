@@ -30,6 +30,8 @@ from ..harness.openclaw import gateway
 from ..inbox import db, pins
 from ..log import get_logger
 from ..pages import sandbox, wake
+from ..pages.comments import readers
+from ..pages.comments import web as comments
 from . import (
     attachments,
     brief_page,
@@ -276,21 +278,26 @@ def _handler(
     let_in: gate.Gate = gate.OPEN,
     page_cdns: abc.Collection[str] = (),
     page_saved: abc.Callable[[str, str, str], None] = lambda owner, name, key: None,
+    page_commented: abc.Callable[[str, str, str], None] = lambda owner, name, comment: None,
+    reader_name: str = "",
+    only_me: bool = False,
 ) -> type[http.server.BaseHTTPRequestHandler]:
     """*served* is each page and icon by its path, with its content type (`pages.served`).
     *page_cdns* is where a lemon's page may load scripts from, and *page_saved* hears what a page
-    saved with `notify` (`sandbox`)."""
+    saved with `notify` (`sandbox`); *page_commented* hears of each comment on one, where
+    *reader_name* is the owner's name and *only_me* makes everyone the owner."""
 
     class Handler(connections.Traced):
         protocol_version = "HTTP/1.1"  # a page's calls share one connection, not one each
         timeout = _QUIET_SECONDS  # a connection that sends nothing for this long is closed
         _set_cookie = ""  # what this request's answer gives the browser to keep
+        _reader_cookie = ""  # and who it comments on pages as
         _device: devices.Device | None = None  # the paired device asking, when pairing is on
 
         def _common_headers(self) -> None:
             self.send_header("Referrer-Policy", "no-referrer")
-            if self._set_cookie:
-                self.send_header("Set-Cookie", self._set_cookie)
+            for cookie in filter(None, (self._set_cookie, self._reader_cookie)):
+                self.send_header("Set-Cookie", cookie)
 
         def _send(
             self, status: int, content: bytes, kind: str, cache: str = "no-store", tag: str = ""
@@ -343,6 +350,25 @@ def _handler(
             self.end_headers()
             self.wfile.write(answer.content)
 
+        def _known(self, device: str) -> bool:
+            """Whether *device*, or with "" an unpaired browser, may use the grove now."""
+            if device == readers.ONLY_ME:
+                return only_me
+
+            if not let_in.pairing:
+                return True
+
+            return any(d.id == device for d in devices.listed(time.time()))
+
+        def _reader(self) -> readers.Reader:
+            cookie = gate.cookie(self.headers.get("Cookie", ""), readers.COOKIE)
+            return readers.by_cookie(cookie, reader_name, self._known, only_me)
+
+        def _comment_as(self, name: str) -> None:
+            self._reader_cookie = readers.set_cookie(
+                name, self._device.id if self._device else "", let_in.secure
+            )
+
         def _redirect(self, to: str) -> None:
             self.send_response(302)
             self.send_header("Location", to)
@@ -352,7 +378,7 @@ def _handler(
 
         def _admitted(self, path: str) -> bool:
             """Whether to answer this request, having answered it with a refusal if not."""
-            self._set_cookie, self._device = "", None
+            self._set_cookie, self._reader_cookie, self._device = "", "", None
             why = gate.refusal(let_in, self.headers.get("Host", ""), self.client_address[0])
             if why:
                 self.close_connection = True
@@ -410,7 +436,11 @@ def _handler(
                 return
 
             if path.startswith(sandbox.PREFIX):
-                self._lemon_page(sandbox.get(path.removeprefix(sandbox.PREFIX)))
+                asked = urllib.parse.urlsplit(self.path)
+                # a browser says what it wants a file for only over HTTPS or to localhost
+                shown = self.headers.get("Sec-Fetch-Dest", "iframe") in ("document", "iframe")
+                where = path.removeprefix(sandbox.PREFIX)
+                self._lemon_page(sandbox.get(where, asked.query, shown, self._reader()))
                 return
 
             if path == "api/changes":
@@ -428,6 +458,9 @@ def _handler(
                 return
 
             found = served.get(path or "grove")
+            if found and found[1].startswith("text/html") and path not in gate.OPEN_PATHS:
+                kept = gate.cookie(self.headers.get("Cookie", ""), readers.COOKIE)
+                self._comment_as(readers.cookie_name(kept))
             if found:
                 self._page(*found)
             else:
@@ -496,7 +529,18 @@ def _handler(
             if asked.path.strip("/").startswith(sandbox.PREFIX):
                 origin, kind = self.headers.get("Origin", ""), self.headers.get_content_type()
                 where = asked.path.strip("/").removeprefix(sandbox.PREFIX)
-                self._lemon_page(sandbox.post(where, asked.query, origin, kind, sent, page_saved))
+                self._lemon_page(
+                    sandbox.post(
+                        where,
+                        asked.query,
+                        origin,
+                        kind,
+                        sent,
+                        page_saved,
+                        self._known,
+                        page_commented,
+                    )
+                )
                 return
 
             name = self.path.removeprefix("/api/")
@@ -505,6 +549,9 @@ def _handler(
                 return
             if name == "note" and self._from_the_page():
                 self._note(sent)
+                return
+            if name == "comment_as" and self._from_the_page():
+                self._reader_name(sent)
                 return
 
             if not self.path.startswith("/api/") or name not in _CALLS:
@@ -552,6 +599,20 @@ def _handler(
 
             where = path.removeprefix(sandbox.PREFIX)
             self._lemon_page(sandbox.preflight(where, self.headers.get("Origin", "")))
+
+        def _reader_name(self, sent: bytes) -> None:
+            """Who this browser comments on pages as, after changing it if *sent* names someone."""
+            try:
+                named = json.loads(sent or b"[]")
+            except ValueError:
+                named = []
+            kept = gate.cookie(self.headers.get("Cookie", ""), readers.COOKIE)
+            name = readers.cookie_name(kept)
+            if isinstance(named, list) and named:
+                name = readers.clean(named[0])
+                self._comment_as(name)
+            result = {"name": name, "owner": reader_name}
+            self._send(200, json.dumps(result).encode(), "application/json")
 
         def _note(self, sent: bytes) -> None:
             try:
@@ -639,5 +700,8 @@ def serve(
         seen,
         page_cdns=config.web.page_cdns,
         page_saved=wake.waker(),
+        page_commented=comments.teller(config.web.comment_instructions),
+        reader_name=readers.clean(config.web.reader_name),
+        only_me=config.web.only_me,
     )
     listen.run(places, port, handler_for, tls, told, every)

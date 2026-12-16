@@ -23,7 +23,7 @@ MAX_PAGE_BYTES = 1024 * 1024
 _KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 
 
-def _secret() -> bytes:
+def secret() -> bytes:
     path = store.root() / "token-key"
     try:
         return path.read_bytes()
@@ -39,7 +39,7 @@ def _secret() -> bytes:
 
 
 def token(owner: str, name: str) -> str:
-    return hmac.new(_secret(), f"{owner}/{name}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(secret(), f"{owner}/{name}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def by_token(found: str) -> store.Page | None:

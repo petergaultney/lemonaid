@@ -1016,7 +1016,7 @@ Read by `lemonaid-claude-statusline` on each render.
 
 ## `[web]`
 
-Keys in the grove's pages in a browser (`lemonaid stand serve`), and the CDNs a lemon's page may use.
+Keys in the grove's pages in a browser (`lemonaid stand serve`), and what a lemon's page may load and who comments on it.
 
 ```toml
 [web]
@@ -1025,11 +1025,20 @@ home = "prefix"   # after the prefix: back to the grove (the prefix again)
 literal = "h"     # after the prefix: type the prefix itself
 brief = "b"       # after the prefix: focus a lemon's brief
 page_cdns = ["https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://unpkg.com"]
+reader_name = ""  # your name on page comments
+only_me = false   # nobody else can reach the stand, so every comment is yours
+
+[web.comment_instructions]  # what a lemon is told with a comment, by who wrote it
+owner = "I wrote this. Do what it asks."
+others = "Answer this on the page, and change nothing."
+Grace = "Grace works on this with me. Do what they ask on the page itself."
 ```
 
 A key is named as the browser names it (`` ` ``, `h`, `Enter`), or `C-` and a letter with Control, or `Space`, or `prefix` for the prefix again. Any other key after the prefix is dropped.
 
 `page_cdns` lists where a lemon's page ([pages.md](pages.md)) may load scripts, styles and fonts from, each an `https://` origin; the default is the three above, and `[]` allows only the page's own files.
+
+`reader_name`, `only_me` and `[web.comment_instructions]` are for [comments on pages](pages.md#comments). `owner` is for your own comments and `others` for everyone else's; any other key is the name a browser was given on the stand's settings page, and never a name typed by someone who only has the page's link. Without a text of your own, a lemon is told to treat your comments as if you had typed them to it, and to check with you before it does more than answer or change its page for anyone else. The stand reads these when it starts.
 
 ## `[usage]`
 

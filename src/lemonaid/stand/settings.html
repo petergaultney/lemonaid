@@ -31,6 +31,7 @@ button:disabled { opacity:0.4; }
 form.card { padding:var(--s2) var(--s3); display:grid; gap:var(--s2); }
 form input { min-height:40px; padding:0 var(--s2); border:1px solid var(--line); border-radius:var(--r-s); background:var(--raised); color:var(--text); font:inherit; }
 form button { margin:0; }
+#comment-as label { padding:0; }
 #grove-said { margin:var(--s2) var(--s1) 0; color:var(--danger); font-size:var(--t-s); }
 #grove-said:empty { display:none; }
 .use { padding:10px var(--s3); font-size:var(--t-s); font-variant-numeric:tabular-nums; }
@@ -45,6 +46,12 @@ form button { margin:0; }
   <div class="card"><label><input type="checkbox" id="on"><span>On for this device<br><span class="sub">The server tells this phone when a lemon has something new to say, even with the app closed. Opening the lemon's page reads it.</span></span></label></div>
   <button id="test" disabled>Send a test</button>
   <div id="said"></div>
+  <h2>comments on pages</h2>
+  <form class="card" id="comment-as">
+    <label for="comment-name"><span>This browser comments as<br><span class="sub" id="comment-who"></span></span></label>
+    <input id="comment-name" maxlength="40" autocomplete="off">
+    <button type="submit">Save</button>
+  </form>
   <h2>groves</h2>
   <div class="card" id="groves"></div>
   <form class="card" id="add-grove">
@@ -170,6 +177,20 @@ $("add-grove").addEventListener("submit", e => {
   if (!problem) { $("grove-name").value = ""; $("grove-url").value = ""; drawGroves(); }
 });
 drawGroves();
+
+// Who this browser's comments on a lemon's page are from (docs/pages.md), kept in a cookie only the server reads.
+const drawName = ({name, owner}) => {
+  $("comment-name").value = name;
+  $("comment-name").placeholder = owner || "the owner";
+  $("comment-who").textContent = name && name !== owner
+    ? "Lemons are told that these comments are from someone else. Leave it empty if this browser is yours."
+    : "Lemons treat these comments as yours. Give a name if someone else uses this browser.";
+};
+$("comment-as").addEventListener("submit", async e => {
+  e.preventDefault();
+  try { drawName(await call("comment_as", $("comment-name").value)); } catch (error) { $("comment-who").textContent = String(error.message || error); }
+});
+call("comment_as").then(drawName).catch(() => {});
 
 // The bar at the bottom, as on the list of groups (bar.js); its lemonaid button goes to that list.
 window.groveUp = () => { location.href = "groups"; return true; };

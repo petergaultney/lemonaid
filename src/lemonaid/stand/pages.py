@@ -53,7 +53,7 @@ def _first(scripts: str, into: str, grove: Grove) -> str:
 
 def _page_keys(keys: web_config.WebConfig) -> dict[str, str]:
     """The `[web]` keys, without its lemon pages' CDNs, which only the server uses."""
-    return {k: v for k, v in dataclasses.asdict(keys).items() if isinstance(v, str)}
+    return {k: getattr(keys, k) for k in ("prefix", "home", "literal", "brief")}
 
 
 def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
