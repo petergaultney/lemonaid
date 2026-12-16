@@ -211,7 +211,7 @@ placeholder.
 
 Note on `sessions-index.json`: current Claude versions no longer maintain this
 file, so it only covers sessions from before that change. It remains the source
-for `lemonaid claude bootstrap`, which imports historical sessions.
+for `lemonaid claude import`, which imports historical sessions.
 
 ## Session files
 

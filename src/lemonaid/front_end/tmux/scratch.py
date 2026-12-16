@@ -26,7 +26,7 @@ from pathlib import Path
 
 from ...log import get_logger
 from . import follow, here
-from .navigation import get_state_path
+from .navigation import get_state_path, server_args
 
 _log = get_logger("tmux.scratch")
 
@@ -168,8 +168,10 @@ def _clear_state() -> None:
     follow.publish({follow.PANE_OPTION: None})
 
 
-def _follow_path() -> Path:
-    return get_state_path() / f"tmux-scratch-{_get_server_name()}-follow"
+def _follow_path(socket: str = "") -> Path:
+    """The preference of the server at *socket*, or of the caller's."""
+    server = os.path.basename(socket) or _get_server_name()
+    return get_state_path() / f"tmux-scratch-{server}-follow"
 
 
 def is_follow_enabled() -> bool:
@@ -185,6 +187,25 @@ def set_follow_enabled(enabled: bool) -> None:
     """Set follow mode for this tmux server. Empty file = disabled."""
     _follow_path().write_text("on" if enabled else "")
     follow.publish({follow.FOLLOW_OPTION: "on" if enabled else "off"})
+
+
+def follow_chosen() -> bool:
+    """Whether follow mode was ever turned on or off for this tmux server."""
+    return _follow_path().exists()
+
+
+def forget_follow(socket: str) -> None:
+    """Take the tmux server at *socket* back to follow mode being unchosen, if it is still on."""
+    path = _follow_path(socket)
+    if not path.exists() or path.read_text().strip() != "on":
+        return
+
+    path.unlink()
+    subprocess.run(
+        [*server_args(socket), "set-option", "-g", follow.FOLLOW_OPTION, "off"],
+        capture_output=True,
+    )
+    follow.kill_placeholders(socket=socket)
 
 
 def bootstrap_follow(config_default: bool) -> None:

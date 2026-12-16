@@ -12,6 +12,7 @@ import lemonaid.bookmark.cli
 import lemonaid.brief.cli
 import lemonaid.brief.sweep_service
 import lemonaid.docs.cli
+import lemonaid.front_end.tmux.bootstrap.cli
 import lemonaid.front_end.tmux.cli
 import lemonaid.front_end.tmux.label_host
 import lemonaid.front_end.wezterm.cli
@@ -165,6 +166,7 @@ def main() -> None:
     )
     subparsers = parser.add_subparsers(dest="command")
 
+    lemonaid.front_end.tmux.bootstrap.cli.setup_parser(subparsers)
     lemonaid.inbox.cli.setup_parser(subparsers)
     lemonaid.messages.cli.add_tell_parser(subparsers)
     lemonaid.messages.cli.setup_parser(subparsers)

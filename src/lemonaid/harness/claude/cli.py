@@ -37,7 +37,7 @@ def cmd_session_start(args: argparse.Namespace) -> None:
     """Handle Claude Code SessionStart hook (record session and its location).
 
     An untracked session records no inbox row, but its channel is marked so that
-    `claude bootstrap` does not import it from Claude's project index later.
+    `claude import` does not import it from Claude's project index later.
     """
     if untracked.by_environment():
         session_id = notify.session_id_of(sys.stdin.read())
@@ -360,9 +360,10 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     patch_restore_parser.set_defaults(func=cmd_patch_restore)
 
-    # claude bootstrap
+    # claude import
     bootstrap_parser = claude_subparsers.add_parser(
-        "bootstrap",
+        "import",
+        aliases=["bootstrap"],
         help="Import historical Claude sessions into the lemonaid archive",
     )
     bootstrap_parser.add_argument(

@@ -20,6 +20,7 @@ For installation and harness setup, start with the [README](../README.md).
 - [Brief status](brief-status.md): what a lemon sets and what lemonaid works out for itself
 - [Places](places.md): a directory and its terminal session in one command
 - [Parent links](lineage.md), [groups](groups.md) and [tasks](tasks.md)
+- [Start with two lemons](bootstrap.md): `lemonaid bootstrap`, and the tmux a newcomer needs
 - [Starting your HQ](hq.md): a pinned lemon that watches the others
 - [Where briefs and messages live](home.md)
 

@@ -21,6 +21,8 @@ survives a server restart; scratch.py writes both.
 
 import subprocess
 
+from . import navigation
+
 # The saved size is the size. It yields only when the client cannot hold it and
 # still leave the main pane this much: a sidebar is a character count, and a
 # bigger font should cost the window's own panes columns, not the sidebar.
@@ -315,7 +317,9 @@ def publish(options: dict[str, str | None]) -> None:
         subprocess.run(argv[:-1], capture_output=True)
 
 
-def placeholders(target: str | None = None, *, whole_session: bool = False) -> list[str]:
+def placeholders(
+    target: str | None = None, *, whole_session: bool = False, socket: str | None = None
+) -> list[str]:
     """Placeholder pane ids: in `target`'s window, its whole session, or the server."""
     if target is None:
         scope = ["-a"]
@@ -324,7 +328,10 @@ def placeholders(target: str | None = None, *, whole_session: bool = False) -> l
     else:
         scope = ["-t", target]
     result = subprocess.run(
-        ["tmux", "list-panes", *scope, "-F", "#{pane_id} #{pane_start_command}"],
+        [
+            *navigation.server_args(socket),
+            *("list-panes", *scope, "-F", "#{pane_id} #{pane_start_command}"),
+        ],
         capture_output=True,
         text=True,
     )
@@ -336,9 +343,13 @@ def placeholders(target: str | None = None, *, whole_session: bool = False) -> l
     ]
 
 
-def kill_placeholders(target: str | None = None, *, whole_session: bool = False) -> None:
-    for pane in placeholders(target, whole_session=whole_session):
-        subprocess.run(["tmux", "kill-pane", "-t", pane], capture_output=True)
+def kill_placeholders(
+    target: str | None = None, *, whole_session: bool = False, socket: str | None = None
+) -> None:
+    for pane in placeholders(target, whole_session=whole_session, socket=socket):
+        subprocess.run(
+            [*navigation.server_args(socket), "kill-pane", "-t", pane], capture_output=True
+        )
 
 
 def resize_placeholders(position: str, size: str) -> None:

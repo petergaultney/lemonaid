@@ -131,7 +131,9 @@ Each harness needs a hook or plugin that tells lemonaid when a session stops or 
 
 ## First run
 
-Run `lma`, then start a lemon in any harness you set up and give it a prompt. Its session appears in the inbox; select it and press `Enter` to jump to it. The [inbox guide](docs/inbox.md) has the rest of the keys.
+With Claude Code and tmux, run `lemonaid bootstrap` once. It starts two lemons: an HQ that keeps track of the others, and one that sets lemonaid up with you. [Start with two lemons](docs/bootstrap.md) walks through it.
+
+To set it up by hand instead, run `lma`, then start a lemon in any harness you set up and give it a prompt. Its session appears in the inbox; select it and press `Enter` to jump to it. The [inbox guide](docs/inbox.md) has the rest of the keys.
 
 ## Where to go next
 
