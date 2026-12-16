@@ -130,13 +130,14 @@ def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
     if state.blocked(channel):
         return Delivery(path, f"queued for {to.lemon_id}: restart in progress", True, False, "")
 
-    if channel.startswith("codex:"):
-        service.ensure_running()
-    elif channel.startswith("claude:") and row is not None:
-        push_scout.ensure(channel.removeprefix("claude:"), to.lemon_id)
-    elif channel.startswith(sessions.PREFIX) and row is not None:
-        openclaw_scout.ensure(channel, to.lemon_id, str(row.metadata.get("cwd") or ""))
-    found_state = recipient.probe(channel, row, mailbox)
+    if not (found_state := recipient.ended(row)):
+        if channel.startswith("codex:"):
+            service.ensure_running()
+        elif channel.startswith("claude:") and row is not None:
+            push_scout.ensure(channel.removeprefix("claude:"), to.lemon_id)
+        elif channel.startswith(sessions.PREFIX) and row is not None:
+            openclaw_scout.ensure(channel, to.lemon_id, str(row.metadata.get("cwd") or ""))
+        found_state = recipient.probe(channel, row, mailbox)
     if found_state.state not in recipient.UNREAD:
         return Delivery(
             path, recipient.describe(to.lemon_id, found_state), True, False, found_state.state
@@ -146,7 +147,7 @@ def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
         line = autoresume.off(to.lemon_id, to.parent, found_state)
         return Delivery(path, line, False, False, found_state.state)
 
-    if wake_it:
+    if wake_it and found_state.state != recipient.GONE:
         return Delivery(path, *_woken(to.lemon_id, sender), found_state.state)
 
     text = _text(found.path)
@@ -156,4 +157,4 @@ def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
         found_state,
         load_config(),
     )
-    return Delivery(path, line, will_read, False, found_state.state)
+    return Delivery(path, line, will_read, found_state.state == recipient.GONE, found_state.state)

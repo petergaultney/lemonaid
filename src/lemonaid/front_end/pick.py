@@ -65,6 +65,7 @@ def _front_end(terminal: interface.Terminal) -> interface.FrontEnd | None:
                 None,
                 openclaw_chat.prompt,
                 typed=openclaw_chat.typed,
+                reach=openclaw_chat.reach,
                 previews=False,
                 interrupt=openclaw_chat.interrupt,
             )

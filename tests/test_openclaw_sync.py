@@ -6,9 +6,12 @@ import time
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
+from lemonaid.config import load_config
 from lemonaid.front_end import openclaw_chat
-from lemonaid.harness.openclaw import lemons, sessions, sync
+from lemonaid.harness.openclaw import agent_gone, lemons, sessions, sync
 from lemonaid.inbox import db
+from lemonaid.messages import tell_delivery
+from lemonaid.stand import lemon as stand_lemon
 
 NOW = 1_800_000_000_000
 DAY = 86_400_000
@@ -250,3 +253,134 @@ def test_each_sync_records_a_conversations_model_and_context_use_from_the_gatewa
     metadata = _rows()[sessions.channel(SIGNAL)].metadata
     assert (metadata["model"], metadata["model_provider"]) == ("gpt-5.6-sol", "openai")
     assert (metadata["context_tokens"], metadata["context_window"]) == (180_000, 258_400)
+
+
+def _flagged(channel: str) -> bool:
+    return bool(_rows()[channel].metadata.get("unreachable"))
+
+
+def _synced(by_id: dict[str, sync.Agent], found: list[sessions.Session]):
+    with db.connect() as conn:
+        sync.sync(conn, found, by_id, "openclaw-chat", {}, {each.key: each for each in found})
+
+
+def _brief_for(channel: str):
+    path = brief_store.briefs_dir() / "gone.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# Gone\n")
+    with db.connect() as conn:
+        attached.attach(conn, channel, path)
+    return path
+
+
+def _attached_to(channel: str):
+    with db.connect() as conn:
+        return attached.by_channel(conn, [channel]).get(channel)
+
+
+def test_a_lemon_whose_agent_was_removed_is_marked_gone_and_keeps_its_brief():
+    found = [_session(ROOM), _session(BARN_ROOM)]
+    _synced(AGENTS, found)
+    path = _brief_for(sessions.channel(BARN_ROOM))
+    assert not _flagged(sessions.channel(BARN_ROOM))
+
+    _synced({"main": AGENT}, found)
+
+    assert _flagged(sessions.channel(BARN_ROOM))
+    assert not _flagged(sessions.channel(ROOM))
+    assert _attached_to(sessions.channel(BARN_ROOM)) == path
+
+
+def test_a_removed_agents_sessions_vanishing_from_the_list_still_leaves_its_briefed_lemon_gone():
+    _synced(AGENTS, [_session(ROOM), _session(BARN_ROOM)])
+    path = _brief_for(sessions.channel(BARN_ROOM))
+
+    _synced({"main": AGENT}, [_session(ROOM)])
+
+    assert _flagged(sessions.channel(BARN_ROOM))
+    assert not _rows()[sessions.channel(BARN_ROOM)].is_archived
+    assert _attached_to(sessions.channel(BARN_ROOM)) == path
+
+
+def test_a_removed_agents_brief_less_lemon_is_archived_as_quiet_once_its_session_vanishes():
+    _synced(AGENTS, [_session(ROOM), _session(BARN_ROOM)])
+
+    _synced({"main": AGENT}, [_session(ROOM)])
+
+    assert _rows()[sessions.channel(BARN_ROOM)].is_archived
+
+
+def test_an_empty_agent_list_marks_no_lemon_gone():
+    found = [_session(ROOM), _session(BARN_ROOM)]
+    _synced(AGENTS, found)
+
+    _synced({}, found)
+
+    assert not _flagged(sessions.channel(ROOM))
+    assert not _flagged(sessions.channel(BARN_ROOM))
+
+
+def test_a_lemon_whose_agent_is_back_is_no_longer_gone():
+    found = [_session(BARN_ROOM)]
+    _synced(AGENTS, found)
+    _synced({"main": AGENT}, found)
+
+    _synced(AGENTS, found)
+
+    assert not _flagged(sessions.channel(BARN_ROOM))
+
+
+def test_the_stand_refuses_to_send_to_a_gone_lemon_and_says_why():
+    found = [_session(BARN_ROOM)]
+    _synced(AGENTS, found)
+    _synced({"main": AGENT}, found)
+
+    problem = stand_lemon.say(sessions.channel(BARN_ROOM), "hello", load_config())
+
+    assert "agent was removed" in problem
+
+
+def test_nothing_is_sent_to_a_gone_lemon_by_the_chat_front_end_or_by_tell(monkeypatch):
+    sent = []
+    monkeypatch.setattr(openclaw_chat, "_send", lambda *args: sent.append(args))
+    found = [_session(BARN_ROOM)]
+    _synced(AGENTS, found)
+    _synced({"main": AGENT}, found)
+    row = _rows()[sessions.channel(BARN_ROOM)]
+
+    typed = openclaw_chat.typed(row, load_config(), "hello", [])
+    prompted = openclaw_chat.prompt(row, load_config(), "hello")
+
+    assert typed == prompted == agent_gone.REASON
+    assert sent == []
+
+
+def test_tell_does_not_report_a_message_to_a_gone_lemon_as_read():
+    found = [_session(BARN_ROOM)]
+    _synced(AGENTS, found)
+    _brief_for(sessions.channel(BARN_ROOM))
+    _synced({"main": AGENT}, found)
+
+    with db.connect() as conn:
+        to = tell_delivery.resolve(conn, sessions.channel(BARN_ROOM))
+    delivered = tell_delivery.deliver(to, "hello", "someone", wake_it=False)
+
+    assert not delivered.will_read
+    assert "agent was removed" in delivered.line
+
+
+def test_tell_starts_no_scout_and_tries_no_wake_for_a_gone_lemon(monkeypatch):
+    started = []
+    monkeypatch.setattr(tell_delivery.openclaw_scout, "ensure", lambda *a: started.append(a))
+    monkeypatch.setattr(tell_delivery, "_woken", lambda *a: started.append(a) or ("", True, False))
+    found = [_session(BARN_ROOM)]
+    _synced(AGENTS, found)
+    _brief_for(sessions.channel(BARN_ROOM))
+    _synced({"main": AGENT}, found)
+    with db.connect() as conn:
+        to = tell_delivery.resolve(conn, sessions.channel(BARN_ROOM))
+
+    delivered = tell_delivery.deliver(to, "hello", "someone", wake_it=True)
+
+    assert started == []
+    assert delivered.unwakeable and not delivered.will_read
