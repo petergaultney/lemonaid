@@ -178,6 +178,12 @@ def respond(found: Recipient, state: recipient.State, config: Config) -> tuple[s
             else _CLAUDE_RECOVERY,
         ), False
 
+    if state.state == recipient.GONE:
+        return (
+            f"queued, but {found.lemon_id}'s OpenClaw agent was removed, so it won't read it. "
+            "A lemon on the gateway's machine can move its brief to a new session."
+        ), False
+
     if state.state == recipient.MOVED:
         return (
             f"queued, but {found.lemon_id} {state.detail}, so lemonaid won't start a second "

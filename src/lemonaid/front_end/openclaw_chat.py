@@ -11,6 +11,7 @@ import uuid
 from collections import abc
 
 from ..config import Config
+from ..harness import openclaw
 from ..harness.openclaw import gateway, restore, sessions
 from ..inbox import db
 from ..log import get_logger
@@ -87,6 +88,9 @@ def typed(
     if not key:
         return f"{row.channel} is not an OpenClaw session"
 
+    if openclaw.agent_gone.gone(row):
+        return openclaw.agent_gone.MESSAGE
+
     try:
         return send_restoring(key, text, _attachments(files))
     except OSError as error:
@@ -95,7 +99,10 @@ def typed(
 
 def prompt(row: db.Notification, config: Config, text: str) -> str:
     key = sessions.session_key(row.channel)
-    return send(key, text) if key else f"{row.channel} is not an OpenClaw session"
+    if not key:
+        return f"{row.channel} is not an OpenClaw session"
+
+    return openclaw.agent_gone.MESSAGE if openclaw.agent_gone.gone(row) else send(key, text)
 
 
 def interrupt(row: db.Notification) -> str:

@@ -17,7 +17,7 @@ from ..config import Config
 from ..front_end import interface, location, openclaw_chat, pick
 from ..grove import model
 from ..grove.draw import colors
-from ..harness import askers
+from ..harness import askers, openclaw
 from ..harness.openclaw import failures, gateway, sessions
 from ..inbox import db, pins, turns
 from ..messages import tell_delivery
@@ -85,6 +85,9 @@ def _conversation(row: db.Notification) -> list[conversation.entry.Entry]:
 def _unreachable(row: db.Notification, found: interface.FrontEnd | None) -> str:
     """Why nothing sent from the page could reach *row*'s lemon, or "" when it can be typed
     into or mailed."""
+    if openclaw.agent_gone.gone(row):
+        return openclaw.agent_gone.MESSAGE
+
     if found and found.prompt:
         return ""
 
@@ -245,7 +248,7 @@ def mark(channel: str) -> str:
         if brief
         else ""
     )
-    return f"{talked}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}"
+    return f"{talked}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}|{openclaw.agent_gone.gone(row)}"
 
 
 _read: dict[str, tuple[str, list[conversation.entry.Entry]]] = {}  # by channel, with its mark
@@ -317,6 +320,9 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         row = db.get_by_channel(conn, channel, unread_only=False)
     if row is None:
         return f"No live lemon on {channel}"
+
+    if openclaw.agent_gone.gone(row):
+        return openclaw.agent_gone.MESSAGE
 
     _, found = _front_end(row)
     if not (found and found.prompt):
