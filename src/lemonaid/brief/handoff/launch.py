@@ -31,8 +31,12 @@ def configured_line(harness: str, fallback: str = "") -> str:
 
 
 def destination(name: str) -> str:
+    """The harness *name* starts. `openclaw:<agent-id>` is OpenClaw, in that agent."""
     if name in harnesses.HARNESSES:
         return name
+
+    if name.startswith("openclaw:") and name != "openclaw:":
+        return "openclaw"
 
     if not (
         backend := handoff_executable.harness_executable(configured_line(name), harnesses.HARNESSES)

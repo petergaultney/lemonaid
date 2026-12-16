@@ -880,6 +880,12 @@ source is stopped allows a confirmed retry. If the source may have stopped, or t
 been replaced, the attempt stays pending even after it expires: inspect the pane and the saved
 resume command before another attempt. Recovery never restarts the old process by itself.
 
+An OpenClaw lemon whose agent was removed from the gateway has no process to stop and no pane to
+replace. `lemonaid brief handoff --to openclaw[:AGENT-ID] --source LEMON --recover --yes` starts
+a new OpenClaw session from its saved brief, from any shell on the gateway's machine. It refuses
+unless the gateway lists agents and the lemon's is not among them. The steps are in
+[openclaw.md](openclaw.md#repairing-a-lemon-whose-agent-was-removed).
+
 **To OpenClaw,** the receiver is a new, ordinary OpenClaw session on the gateway's machine: of the
 outgoing lemon's agent when it is an OpenClaw lemon, else of the gateway's default agent. An
 outgoing lemon in a tmux pane is stopped first, and its pane is left with a placeholder that names
