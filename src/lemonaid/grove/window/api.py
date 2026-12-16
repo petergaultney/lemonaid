@@ -1,6 +1,7 @@
 """The page's calls into Python, as `window.pywebview.api.<name>`."""
 
 import dataclasses
+import functools
 from collections import abc
 from typing import Any
 
@@ -11,7 +12,7 @@ from ...front_end.tmux import adapter
 from ...inbox import db
 from ...log import get_logger
 from ..tui.frame import Grove
-from . import data, edits, home, links, settings, usage
+from . import data, edits, home, jump, links, settings, steps, turns, usage
 
 _log = get_logger("grove.window")
 
@@ -55,6 +56,7 @@ class Api:
     ) -> None:
         self._shared, self._hide, self._refresh = shared, hide, refresh
         self._leave, self._stick, self._drag, self._home = leave, stick, drag, home
+        self._turns = turns.Turns()
 
     def data(self) -> dict | None:
         """The grove as the page draws it, with its own name and color, so a page shows one given
@@ -65,9 +67,20 @@ class Api:
         return data.shown(self._shared.grove) | {"named": dataclasses.asdict(self._shared.named)}
 
     def jump(self, channel: str) -> str:
-        problem = data.jump(channel, self._shared.client, self._shared.config)
-        if not problem:
-            self._leave()
+        """Leaves for the terminal once the jump is made. A newer jump stops one still under way,
+        which then neither switches nor leaves."""
+        shared = self._shared
+        known = shared.grove.rows.get(channel) if shared.grove else None
+        acting = functools.partial(self._turns.acting, self._turns.take())
+        with steps.timed(_log, f"jump to {channel}") as step:
+            try:
+                problem = jump.to(channel, shared.client, shared.config, known, acting, step)
+                if not problem:
+                    with acting():
+                        self._leave()
+                    step("window left")
+            except turns.Superseded:
+                return ""
         return problem
 
     def dismiss(self) -> None:

@@ -8,7 +8,7 @@ from collections import Counter, abc
 from rich.text import Text
 
 from ... import grove_name
-from ...inbox import badges
+from ...inbox import badges, db
 from ..draw import (
     bars,
     block_scene,
@@ -33,6 +33,8 @@ class Grove:
     saved: dict[str, ty.Any]  # the layout *arrangement* was made from, as `arrange` keeps it
     # Each lemon's inbox card lines, by channel, for select mode
     cards: abc.Mapping[str, tuple[Text, ...]] = dataclasses.field(default_factory=dict)
+    # Each lemon's inbox row, by channel, as this was loaded (`live.preview` alone keeps them)
+    rows: abc.Mapping[str, db.Notification] = dataclasses.field(default_factory=dict, compare=False)
 
 
 def summary(grove: Grove) -> str:

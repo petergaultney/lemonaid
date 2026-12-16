@@ -10,6 +10,7 @@ body { font:600 13px "SF Mono", Menlo, monospace; color:#e6ebf2; }
 .hint { color:#7c8696; float:right; }
 #msg { color:#f2c14e; }
 #sum { color:#aab3c2; }
+#toast { position:fixed; display:none; left:50%; top:40px; transform:translateX(-50%); box-sizing:border-box; width:max-content; max-width:min(640px, calc(100vw - 24px)); background:rgb(22 27 36); color:#e6ebf2; border:2px solid #e5534b; padding:8px 14px; z-index:6; font-weight:600; overflow-wrap:anywhere; cursor:pointer; }
 #top { cursor:grab; } #placement { color:#7c8696; cursor:pointer; text-decoration:underline dotted; }
 #attention span { white-space:pre; }
 canvas { position:absolute; top:22px; left:0; touch-action:pinch-zoom; }  /* a finger's drag pans the grove, not the page */
@@ -42,6 +43,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 #groves-panel .said { color:#e5534b; min-height:1.2em; margin-top:4px; }
 </style></head><body>
 <div class="bar" id="top"><img id="logo" src="icon.svg" alt="lemonaid" title="switch groves"><span class="chip" id="groves-chip" title="switch groves">LEMON GROVE</span> <span id="placement"></span> <span id="sum"></span> <span id="attention"></span> <span id="msg"></span><span class="hint" id="hint"></span></div>
+<div id="toast" role="alert" onclick="toast('')"></div>
 <canvas id="c"></canvas>
 <div class="bar" id="bottom"><span id="where"></span><span class="hint" id="legend"></span></div>
 <div id="card"></div>
@@ -1171,15 +1173,30 @@ function showCard(e, b, t) {
   const [left, top] = fits.find(f => f[2]) || fits[0];
   card.style.left = left + "px"; card.style.top = top + "px";
 }
+let toastTimer = 0;
+function toast(text) {  // up for 10 seconds, or until a key, a click on it or the next jump
+  const box = document.getElementById("toast");
+  clearTimeout(toastTimer);
+  box.textContent = text;
+  box.style.display = text ? "block" : "none";
+  if (text) toastTimer = setTimeout(() => toast(""), 10000);
+}
+let jumps = 0;
 function jumpTo(l) {
   if (!l) return;
-  // A lemon with a jump problem still asks Python, which resumes one whose pane is gone (window/data.py).
+  // A lemon with a jump problem still asks Python, which resumes one whose pane is gone (window/jump.py).
   hideCard();
+  toast("");
   // A window left up after the jump waits at the whole grove; one that failed stays to say why. A browser
   // navigating to the lemon's page (shim.js) leaves the grove as it is: showing the whole grove steps
   // back through history, which would cancel the navigation.
+  const mine = ++jumps, asked = performance.now();
   window.pywebview.api.jump(l.channel).then(problem => {
-    if (problem) document.getElementById("msg").textContent = problem;
+    const took = performance.now() - asked;
+    if (took > 500) window.pywebview.api.log(`slow jump ${Math.round(took)}ms`);
+    if (mine !== jumps) return;  // a newer jump has the window now
+
+    if (problem) toast(problem);
     else if (!window.groveLeaving) { wholeGrove(); draw(); }
   });
 }
@@ -1331,6 +1348,7 @@ function onKey(e) {
   if (!e.metaKey) e.preventDefault();  // an unhandled key goes on to AppKit, which beeps
   if (menuOpen()) return menuKey(e);
   if (helpOpen()) { help.style.display = "none"; return; }
+  toast("");
   if (search) return searchKey(e);
   if (selecting) return selectKey(e);
   if (!/^[0-9]$/.test(e.key)) typed = "";  // only digits build a block's number
