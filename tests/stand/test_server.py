@@ -21,7 +21,7 @@ from lemonaid.grove.layout import state
 from lemonaid.grove.source import blocks, live
 from lemonaid.grove.window import api, data
 from lemonaid.inbox import db
-from lemonaid.stand import changes, notes, pages, server
+from lemonaid.stand import browser_calls, changes, notes, pages, server
 from tests.grove import shared
 
 ROOM_KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
@@ -201,7 +201,7 @@ def test_a_jump_opens_the_lemons_page():
             switch_source=openclaw_chat.NAME,
         )
     window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
+    calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     assert calls.jump(f"openclaw:{ROOM_KEY}") == {"lemon": f"openclaw:{ROOM_KEY}"}
     assert calls.jump("claude:missing") == "No live lemon on claude:missing"
@@ -210,7 +210,7 @@ def test_a_jump_opens_the_lemons_page():
 
 def test_a_bookmark_is_not_jumped_to_from_a_phone():
     window = dict.fromkeys(("hide", "refresh", "leave", "stick", "drag", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
+    calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     assert "jump to it from the inbox or grove" in calls.jump("mark:abc")
 
@@ -340,8 +340,10 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
     live.fresh(load_config(), None)
     refreshed: list[int] = []
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "home"), lambda: None)
-    loading = server._WebApi(api.Shared(Config()), pr.no_state, {}, refresh=lambda: None, **window)
-    calls = server._WebApi(
+    loading = browser_calls.WebApi(
+        api.Shared(Config()), pr.no_state, {}, refresh=lambda: None, **window
+    )
+    calls = browser_calls.WebApi(
         api.Shared(Config(), grove=data.load(load_config())),
         pr.no_state,
         {},
@@ -349,7 +351,10 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
         **window,
     )
 
-    assert {"lemon_edit", "lemon_edit_info"} <= server._CALLS and "pin" not in server._CALLS
+    assert {
+        "lemon_edit",
+        "lemon_edit_info",
+    } <= browser_calls.CALLS and "pin" not in browser_calls.CALLS
     pinned = {"said": "pinned 1 lemon", "gone": False}
     assert calls.lemon_edit("pin", "claude:second", "") == pinned
     assert calls.lemon_edit("pin", "claude:first", "") == pinned
@@ -370,20 +375,20 @@ def test_a_phones_page_edits_a_lemon_it_knows_only_by_its_channel(monkeypatch):
 def test_a_page_asks_which_vaults_the_servers_links_open(tmp_path):
     config = Config(brief=BriefConfig(vaults=(tmp_path / "trove", tmp_path / "work")))
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(config), pr.no_state, {}, **window)
+    calls = browser_calls.WebApi(api.Shared(config), pr.no_state, {}, **window)
 
     assert calls.vaults() == ["trove", "work"]
-    assert "vaults" in server._CALLS
+    assert "vaults" in browser_calls.CALLS
 
 
 def test_a_page_attaches_and_removes_files():
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
+    calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     saved = calls.attach("a.txt", "text/plain", "aGk=")
     assert isinstance(saved, dict) and saved["size"] == 2
     assert calls.detach(saved["id"]) == ""
-    assert {"attach", "detach", "say"} <= server._CALLS
+    assert {"attach", "detach", "say"} <= browser_calls.CALLS
 
 
 def test_a_call_larger_than_any_attachment_is_refused_unread(served, monkeypatch):
@@ -401,7 +406,7 @@ def test_a_page_turns_push_notifications_on_through_named_calls():
         "push_test",
         "push_unsubscribe",
         "read",
-    } <= server._CALLS
+    } <= browser_calls.CALLS
 
 
 def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
@@ -409,7 +414,7 @@ def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
         db.add(conn, "claude:ada", "done with the fix", "ada", {})
         drawn = db.get_by_channel(conn, "claude:ada").created_at
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, {}, **window)
+    calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, {}, **window)
 
     calls.read("claude:ada", drawn - 1)  # it reported again after the page drew
     with db.connect() as conn:
@@ -424,14 +429,14 @@ def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
 def test_renaming_the_grove_saves_it_and_serves_its_pages_anew():
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
     served = pages.served(Config().web, pages.Grove())
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, served, **window)
+    calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, served, **window)
 
     assert calls.name_grove("Ada's grove", "#2e7d5b") == ""
     assert grove_name.current() == grove_name.GroveName("Ada's grove", "#2e7d5b")
     assert b'"name": "Ada\'s grove"' in served["manifest.webmanifest"][0]
     assert calls.data() is None or calls.data()["named"]["name"] == "Ada's grove"
     assert calls.name_grove("Ada", "blue") == "'blue' is not a color like #2e7d5b"
-    assert "name_grove" in server._CALLS
+    assert "name_grove" in browser_calls.CALLS
 
 
 def test_a_name_given_from_another_view_reaches_the_pages_with_the_next_load(monkeypatch):
@@ -459,7 +464,7 @@ def test_only_a_browser_on_this_machine_may_name_the_grove(served, monkeypatch):
 def test_a_saved_name_that_looks_like_markup_cannot_end_a_pages_script():
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
     served = pages.served(Config().web, pages.Grove())
-    calls = server._WebApi(api.Shared(Config()), pr.no_state, served, **window)
+    calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, served, **window)
 
     assert calls.name_grove("</script><script>globalThis.injected=1</script>", "") == ""
     assert b"\\u003c/script>\\u003cscript>globalThis.injected=1" in served["grove"][0]

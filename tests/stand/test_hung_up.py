@@ -6,7 +6,7 @@ import ssl
 import subprocess
 import threading
 
-from lemonaid.stand import server
+from lemonaid.stand import replies
 
 
 def _tls_pair(tmp_path) -> tuple[ssl.SSLSocket, ssl.SSLSocket]:
@@ -33,24 +33,24 @@ def _tls_pair(tmp_path) -> tuple[ssl.SSLSocket, ssl.SSLSocket]:
 
 def test_a_plain_socket_is_hung_up_only_once_its_peer_closes():
     ours, theirs = socket.socketpair()
-    assert not server._hung_up(ours)
+    assert not replies._hung_up(ours)
 
     theirs.close()
-    assert server._hung_up(ours)
+    assert replies._hung_up(ours)
 
 
 def test_a_tls_socket_is_hung_up_only_once_its_peer_closes(tmp_path):
     ours, page = _tls_pair(tmp_path)
-    assert not server._hung_up(ours)
+    assert not replies._hung_up(ours)
 
     page.close()
-    assert server._hung_up(ours)
+    assert replies._hung_up(ours)
 
 
 def test_a_tls_socket_whose_peer_sent_data_is_still_connected(tmp_path):
     ours, page = _tls_pair(tmp_path)
     page.sendall(b"x")
-    assert not server._hung_up(ours)
+    assert not replies._hung_up(ours)
 
 
 def test_a_tls_socket_holding_part_of_a_record_is_still_connected_and_does_not_block(tmp_path):
@@ -58,7 +58,7 @@ def test_a_tls_socket_holding_part_of_a_record_is_still_connected_and_does_not_b
     ours.settimeout(None)
     os.write(page.fileno(), b"\x17")  # the first byte of an application-data record
     answered: list[bool] = []
-    thread = threading.Thread(target=lambda: answered.append(server._hung_up(ours)), daemon=True)
+    thread = threading.Thread(target=lambda: answered.append(replies._hung_up(ours)), daemon=True)
     thread.start()
     thread.join(1)
 

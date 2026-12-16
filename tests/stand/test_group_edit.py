@@ -1,6 +1,6 @@
 from lemonaid.groups import store
 from lemonaid.inbox import db
-from lemonaid.stand import group_edit, server
+from lemonaid.stand import browser_calls, group_edit
 
 
 def _group(name: str, *lemons: str) -> None:
@@ -14,7 +14,7 @@ def _names() -> list[str]:
 
 
 def test_a_phone_may_edit_a_group_by_its_name():
-    assert {"group_edit", "group_edit_info"} <= server._CALLS
+    assert {"group_edit", "group_edit_info"} <= browser_calls.CALLS
 
 
 def test_a_group_is_renamed_recolored_and_deleted_with_its_lemons_left_alone():
