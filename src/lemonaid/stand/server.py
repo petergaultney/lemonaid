@@ -274,12 +274,12 @@ def _handler(
     served: abc.Mapping[str, tuple[bytes, str]],
     seen: changes.Changes,
     let_in: gate.Gate = gate.OPEN,
-    page_policy: str = sandbox.policy(()),
+    page_cdns: abc.Collection[str] = (),
     page_saved: abc.Callable[[str, str, str], None] = lambda owner, name, key: None,
 ) -> type[http.server.BaseHTTPRequestHandler]:
     """*served* is each page and icon by its path, with its content type (`pages.served`).
-    *page_policy* is the CSP a lemon's page runs under, and *page_saved* hears what a page saved
-    with `notify` (`sandbox`)."""
+    *page_cdns* is where a lemon's page may load scripts from, and *page_saved* hears what a page
+    saved with `notify` (`sandbox`)."""
 
     class Handler(connections.Traced):
         protocol_version = "HTTP/1.1"  # a page's calls share one connection, not one each
@@ -333,7 +333,9 @@ def _handler(
             self.send_header("Content-Type", answer.kind)
             self.send_header("Content-Length", str(len(answer.content)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Security-Policy", page_policy)
+            secure = let_in.secure or self.headers.get("X-Forwarded-Proto") == "https"
+            policy = sandbox.policy(page_cdns, self.headers.get("Host", ""), secure)
+            self.send_header("Content-Security-Policy", policy)
             self.send_header("X-Content-Type-Options", "nosniff")
             for name, value in answer.headers.items():
                 self.send_header(name, value)
@@ -635,7 +637,7 @@ def serve(
         calls,
         served,
         seen,
-        page_policy=sandbox.policy(config.web.page_cdns),
+        page_cdns=config.web.page_cdns,
         page_saved=wake.waker(),
     )
     listen.run(places, port, handler_for, tls, told, every)

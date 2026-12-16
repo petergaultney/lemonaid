@@ -9,6 +9,7 @@ page's store under `state/<key>`, the one thing a page may write.
 """
 
 import json
+import re
 import typing as ty
 import urllib.parse
 from collections import abc
@@ -20,6 +21,7 @@ PREFIX = "p/"
 _HELPER = f"{store.RESERVED}/page.js"
 _STATE = f"{store.RESERVED}/state/"
 _CORS = {"Access-Control-Allow-Origin": "null"}  # a sandboxed page's origin, for its store
+_HOST = re.compile(r"[\w.-]+(?::\d+)?", re.ASCII)  # WebKit takes no IPv6 address in a policy
 
 
 class Answer(ty.NamedTuple):
@@ -29,9 +31,15 @@ class Answer(ty.NamedTuple):
     headers: dict[str, str]
 
 
-def policy(cdns: abc.Iterable[str]) -> str:
-    """The pages' Content-Security-Policy, allowing scripts and styles from *cdns* too."""
+def policy(cdns: abc.Iterable[str], host: str, secure: bool) -> str:
+    """The pages' Content-Security-Policy, allowing scripts and styles from *cdns* too.
+
+    *host* is the request's `Host`, and *secure* whether the browser asked over HTTPS. WebKit
+    matches a sandboxed page's `fetch` against its opaque origin, so `'self'` alone refuses the
+    page its own store there, and so does a host without a scheme. An `http://` source would let
+    an HTTPS page call the same host over HTTP."""
     hosts = " ".join(cdns)
+    here = f"{'https' if secure else 'http'}://{host}" if _HOST.fullmatch(host) else ""
     return "; ".join(
         (
             "sandbox allow-scripts allow-downloads",
@@ -40,7 +48,7 @@ def policy(cdns: abc.Iterable[str]) -> str:
             f"style-src 'self' 'unsafe-inline' {hosts}".strip(),
             f"font-src 'self' data: {hosts}".strip(),
             "img-src 'self' data: blob:",
-            "connect-src 'self'",
+            f"connect-src 'self' {here}".strip(),
             "frame-ancestors 'self'",
             "form-action 'none'",
             "base-uri 'self'",
