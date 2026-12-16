@@ -58,7 +58,7 @@ def test_a_body_change_made_during_the_turn_wakes_nobody_and_a_later_comment_doe
         doc.write_text(doc.read_text() + '\n{{authorId="human" author="Human">>why?<<}}\n')
         thread.join(5)
         assert not thread.is_alive() and not errors
-        assert len(sent) == 1 and "why?" in sent[0] and "own paragraph" not in sent[0]
+        assert len(sent) == 1 and "why?" in sent[0] and "body of" not in sent[0]
     finally:
         stop.set()
         thread.join(5)

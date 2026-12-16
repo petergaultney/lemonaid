@@ -22,7 +22,7 @@ lemonaid watch openclaw stop <doc>
 - **A thread needs a reply.** A thread is an optional `{==highlight==}` followed by
   `{{author="..." ...>>text<<}}` blocks with nothing between them. It is unanswered when its
   last block is not signed `--me` or one of the `--legacy` names. The waiter reports a thread
-  when it becomes unanswered, and again when an unanswered thread gains a block.
+  when it becomes unanswered, and again when an unanswered thread gains a block. The wake quotes the highlighted text (or the line a highlight-less comment sits on) ahead of the comment, so the lemon needn't open the doc to see what it is about.
 - **The body changed**, once the text outside comment threads has been unchanged for
   `--quiet` seconds (20 by default). A human can get the lemon's attention by editing the
   doc, without writing a comment. Replies inside threads don't count, and neither do the
