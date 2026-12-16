@@ -167,12 +167,13 @@ lemonaid reads none of Codex's own files to learn about threads. The scout host 
 private `codex app-server` on stdio (never Codex's shared daemon) and writes what Codex has
 stored about every thread lemonaid has asked about to
 `~/.local/state/lemonaid/codex/threads-v2.json`: whether it exists or is archived, its
-directory, title, parent, rollout path and source, such as `cli` or `exec`. It re-reads
-them each minute, and sooner for a thread it
-hasn't read. Hooks, the inbox and commands read that file. A thread not in it yet is asked
-of a short-lived app-server, which also starts the scout host. With no Codex to ask, a thread
-counts as unknown, never as gone. The handoff ready marker and typed phrases come from
-`thread/turns/list` and hook trust from `hooks/list`.
+directory, title, parent, rollout path and source, such as `cli` or `exec`. It re-reads them
+each minute, and sooner for a thread it hasn't read. A thread Codex says is gone is asked
+about again every ten minutes, or at the next refresh after one of its hooks runs, because
+Codex searches all its sessions for it. Hooks, the inbox and commands read that file. A
+thread not in it yet is asked of a short-lived app-server, which also starts the scout host.
+With no Codex to ask, a thread counts as unknown, never as gone. The handoff ready marker
+and typed phrases come from `thread/turns/list` and hook trust from `hooks/list`.
 
 Rate limits come from `account/rateLimits/read`. While something asks for them, the same
 server re-reads them each minute into `limits.json` in that directory. With no answer from

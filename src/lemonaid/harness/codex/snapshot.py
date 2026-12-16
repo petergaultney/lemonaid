@@ -1,6 +1,8 @@
 """The Codex service's answers in a file, and the threads lemonaid has asked about.
 
 A reader marks each thread it asks about (`interested`), so the service keeps it current.
+A Codex hook marks the thread it runs in (`running`), so the service asks again about one it
+had read as gone: Codex stores a new thread only at its first prompt.
 The snapshot's mtime is when the service last refreshed it; one older than `STALE` is from
 a service that has stopped, and its answers are not used.
 
@@ -81,6 +83,27 @@ def interested(threads: abc.Iterable[str]) -> None:
                 (root / thread).touch()
     except OSError as error:
         _log.warning("could not record interest in Codex threads: %s", error)
+
+
+def running(thread: str) -> None:
+    """Mark *thread* as asked about, and running, now."""
+    if not _THREAD_ID.fullmatch(thread):
+        return
+
+    path = _interest() / thread
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(str(time.time()))
+    except OSError as error:
+        _log.warning("could not record a running Codex thread: %s", error)
+
+
+def ran_at(thread: str) -> float:
+    """When *thread* was last marked `running` (Unix seconds), 0 if never."""
+    try:
+        return float((_interest() / thread).read_text() or 0)
+    except (OSError, ValueError):
+        return 0.0
 
 
 def interest() -> dict[str, float]:

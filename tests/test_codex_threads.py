@@ -191,6 +191,63 @@ def test_the_service_keeps_one_server_and_refreshes_what_was_asked(codex):
     first.close()
 
 
+@pytest.fixture
+def asked(monkeypatch):
+    """The threads each refresh asks about; only `_LIVE` exists."""
+    batches: list[set[str]] = []
+
+    def read(server, wanted, timeout):
+        batches.append(set(wanted))
+        return {t: _thread(t) if t == _LIVE else None for t in wanted}
+
+    monkeypatch.setattr(service.stored, "read", read)
+    monkeypatch.setattr(service.thread_name, "catch_up", lambda server, answers: None)
+    monkeypatch.setattr(service, "_server", lambda state: object())
+    return batches
+
+
+def test_a_gone_thread_is_asked_about_again_only_after_a_while(asked):
+    state = service._State()
+    for _ in range(2):
+        service._refresh(state, {_LIVE, _UNKNOWN}, False)
+
+    assert asked == [{_LIVE, _UNKNOWN}, {_LIVE}]
+    assert snapshot.read() == {_LIVE: _thread(_LIVE), _UNKNOWN: None}
+
+    state.gone[_UNKNOWN] -= service.GONE_AGAIN
+    service._refresh(state, {_LIVE, _UNKNOWN}, False)
+    assert asked[-1] == {_LIVE, _UNKNOWN}
+
+
+def test_a_refresh_with_only_gone_threads_keeps_its_server(codex, monkeypatch):
+    codex(**_PLAN)
+    monkeypatch.setattr(service, "_TIMEOUT", 5.0)
+    state = service._State()
+    service._refresh(state, {_UNKNOWN}, False)
+    first = state.server
+
+    service._refresh(state, {_UNKNOWN}, False)
+
+    assert first is not None and state.server is first and not state.unavailable
+    first.close()
+
+
+def test_a_gone_thread_whose_hook_runs_is_asked_about_again(monkeypatch, asked):
+    monkeypatch.setattr(threads, "_ask", lambda missing: {})
+    state = service._State()
+    service._refresh(state, {_UNKNOWN}, False)
+
+    threads.get([_UNKNOWN], running=True)
+    snapshot.interested([_UNKNOWN])
+    for _ in range(2):
+        service._refresh(state, {_UNKNOWN}, False)
+    assert asked == [{_UNKNOWN}] * 3  # it may not be stored yet, so it is asked more than once
+
+    monkeypatch.setattr(service, "_STORES", -1.0)
+    service._refresh(state, {_UNKNOWN}, False)
+    assert asked[-1] == set()
+
+
 def test_the_service_replaces_a_server_that_died(codex):
     codex(**_PLAN)
     state = service._State()

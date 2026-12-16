@@ -74,6 +74,14 @@ def test_a_prompt_asks_codex_nothing_when_the_snapshot_has_the_name(monkeypatch)
     _hook("UserPromptSubmit")
 
 
+def test_a_prompt_has_the_service_look_again_for_a_thread_it_read_as_gone(stored, names):
+    snapshot.write({_THREAD: None})
+
+    thread_name.push(_THREAD)
+
+    assert snapshot.ran_at(_THREAD) > 0
+
+
 def test_a_name_the_snapshot_has_wrong_is_set(stored, names):
     _lemon("Remote names")
     snapshot.write({_THREAD: codex_fakes.thread(_THREAD, name="Codex's generated title")})
