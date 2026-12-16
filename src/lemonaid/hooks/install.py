@@ -14,6 +14,10 @@ Both read hooks in the same format, Claude from `~/.claude/settings.json` and Co
   after a Write that created a file: deliver the docs the lemon's packages and triggers
   call for (`docs/hook.py`).
 
+Claude also gets the hooks that put a session in the inbox: `lemonaid claude session-start`
+registers it when it starts, `lemonaid claude submit` marks it working, and `lemonaid claude
+notify` marks it as needing its user when it stops, asks a question or wants permission.
+
 Codex also gets `lemonaid codex turn`, run without Codex waiting for it, on UserPromptSubmit,
 PreToolUse, PostToolUse, Interrupt and PostModelRequest. It records the lemon's turns and what it is doing (`harness/codex/turns.py`), and clears a
 permission notice when its requested tool starts or returns.
@@ -84,6 +88,26 @@ def previous_own_change_command(harness: str) -> str:
     return f"sh -c {shlex.quote(script)}"
 
 
+_CLAUDE_INBOX = (
+    ("SessionStart", install_hooks.REGISTER_COMMAND, "register"),
+    ("UserPromptSubmit", install_hooks.SUBMIT_COMMAND, "working"),
+    ("Stop", install_hooks.NOTIFY_COMMAND, "needs-you"),
+    ("PermissionRequest", install_hooks.NOTIFY_COMMAND, "needs-you"),
+    ("Notification", install_hooks.NOTIFY_COMMAND, "needs-you"),
+)
+_MATCHERS = {"PermissionRequest": "AskUserQuestion", "Notification": "permission_prompt"}
+_PURPOSES = {
+    "register": "add each session to the inbox when it starts",
+    "working": "show a session as working when you send it a prompt",
+    "needs-you": "mark a session as needing you",
+    "own-change": "keep a lemon's own edits and pushes from waking it",
+    "stop": "check that a lemon with a brief is being watched before its turn ends",
+    "session-start": "start watching for a lemon with a brief",
+    "session-end": "tell a session you quit from one that crashed",
+    "docs": "give a lemon the docs its work calls for",
+    "turn": "record a lemon's turns and what it is doing",
+}
+
 _CODEX_TURN_COMMAND = "lemonaid codex turn"
 _CODEX_TOOL_USED_COMMAND = "lemonaid codex tool-used"  # before the turn hook took its place
 SESSION_END_CODEX = "lemonaid codex session-end"
@@ -145,6 +169,7 @@ def _handler_fields(harness: str, event: str, name: str) -> dict[str, object]:
 def hooks(harness: str) -> list[tuple[str, str, str]]:
     """(event, command, name) for every hook lemonaid installs in `harness`."""
     return [
+        *(_CLAUDE_INBOX if harness == "claude" else ()),
         ("PreToolUse", own_change_command(harness), "own-change"),
         ("PostToolUse", own_change_command(harness), "own-change"),
         ("Stop", stop_command(harness), "stop"),
@@ -241,7 +266,14 @@ def install(
         *(_without_legacy(path, dry_run) if harness == "claude" else []),
         *(
             install_hooks.install(
-                event, command, path, dry_run, fields=_handler_fields(harness, event, name)
+                event,
+                command,
+                path,
+                dry_run,
+                matcher=_MATCHERS.get(event, ""),
+                fields=_handler_fields(harness, event, name),
+                purpose=_PURPOSES[name],
+                keep_scope=(event, command, name) not in _CLAUDE_INBOX,
             )
             for event, command, name in hooks(harness)
             if not events or event in events

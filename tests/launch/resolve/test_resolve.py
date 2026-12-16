@@ -103,6 +103,21 @@ def test_legacy_name_wins_for_harness_and_explicit_preset_disambiguates():
     assert resolve.resolve(config, preset="sol").line == "codex --no-daemon -m sol"
 
 
+def test_an_empty_config_starts_claude():
+    actual = resolve.resolve(TmuxSessionConfig(), extra=["--model", "small"])
+
+    assert actual.windows == ("claude --model small",)
+
+
+def test_presets_without_a_default_do_not_start_claude():
+    config = TmuxSessionConfig(
+        launch=launch_config.Settings(presets={"codex": launch_config.Preset("codex")})
+    )
+
+    with pytest.raises(ValueError, match="set `default` under"):
+        resolve.resolve(config)
+
+
 def test_bad_default_preset_is_not_an_executable():
     config = TmuxSessionConfig(launch=launch_config.Settings(default="typo"))
     with pytest.raises(ValueError, match="No lemon preset"):

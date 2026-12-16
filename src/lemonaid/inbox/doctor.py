@@ -103,10 +103,12 @@ def report() -> list[str]:
     known_ttys = {r.metadata.get("tty") for r in known if r.metadata.get("tty")}
     config = load_config()
 
-    hook_installed = (
-        "SessionStart" in json.loads(install_hooks.settings_path().read_text()).get("hooks", {})
-        if install_hooks.settings_path().exists()
-        else False
+    starts = (
+        install_hooks.load(install_hooks.settings_path()).get("hooks", {}).get("SessionStart", [])
+    )
+    hook_installed = all(
+        install_hooks.covers(starts, "SessionStart", install_hooks.REGISTER_COMMAND, source)
+        for source in ("startup", "resume")
     )
 
     gone = transcript.missing(known)
@@ -124,7 +126,7 @@ def report() -> list[str]:
         f"  {len(placed)} of those have a recorded tmux window to be placed in",
         "",
         "SessionStart hook",
-        f"  {'installed' if hook_installed else 'NOT installed - run `lemonaid claude hooks`'}",
+        f"  {'installed' if hook_installed else 'NOT installed - run `lemonaid hooks install --harness claude`'}",
     ]
 
     if not hook_installed:

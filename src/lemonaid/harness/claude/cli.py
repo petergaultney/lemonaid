@@ -261,8 +261,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "itself - and where it is running - the moment it starts or is resumed.\n\n"
         "The other hooks need a turn: a session that has not been spoken to yet "
         "is invisible to lemonaid, which is exactly the session a restore needs "
-        "to find. Opt-in because it changes what the inbox holds: sessions that "
-        "exist, rather than sessions that have said something.\n\n"
+        "to find. `lemonaid hooks install` adds this one with lemonaid's others.\n\n"
         "Editing is additive - your own hooks are never touched, and installing "
         "twice does nothing the second time.",
         formatter_class=argparse.RawDescriptionHelpFormatter,

@@ -32,6 +32,12 @@ class Resolved:
         )
 
 
+def configured(config: TmuxSessionConfig) -> bool:
+    """Whether the config names any lemon or layout, so nothing built in applies."""
+    chosen = config.launch
+    return bool(config.templates or chosen.presets or chosen.default or chosen.shape)
+
+
 def resolve(
     config: TmuxSessionConfig,
     harness: str = "default",
@@ -61,9 +67,15 @@ def resolve(
         entry = config.launch.presets[selected]
         line = shlex.join([entry.harness, *entry.args])
     elif selected == "default":
-        if not (shape or config.launch.shape):
-            raise ValueError("No tmux-session template 'default' in config")
-        line = ""
+        if shape or config.launch.shape:
+            line = ""
+        elif configured(config):
+            raise ValueError(
+                "No default lemon in config: set `default` under [launch] to a preset's name, "
+                "or pass --preset"
+            )
+        else:
+            line = launch_config.BUILT_IN.harness
     else:
         line = shlex.quote(selected)
 

@@ -231,8 +231,8 @@ error — so the failure presents as success. `doctor` names those first.
 ## Recording sessions that haven't spoken
 
 ```bash
-lemonaid claude hooks           # install the SessionStart hook
-lemonaid claude hooks --dry-run
+lemonaid hooks install --harness claude   # all of lemonaid's Claude hooks, SessionStart among them
+lemonaid claude hooks                     # the SessionStart hook alone
 ```
 
 Every other Claude hook needs a user turn, so a session nobody has talked to yet is not in the inbox at
@@ -318,7 +318,7 @@ way to acquire a directory. Use it when a session is wanted but the terminal sho
 An unattached session nobody asked for is worse than no session: it clutters the session
 list and competes for the directory when something later tries to resolve who works there.
 
-`--preset NAME` selects a named lemon from `[launch.presets.NAME]`. `--harness NAME` preserves existing `[tmux-session.templates].NAME` entries, then tries preset names, and otherwise names an executable directly. With neither, `[launch] default` selects the lemon or the legacy `default` template applies.
+`--preset NAME` selects a named lemon from `[launch.presets.NAME]`. `--harness NAME` preserves existing `[tmux-session.templates].NAME` entries, then tries preset names, and otherwise names an executable directly. With neither, `[launch] default` selects the lemon or the legacy `default` template applies; with no preset or template in config at all, it is `claude`.
 
 Select session shape separately with `--shape NAME`, or `[launch] shape`. New `[tmux-session.shapes.NAME]` entries define `windows` and a zero-based `lemon_window`. Without a selected shape, legacy templates keep their layout; new presets/executables use the legacy default layout or one shell window. See [config](config.md#independent-session-shapes-and-lemon-presets).
 

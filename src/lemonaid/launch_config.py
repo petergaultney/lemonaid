@@ -25,6 +25,10 @@ class Settings:
     presets: dict[str, Preset] = field(default_factory=dict)
 
 
+BUILT_IN = Preset("claude")
+# What starts when the config names no preset or template at all.
+
+
 def _strings(value: object, label: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f"{label} must be an array of strings")

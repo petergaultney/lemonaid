@@ -3,6 +3,8 @@
 import json
 import shlex
 
+import pytest
+
 from lemonaid.hooks import install
 
 _FOLDER_NOTES = {
@@ -84,11 +86,94 @@ def test_claude_install_replaces_the_edit_and_write_only_hook(tmp_path):
         install.own_change_command("claude"),
         install.docs_created_command(),
     ]
-    assert _commands(settings, "Stop") == ["lemonaid claude waiter-check"]
+    assert _commands(settings, "Stop") == [
+        "lemonaid claude notify",
+        "lemonaid claude waiter-check",
+    ]
     assert _commands(settings, "SessionStart") == [
+        "lemonaid claude session-start",
         "lemonaid hooks session-start --harness claude",
         install.docs_command("claude"),
     ]
+
+
+def test_claude_install_keeps_hand_pasted_inbox_hooks_and_adds_the_missing_ones(tmp_path):
+    settings = tmp_path / "settings.json"
+    pasted = {
+        "matcher": "permission_prompt|idle_prompt",
+        "hooks": [{"type": "command", "command": "lemonaid claude notify"}],
+    }
+    settings.write_text(json.dumps({"hooks": {"Notification": [pasted]}}))
+
+    install.install("claude", settings)
+
+    saved = json.loads(settings.read_text())["hooks"]
+    assert saved["Notification"] == [pasted]
+    assert [entry.get("matcher") for entry in saved["PermissionRequest"]] == ["AskUserQuestion"]
+    assert "lemonaid claude submit" in _commands(settings, "UserPromptSubmit")
+    assert all("already installed" in line for line in install.install("claude", settings))
+
+
+def test_the_same_command_under_another_matcher_does_not_count_as_installed(tmp_path):
+    settings = tmp_path / "settings.json"
+    idle = {
+        "matcher": "idle_prompt",
+        "hooks": [{"type": "command", "command": "lemonaid claude notify"}],
+    }
+    resumed = {
+        "matcher": "resume",
+        "hooks": [{"type": "command", "command": "lemonaid claude session-start"}],
+    }
+    settings.write_text(json.dumps({"hooks": {"Notification": [idle], "SessionStart": [resumed]}}))
+
+    install.install("claude", settings)
+
+    saved = json.loads(settings.read_text())["hooks"]
+    assert [entry["matcher"] for entry in saved["Notification"]] == [
+        "idle_prompt",
+        "permission_prompt",
+    ]
+    assert _commands(settings, "SessionStart").count("lemonaid claude session-start") == 2
+    assert all("already installed" in line for line in install.install("claude", settings))
+
+
+@pytest.mark.parametrize("harness", install.HARNESSES)
+def test_a_hook_limited_to_some_tools_keeps_its_limit(tmp_path, harness):
+    settings = tmp_path / "hooks.json"
+    command = install.own_change_command(harness)
+    limited = {"matcher": "Bash", "hooks": [{"type": "command", "command": command}]}
+    settings.write_text(json.dumps({"hooks": {"PreToolUse": [limited]}}))
+
+    install.install(harness, settings)
+
+    entries = json.loads(settings.read_text())["hooks"]["PreToolUse"]
+    ours = [e for e in entries if any(h["command"] == command for h in e["hooks"])]
+    assert [e.get("matcher") for e in ours] == ["Bash"]
+
+
+def test_a_matcher_on_an_event_that_ignores_it_still_counts(tmp_path):
+    settings = tmp_path / "settings.json"
+    stop = {
+        "matcher": "anything",
+        "hooks": [{"type": "command", "command": "lemonaid claude notify"}],
+    }
+    settings.write_text(json.dumps({"hooks": {"Stop": [stop]}}))
+
+    install.install("claude", settings)
+
+    assert _commands(settings, "Stop").count("lemonaid claude notify") == 1
+
+
+def test_uninstall_keeps_a_hook_sharing_an_entry_with_lemonaids(tmp_path):
+    settings = tmp_path / "settings.json"
+    mine = {"type": "command", "command": "say done"}
+    shared = {"hooks": [{"type": "command", "command": "lemonaid claude notify"}, mine]}
+    settings.write_text(json.dumps({"hooks": {"Stop": [shared]}}))
+
+    install.install("claude", settings)
+    install.uninstall("claude", settings)
+
+    assert json.loads(settings.read_text())["hooks"] == {"Stop": [{"hooks": [mine]}]}
 
 
 def test_a_dry_run_changes_nothing(tmp_path):
@@ -98,6 +183,7 @@ def test_a_dry_run_changes_nothing(tmp_path):
 
     assert not settings.exists()
     assert all(line.startswith("would add") for line in lines)
+    assert not any("sh -c" in line for line in lines)
 
 
 def test_codex_install_replaces_the_old_tool_used_hook_with_the_turn_hook(tmp_path, monkeypatch):

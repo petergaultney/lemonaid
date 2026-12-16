@@ -40,12 +40,21 @@ class Window(ty.NamedTuple):
     environment: abc.Mapping[str, str] = _NO_ENVIRONMENT  # what its shell starts with
 
 
+def _default_layout(config: TmuxSessionConfig) -> resolve.Resolved | None:
+    if not resolve.configured(config):
+        return None
+
+    try:
+        return resolve.resolve(config)
+    except ValueError:
+        return None
+
+
 def others(config: TmuxSessionConfig) -> list[Window]:
     """The default layout's windows other than its lemon window, in layout order; none
     without a default layout."""
-    try:
-        resolved = resolve.resolve(config)
-    except ValueError:
+    resolved = _default_layout(config)
+    if resolved is None:
         return []
 
     return [
@@ -57,10 +66,8 @@ def others(config: TmuxSessionConfig) -> list[Window]:
 
 def lemon_slot(config: TmuxSessionConfig) -> int | None:
     """The default layout's lemon window, or None without a default layout."""
-    try:
-        return resolve.resolve(config).lemon_window
-    except ValueError:
-        return None
+    resolved = _default_layout(config)
+    return resolved.lemon_window if resolved else None
 
 
 def settle(windows: abc.Sequence[Window], held: abc.Set[int]) -> list[Window]:
