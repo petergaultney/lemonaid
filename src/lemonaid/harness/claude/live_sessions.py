@@ -23,10 +23,10 @@ def _started(text: str, utc: bool) -> float | None:
     return calendar.timegm(parsed) if utc else time.mktime(parsed)
 
 
-def _listing(pids: list[int]) -> str | None:
+def _listing(pids: list[int], columns: str = "pid=,tty=,lstart=,args=") -> str | None:
     try:
         result = subprocess.run(
-            ["ps", "-o", "pid=,tty=,lstart=,args=", "-p", ",".join(map(str, pids))],
+            ["ps", "-o", columns, "-p", ",".join(map(str, pids))],
             capture_output=True,
             text=True,
             timeout=_PS_TIMEOUT_SECONDS,
@@ -72,3 +72,32 @@ def by_tty() -> dict[str, set[str]] | None:
             continue
         found.setdefault(f"/dev/{tty}", set()).add(session.session_id)
     return found
+
+
+def holds(session_id: str, tty: str) -> bool | None:
+    """Whether the Claude process of the live session whose ID starts with *session_id* runs on
+    *tty* (`/dev/ttys001`) and has its foreground now, from `ps` on that one process; None if it
+    couldn't say. A process that lost the foreground (a job stopped behind another) takes no keys."""
+    found = [s for s in session_socket.live() if s.session_id.startswith(session_id)]
+    if len(found) != 1:
+        return False if not found else None
+
+    (session,) = found
+    listing = _listing([session.pid], "pid=,tty=,stat=,lstart=,args=")
+    if listing is None:
+        return None
+
+    for line in listing.splitlines():
+        fields = line.split(maxsplit=9)  # lstart is five words
+        if len(fields) < 9 or os.path.basename(fields[8]) != "claude":
+            continue
+
+        started = _started(" ".join(fields[3:8]), utc=False)
+        return (
+            f"/dev/{fields[1]}" == tty
+            and "+" in fields[2]
+            and started is not None
+            and started == _started(session.proc_start, utc=True)
+        )
+
+    return False
