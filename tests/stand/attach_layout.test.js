@@ -1,5 +1,5 @@
 // The message box's attach buttons laid out by a real Chrome (src/lemonaid/stand/lemon.html with
-// phone.css), measured rather than read from the CSS. Skipped where no Chrome is installed.
+// phone.css), measured rather than read from the CSS.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -14,6 +14,10 @@ const CHROMES = [
   "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
 ].filter(Boolean);
 const chrome = CHROMES.find(each => fs.existsSync(each));
+// Under Codex's macOS sandbox Chrome cannot register with the window server and aborts, which
+// shows the user a crash dialog for each launch.
+const skip = !chrome ? "no Chrome installed"
+  : process.env.CODEX_SANDBOX ? "Chrome aborts inside a Codex sandbox" : false;
 
 const MEASURE = `<script>addEventListener("load", () => {
   const box = selector => { const b = document.querySelector(selector).getBoundingClientRect(); return {left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height}; };
@@ -28,7 +32,10 @@ const MEASURE = `<script>addEventListener("load", () => {
   document.title = "M" + JSON.stringify({photosOver: overshoot("#attachPhotos svg"), clipOver: overshoot("#attach svg"), compose: box(".compose"), photos: box("#attachPhotos"), clip: box("#attach"), photosIcon: box("#attachPhotos svg"), clipIcon: box("#attach svg"), text: box("#text")});
 });</script></body>`;
 
+let page;
+
 function measured() {
+  if (page) return page;
   const css = fs.readFileSync(path.join(stand, "phone.css"), "utf8");
   const html = fs.readFileSync(path.join(stand, "lemon.html"), "utf8")
     .replace("<style>", `<style>\n${css}</style>\n<style>`)
@@ -40,10 +47,11 @@ function measured() {
     "--headless=new", "--disable-gpu", "--no-sandbox", `--user-data-dir=${path.join(dir, "profile")}`,
     "--window-size=392,820", "--dump-dom", "--virtual-time-budget=2000", `file://${path.join(dir, "page.html")}`,
   ], {encoding: "utf8"});
-  return JSON.parse(/<title>M(.*?)<\/title>/.exec(run.stdout)[1]);
+  page = JSON.parse(/<title>M(.*?)<\/title>/.exec(run.stdout)[1]);
+  return page;
 }
 
-test("the attach buttons are small, touch each other almost, and sit close to the box's edge and text", {skip: !chrome}, () => {
+test("the attach buttons are small, touch each other almost, and sit close to the box's edge and text", {skip}, () => {
   const m = measured();
   assert.equal(m.photos.width, 28);
   assert.equal(m.clip.width, 28);
@@ -54,7 +62,7 @@ test("the attach buttons are small, touch each other almost, and sit close to th
   assert.ok(m.photosIcon.width >= 24, "the icon fills its button");
 });
 
-test("both icons are the same size and sit level with each other and with a one-line message box", {skip: !chrome}, () => {
+test("both icons are the same size and sit level with each other and with a one-line message box", {skip}, () => {
   const m = measured(), middle = b => (b.top + b.bottom) / 2;
   assert.equal(m.photosIcon.width, m.clipIcon.width);
   assert.equal(m.photosIcon.height, m.clipIcon.height);
@@ -62,7 +70,7 @@ test("both icons are the same size and sit level with each other and with a one-
   assert.ok(Math.abs(middle(m.photosIcon) - middle(m.text)) <= 1, `icons ${middle(m.photosIcon) - middle(m.text)}px off the box's middle`);
 });
 
-test("neither icon's drawing is cut off by its svg", {skip: !chrome}, () => {
+test("neither icon's drawing is cut off by its svg", {skip}, () => {
   const m = measured();
   for (const [name, over] of [["picture", m.photosOver], ["paperclip", m.clipOver]])
     for (const side of ["left", "top", "right", "bottom"])
