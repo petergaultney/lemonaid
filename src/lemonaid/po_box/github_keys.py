@@ -11,6 +11,7 @@ import urllib.request
 from collections import abc
 from pathlib import Path
 
+from .. import slots
 from ..home import journal
 from ..log import get_logger
 from . import sshsig
@@ -33,7 +34,7 @@ def from_github(login: str) -> str:
         f"https://github.com/{login}.keys", headers={"User-Agent": "lemonaid"}
     )
     try:
-        with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
+        with slots.yielded(), urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
             return response.read(_MAX_BYTES).decode("utf-8")
     except (urllib.error.URLError, UnicodeError, TimeoutError) as error:
         raise OSError(f"can't fetch {login}'s keys from GitHub: {error}") from error

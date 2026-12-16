@@ -16,12 +16,14 @@ import threading
 from collections import abc
 from pathlib import Path
 
+from .. import slots
 from ..log import get_logger
 from . import waits
 
 _log = get_logger("watch.kqueue_waits")
 
 IDLE = 45.0  # under `wait_state.STALE` less the heartbeat's own minute, so an idle loop never looks deaf
+_AT_ONCE = 2  # loops checking at once: with two, one slow check doesn't hold up the rest
 _O_EVTONLY = getattr(os, "O_EVTONLY", 0x8000)  # an fd that only watches, so it holds no volume busy
 
 
@@ -70,6 +72,7 @@ class Hub:
     idle = IDLE
 
     def __init__(self) -> None:
+        self.slots = slots.Slots(_AT_ONCE)
         self._kq = select.kqueue()
         self._lock = threading.Lock()
         self._nodes: dict[tuple[str, int], _Node] = {}
@@ -93,7 +96,13 @@ class Hub:
             select.KQ_EV_ADD | select.KQ_EV_CLEAR,
             _VNODE_FLAGS,
         )
-        self._kq.control([event], 0)
+        try:
+            self._kq.control([event], 0)
+        except OSError:
+            self._close(node)
+            self._missing.add(node)
+            raise
+
         return True
 
     def _close(self, node: _Node) -> None:
@@ -123,9 +132,16 @@ class Hub:
 
     def _attach(self, key: tuple[str, int], wake: threading.Event | None, contents: bool) -> None:
         """Watch *key* for *wake*, or with no *wake* as the directory of a watched path."""
-        node = self._nodes.get(key)
-        if node is None:
-            node = self._nodes[key] = _Node(path=key[0], pid=key[1])
+        new = key not in self._nodes
+        node = self._nodes.setdefault(key, _Node(path=key[0], pid=key[1]))
+        # Counted before anything that can fail, so that `_detach` undoes a failed attach.
+        if wake is None:
+            node.helping += 1
+        else:
+            node.wakes[wake] = node.wakes.get(wake, 0) + 1
+        node.contents += contents
+
+        if new:
             if node.path:
                 self._open(node)
             else:
@@ -140,12 +156,7 @@ class Hub:
                 except ProcessLookupError:
                     if wake:
                         wake.set()  # already gone
-        if wake is None:
-            node.helping += 1
-        else:
-            node.wakes[wake] = node.wakes.get(wake, 0) + 1
         if contents:
-            node.contents += 1
             self._refresh_files(node)
 
     def _detach(self, key: tuple[str, int], wake: threading.Event | None, contents: bool) -> None:
@@ -155,7 +166,8 @@ class Hub:
 
         if contents:
             node.contents -= 1
-            self._refresh_files(node)
+            if not node.contents:
+                self._refresh_files(node)  # which closes them
         if wake is None:
             node.helping -= 1
         else:
@@ -180,18 +192,28 @@ class Hub:
         keys = {(str(path), 0) for path in watched} | {("", pid) for pid in pids if pid > 0}
         parents = {(str(path.parent), 0) for path in watched}
         directories = {(str(Path(d).expanduser().absolute()), 0) for d in contents}
-        with self._lock:
-            for key in keys:
-                self._attach(key, wake, key in directories)
-            for key in parents:
-                self._attach(key, None, False)
+        wanted = [
+            *((key, wake, key in directories) for key in keys),
+            *((key, None, False) for key in parents),
+        ]
+        attached: list[tuple[tuple[str, int], threading.Event | None, bool]] = []
+
+        def detach_all() -> None:
+            while attached:
+                self._detach(*attached.pop())
 
         def unwatch() -> None:
             with self._lock:
-                for key in keys:
-                    self._detach(key, wake, key in directories)
-                for key in parents:
-                    self._detach(key, None, False)
+                detach_all()
+
+        with self._lock:
+            try:
+                for each in wanted:
+                    attached.append(each)
+                    self._attach(*each)
+            except OSError:
+                detach_all()  # before another loop can attach to what wasn't registered
+                raise
 
         return unwatch
 

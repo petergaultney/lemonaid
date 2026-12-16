@@ -5,16 +5,20 @@ host gives its scouts a kqueue hub (`kqueue_waits`), so an idle loop sleeps up t
 seconds and wakes early when one of its files, directories or processes changes.
 """
 
+import sys
 import threading
 import typing as ty
 from collections import abc
 from pathlib import Path
+
+from .. import slots
 
 Unwatch = abc.Callable[[], None]
 
 
 class Waits(ty.Protocol):
     idle: float | None  # the longest idle sleep; None keeps each loop's own interval
+    slots: slots.Slots  # the loops hold one while they check
 
     def watch(
         self,
@@ -34,6 +38,7 @@ class Waits(ty.Protocol):
 
 class _Timers:
     idle = None
+    slots = slots.Slots(sys.maxsize)
 
     def watch(
         self,

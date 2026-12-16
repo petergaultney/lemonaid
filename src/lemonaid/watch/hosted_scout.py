@@ -7,6 +7,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
+from .. import slots
 from ..brief import attached, identity
 from ..harness.claude import session_socket
 from ..harness.openclaw import sessions
@@ -117,7 +118,8 @@ def run(
         return told_to_stop() or scout_roster.read(lemon_id) != registration
 
     try:
-        path = _brief(channel, lemon_id)
+        with pacing.slots:
+            path = _brief(channel, lemon_id)
     except (OSError, ValueError) as error:
         _log.warning("no scout for %s: %s", lemon_id, error)
         return "retry"
@@ -128,7 +130,9 @@ def run(
         )
         return "ended"
 
-    harness = _harness(registration)
+    # Finding a Claude lemon's session can wait for it to start, so that takes no slot.
+    with pacing.slots if registration.thread else contextlib.nullcontext():
+        harness = _harness(registration)
     if isinstance(harness, str):
         _log.info("no scout for %s: %s", lemon_id, harness)
         if not registration.thread:
@@ -147,7 +151,8 @@ def run(
         return not stopping() and harness.alive() and attachment.holds(path, channel, harness.alive)
 
     def output(message: str) -> None:
-        harness.output(message)
+        with slots.yielded():
+            harness.output(message)
         scout_failures.clear(lemon_id)
 
     wait_state.lock_path(lemon_id).parent.mkdir(parents=True, exist_ok=True)
@@ -164,6 +169,7 @@ def run(
             push_scout.logged(lemon_id, harness.session, stopping)
             if harness.session
             else contextlib.nullcontext(),
+            pacing.slots,
         ):
             if harness.session:
                 push_scout.announce(harness.session)

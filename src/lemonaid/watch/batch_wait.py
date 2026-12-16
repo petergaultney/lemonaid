@@ -7,7 +7,7 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import po_box
+from .. import po_box, slots
 from ..brief import identity, po_box_switch
 from ..config import get_config_path, load_config
 from ..log import get_logger
@@ -111,7 +111,8 @@ def _reconcile(
             retired = running.pop(key)
             _log.info("replacing [%s]: its subscription changed or ended", retired.spec.source)
             retired.stop()
-            retired.thread.join(timeout=1)
+            with slots.yielded():
+                retired.thread.join(timeout=1)
             pending = [p for p in pending if p.source != retired.spec.source]
     for key, spec in specs.items():
         if key not in running:
@@ -155,7 +156,8 @@ def _collect(
             )
             event.owner.stop()
             event.acknowledged.set()
-            event.owner.thread.join(timeout=1)
+            with slots.yielded():
+                event.owner.thread.join(timeout=1)
             running.pop(event.owner.spec.key, None)
             pending.remove(event)
     return arrived
@@ -187,7 +189,8 @@ def wait(
     loop with event *pacing* sleeps until its brief, mailbox, a detector or the *harness* files
     and pids change, or `waits.idle` passes. With *latest_turn*, nothing is delivered while the
     lemon is mid-turn; what arrives meanwhile goes in the next batch. With *edits_by_turn* too, a
-    doc's body change seen during a turn counts as the lemon's own edit.
+    doc's body change seen during a turn counts as the lemon's own edit. A caller inside
+    `pacing.slots` has its slot given up while the loop sleeps, and gives it up in *deliver*.
     """
     config = load_config()
     vaults = tuple(config.brief.vaults)
@@ -271,7 +274,7 @@ def wait(
                     s.ready.is_set() or any(p.source == s.spec.source for p in pending)
                     for s in running.values()
                 )
-                busy = bool(pending or messages) or not armed
+                busy = bool(pending or messages)  # a detector that becomes ready wakes the loop
                 if (
                     (pending or messages)
                     and armed
@@ -340,10 +343,12 @@ def wait(
                     for scout in running.values():
                         scout.stop()
                     deadline = time.monotonic() + 35
-                    for scout in running.values():
-                        scout.thread.join(timeout=max(0, deadline - time.monotonic()))
+                    with slots.yielded():
+                        for scout in running.values():
+                            scout.thread.join(timeout=max(0, deadline - time.monotonic()))
                     return False
-            wake.wait(waits.sleep_for(pacing, interval, busy))
+            with slots.yielded():
+                wake.wait(waits.sleep_for(pacing, interval, busy))
             wake.clear()
         return False
     finally:
@@ -354,5 +359,6 @@ def wait(
         for event in pending:
             event.acknowledged.set()
         deadline = time.monotonic() + 1
-        for scout in running.values():
-            scout.thread.join(timeout=max(0, deadline - time.monotonic()))
+        with slots.yielded():
+            for scout in running.values():
+                scout.thread.join(timeout=max(0, deadline - time.monotonic()))
