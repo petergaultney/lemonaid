@@ -2,7 +2,10 @@
 
 import sys
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import filters
 
 
 @dataclass(frozen=True)
@@ -11,6 +14,7 @@ class SlackConfig:
     push: bool = True  # hold the web client's socket, so a reply wakes its followers at once
     fetch_every: float = 60.0  # seconds between fetches of each thread while no socket is up
     presence_every: float = 300.0  # seconds between presence readings while it is up; 0: none
+    filters_dir: Path = field(default_factory=filters.default_folder)  # the programs watches run
 
 
 def _workspace(raw: object) -> str:
@@ -33,6 +37,16 @@ def _seconds(key: str, raw: object, default: float, least: float) -> float:
     return float(raw)
 
 
+def _folder(raw: object) -> Path:
+    if isinstance(raw, str) and raw:
+        return (
+            filters.default_folder().parent / Path(raw).expanduser()
+        )  # relative: to the config file
+
+    print("Warning: [slack] filters_dir must be a folder's path", file=sys.stderr)
+    return filters.default_folder()
+
+
 def parse(data: dict) -> SlackConfig:
     push = data.get("push", SlackConfig.push)
     if not isinstance(push, bool):
@@ -53,4 +67,5 @@ def parse(data: dict) -> SlackConfig:
             SlackConfig.presence_every,
             0,
         ),
+        **({"filters_dir": _folder(data["filters_dir"])} if "filters_dir" in data else {}),
     )

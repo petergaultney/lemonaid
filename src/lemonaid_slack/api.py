@@ -16,6 +16,7 @@ from . import session
 READ_METHODS = frozenset(
     {
         "auth.test",
+        "conversations.info",
         "conversations.history",
         "conversations.replies",
         "users.info",

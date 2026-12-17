@@ -492,7 +492,7 @@ lemonaid watch command --status <pid>
 
 ## Watching Slack threads and channels
 
-`lemonaid watch slack <link>` follows a Slack thread, or a channel's own messages, with your own Slack session, and reports each new message with its author, time, permalink and text; `--match <regex>` reports only the messages whose text matches. Listed under `## Watching`, the scout host's one Slack socket wakes the lemon within seconds of a message, and the subscription ends once the brief is `done` or nothing has been posted for 7 days, its line then leaving `## Watching`. Sign-in, the socket, and what happens when Slack ends the session are in [Following Slack threads and channels](slack.md).
+`lemonaid watch slack <link>` follows a Slack thread, or a channel's own messages, with your own Slack session, and reports each new message with its author, time, permalink and text; `--match <regex>` reports only the messages whose text matches. Listed under `## Watching`, the scout host's one Slack socket wakes the lemon within seconds of a message, and the subscription ends once the brief is `done` or nothing has been posted for 7 days, its line then leaving `## Watching`. Sign-in, the socket, and what happens when Slack ends the session are in [Following Slack threads and channels](slack.md). `--filter <program>` runs an executable from the Slack filters folder (`[slack] filters_dir`) over a channel's message and reaction events instead, and wakes the lemon only with what it prints ([Running your own filter](slack.md#running-your-own-filter-over-a-channels-events)).
 
 ## Watching other lemons
 

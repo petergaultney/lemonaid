@@ -42,7 +42,7 @@ A lemon that is waiting doesn't spend tokens polling. Lemonaid [watches](docs/wa
 
 - a comment on a PR or a document
 - a failed CI run
-- a [Slack](docs/slack.md) message
+- a [Slack](docs/slack.md) message, or whatever a lemon's own filter program picks out of a channel's messages and reactions
 - a changed file
 - a command that exits
 - a child lemon that finishes

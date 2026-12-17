@@ -1010,9 +1010,10 @@ workspace = "https://acme.slack.com/"  # what `lemonaid slack signin` opens with
 push = true            # hold one socket to Slack, so a message wakes its followers at once
 fetch_every = 60       # seconds between fetches of each followed thread while no socket is up
 presence_every = 300   # seconds between presence readings while the socket is up; 0 takes none
+filters_dir = "~/.config/lemonaid/slack-filters"  # the only folder `--filter` runs programs from
 ```
 
-The table belongs to the Slack [watch source](source-plugins.md), which lemonaid hands it to unread. With `push = false`, the plugin opens no socket, and each followed thread or channel is fetched every `fetch_every` seconds (10 or more). `presence_every` is for the trial described in [Presence while the socket is up](slack.md#presence-while-the-socket-is-up-trial).
+The table belongs to the Slack [watch source](source-plugins.md), which lemonaid hands it to unread. With `push = false`, the plugin opens no socket, and each followed thread or channel is fetched every `fetch_every` seconds (10 or more). `filters_dir` defaults to `slack-filters` beside the config file, and a relative path is taken from the config file's folder; see [Running your own filter](slack.md#running-your-own-filter-over-a-channels-events). `presence_every` is for the trial described in [Presence while the socket is up](slack.md#presence-while-the-socket-is-up-trial).
 
 ## `[claude.statusline]`
 
