@@ -6,7 +6,17 @@ import subprocess
 import sys
 import time
 
-from . import bundle, config, gateway_socket, host, serve, session, signed_out, wakes
+from . import (
+    bundle,
+    config,
+    events_cli,
+    gateway_socket,
+    host,
+    serve,
+    session,
+    signed_out,
+    wakes,
+)
 
 _EXTRA = "uv tool install 'lemonaid-inbox[slack]'"
 
@@ -100,10 +110,13 @@ def main() -> None:
         sys.exit(serve.main())
 
     parser = argparse.ArgumentParser(
-        prog="lemonaid slack", description="Sign in to Slack so lemons can follow threads"
+        prog="lemonaid slack",
+        description="Sign in to Slack so lemons can follow threads, and read its events",
     )
     commands = parser.add_subparsers(
-        dest="slack_command", required=True, metavar="{signin,status,signout,export,import}"
+        dest="slack_command",
+        required=True,
+        metavar="{signin,status,signout,export,import,events,message,filter}",
     )
     signin = commands.add_parser(
         "signin",
@@ -131,5 +144,6 @@ def main() -> None:
     commands.add_parser(
         "import", help="Save a session piped in from `export` on another host"
     ).set_defaults(func=_cmd_import)
+    events_cli.add_parsers(commands)
     args = parser.parse_args()
     args.func(args)

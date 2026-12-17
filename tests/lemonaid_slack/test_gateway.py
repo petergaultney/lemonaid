@@ -7,7 +7,17 @@ import time
 import pytest
 
 from lemonaid.inbox import db
-from lemonaid_slack import api, gateway, gateway_socket, presence, session, signed_out, wakes
+from lemonaid_slack import (
+    api,
+    gateway,
+    gateway_socket,
+    presence,
+    session,
+    signed_out,
+    stream_hub,
+    streams,
+    wakes,
+)
 from lemonaid_slack.config import SlackConfig
 
 from .shared import CHANNEL, SESSION, THREAD, Keychain
@@ -32,12 +42,19 @@ class _Socket:
         self.sent.append(message)
 
 
+def _until(condition, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+
+
 @pytest.fixture
 def signed_in(monkeypatch):
     monkeypatch.setattr(session, "load", lambda: SESSION)
 
 
-def _follow_once(frames: list[dict]) -> _Socket:
+def _follow_once(frames: list[dict], hub: stream_hub.Hub | None = None) -> _Socket:
     stop = threading.Event()
     socket = _Socket(frames, stop)
 
@@ -48,7 +65,7 @@ def _follow_once(frames: list[dict]) -> _Socket:
         )
         yield socket
 
-    gateway.follow(stop, 0, connect)
+    gateway.follow(stop, 0, connect, lambda: hub)
     return socket
 
 
@@ -57,15 +74,15 @@ def test_a_message_in_a_followed_thread_wakes_its_followers_and_no_others():
     before = wakes.stamp(THREAD.channel, THREAD.ts)
     time.sleep(0.01)
 
-    def event(channel: str, thread: str, nested: bool = False) -> str:
+    def event(channel: str, thread: str, nested: bool = False) -> dict:
         found = {"type": "message", "channel": channel, "ts": "1794857999.000001"}
-        return json.dumps(
+        return (
             {**found, "message": {"thread_ts": thread}}
             if nested
             else {**found, "thread_ts": thread}
         )
 
-    assert gateway._signal(event(*OTHER)) == "message"
+    gateway._signal(event(*OTHER))
     assert not wakes.wake_path(*OTHER).exists()
     assert wakes.stamp(THREAD.channel, THREAD.ts) == before
 
@@ -79,15 +96,15 @@ def test_a_message_posted_in_a_followed_channel_wakes_its_followers_and_a_reply_
     time.sleep(0.01)
     posted = {"type": "message", "channel": CHANNEL.channel, "ts": "1794857999.000001"}
 
-    gateway._signal(json.dumps({**posted, "thread_ts": THREAD.ts}))
+    gateway._signal({**posted, "thread_ts": THREAD.ts})
     assert wakes.stamp(CHANNEL.channel, CHANNEL.ts) == before
 
-    gateway._signal(json.dumps({**posted, "thread_ts": THREAD.ts, "subtype": "thread_broadcast"}))
+    gateway._signal({**posted, "thread_ts": THREAD.ts, "subtype": "thread_broadcast"})
     broadcast = wakes.stamp(CHANNEL.channel, CHANNEL.ts)
     assert broadcast > before
     time.sleep(0.01)
 
-    gateway._signal(json.dumps(posted))
+    gateway._signal(posted)
     assert wakes.stamp(CHANNEL.channel, CHANNEL.ts) > broadcast
 
 
@@ -130,7 +147,7 @@ def test_a_refused_socket_with_a_session_slack_refuses_pauses_slack_and_tells_th
 def test_one_process_holds_the_socket_while_it_follows_anything_and_push_is_on(monkeypatch):
     started: list[threading.Event] = []
 
-    def follow(stop: threading.Event, presence_every: float) -> None:
+    def follow(stop: threading.Event, presence_every: float, hub) -> None:
         started.append(stop)
         stop.wait(5)
 
@@ -179,3 +196,75 @@ def test_an_open_socket_closes_once_the_saved_session_is_removed_or_replaced(mon
 
     assert used == []  # due at once, but the old session was gone before it could be used
     assert not wakes.gateway_up()
+
+
+def test_each_connect_tells_stream_readers_of_a_gap_and_forwards_their_channels_events(
+    signed_in, monkeypatch
+):
+    asked: list[tuple[str, dict]] = []
+
+    def call(current, method, **params):
+        asked.append((method, params))
+        return {"channel": {"name": "team"}}
+
+    monkeypatch.setattr(api, "call", call)
+    hub, ann = stream_hub.Hub(), streams.Reader([CHANNEL.channel])
+    _until(lambda: hub._live(""))
+    item = {"type": "message", "channel": CHANNEL.channel, "ts": THREAD.ts}
+
+    _follow_once(
+        [
+            {"type": "reaction_added", "user": "U0SAM", "reaction": "eyes", "item": item},
+            {"type": "reaction_added", "reaction": "eyes", "item": {**item, "channel": OTHER[0]}},
+            {"type": "user_typing", "channel": CHANNEL.channel},
+        ],
+        hub,
+    )
+
+    received: list[dict] = []
+    _until(lambda: received.extend(ann.drain()) or len(received) >= 2)
+    ann.close()
+    hub.close()
+    gap, reaction = received
+    assert gap["type"] == "gap" and "connected" in gap["reason"]
+    assert (reaction["type"], reaction["ts"], reaction["user"]) == (
+        "reaction_added",
+        THREAD.ts,
+        "U0SAM",
+    )
+    assert reaction["channel_name"] == ""  # looked up in the background, for later events
+    _until(lambda: asked)
+    assert asked == [("conversations.info", {"channel": CHANNEL.channel})]  # not OTHER's
+    assert (
+        reaction["link"]
+        == f"https://acme.slack.com/archives/{CHANNEL.channel}/p{THREAD.ts.replace('.', '')}"
+    )
+
+
+def test_the_socket_owner_serves_streams_again_once_it_can(monkeypatch):
+    seen: list = []
+
+    def follow(stop: threading.Event, presence_every: float, hub) -> None:
+        seen.append(hub)
+        stop.wait(5)
+
+    failing = [OSError("address in use")]
+    real = stream_hub.Hub
+
+    def hub() -> stream_hub.Hub:
+        if failing:
+            raise failing.pop()
+        return real()
+
+    monkeypatch.setattr(gateway, "follow", follow)
+    monkeypatch.setattr(gateway_socket, "available", lambda: True)
+    monkeypatch.setattr(stream_hub, "Hub", hub)
+    monkeypatch.setattr(gateway, "_FIRST_RETRY", 0.0)
+    state = gateway.State(hub_delay=0.0)
+
+    gateway.tick(state, True, SlackConfig())
+    assert state.hub is None and seen and seen[0]() is None  # the socket runs without streams
+    gateway.tick(state, True, SlackConfig())
+
+    assert state.hub is not None and seen[0]() is state.hub  # the running listener sees it
+    gateway.join(state)

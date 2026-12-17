@@ -12,6 +12,7 @@ for `QUIET_DAYS`.
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import re
@@ -19,7 +20,7 @@ import time
 import typing as ty
 from collections import abc
 
-from . import api, fetch, permalink, session, signed_out, wake_text, wakes
+from . import api, events, fetch, permalink, session, signed_out, wake_text, wakes
 from .config import SlackConfig
 
 QUIET_DAYS = 7
@@ -36,6 +37,16 @@ class Subscription(ty.NamedTuple):
     conversation: permalink.Conversation
     after: str  # where a first fetch starts; "" for the newest message
     match: str  # a regex choosing the messages reported; "" reports all
+    filter: str = ""  # a program in `[slack] filters_dir`, which reads the channel's events instead
+    kinds: tuple[str, ...] = ()  # the events the filter is given
+
+    @property
+    def target(self) -> tuple[str, ...]:
+        """Distinct for each filter, so a channel's filters and its plain watch are separate. The
+        host names a cursor file after it, so a filter appears as a digest of its path."""
+        digest = hashlib.sha256(self.filter.encode()).hexdigest()[:16]
+        extra = ("filter", digest) if self.filter else ()
+        return (*self.conversation.target, *extra)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -72,8 +83,18 @@ def parse(args: abc.Sequence[str]) -> Subscription:
     parser.add_argument("link", type=_conversation)
     parser.add_argument("--after", type=_ts, default="")
     parser.add_argument("--match", type=_pattern, default="")
+    parser.add_argument("--filter", default="")
+    parser.add_argument("--event", action="append", choices=events.KINDS, default=[])
     found = parser.parse_args(list(args))
-    return Subscription(found.link, found.after, found.match)
+    if found.event and not found.filter:
+        raise Usage("--event chooses what a --filter reads; name the filter too")
+    if found.filter and (found.link.ts or found.after or found.match):
+        raise Usage(
+            "--filter reads a channel's events: give a channel's link, without --after or --match"
+        )
+
+    kinds = tuple(dict.fromkeys(found.event)) or (events.FILTER_KINDS if found.filter else ())
+    return Subscription(found.link, found.after, found.match, found.filter, kinds)
 
 
 def _quiet(latest: str) -> bool:
@@ -84,7 +105,7 @@ def _every(settings: SlackConfig) -> str:
     return f"every {_BACKSTOP if wakes.gateway_up() else settings.fetch_every:g}"
 
 
-def _ended(conversation: permalink.Conversation, reason: str) -> list[str]:
+def ended(conversation: permalink.Conversation, reason: str) -> list[str]:
     noun, link = conversation.noun, conversation.link
     return [
         f"end Stopped following Slack {noun} {link}: {reason}",
@@ -108,7 +129,7 @@ def _wake(sub: Subscription, current: session.Session, messages: abc.Sequence[di
     ]
 
 
-def _signed_out(current: session.Session | None, settings: SlackConfig) -> list[str]:
+def signed_out_answer(current: session.Session | None, settings: SlackConfig) -> list[str]:
     return [
         f"problem {signed_out.lemon_problem(current)}",
         "label Slack sign-in needed",
@@ -127,7 +148,7 @@ def _read(sub: Subscription, current: session.Session, saved: dict | None) -> li
     return [
         *_wake(sub, current, found.messages),
         f"cursor {json.dumps({'cursor': found.cursor, 'latest': latest})}",
-        *(_ended(sub.conversation, f"nothing new in {QUIET_DAYS} days") if _quiet(latest) else ()),
+        *(ended(sub.conversation, f"nothing new in {QUIET_DAYS} days") if _quiet(latest) else ()),
     ]
 
 
@@ -140,24 +161,24 @@ def answer(
 ) -> list[str]:
     """The lines of a `poll`'s answer. *saved* is the lemon's cursor, None before its first."""
     if done:
-        return _ended(sub.conversation, "your brief is done")
+        return ended(sub.conversation, "your brief is done")
 
     wakes.follow(sub.conversation.channel, sub.conversation.ts, follower)
     if saved is not None and _quiet(saved["latest"]):
-        return _ended(sub.conversation, f"nothing new in {QUIET_DAYS} days")
+        return ended(sub.conversation, f"nothing new in {QUIET_DAYS} days")
 
     current = session.load()
     if signed_out.problem(current):
         if current is None:
             signed_out.mark(None)
-        return _signed_out(current, settings)
+        return signed_out_answer(current, settings)
 
     assert current is not None  # problem() names a missing session
     try:
         return [*_read(sub, current, saved), _every(settings)]
     except api.Expired:
         signed_out.mark(current)
-        return _signed_out(current, settings)
+        return signed_out_answer(current, settings)
     except api.Unavailable as error:
         conversation = sub.conversation
         _log.info("cannot read Slack %s %s now: %s", conversation.noun, conversation.link, error)

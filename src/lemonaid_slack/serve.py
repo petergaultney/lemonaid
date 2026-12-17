@@ -14,7 +14,7 @@ import time
 import typing as ty
 from collections import abc
 
-from . import config, follow, gateway, host, wakes
+from . import config, filtered, follow, gateway, host, wakes
 
 HELLO: ty.Final = "lemonaid-source-plugin 1"
 _LOOK = 0.5  # seconds between looks at the wake files
@@ -36,6 +36,7 @@ class _Server:
         self._lock = threading.Lock()
         self.followed: dict[str, _Followed] = {}
         self.stopped = threading.Event()
+        self.filters = filtered.Filters(lambda key: self.notice(f"ready {key}"))
 
     def send(self, data: bytes) -> None:
         with self._write:
@@ -83,7 +84,9 @@ def _watch(server: _Server) -> None:
     try:
         while not server.stopped.wait(_LOOK):
             followed = server.snapshot()
-            gateway.tick(state, bool(followed), config.parse(host.table()))
+            server.filters.pump()
+            following = bool(followed) or server.filters.any()
+            gateway.tick(state, following, config.parse(host.table()))
             if time.monotonic() - touched_at >= _INTEREST:
                 for f in followed.values():
                     wakes.follow(f.sub.conversation.channel, f.sub.conversation.ts, f.follower)
@@ -102,9 +105,12 @@ def _poll(server: _Server, key: str, fields: abc.Sequence[tuple[str, str]], text
     follower = next((value for name, value in fields if name == "follower"), "")
     done = any(name == "done" for name, _ in fields)
     sub = follow.parse(args)
+    saved = json.loads(text) if text.strip() else None
+    if sub.filter:
+        return server.filters.answer(key, sub, saved, done, config.parse(host.table()))
+
     stamp = wakes.stamp(sub.conversation.channel, sub.conversation.ts)
     server.follow(key, _Followed(sub, follower, stamp))
-    saved = json.loads(text) if text.strip() else None
     return follow.answer(sub, follower, saved, done, config.parse(host.table()))
 
 
@@ -113,11 +119,12 @@ def _handle(server: _Server, header: str, fields: list[tuple[str, str]], text: s
     try:
         if operation == "check":
             sub = follow.parse([value for name, value in fields if name == "arg"])
-            server.answer(f"target {word}" for word in sub.conversation.target)
+            server.answer(f"target {word}" for word in sub.target)
         elif operation == "poll":
             server.answer(_poll(server, key, fields, text))
         elif operation == "forget":
             server.forget(key)
+            server.filters.forget(key)
             server.answer([])
         else:
             server.refuse(f"unknown request {operation!r}")
@@ -162,5 +169,6 @@ def main(stdin: ty.BinaryIO | None = None, stdout: ty.BinaryIO | None = None) ->
             _handle(server, header, fields, text)
     finally:
         server.stopped.set()
+        server.filters.close()  # first: lemonaid kills the plugin about a second after stdin closes
         watcher.join(timeout=10)
     return 0

@@ -68,3 +68,12 @@ def message_link(conversation: Conversation, ts: str, thread_ts: str = "") -> st
 def order(ts: str) -> decimal.Decimal:
     """A message ts as a number to compare; a float would round off its microseconds."""
     return decimal.Decimal(ts or "0")
+
+
+def message_ts(link: str) -> str:
+    """The ts of the message a permalink names, a reply's own rather than its thread's."""
+    found = _PATH.fullmatch(urllib.parse.urlparse(link.strip()).path)
+    if not found or not found.group(2):
+        raise ValueError(f"not a Slack message link: {link}")
+
+    return f"{found.group(2)}.{found.group(3)}"

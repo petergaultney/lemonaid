@@ -60,6 +60,8 @@ def post(ts: str, text: str, user: str = "U0ANN", **more: str) -> dict:
 
 def _newer(messages: list[dict], params: dict) -> list[dict]:
     oldest = permalink.order(params.get("oldest", "0"))
+    if params.get("inclusive") == "true":
+        return [m for m in messages if permalink.order(m["ts"]) >= oldest]
     return [m for m in messages if permalink.order(m["ts"]) > oldest]
 
 
