@@ -65,7 +65,7 @@ def _ensure(starter: pair.Starter, lemons: Path, parent_id: str) -> starting.Fou
         )
         attached.forget_pending(conn, brief)
     session = starting.start(load_config(), starter, folder, brief, parent_id)
-    keys.mouse_on(session)
+    changes.mouse_on(starter, session)
     latest = starting.latest(starter)
     assert latest is not None
     return starting.Found(latest.brief, latest.lemon_id, latest.channel, session, True)
@@ -108,8 +108,8 @@ def _cmd(args: argparse.Namespace) -> None:
 
     if stopped := [s.title for s, f in ((pair.HQ, hq), (pair.SETUP, setup)) if not f.running]:
         sys.exit(
-            f"Not running now: {', '.join(stopped)}. `lemonaid restore` brings back lemons lost"
-            " in a restart, with their conversations."
+            f"Not running now: {', '.join(stopped)}. `lemonaid attach` brings back lemons lost"
+            " in a restart, with their conversations, and opens tmux."
         )
 
     if not _pin(hq.brief):
@@ -130,8 +130,8 @@ def _cmd(args: argparse.Namespace) -> None:
     else:
         print("The inbox didn't open. `lemonaid tmux scratch --ensure -v` inside tmux says why.")
     print(
-        f"To leave tmux without stopping them, press {keys.prefix()} then d. To come back, run:"
-        f"\n\n  tmux attach -t {setup.session}\n\nAfter a restart, run `lemonaid restore` first."
+        f"To leave tmux without stopping them, press {keys.prefix()} then d. To come back, even"
+        " after you close the terminal or restart the computer, run:\n\n  lemonaid attach\n"
     )
     if args.no_attach:
         return

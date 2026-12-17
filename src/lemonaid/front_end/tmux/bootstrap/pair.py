@@ -28,8 +28,8 @@ In your first message, tell me in one or two lines that you and HQ started in ~/
 
 Before each step say in one or two lines what it changes, show the exact lines for any file of mine you would edit, and wait for my yes.
 
-1. Keys: ask which tmux prefix I like, then save the prefix, the mouse setting and the inbox and brief keys in my ~/.tmux.conf. Until then a restart loses them: the inbox key is set on the running tmux server, and the mouse only in the sessions you and HQ started in.
-2. Getting back in: tell me what to type when I close the terminal or restart the computer, and offer to practice: I leave tmux, then come back.
+1. Keys: ask which tmux prefix I like, then save the prefix, the mouse setting and the inbox and brief keys in my ~/.tmux.conf. Until then the inbox key is set only on the running tmux server, and the mouse only in the sessions you and HQ started in. After a restart `lemonaid attach` sets both again, but plain tmux doesn't.
+2. Getting back in: tell me to type `lemonaid attach` whenever my lemons seem to be gone, whether I closed the terminal, left tmux or restarted the computer. Offer to practice: I leave tmux, then come back.
 3. Find the Claude sessions I already have open, and offer to bring each into tmux with a brief. HQ is the parent.
 4. Background waiters, window labels, and anything else that fits how I work.
 

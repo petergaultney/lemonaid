@@ -40,11 +40,11 @@ The list also says which lemon needs you, so you don't have to go and check.
 Write this down. If your lemons seem to be gone, open a terminal and type:
 
 ```sh
-tmux attach -t setup
+lemonaid attach
 ```
 
 - **If you closed the terminal, or left tmux by accident,** your lemons kept working, and this takes you back to them.
-- **If it says there is no server or no session,** the computer probably restarted. Your lemons stopped, but their conversations are saved. Run `lemonaid restore` to start them again where they left off, then type the line above. The inbox key and the mouse come back too once the setup lemon has saved them in your `~/.tmux.conf`, which is the first thing it offers to do.
+- **If you restarted the computer,** your lemons stopped, but their conversations are saved. It says how many stopped and asks whether to start them again where they left off, which takes a few seconds. The list of lemons and its key come back with tmux, and the mouse once those two lemons run again.
 
 ## The tmux you need to know
 
