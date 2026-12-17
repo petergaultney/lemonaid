@@ -14,7 +14,7 @@ from ...messages import to_brief
 from ...resume import build_resume_command
 from ...watch import openclaw_scout
 from .. import identity, lemon
-from . import coordinator, harnesses, launch, recovery, selection, shell, state
+from . import coordinator, gone_openclaw, harnesses, launch, recovery, selection, shell, state
 
 
 def _pending_handoff(conn, path, now: float):
@@ -92,9 +92,17 @@ def prepare(
     else:
         channel = lemon.self_channel(conn)
     archived = db.get_by_channel(conn, channel, unread_only=False)
-    if archived and archived.is_archived and harnesses.of(channel).answers_when_archived:
+    gone = recover and channel.startswith(sessions.PREFIX)  # no pane to check or replace
+    if (
+        not gone  # a refused recovery must leave an archived source archived
+        and archived
+        and archived.is_archived
+        and harnesses.of(channel).answers_when_archived
+    ):
         unarchive.restore(conn, channel)
-    path, session, index, window_id, pane_id, source_command = coordinator.source(conn, channel)
+    path, session, index, window_id, pane_id, source_command = (
+        gone_openclaw.source(conn, channel) if gone else coordinator.source(conn, channel)
+    )
     notification = db.get_by_channel(conn, channel, unread_only=False)
     if same_terminal:
         shlex.split(launch.configured_line(destination, destination))
@@ -106,7 +114,7 @@ def prepare(
         if not os.path.isdir(source_command):
             raise ValueError("The outgoing lemon's working directory is unavailable")
     resume = build_resume_command(load_config(), channel, notification.metadata)
-    if resume is None or not resume[1]:
+    if not gone and (resume is None or not resume[1]):
         raise ValueError("The outgoing session has no usable resume command")
     if same_terminal or recover:
         existing = _pending_handoff(conn, path, time.time())
@@ -122,7 +130,10 @@ def prepare(
     if recover:
         if existing is not None:
             raise ValueError("A handoff is pending; resolve it before recovery")
-        recovery.validate(conn, path, session, pane_id, channel, window_id)
+        if gone:
+            gone_openclaw.validate(conn, path, channel, backend)
+        else:
+            recovery.validate(conn, path, session, pane_id, channel, window_id)
     row = state.request(
         conn,
         path,
@@ -137,11 +148,12 @@ def prepare(
         launch_name=destination,
         recovery_hash=state.digest(path.read_text()) if recover else "",
     )
-    conn.execute(
-        "UPDATE brief_handoffs SET resume_line = ?, resume_cwd = ? WHERE token = ?",
-        (shlex.join(resume[1]), resume[0], row["token"]),
-    )
-    conn.commit()
+    if resume and not gone:
+        conn.execute(
+            "UPDATE brief_handoffs SET resume_line = ?, resume_cwd = ? WHERE token = ?",
+            (shlex.join(resume[1]), resume[0], row["token"]),
+        )
+        conn.commit()
     row = state.get(conn, row["token"])
     if not row["recovery_hash"] and (
         existing is None or existing["error"] or time.time() > existing["deadline"]

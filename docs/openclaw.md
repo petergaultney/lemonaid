@@ -48,7 +48,7 @@ makes each conversation session someone wrote in during the last 90 days a lemon
 
 The sync also binds each conversation's lemon to the Codex thread running it, which OpenClaw's Codex plugin records in OpenClaw's state database (`~/.openclaw/state/openclaw.sqlite`), so `--self` commands from the session find their lemon without registering, and find it again after OpenClaw moves the session to a new thread, within a minute. That record is the plugin's own and not a published interface; if it is missing or reads differently, the sync logs it and a session registers itself as above.
 
-When an agent is removed from the gateway's config, the sync marks its sessions' lemons gone. One with a brief stays, with its brief; one without a brief goes the way of any quiet conversation and is archived once its session leaves the gateway's list. The grove's lemon page then says so in place of the gateway's `Unknown agent id` refusal. A lemon on the gateway's machine moves the brief to another agent's session with `lemonaid brief attach --channel <the new session's channel> <brief>`; the new session needs a row first, which it gets within a minute of someone writing in its room. A gateway that lists no agents, or fails to, marks nothing.
+When an agent is removed from the gateway's config, the sync marks its sessions' lemons gone. One with a brief stays, with its brief; one without a brief goes the way of any quiet conversation and is archived once its session leaves the gateway's list. The grove's lemon page then says so in place of the gateway's `Unknown agent id` refusal. A lemon on the gateway's machine moves the brief to a new session as [Repairing a lemon whose agent was removed](#repairing-a-lemon-whose-agent-was-removed) says. A gateway that lists no agents, or fails to, marks nothing.
 
 Archiving a session in OpenClaw (`openclaw sessions archive`, or the Control UI) archives its lemon, whoever registered it and whether or not it has a brief, as closing a Claude or Codex session does. When OpenClaw restores the session, by hand or because a new message arrived in its room, the lemon comes back as it was.
 
@@ -269,3 +269,26 @@ The watcher reads the last 64KB of each session file. If sessions are very large
 OpenClaw TypeScript hooks run in a Node.js process that doesn't have a TTY directly attached. To enable tmux pane switching, lemonaid walks up the process tree to find an ancestor shell's TTY. This uses the `ps` command which works on both macOS and Linux.
 
 If TTY detection fails (e.g., very deep process nesting), lemonaid falls back to matching panes by working directory. This fallback may be ambiguous if multiple sessions share the same cwd.
+
+## Repairing a lemon whose agent was removed
+
+A lemon with a shell on the gateway's machine can repair a lemon whose agent was removed. The lemon cannot take a turn, so the repair starts a new session and moves the brief to it without asking the old lemon for anything.
+
+1. Find the lemon's Lemon-ID, in `lemonaid brief lemons` or on its page in the grove. Its page says its agent was removed.
+2. Run the repair from any shell on that machine, outside any OpenClaw session:
+
+   ```sh
+   lemonaid brief handoff --to openclaw --source <Lemon-ID> --recover --yes
+   ```
+
+   To start the new session in a particular agent, name it: `--to openclaw:<agent-id>`. Without one, the new session starts in the gateway's default agent.
+3. The command prints the handoff's token and `phase: launched`, and sends the new session a first message. It tells the session that it replaces a lemon whose agent was removed, that it does not have the old conversation, and to work from the brief.
+4. Wait for the new session to run `lemonaid brief handoff accept <token>`. `lemonaid brief handoff status <token>` shows `phase: complete` once it has. Then the new session holds the brief, with the old lemon's Lemon-ID, name, parent, children, groups, pin and unread mail, and the old lemon is archived. Tasks and everything else in the brief stay in its file, which the handoff never edits.
+
+The repair refuses, and changes nothing, when:
+
+- the lemon's agent is still on the gateway, or the gateway lists no agents or can't be reached, since lemonaid then cannot tell that the agent was removed;
+- the brief fails `lemonaid brief check`;
+- `--to` names anything but `openclaw`.
+
+If the new session fails to start, the handoff fails and the old lemon keeps its brief; run the same command again. When the failure came after the session was created, the error output carries the handoff's `token` and the `receiver` session, so you can check that it is not running before you retry. The handoff expires after ten minutes without an `accept`, and the brief stays with the old lemon.

@@ -143,6 +143,12 @@ def _cmd(args: argparse.Namespace) -> None:
         if args.to and token:
             with db.connect() as conn:
                 handoff_coordinator.recover_source(conn, handoff_state.get(conn, token), "failed")
+                receiver = handoff_state.get(conn, token)["target"]
+            print(
+                json.dumps({"error": str(error), "token": token, "receiver": receiver or None}),
+                file=sys.stderr,
+            )
+            sys.exit(1)
         print(json.dumps({"error": str(error)}), file=sys.stderr)
         sys.exit(1)
 
@@ -152,7 +158,9 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument("action", nargs="?", choices=("status", "ready", "accept"))
     parser.add_argument("token", nargs="?", default="")
     parser.add_argument(
-        "--to", metavar="NAME", help="Claude, Codex, or a named lemon running either backend"
+        "--to",
+        metavar="NAME",
+        help="Claude, Codex, a named lemon running either backend, or openclaw[:AGENT-ID]",
     )
     selector = parser.add_mutually_exclusive_group()
     selector.add_argument("--brief", default="", help="Outgoing brief path or Lemon-ID")
@@ -160,7 +168,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--recover",
         action="store_true",
-        help="Use saved context in the same pane; stop the verified source without an outgoing turn",
+        help="Use saved context without an outgoing turn: in the same pane, stopping the verified source, or for an OpenClaw lemon whose agent was removed, in a new session",
     )
     parser.add_argument(
         "--yes", action="store_true", help="Confirm recovery using existing durable context"
