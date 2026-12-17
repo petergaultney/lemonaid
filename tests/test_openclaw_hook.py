@@ -6,9 +6,11 @@ import json
 
 import pytest
 
+from lemonaid.brief import attached, identity
+from lemonaid.brief import store as brief_store
 from lemonaid.harness.openclaw import failures, hook, plugin_install, sessions
 from lemonaid.inbox import db
-from lemonaid.watch import own_edits
+from lemonaid.watch import openclaw_scout, own_edits
 
 KEY = "agent:main:matrix:channel:!room:example.org"
 CHANNEL = sessions.channel(KEY)
@@ -119,3 +121,52 @@ def test_the_late_end_of_an_older_turn_neither_ends_the_running_one_nor_marks_th
     _hook(monkeypatch, "turn-end", {"session_key": KEY, "run": "r1", "at": 101.0, "said": "Done"})
 
     assert (_row_now().turn_at, _row_now().status) == (102.0, "read")
+
+
+def _briefed(body: str = "") -> None:
+    path = brief_store.briefs_dir() / "lemon.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"# lemon\n{body}")
+    with db.connect() as conn:
+        attached.attach(conn, CHANNEL, path)
+        identity.ensure(conn, path)
+
+
+def _stop(monkeypatch, capsys, scout: bool = True, active: bool = False) -> str:
+    """What the lemon is told when its turn is sent back, or "" when it may end."""
+    monkeypatch.setattr(openclaw_scout, "ensure", lambda channel, lemon_id, cwd: scout)
+    try:
+        _hook(monkeypatch, "stop", {"session_key": KEY, "cwd": "", "stop_hook_active": active})
+    except SystemExit as stopped:
+        assert stopped.code == 3
+        return capsys.readouterr().err
+    return ""
+
+
+def test_a_session_without_a_brief_ends_its_turn(monkeypatch, capsys):
+    assert _stop(monkeypatch, capsys, scout=False) == ""
+
+
+def test_a_broken_brief_sends_the_turn_back(monkeypatch, capsys):
+    _briefed("\n## Now\n\n### Done\n\n### Next\n\n- x\n")
+
+    told = _stop(monkeypatch, capsys)
+
+    assert "`### Done` in ## Now is empty" in told
+    assert "watch --self --push" not in told
+
+
+def test_a_brief_with_a_doc_and_no_scout_sends_the_turn_back(monkeypatch, capsys):
+    _briefed(
+        "\n## Docs\n\n| Document | Purpose | Watch |\n|---|---|---|\n"
+        "| [/tmp/d.md](/tmp/d.md) | notes | Comments |\n"
+    )
+
+    assert "lemonaid watch --self --push" in _stop(monkeypatch, capsys, scout=False)
+    assert _stop(monkeypatch, capsys, scout=True) == ""
+
+
+def test_a_turn_sent_back_once_ends_the_next_time(monkeypatch, capsys):
+    _briefed("\n## Now\n\n### Done\n\n### Next\n\n- x\n")
+
+    assert _stop(monkeypatch, capsys, active=True) == ""

@@ -22,7 +22,7 @@ const handlers = {};
 const ran = [];
 const run = async (event, payload) => {
   ran.push([event, payload]);
-  return { code, stderr: code === 2 ? "refused\\n" : "" };
+  return { code, stderr: code >= 2 ? "refused\\n" : "" };
 };
 let clock = 0;
 register({ on: (name, handler) => (handlers[name] = handler) }, { ownEdits }, run, () => clock);
@@ -171,3 +171,40 @@ def test_each_command_a_session_runs_is_given_its_session_key(tmp_path):
 
     assert found["returned"] == [{"OPENCLAW_SESSION_KEY": KEY}, None]
     assert found["ran"] == []
+
+
+def test_a_turn_lemonaid_sends_back_is_revised_with_its_reason(tmp_path):
+    finalize = {"sessionKey": KEY, "cwd": "/w", "stopHookActive": False}
+    found = _run(tmp_path, [["before_agent_finalize", finalize, {}]], code=3)
+
+    assert found["ran"] == [["stop", {"session_key": KEY, "cwd": "/w", "stop_hook_active": False}]]
+    assert found["returned"] == [
+        {
+            "action": "revise",
+            "reason": "refused",
+            "retry": {
+                "instruction": "refused",
+                "idempotencyKey": "lemonaid-stop-check",
+                "maxAttempts": 1,
+            },
+        }
+    ]
+
+
+def test_a_cli_that_rejects_the_stop_event_lets_the_turn_end(tmp_path):
+    found = _run(tmp_path, [["before_agent_finalize", {"sessionKey": KEY}, {}]], code=2)
+
+    assert found["returned"] == [None]
+
+
+def test_a_turn_lemonaid_lets_through_ends(tmp_path):
+    found = _run(
+        tmp_path,
+        [
+            ["before_agent_finalize", {"stopHookActive": True}, {"sessionKey": KEY}],
+            ["before_agent_finalize", {"stopHookActive": False}, {}],
+        ],
+    )
+
+    assert found["ran"] == [["stop", {"session_key": KEY, "cwd": "", "stop_hook_active": True}]]
+    assert found["returned"] == [None, None]

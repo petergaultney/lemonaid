@@ -11,7 +11,7 @@ import sys
 import time
 
 from ...config import load_config
-from ...hooks import own_change
+from ...hooks import own_change, stop_check
 from ...inbox import db
 from ...log import get_logger
 from ...watch import own_edits
@@ -49,6 +49,23 @@ def _tool(data: dict) -> None:
     own_change.record(call, "openclaw", own_edits.root())
 
 
+_SEND_BACK = 3  # argparse exits 2, which must not send a turn back
+
+
+def _stop(data: dict) -> None:
+    call = {"session_id": data["session_key"], "cwd": data.get("cwd") or ""}
+    if not (reason := stop_check.reason_to_block(call, 0.0, "openclaw")):
+        return
+
+    if data.get("stop_hook_active"):
+        _log.warning("letting %s end its turn after one revision: %s", data["session_key"], reason)
+        return
+
+    _log.info("sent %s's turn back: %s", data["session_key"], reason)
+    print(reason, file=sys.stderr)
+    sys.exit(_SEND_BACK)
+
+
 def _gateway_start(data: dict) -> None:
     with db.connect() as conn:
         run_records.all_ended(conn, float(data.get("at") or time.time()))
@@ -58,6 +75,7 @@ _EVENTS = {
     "turn": _turn,
     "turn-end": _turn_end,
     "tool": _tool,
+    "stop": _stop,
     "gateway-start": _gateway_start,
 }
 

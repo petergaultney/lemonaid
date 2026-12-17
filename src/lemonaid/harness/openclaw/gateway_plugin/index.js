@@ -8,6 +8,9 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const TIMEOUT_MS = 5000;
+// Starting a lemon's scout can take up to 10 s; OpenClaw gives before_agent_finalize 15 s.
+const EVENT_TIMEOUT_MS = { stop: 12000 };
+const SEND_BACK = 3; // `hook stop`'s exit for a turn that must not end yet; argparse exits 2
 const RENEW_MS = 60000; // a running turn's record is renewed this often, so it never goes stale
 
 export function settingsFrom(dir) {
@@ -30,7 +33,7 @@ export function runner(settings, spawnProcess = spawn) {
         return;
       }
       let stderr = "";
-      const timer = setTimeout(() => child.kill("SIGKILL"), TIMEOUT_MS);
+      const timer = setTimeout(() => child.kill("SIGKILL"), EVENT_TIMEOUT_MS[event] ?? TIMEOUT_MS);
       child.stderr.on("data", (chunk) => (stderr += chunk));
       child.on("error", (error) => {
         clearTimeout(timer);
@@ -91,7 +94,7 @@ export function finalText(messages) {
 export function register(api, settings, run = runner(settings), now = Date.now) {
   const renewed = new Map(); // session key: when its turn was last recorded as running, in ms
   const warn = (event, result) => {
-    if (result.code !== 0 && result.code !== 2) {
+    if (![0, 2, SEND_BACK].includes(result.code)) {
       api.logger?.warn?.(`lemonaid openclaw hook ${event} exited ${result.code}: ${result.stderr}`);
     }
   };
@@ -148,6 +151,29 @@ export function register(api, settings, run = runner(settings), now = Date.now) 
       error: event.error ?? "",
     });
   });
+  api.on("before_agent_finalize", async (event, ctx) => {
+    const sessionKey = event?.sessionKey ?? ctx?.sessionKey;
+    if (!sessionKey) {
+      return undefined;
+    }
+    const result = await run("stop", {
+      session_key: sessionKey,
+      cwd: event.cwd ?? "",
+      stop_hook_active: Boolean(event.stopHookActive),
+    });
+    warn("stop", result);
+    if (result.code !== SEND_BACK) {
+      return undefined;
+    }
+    const reason = result.stderr.trim();
+    // The Codex relay sets stopHookActive on a turn already sent back; the embedded runner
+    // doesn't, so maxAttempts bounds it there.
+    return {
+      action: "revise",
+      reason,
+      retry: { instruction: reason, idempotencyKey: "lemonaid-stop-check", maxAttempts: 1 },
+    };
+  });
   api.on("resolve_exec_env", async (event, ctx) => {
     // Names the session to every command it runs, so `lemonaid ... --self` finds its lemon
     // whatever model runtime the session uses.
@@ -163,7 +189,7 @@ export default {
   id: "lemonaid",
   name: "lemonaid",
   description:
-    "Tells lemonaid when a session's turns run and end and what its tool calls change, and names the session to its commands.",
+    "Tells lemonaid when a session's turns run and end and what its tool calls change, names the session to its commands, and holds a turn's end until its lemon's brief is sound.",
   register(api) {
     register(api, settingsFrom(dirname(fileURLToPath(import.meta.url))));
   },
