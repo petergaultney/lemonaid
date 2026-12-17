@@ -268,7 +268,7 @@ def test_a_folder_that_holds_unverified_mail_delivers_only_a_notice(card, tmp_pa
     kept, text = inbox.take_next(card.inbox, tmp_path / "local", 7, judge)
 
     assert "An unsigned message was held back: this folder delivers only verified mail" in text
-    assert "ada" not in text
+    assert "ada" not in text.replace(str(kept), "")  # the file name is random hex
     assert _BODY not in text
     assert text.endswith(
         f"It waits unread at {kept}, and arrives if the settings for this folder come to allow it.\n"
