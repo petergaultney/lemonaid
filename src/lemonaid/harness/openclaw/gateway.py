@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 
 from ...log import get_logger
-from . import turns
+from . import device_token, turns
 
 try:  # the `openclaw` extra
     from cryptography.hazmat.primitives import serialization
@@ -48,9 +48,12 @@ def _config() -> dict[str, ty.Any]:
         raise OSError(f"can't read OpenClaw's gateway settings: {error}") from error
 
 
+def _state() -> Path:
+    return Path(os.environ.get("LEMONAID_STATE_DIR") or "~/.local/state/lemonaid").expanduser()
+
+
 def _key() -> "ed25519.Ed25519PrivateKey":
-    state = Path(os.environ.get("LEMONAID_STATE_DIR") or "~/.local/state/lemonaid").expanduser()
-    path = state / "openclaw-device.pem"
+    path = _state() / "openclaw-device.pem"
     if path.exists():
         loaded = serialization.load_pem_private_key(path.read_bytes(), password=None)
         assert isinstance(loaded, ed25519.Ed25519PrivateKey)
@@ -104,9 +107,17 @@ def _device(key: "ed25519.Ed25519PrivateKey", token: str, nonce: str, signed_at:
 class Refused(OSError):
     """The gateway answered, with an error: asking again by another route gets the same."""
 
+    def __init__(self, message: str, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail  # the error's `details.code`, such as AUTH_DEVICE_TOKEN_MISMATCH
+
 
 def _refusal(error: dict) -> Refused:
-    return Refused(f"{error.get('code')}: {error.get('message')}")
+    details = error.get("details")
+    detail = details.get("code") if isinstance(details, dict) else ""
+    return Refused(
+        f"{error.get('code')}: {error.get('message')}", detail if isinstance(detail, str) else ""
+    )
 
 
 def _answer(frame: dict) -> dict:
@@ -130,13 +141,9 @@ def _request(socket: ty.Any, method: str, params: dict, timeout: float) -> dict:
     return _reply(socket, request_id, timeout)
 
 
-def _connect() -> ty.Any:
-    settings = _config()
-    token = (settings.get("auth") or {}).get("token")
-    if not isinstance(token, str):
-        raise OSError("OpenClaw's gateway token isn't a plain value lemonaid can read")
-
-    port = int(os.environ.get("OPENCLAW_GATEWAY_PORT") or settings.get("port") or 18789)
+def _handshake(port: int, auth: dict, token: str) -> tuple[ty.Any, dict]:
+    """A connection signed in with *auth*, whose *token* the device signs; and the gateway's
+    hello. Raises `Refused` when the gateway turns the sign-in down."""
     socket = websocket_client.connect(
         f"ws://127.0.0.1:{port}", open_timeout=_CONNECT_SECONDS, max_size=None
     )
@@ -147,15 +154,57 @@ def _connect() -> ty.Any:
         "client": {"id": _CLIENT, "version": "lemonaid", "platform": sys.platform, "mode": _MODE},
         "role": _ROLE,
         "scopes": _SCOPES,
-        "auth": {"token": token},
+        "auth": auth,
         "device": _device(_key(), token, str(challenge["nonce"]), int(challenge["ts"])),
     }
     try:
-        _request(socket, "connect", params, _CONNECT_SECONDS)
-    except OSError as error:
+        return socket, _request(socket, "connect", params, _CONNECT_SECONDS)
+    except OSError:
         socket.close()
+        raise
+
+
+def _rejects_device_token(error: Refused) -> bool:
+    """As OpenClaw's own client reads it: by the detail code, else the message of a gateway
+    that sends none."""
+    if error.detail:
+        return error.detail == "AUTH_DEVICE_TOKEN_MISMATCH"
+    return "device token mismatch" in str(error).lower()
+
+
+def _sign_in(port: int, settings: dict) -> tuple[ty.Any, dict]:
+    if saved := device_token.saved(_state()):
+        try:
+            return _handshake(port, {"deviceToken": saved}, saved)
+        except Refused as error:
+            if not _rejects_device_token(error):
+                raise
+            _log.warning("the gateway refused lemonaid's device token, forgetting it: %s", error)
+            device_token.forget(_state(), saved)
+
+    shared = (settings.get("auth") or {}).get("token")
+    if not isinstance(shared, str):
+        raise ValueError(
+            "lemonaid has no device token yet, and OpenClaw's gateway token isn't a plain value"
+            " it can read"
+        )
+    return _handshake(port, {"token": shared}, shared)
+
+
+def _connect() -> ty.Any:
+    settings = _config()
+    port = int(os.environ.get("OPENCLAW_GATEWAY_PORT") or settings.get("port") or 18789)
+    try:
+        socket, hello = _sign_in(port, settings)
+    except ValueError as error:
+        raise OSError(str(error)) from error
+    except OSError as error:
         # A refused handshake is this connection's failure, not the call's: the CLI may still get in.
         raise OSError(f"the gateway refused lemonaid's connection: {error}") from error
+    try:
+        device_token.keep(_state(), hello, _ROLE)
+    except OSError as error:
+        _log.warning("can't keep the device token the gateway issued lemonaid: %s", error)
     return socket
 
 
