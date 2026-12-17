@@ -2,7 +2,7 @@
 
 Starting Python and Textual for every popup is too slow to feel like a modal, so the app runs
 all the time in a hidden session, `_lma_<name>`, as the inbox's scratch pane does in
-`_lma_scratch`. A popup over the client, a few cells in from each edge (`popup_margin`),
+`_lma_scratch`. A popup over the client, `popup_margin` cells in from each edge,
 attaches to that session, so it shows what the app has already drawn; the app hides it again
 by detaching the popup's client. The client that opened it is kept in a session option for the
 app to read.
