@@ -310,3 +310,8 @@ def test_default_template_naming_nothing_is_rejected(capsys, alias, reason):
 def test_retired_fold_statuses_mean_the_derived_states():
     tui = {"tui": {"fold_statuses": ["waiting", "working", "done"]}}
     assert _parse_config(tui).tui.fold_statuses == ["idle", "active", "done"]
+
+
+def test_a_popup_fills_the_window_unless_a_margin_is_set():
+    assert _parse_config({}).tmux_session.popup_margin == 0
+    assert _parse_config({"tmux-session": {"popup_margin": 3}}).tmux_session.popup_margin == 3

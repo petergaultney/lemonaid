@@ -998,8 +998,8 @@ Reload your tmux config and reattach the client. The terminal itself must suppor
 
 ## Fast popups
 
-`lemonaid tmux popup NAME` shows an app in a popup over the current client, a few cells in from
-each edge (`popup_margin` in `[tmux-session]`, default 3). The grove is one.
+`lemonaid tmux popup NAME` shows an app in a popup that fills the current client, or leaves
+`popup_margin` cells clear on each side (`[tmux-session]`, default 0). The grove is one.
 
 Starting Python for every popup is slow, so the app runs all the time in a hidden session,
 `_lma_NAME`, and the popup attaches to that session, showing what the app has already drawn.
