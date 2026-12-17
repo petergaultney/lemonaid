@@ -82,6 +82,7 @@ OpenClaw's gateway runs typed plugin hooks for a session's turns and tool calls.
 - `llm_input` records the session's turn as running, renewed at most once a minute from its tool calls.
 - `agent_end` records the turn as over. It marks the lemon unread unless the final message matches `[inbox] auto_read`, runs the end-of-turn rule check, and keeps a failed turn for the lemon's page.
 - `before_tool_call` and `after_tool_call` record a tool call's edits to a doc the lemon watches, and refuse a quiet `git push`, as lemonaid's Codex hook does. They start lemonaid only for a call that names a watched doc or a push.
+- `before_agent_finalize` runs the check Claude Code's and Codex's Stop hook runs. While the lemon's brief fails `brief check`, or its brief needs a watcher and no scout can be started for it, the turn goes back to the lemon once with the reason. A turn sent back once ends the next time, and a check that fails or takes over 12 s lets the turn end. It starts lemonaid at every turn's end, including in sessions with no brief.
 - `resolve_exec_env` sets `OPENCLAW_SESSION_KEY` on each command the session's `exec` tool runs, so `--self` finds its lemon without registering.
 - `gateway_start` ends every OpenClaw lemon's turn, since a gateway that has just started runs none.
 

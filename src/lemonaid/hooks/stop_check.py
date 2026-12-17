@@ -1,4 +1,4 @@
-"""Stop hook: require the unified watcher for subscribed briefs in both harnesses,
+"""Stop hook: require the unified watcher for subscribed briefs in every harness,
 catch broken brief edits before the turn ends, and check the lemon's final message
 against `[rules] patterns` (`rules/end_of_turn.py`).
 """
@@ -15,7 +15,14 @@ from ..inbox.channel import UnidentifiedSession
 from ..log import get_logger
 from ..messages import store, waiter
 from ..rules import end_of_turn
-from ..watch import children_waiter, codex_scout, push_scout, wait_requirements, wait_state
+from ..watch import (
+    children_waiter,
+    codex_scout,
+    openclaw_scout,
+    push_scout,
+    wait_requirements,
+    wait_state,
+)
 from . import session_brief
 
 _log = get_logger("hooks.stop_check")
@@ -28,6 +35,7 @@ ARM = {
     "lemonaid's push scout and returns; only if it prints `not started`, start "
     "`lemonaid watch --self --codex-thread` as an escalated exec_command session and rearm it "
     "after each batch.",
+    "openclaw": "Run `lemonaid watch --self --push`, which starts lemonaid's push scout and returns.",
 }
 
 _BROKEN = (
@@ -36,7 +44,9 @@ _BROKEN = (
 )
 
 
-def _missing_waiter(path: Path, text: str, grace: float, harness: str, session_id: str) -> str:
+def _missing_waiter(
+    path: Path, text: str, grace: float, harness: str, session_id: str, cwd: str
+) -> str:
     try:
         lemon_id = brief.identity.read(text)
     except ValueError:
@@ -52,7 +62,13 @@ def _missing_waiter(path: Path, text: str, grace: float, harness: str, session_i
         return ""
     if harness == "codex" and session_id and codex_scout.ensure_for(session_id, path):
         return ""
-    if not required and harness == "codex":
+    if (
+        harness == "openclaw"
+        and lemon_id
+        and openclaw_scout.ensure(session_brief.channel(harness, session_id), lemon_id, cwd)
+    ):
+        return ""
+    if not required and harness in ("codex", "openclaw"):
         return ""
     if not required and lemon_id and waiter.is_armed(store.mailbox_for_id(lemon_id), grace):
         return ""
@@ -95,7 +111,14 @@ def reason_to_block(data: dict, grace: float, harness: str = "claude") -> str:
             (
                 ""
                 if handing_off
-                else _missing_waiter(path, text, grace, harness, data.get("session_id") or "")
+                else _missing_waiter(
+                    path,
+                    text,
+                    grace,
+                    harness,
+                    data.get("session_id") or "",
+                    data.get("cwd") or "",
+                )
             ),
             _broken(path, text),
         )
