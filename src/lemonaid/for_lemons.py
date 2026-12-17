@@ -13,15 +13,17 @@ from collections import abc
 from pathlib import Path
 
 from .config import load_config
-from .for_lemons_topics import AUTO_READ, TOPICS, index, topic_text
+from .for_lemons_topics import AUTO_READ, SETUP, TOPICS, Topic, index, topic_text
 
-_INSTALLED = Path(__file__).parent / "docs" / "for-lemons.md"
+_INSTALLED = Path(__file__).parent / "docs"
 # An editable install points at the source tree, where docs/ is a sibling of src/.
-_IN_CHECKOUT = Path(__file__).parent.parent.parent / "docs" / "for-lemons.md"
+_IN_CHECKOUT = Path(__file__).parent.parent.parent / "docs"
 
 
-def guide_path() -> Path | None:
-    return next((path for path in (_INSTALLED, _IN_CHECKOUT) if path.is_file()), None)
+def guide_path(name: str = "for-lemons.md") -> Path | None:
+    return next(
+        (docs / name for docs in (_INSTALLED, _IN_CHECKOUT) if (docs / name).is_file()), None
+    )
 
 
 def auto_read_section(patterns: abc.Sequence[re.Pattern[str]]) -> str:
@@ -57,11 +59,11 @@ How to drive lemonaid, by topic. Find what you want to do, then read that topic:
 """
 
 
-def _read_guide() -> tuple[Path, str]:
-    path = guide_path()
+def _read_guide(name: str = "for-lemons.md") -> tuple[Path, str]:
+    path = guide_path(name)
     if path is None:
         print(
-            "The for-lemons guide is not installed. It lives at docs/for-lemons.md "
+            f"The {Path(name).stem} guide is not installed. It lives at docs/{name} "
             "in the lemonaid repository.",
             file=sys.stderr,
         )
@@ -72,6 +74,16 @@ def _read_guide() -> tuple[Path, str]:
 
 def _auto_read_here() -> str:
     return auto_read_section(load_config().inbox.auto_read)
+
+
+def _topic_here(topic: Topic) -> str:
+    if topic == AUTO_READ:
+        return _auto_read_here().lstrip()
+
+    if topic == SETUP:
+        return _read_guide("setup.md")[1]
+
+    return topic_text(_read_guide()[1], topic)
 
 
 def cmd_for_lemons(args: argparse.Namespace) -> None:
@@ -86,12 +98,7 @@ def cmd_for_lemons(args: argparse.Namespace) -> None:
             )
             sys.exit(1)
 
-        print(
-            _auto_read_here().lstrip()
-            if topic == AUTO_READ
-            else topic_text(_read_guide()[1], topic),
-            end="",
-        )
+        print(_topic_here(topic), end="")
         return
 
     path, guide = _read_guide()

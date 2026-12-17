@@ -57,7 +57,7 @@ tmux is a program that runs inside your terminal and keeps your lemons going whe
 
 ## Answer the setup lemon
 
-It asks which keys you'd like, finds the Claude sessions you already have open, and offers to bring them in. It shows you any change to your files first. You can leave it waiting and talk to HQ.
+It asks which keys you'd like, and offers our [recommended setup](setup.md) one piece at a time, such as each lemon's name on its tab at the bottom of the screen. Then it finds the Claude sessions you already have open, and offers to bring them in. It shows you any change to your files first, and you can say no to any of it. You can leave it waiting and talk to HQ.
 
 ## Give HQ some work
 
@@ -71,6 +71,7 @@ HQ writes a **brief**, a short file that says what that lemon is doing and what 
 
 - **Ask for lemons instead of starting them.** Tell HQ what you want, and each lemon gets a brief.
 - **Ask for changes instead of editing config.** "Make the list narrower" is a fine thing to tell the setup lemon.
+- **After an upgrade, ask any lemon to "check my lemonaid setup".** It brings up only what is new or has gone missing, and remembers what you said no to.
 - **Correct HQ when it does something you don't like,** and ask it to write that in its brief, so it remembers.
 - **You don't have to keep anything in `~/lemons`.** HQ and Setup start there only to have somewhere to start, and a lemon working on a project belongs in that project's folder. To move one, ask the setup lemon, or do it yourself: run `claude` once in the new folder and accept its trust question, then run `lemonaid lemon move <lemon> <folder>`.
 
