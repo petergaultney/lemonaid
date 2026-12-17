@@ -75,6 +75,12 @@ When the command that starts the scout host runs inside a systemd service (as th
 
 `lemonaid lemon end <Lemon-ID>` ends an OpenClaw lemon whose brief says `done`, as it does any other: its inbox card is archived and its brief goes to the attic. It has no harness process or pane of its own to stop, since the gateway runs a session only during a turn. Instead its doc watches stop, and its session is archived in OpenClaw (`openclaw sessions archive`), never deleted, so the transcript stays. A new message in the session restores it and brings the lemon back. Run it on the gateway's machine; if the gateway can't archive the session, the rest still happens and the output says so.
 
+### Signing in to the gateway
+
+Lemonaid keeps one connection to the gateway open in its long-running processes, and uses `openclaw gateway call` where it can't. It connects on loopback as a device of its own, whose key is `openclaw-device.pem` in lemonaid's state directory, and which the gateway pairs without asking.
+
+The first time, it signs in with the gateway's shared token (`gateway.auth.token` in OpenClaw's config), which it can read only as a plain value. The gateway then issues the device a token of its own, which lemonaid keeps as `openclaw-device-token` beside the key and uses from then on. Once that file exists, `gateway.auth.token` can move into OpenClaw's secrets store. If the gateway refuses the device token, for instance after the device is removed, lemonaid forgets it and signs in with the shared token again, which needs it readable once more.
+
 ### Lemonaid's plugin
 
 OpenClaw's gateway runs typed plugin hooks for a session's turns and tool calls. Lemonaid ships a small plugin that hands each of them to `lemonaid openclaw hook`, as Claude Code and Codex run `lemonaid hooks`:
