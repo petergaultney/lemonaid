@@ -37,6 +37,7 @@ For installation and harness setup, start with the [README](../README.md).
 
 ## Keep lemons running
 
+- [Getting back into tmux](bootstrap.md#get-back-in) with `lemonaid attach`
 - [Surviving a crash](tmux.md#surviving-a-crash) with `lemonaid restore`
 - [Recovering lemons and the inbox](recovery.md)
 - [Restart](lemon-restart.md), [move](lemon-move.md) or [end](lemon-end.md) one lemon

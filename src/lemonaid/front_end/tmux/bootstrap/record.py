@@ -13,6 +13,7 @@ class Record:
     servers: dict[str, str] = dataclasses.field(default_factory=dict)  # slug to `server()`
     hooks: bool = False  # there were no lemonaid hooks before
     follow: list[str] = dataclasses.field(default_factory=list)  # sockets it was turned on for
+    mouse: dict[str, str] = dataclasses.field(default_factory=dict)  # slug to `server()`
     keys: dict[str, str] = dataclasses.field(default_factory=dict)  # `server()` to what it did
 
 

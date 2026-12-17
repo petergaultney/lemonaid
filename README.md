@@ -49,7 +49,7 @@ A lemon lists what it waits for in its brief, and one watcher per lemon gathers 
 
 ## Keep lemons running
 
-After a crash or a reboot, [`lemonaid restore`](docs/tmux.md#surviving-a-crash) rebuilds your tmux sessions and restarts the lemons in them, most recently active first. The [recovery guide](docs/recovery.md) shows how to find the lemons that still need help, and how to repair the inbox by hand.
+After a crash or a reboot, [`lemonaid restore`](docs/tmux.md#surviving-a-crash) rebuilds your tmux sessions and restarts the lemons in them, most recently active first. [`lemonaid attach`](docs/bootstrap.md#get-back-in) asks whether to do that, then opens tmux; it is also how to get back after closing the terminal. The [recovery guide](docs/recovery.md) shows how to find the lemons that still need help, and how to repair the inbox by hand.
 
 You can also [restart](docs/lemon-restart.md), [move](docs/lemon-move.md) or [end](docs/lemon-end.md) a single lemon, or [hand its work to a different harness](docs/briefs.md#moving-a-brief-to-another-harness), and keep its brief and mail.
 

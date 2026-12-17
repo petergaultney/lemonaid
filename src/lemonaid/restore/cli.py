@@ -232,33 +232,35 @@ def _restore(
     return waiting, bool(missing)
 
 
-def cmd_restore(args: argparse.Namespace) -> None:
-    """Bring back every lemon lost with its terminal, and report each one.
+def restore(args: argparse.Namespace, only: abc.Container[str] | None = None) -> bool:
+    """Bring back every lemon lost with its terminal, or those of the channels in *only* that
+    are still lost, and report each one. Returns whether any is not back to work.
 
     With `--auto` it does what `[restore] auto` says, so a trigger and a person run the
     same command; the lock makes concurrent runs one.
     """
     config = load_config()
     if args.dry_run:
-        _restore(args, config, _lost(dry_run=True))
-        return
+        return _restore(args, config, _lost(dry_run=True))[1]
 
     if args.auto and config.restore.auto == "off":
-        return
+        return False
 
     with auto.lock() as held:
         if not held:
             print("Another restore is running; it will do this one's work.", file=sys.stderr)
-            sys.exit(0 if args.auto else 1)
+            return not args.auto
 
         lost = [
-            row for row in _lost(dry_run=False) if not args.auto or ended.lost(row.metadata)
+            row
+            for row in _lost(dry_run=False)
+            if (only is None or row.channel in only) and (not args.auto or ended.lost(row.metadata))
         ]  # a trigger means a lost server; a crash waits to be restored by hand
         events.record("restore", f"{len(lost)} lemons", "auto" if args.auto else "by hand")
         with db.connect() as conn:
             if args.auto and config.restore.auto == "ask":
                 auto.ask(conn, lost)
-                return
+                return False
 
             auto.restoring(conn, lost)
         waiting: list[db.Notification] = []
@@ -270,7 +272,11 @@ def cmd_restore(args: argparse.Namespace) -> None:
             with db.connect() as conn:
                 auto.ask(conn, waiting)
 
-    if missing:
+    return missing
+
+
+def cmd_restore(args: argparse.Namespace) -> None:
+    if restore(args):
         sys.exit(1)
 
 

@@ -687,7 +687,10 @@ window it was running in.
 lemonaid tmux doctor                 # what could be restored, and what could not
 lemonaid restore --dry-run           # the layout that would be rebuilt
 lemonaid restore                     # rebuild it, and wait for the lemons to start working
+lemonaid attach                      # ask, rebuild it, and open tmux on the lemon heard from last
 ```
+
+With nothing lost, `lemonaid attach` opens the session you were last in and starts nothing. `--yes` skips the question. Run inside tmux, it switches the client once it has restored. It reads only the tmux server on the default socket, or the one you run it in.
 
 `lemonaid tmux restore` and `lemonaid restore tmux` are the same command. Restore asks each lemon's front end to bring it back, and only tmux can yet; a lemon lost in another terminal is reported not restored. For a mass kill that leaves tmux running, see [recovery](recovery.md).
 

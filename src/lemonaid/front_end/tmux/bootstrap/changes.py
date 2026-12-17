@@ -6,9 +6,10 @@ from collections import abc
 from ....config import load_config
 from ....harness.claude import install_hooks
 from ....hooks import install as hooks_install
+from ....inbox import db
 from ....skills import compose, install, sources
 from ... import tmux
-from . import keys, record
+from . import keys, pair, record, starting
 
 
 def has_lemonaid_hooks(settings: dict) -> bool:
@@ -54,6 +55,48 @@ def show_inbox(session: str, can_follow: bool) -> bool:
         )
     opened = tmux.run(["run-shell", "-t", f"={session}:", "lemonaid tmux scratch --ensure"])
     return opened.returncode == 0
+
+
+def mouse_on(starter: pair.Starter, session: str) -> None:
+    keys.mouse_on(session)
+    made = record.load()
+    record.save(dataclasses.replace(made, mouse={**made.mouse, starter.slug: record.server()}))
+
+
+def _replaced(recorded: str, now: str) -> bool:
+    """Whether the server *now* took the place of *recorded*, on the same socket."""
+    return recorded != now and record.socket_of(recorded) == record.socket_of(now)
+
+
+def _session_here(starter: pair.Starter) -> str:
+    """The session the starter's lemon runs in on this tmux server, or ""."""
+    with db.connect() as conn:
+        found = starting.find(conn, starter)
+        row = (
+            db.get_by_channel(conn, found.channel, unread_only=False)
+            if found and found.running
+            else None
+        )
+    return found.session if found and row and not tmux.home.elsewhere(row.metadata) else ""
+
+
+def renew() -> None:
+    """Set the inbox key and the mouse again on a tmux server that replaced the one bootstrap
+    set them on, which lost them when it stopped. A starter that isn't running yet gets its
+    mouse from a later call."""
+    if not (now := record.server()):
+        return
+
+    made = record.load()
+    kept = {server: before for server, before in made.keys.items() if not _replaced(server, now)}
+    if kept != made.keys:
+        record.save(dataclasses.replace(made, keys=kept))
+        bind_key()
+    for starter in (pair.HQ, pair.SETUP):
+        if _replaced(made.mouse.get(starter.slug, now), now) and (
+            session := _session_here(starter)
+        ):
+            mouse_on(starter, session)
 
 
 def reverse() -> abc.Iterator[str]:
