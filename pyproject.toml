@@ -84,6 +84,7 @@ packages = ["src/lemonaid", "src/lemonaid_relay_comments", "src/lemonaid_slack"]
 # install, not only an editable one pointing back at a checkout.
 [tool.hatch.build.targets.wheel.force-include]
 "docs/for-lemons.md" = "lemonaid/docs/for-lemons.md"
+"docs/setup.md" = "lemonaid/docs/setup.md"
 
 [tool.ruff]
 line-length = 100

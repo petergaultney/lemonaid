@@ -21,6 +21,7 @@ For installation and harness setup, start with the [README](../README.md).
 - [Places](places.md): a directory and its terminal session in one command
 - [Parent links](lineage.md), [groups](groups.md) and [tasks](tasks.md)
 - [Start with two lemons](bootstrap.md): `lemonaid bootstrap`, and the tmux a newcomer needs
+- [Recommended setup](setup.md): the settings we suggest, which a lemon goes through with you
 - [Starting your HQ](hq.md): a pinned lemon that watches the others
 - [Where briefs and messages live](home.md)
 

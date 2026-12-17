@@ -26,7 +26,11 @@ class Topic(ty.NamedTuple):
 AUTO_READ = Topic("auto-read", "end a turn without marking your row unread, on this machine", ())
 # Its text is this machine's configuration, not a section of the guide.
 
+SETUP = Topic("setup", "set lemonaid up with the person, or check their setup for what's new", ())
+# Its text is docs/setup.md, which people read too.
+
 TOPICS = (
+    SETUP,
     Topic(
         "inbox",
         "see the inbox as the user does, or list, read and add notifications",

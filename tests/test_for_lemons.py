@@ -46,7 +46,7 @@ def test_path_prints_a_location_instead(capsys):
 
 
 def test_a_missing_guide_says_where_to_find_it(monkeypatch, capsys):
-    monkeypatch.setattr(for_lemons, "guide_path", lambda: None)
+    monkeypatch.setattr(for_lemons, "guide_path", lambda _: None)
 
     with pytest.raises(SystemExit):
         _run()
