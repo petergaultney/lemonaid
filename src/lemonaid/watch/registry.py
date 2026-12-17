@@ -123,9 +123,6 @@ def registered(
 
     try:
         stop_sender.clear(path)  # left by an earlier process with this pid
-        lock.truncate(0)
-        lock.write(json.dumps(dataclasses.asdict(waiter)))
-        lock.flush()
         with termination.reported(
             lambda: termination.stopped_message(
                 waiter.kind,
@@ -136,6 +133,10 @@ def registered(
             ),
             entry(waiter.pid),
         ):
+            # Written only once SIGTERM is handled, since a listed waiter can be stopped.
+            lock.truncate(0)
+            lock.write(json.dumps(dataclasses.asdict(waiter)))
+            lock.flush()
             yield waiter
     finally:
         stop_sender.clear(path)
