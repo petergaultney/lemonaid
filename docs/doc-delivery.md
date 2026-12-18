@@ -69,7 +69,7 @@ reminder: Open every PR as a draft.
 
 | Kind | Matches |
 |---|---|
-| `command` | A regex searched in each simple command of a shell call, after splitting at `&&`, `\|\|`, `;`, `\|` and newlines and dropping leading `NAME=value` assignments. A separator inside quotes, `${...}` or `$((...))` doesn't split, and the commands inside a `$(...)` are searched on their own as well. A `#` comment isn't searched, and neither is a heredoc's body, from the line after `<<WORD` to the line that is `WORD` (the line that opens it is). A quote that never closes counts as a plain character. |
+| `command` | A regex searched in each simple command of a shell call, after splitting at `&&`, `\|\|`, `;`, `\|` and newlines and dropping leading `NAME=value` assignments. A separator inside quotes, `${...}`, `$((...))` or `((...))` doesn't split. The commands inside `$(...)`, backticks, `<(...)`, a subshell, a `{ ...; }` group or a `case` arm are searched on their own, without a reserved word such as `then` or `do` in front. A `#` comment isn't searched, and neither is a heredoc's body, from the line after `<<WORD` to the line that is `WORD` (the line that opens it is), except for the substitutions in the body of a heredoc whose `WORD` is unquoted, which Bash runs. Anything that never closes, such as a quote, counts as a plain character. A call too tangled to scan quickly is split at every separator, ignoring quoting. |
 | `edit` | A glob on a file the call writes: a Claude Code file tool's path, or a file a Codex patch adds, updates or moves to. |
 | `create` | The same, for a file the call creates. |
 | `prompt` | A regex searched in the user's message. |

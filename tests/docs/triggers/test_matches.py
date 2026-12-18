@@ -78,6 +78,39 @@ def test_a_quoted_separator_does_not_split(command):
     assert not triggers.matches(Trigger("command", r"^gh pr create\b"), action)
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "((1<<1))\necho MARK",
+        ": <<$'A'\nA\necho MARK",
+        ": x\\ #; echo MARK",
+        "cat <<A\n$(\necho MARK\n)\nA",
+        'echo "$(case x in x)\necho MARK\nesac)"',
+        'echo "`\necho MARK\n`"',
+        "case x in (x) echo MARK;; esac",
+        "cat <<EOF\n$\\\n(echo MARK)\nEOF",
+        "cat <<$'\\x41'\nA\necho MARK",
+    ],
+)
+def test_a_command_bash_runs_after_or_inside_unusual_syntax_matches(command):
+    action = triggers.Action(commands=(command,))
+
+    assert triggers.matches(Trigger("command", r"^echo MARK"), action)
+
+
+@pytest.mark.parametrize("command", ["case x in\necho) :;;\nesac", "(case x in\necho) :;;\nesac)"])
+def test_a_case_pattern_is_not_a_command(command):
+    action = triggers.Action(commands=(command,))
+
+    assert not triggers.matches(Trigger("command", r"^echo\b"), action)
+
+
+def test_a_substitution_in_a_quoted_heredoc_is_not_searched():
+    action = triggers.Action(commands=("cat <<'A'\n$(\necho MARK\n)\nA",))
+
+    assert not triggers.matches(Trigger("command", r"^echo MARK"), action)
+
+
 def test_a_comment_is_not_searched():
     action = triggers.Action(commands=("git status  # then gh pr create",))
 

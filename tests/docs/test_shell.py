@@ -1,9 +1,18 @@
 import re
 import subprocess
+import typing as ty
 
 import pytest
 
 from lemonaid.docs import shell
+
+_BASH_MAJOR_VERSION: ty.Final = int(
+    subprocess.run(
+        ["/bin/bash", "-c", "echo ${BASH_VERSINFO[0]}"], capture_output=True, text=True
+    ).stdout
+)
+# Bash 3.2, macOS's /bin/bash, can't parse `case` inside `$(...)`.
+_NEEDS_BASH_4: ty.Final = pytest.mark.skipif(_BASH_MAJOR_VERSION < 4, reason="Bash 3.2")
 
 
 @pytest.mark.parametrize(
@@ -51,6 +60,31 @@ from lemonaid.docs import shell
             "echo \"${UNSET_VAR:-$(true; printf '%s\\n' MARK)}\"", id="substitution-in-expansion"
         ),
         pytest.param("echo $'a\\' <<EOF'\nprintf '%s\\n' MARK", id="ansi-c-quote"),
+        pytest.param("((1<<1))\nprintf '%s\\n' MARK", id="arithmetic-command"),
+        pytest.param("for ((i=0; i<1; i++)); do printf '%s\\n' MARK; done", id="arithmetic-for"),
+        pytest.param(": <<$'A'\nA\nprintf '%s\\n' MARK", id="ansi-c-delimiter"),
+        pytest.param(": x\\ #; printf '%s\\n' MARK", id="escaped-space-before-hash"),
+        pytest.param("cat <<A\n$(\nprintf '%s\\n' MARK\n)\nA", id="substitution-in-heredoc"),
+        pytest.param("cat <<'A'\n$(\nprintf '%s\\n' MARK\n)\nA", id="quoted-heredoc-literal"),
+        pytest.param(
+            "echo \"$(case x in x)\nprintf '%s\\n' MARK\nesac)\"",
+            id="case-in-substitution",
+            marks=_NEEDS_BASH_4,
+        ),
+        pytest.param("case x in x) printf '%s\\n' MARK;; esac", id="case-arm"),
+        pytest.param("echo \"`\nprintf '%s\\n' MARK\n`\"", id="backticks"),
+        pytest.param("(cd / && printf '%s\\n' MARK)", id="subshell"),
+        pytest.param("cat <(printf '%s\\n' MARK)", id="process-substitution"),
+        pytest.param("{ true; printf '%s\\n' MARK; }", id="group"),
+        pytest.param("case x in (x) printf '%s\\n' MARK;; esac", id="case-pattern-paren"),
+        pytest.param("case x in\nprintf) :;;\nesac", id="case-pattern-not-a-command"),
+        pytest.param("case x in a|x) printf '%s\\n' MARK;; esac", id="case-pattern-alternatives"),
+        pytest.param(
+            "cat <<EOF\n$\\\n(printf '%s\\n' MARK)\nEOF", id="continued-substitution-in-heredoc"
+        ),
+        pytest.param("cat <<$'\\x41'\nA\nprintf '%s\\n' MARK", id="ansi-c-escape-in-delimiter"),
+        pytest.param("(case x in\nprintf) :;;\nesac)", id="case-pattern-in-subshell"),
+        pytest.param("(case x in x) printf '%s\\n' MARK;; esac)", id="case-arm-in-subshell"),
         pytest.param("echo 'a; printf %s MARK'", id="quoted-separator"),
         pytest.param('echo "a\nprintf %s MARK"', id="quoted-newline"),
     ],
@@ -62,3 +96,22 @@ def test_a_printf_is_a_simple_command_exactly_when_bash_runs_it(script):
     commands = list(shell.yield_simple_commands(script))
 
     assert any(re.match(r"\s*printf\b", c) for c in commands) is bash_ran_it, commands
+
+
+def test_nesting_past_the_limit_keeps_the_commands():
+    depth = 340
+    script = 'unset v\necho "' + "${v:-" * depth + "MARK" + "}" * depth + '"\n'
+
+    commands = [c.strip() for c in shell.yield_simple_commands(script)]
+
+    assert commands[0] == "unset v"
+    assert commands[1].startswith('echo "${v:-')
+
+
+@pytest.mark.parametrize("opener", ["${v:-", "$(("])
+def test_a_scan_over_its_step_budget_falls_back_to_splitting_at_every_separator(opener):
+    script = ": " + opener * 1000 + "\necho MARK\n"
+
+    commands = list(shell.yield_simple_commands(script))
+
+    assert commands == shell._FALLBACK_SEPARATOR.split(script)
