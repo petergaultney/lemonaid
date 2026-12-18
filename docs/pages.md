@@ -24,7 +24,7 @@ A page belongs to the lemon's brief, so a lemon needs one first (`lemonaid brief
 
 Put the page's data in a file beside it. `data.js` setting a global (`window.pageData = {...}`) works everywhere, including a page opened straight from disk, where a browser refuses `fetch` of a local file; `fetch("data.json")` works through the stand. To change what a page shows, write the new data and run `page add` again.
 
-A page may load scripts and styles from the CDNs in `[web] page_cdns` ([config.md](config.md#web)): jsDelivr, cdnjs and unpkg unless you choose others. `page list --json` says which. Pin an exact version. With an empty list, copy what the page uses into its folder. For charts, Apache ECharts is a good default (`https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js`).
+A page may load scripts and styles from the CDNs in `[stand] page_cdns` ([config.md](config.md#stand)): jsDelivr, cdnjs and unpkg unless you choose others. `page list --json` says which. Pin an exact version. With an empty list, copy what the page uses into its folder. For charts, Apache ECharts is a good default (`https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js`).
 
 A page may be loaded at no size and shown later, as on a phone's chat tab, so a chart should redraw on `resize`.
 
@@ -73,11 +73,11 @@ A page with comments of its own, or one that needs its corner, turns these off w
 
 The stand decides who wrote a comment, not the page:
 
-- **You:** a browser that has opened the stand itself, which on a stand that pairs browsers means a paired one. Open the stand once in each of your browsers, then, before you comment on a page opened from its link alone. `[web] reader_name` is the name shown.
+- **You:** a browser that has opened the stand itself, which on a stand that pairs browsers means a paired one. Open the stand once in each of your browsers, then, before you comment on a page opened from its link alone. `[stand] reader_name` is the name shown.
 - **Someone you named:** a browser whose settings page says it comments under another name.
 - **Anyone else:** a browser that only has the page's link. It can type a name, which nothing checks, and the lemon is told so.
 
-A lemon treats your comments as if you had typed them to it. It answers anyone else, and may change its page, but checks with you before it does anything more. `[web.comment_instructions]` changes what it is told, for you, for others or for each name, and `only_me = true` makes every comment yours on a stand nobody else can reach ([config.md](config.md#web)).
+A lemon treats your comments as if you had typed them to it. It answers anyone else, and may change its page, but checks with you before it does anything more. `[stand.comment_instructions]` changes what it is told, for you, for others or for each name, and `only_me = true` makes every comment yours on a stand nobody else can reach ([config.md](config.md#stand)).
 
 A page's own scripts, and those it loads from a CDN, can send a comment as whoever is reading the page.
 

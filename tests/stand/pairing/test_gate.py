@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from lemonaid import web_config
+from lemonaid import stand_config
 from lemonaid.stand import changes, pages, server
 from lemonaid.stand.pairing import codes, devices, gate
 
@@ -149,7 +149,7 @@ def test_an_unpaired_browser_may_fetch_the_manifest_and_icons_but_nothing_else(l
 
 
 def test_every_icon_and_the_manifest_the_pages_serve_is_open_to_an_unpaired_browser():
-    shown = pages.served(web_config.WebConfig(), pages.Grove(name="Grove"))
+    shown = pages.served(stand_config.StandConfig(), pages.Grove(name="Grove"))
     linked = {path for path in shown if path.endswith((".png", ".svg", ".webmanifest"))}
 
     assert linked - {"badge.png"} == gate.OPEN_PATHS - {"pair", "api/pair"}

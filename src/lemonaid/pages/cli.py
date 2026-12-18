@@ -50,7 +50,7 @@ def _cmd_list(args: argparse.Namespace) -> None:
     lines = "\n".join(
         f"{p.name}\t{p.title}" if targeted else f"{p.owner}\t{p.name}\t{p.title}" for p in found
     )
-    result = {"pages": [_as_json(p) for p in found], "cdns": list(load_config().web.page_cdns)}
+    result = {"pages": [_as_json(p) for p in found], "cdns": list(load_config().stand.page_cdns)}
     command.finish(args, result, problem, lines)
 
 

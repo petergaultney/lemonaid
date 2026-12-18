@@ -8,7 +8,7 @@ import dataclasses
 import json
 from importlib import resources
 
-from .. import grove_name, web_config
+from .. import grove_name, stand_config
 from ..grove.window import page
 from . import icons
 
@@ -55,12 +55,12 @@ def _first(scripts: str, into: str, grove: Grove) -> str:
     return f"{into[:at]}<script>\n{scripts}</script>\n{into[at:]}"
 
 
-def _page_keys(keys: web_config.WebConfig) -> dict[str, str]:
-    """The `[web]` keys, without its lemon pages' CDNs, which only the server uses."""
+def _page_keys(keys: stand_config.StandConfig) -> dict[str, str]:
+    """The `[stand]` keys, without its lemon pages' CDNs, which only the server uses."""
     return {k: getattr(keys, k) for k in ("prefix", "home", "literal", "brief")}
 
 
-def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
+def _keys(keys: stand_config.StandConfig, grove: Grove) -> str:
     """The page's own scripts' first: its notes for the log, this device's vault names, how its links open, the groves
     it can switch to, then its prefix key. A grove left with the default name goes by its host in
     the switcher, since two such groves would otherwise look alike."""
@@ -77,14 +77,14 @@ def _keys(keys: web_config.WebConfig, grove: Grove) -> str:
     )
 
 
-def canvas(keys: web_config.WebConfig, grove: Grove) -> str:
+def canvas(keys: stand_config.StandConfig, grove: Grove) -> str:
     """The window's page, with the shim that turns its Python calls into requests first."""
     shim = resources.files(__package__).joinpath("shim.js").read_text()
     return _first(f"{shim}\n{_keys(keys, grove)}", page.html(), grove)
 
 
 def _phone(
-    keys: web_config.WebConfig,
+    keys: stand_config.StandConfig,
     grove: Grove,
     name: str,
     own: tuple[str, ...] = (),
@@ -111,7 +111,7 @@ def _phone(
     return _first(f"{_keys(keys, grove)}\n{scripts}", body, grove)
 
 
-def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
+def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
     return _phone(
         keys,
         grove,
@@ -129,15 +129,15 @@ def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
     )
 
 
-def groups(keys: web_config.WebConfig, grove: Grove) -> str:
+def groups(keys: stand_config.StandConfig, grove: Grove) -> str:
     return _phone(keys, grove, "groups.html", ("bar.js", "find.js", "find_history.js", "swipe.js"))
 
 
-def vaults(keys: web_config.WebConfig, grove: Grove) -> str:
+def vaults(keys: stand_config.StandConfig, grove: Grove) -> str:
     return _phone(keys, grove, "vaults.html")
 
 
-def settings(keys: web_config.WebConfig, grove: Grove) -> str:
+def settings(keys: stand_config.StandConfig, grove: Grove) -> str:
     return _phone(keys, grove, "settings.html", ("bar.js", "usage.js"), ("usage_chart.js",))
 
 
@@ -170,7 +170,7 @@ def _icons(grove: Grove) -> dict[str, tuple[bytes, str]]:
     }
 
 
-def served(keys: web_config.WebConfig, grove: Grove) -> dict[str, tuple[bytes, str]]:
+def served(keys: stand_config.StandConfig, grove: Grove) -> dict[str, tuple[bytes, str]]:
     """Each page, icon and the manifest by its path, with its content type."""
     here, html = resources.files(__package__), "text/html; charset=utf-8"
     return {
