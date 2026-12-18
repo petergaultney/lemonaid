@@ -1264,6 +1264,16 @@ verbs; any other lemon may do the same or edit the file directly. The edit verbs
 and replace the file whole; if it is saved in between (in an editor, say), they re-apply the change
 to the newer text.
 
+#### Comments in your brief
+
+Your user can comment on your brief with a comment tool that keeps comments in the file, such
+as marj, whose [document plugin](doc-plugins.md) is configured. Your watcher wakes you for each
+comment there as for a watched doc's, with no Docs row; answer in its thread with that tool,
+such as `marj comments reply`. The brief's views, its subscriptions and the bullet verbs read
+it without its HTML comments, where marj keeps its markers and threads, and an edit keeps the
+HTML comment that ends the file last. Rewriting a passage someone commented on drops the
+passage's marker, but not the thread.
+
 ### Checking a brief
 
 `brief check` reports what is wrong with a brief:

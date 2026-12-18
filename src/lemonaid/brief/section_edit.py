@@ -2,7 +2,7 @@
 
 from collections import abc
 
-from . import layout, sections, store
+from . import invisible, layout, sections, store
 
 
 def change(
@@ -65,9 +65,8 @@ def with_item(text: str, lead: str, replacement: abc.Sequence[str], name: str = 
             continue
         items = _items(sections.body(text, heading, direct=True))
         for i, lines in enumerate(items):
-            if layout.bullet_text(lines) and layout.bullet_text(lines).lower().startswith(
-                lead.strip().lower()
-            ):
+            shown = invisible.removed(layout.bullet_text(lines))
+            if shown and shown.lower().startswith(lead.strip().lower()):
                 candidates.append((heading, items, i))
     if len(candidates) != 1:
         shown = ", ".join(

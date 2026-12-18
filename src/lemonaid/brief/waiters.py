@@ -8,6 +8,8 @@ the brief.
 import re
 from collections import abc
 
+from . import invisible
+
 _HEADING = re.compile(r"##\s+(?:watching|waiters)\s*", re.IGNORECASE)
 _SECTION = re.compile(r"#{1,2}\s")
 _FENCE = re.compile(r"(```|~~~)")
@@ -60,13 +62,22 @@ def _with_body(text: str, change: abc.Callable[[list[str]], list[str]]) -> str:
     lines = text.rstrip("\n").splitlines()
     outside = _outside_fences(lines)
     start = next(
-        (i for i, line in enumerate(lines) if outside[i] and _HEADING.fullmatch(line)), None
+        (
+            i
+            for i, line in enumerate(lines)
+            if outside[i] and _HEADING.fullmatch(invisible.removed(line))
+        ),
+        None,
     )
     if start is None:
         return "\n".join([*lines, "", "## Watching", *change([])]) + "\n"
 
     end = next(
-        (i for i in range(start + 1, len(lines)) if outside[i] and _SECTION.match(lines[i])),
+        (
+            i
+            for i in range(start + 1, len(lines))
+            if outside[i] and _SECTION.match(invisible.removed(lines[i]))
+        ),
         len(lines),
     )
     body = change(lines[start + 1 : end])

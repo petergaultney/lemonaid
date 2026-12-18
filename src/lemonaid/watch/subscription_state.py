@@ -31,7 +31,7 @@ def read(
             previous = saved.read_text()
         except FileNotFoundError:
             previous = ""
-        specs = subscriptions.read(previous, cwd, owner, vaults, link_nudge)
+        specs = subscriptions.read(previous, cwd, owner, vaults, link_nudge, brief=path)
         problems = [
             "Incomplete brief header; "
             + (
@@ -41,7 +41,9 @@ def read(
             )
         ]
     else:
-        reading = subscriptions.report(text, cwd, owner, vaults, children_prs, link_nudge)
+        reading = subscriptions.report(
+            text, cwd, owner, vaults, children_prs, link_nudge, brief=path
+        )
         specs, problems = list(reading.specs), list(reading.problems)
         if not saved.exists() or saved.read_text() != text:
             cursors.write_text(saved, text)

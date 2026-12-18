@@ -229,3 +229,35 @@ def test_a_review_cell_counts_the_bare_brief_name_as_the_lemons_own(tmp_path):
     [spec] = [s for s in subscriptions.read(text, tmp_path) if s.kind == "doc"]
 
     assert spec.legacy == ("IndexElf",)
+
+
+def test_a_brief_watches_itself_for_comments_and_ignores_links_in_html_comments(tmp_path):
+    brief = tmp_path / "brief.md"
+    text = shared.BRIEF + '\n<!-- [marj:threads]\n{"body": "https://github.com/o/r/pull/9"}\n-->\n'
+
+    specs = subscriptions.read(text, tmp_path, brief=brief)
+
+    assert [(s.target, s.edits) for s in specs if s.kind == "doc"] == [
+        ((str(brief.resolve()),), False)
+    ]
+    assert not [s for s in specs if s.kind == "pr"]
+
+
+def test_an_html_comment_opener_in_a_code_span_keeps_later_links(tmp_path):
+    text = (
+        "# T\n\n## Now\n\nA comment starts with `<!--`.\n\n## PRs\n\n"
+        "- https://github.com/o/r/pull/9\n\n<!-- [marj:threads]\n{}\n-->\n"
+    )
+
+    specs = subscriptions.read(text, tmp_path)
+
+    assert [s.kind for s in specs].count("pr") == 1
+
+
+def test_an_indented_html_comment_opener_keeps_later_links(tmp_path):
+    text = (
+        "# T\n\n## Now\n\n    <!--\n\n## PRs\n\n"
+        "- https://github.com/o/r/pull/9\n\n<!-- [marj:threads]\n{}\n-->\n"
+    )
+
+    assert [s.kind for s in subscriptions.read(text, tmp_path)].count("pr") == 1

@@ -16,7 +16,19 @@ from pathlib import Path
 
 from ..config import PlaceRoot
 from ..doc_plugins import configured
-from . import display, identity, linked_asks, now, pr, project, questions, status, store, target
+from . import (
+    display,
+    identity,
+    invisible,
+    linked_asks,
+    now,
+    pr,
+    project,
+    questions,
+    status,
+    store,
+    target,
+)
 
 _GENERIC_TITLE_PREFIX = re.compile(r"^brief:\s*", re.IGNORECASE)
 
@@ -158,7 +170,8 @@ def _section(
     vaults: abc.Collection[Path],
     summary: SummaryPolicy,
 ) -> Section:
-    parts = status.split(brief.text)
+    text = invisible.removed(brief.text)
+    parts = status.split(text)
     parsed = now.parse(parts.now)
     explained = questions.entries(parts.questions)
     title = _display_title(parts.title) or brief.name or "Work status"
@@ -176,9 +189,7 @@ def _section(
         title,
         parts.status,
         parts.raw_status,
-        _prs(
-            brief.text, Path(lemon.place) if lemon and lemon.place else brief.path.parent, pr_state
-        ),
+        _prs(text, Path(lemon.place) if lemon and lemon.place else brief.path.parent, pr_state),
         brief.path,
         brief.mtime,
         body,
@@ -188,7 +199,7 @@ def _section(
         questions.items(parsed.needs, explained, linked_asks.reader(vaults, configured.plugins())),
         questions.unmatched(parsed.needs, explained),
         project.label(roots, lemon.place, lemon.cwd, parts.area) if lemon else parts.area,
-        lemon_id=_lemon_id(brief.text),
+        lemon_id=_lemon_id(text),
         party=now.outside_party(parsed.waiting_on) if parts.status == "outside" else "",
         compact=detail == "compact",
         summary=parts.summary,

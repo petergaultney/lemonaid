@@ -184,3 +184,14 @@ def test_promoted_table_alone_requires_unified_watching(brief, tmp_path, heading
     assert wait_requirements.needs_unified(text, False)
     kinds = {spec.kind for spec in subscriptions.read(text, tmp_path)}
     assert ("pr" if heading == "PRs" else "doc") in kinds
+
+
+def test_card_shows_needs_without_comment_markers(tmp_path):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        "# T\n\n## Now\n\n### Needs Ada\n\n"
+        "- <wbr><!--[marj:hk7] wbr-->first step: decide<!--[/marj:hk7]-->\n\n"
+        '<!-- [marj:threads]\n{"id": "hk7"}\n-->\n'
+    )
+
+    assert brief_cards.BriefCache().get(path).needs == "first step: decide"

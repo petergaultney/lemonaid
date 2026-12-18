@@ -4,7 +4,7 @@ import dataclasses
 import re
 from collections import abc
 
-from . import frontmatter, layout
+from . import frontmatter, invisible, layout
 
 PROMOTED = ("next", "prs", "docs", "done")
 _MUST_FOLLOW = {"prs": ("docs",)}  # a new heading goes above any of these already present
@@ -50,7 +50,7 @@ def scan(text: str) -> list[Heading]:
     found = [
         (i, match["name"], len(match["marks"]))
         for i, line in unfenced_lines(text)
-        if (match := _HEADING.fullmatch(line))
+        if (match := _HEADING.fullmatch(invisible.removed(line)))
     ]
     return [
         Heading(

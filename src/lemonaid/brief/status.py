@@ -6,7 +6,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import home, status_registry
-from . import frontmatter, sections, store
+from . import frontmatter, invisible, sections, store
 
 _BRIEF_FILE = re.compile(r"brief(?:-(?P<name>.+))?\.md")
 _STATUS = re.compile(r"status:\s*(?P<status>.*)", re.IGNORECASE)
@@ -112,9 +112,9 @@ def split(text: str) -> Parts:
             rest.append(line)  # template metadata, whether it sits above Now or below
         elif in_header and not area and (match := _AREA.fullmatch(line.rstrip())):
             area = match["area"]  # the card shows it, so the body doesn't
-        elif _NOW_HEADING.fullmatch(line):
+        elif _NOW_HEADING.fullmatch(invisible.removed(line)):
             within = now
-        elif _QUESTIONS_HEADING.fullmatch(line):
+        elif _QUESTIONS_HEADING.fullmatch(invisible.removed(line)):
             within = questions
         elif line.lower() == "## executive summary of results":
             within = summary

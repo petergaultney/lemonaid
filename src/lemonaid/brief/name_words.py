@@ -12,7 +12,7 @@ from collections import abc
 
 import wordybin
 
-from . import frontmatter
+from . import frontmatter, invisible
 
 _NAME = re.compile(r"(?P<five>[A-Za-z]{5})(?P<three>[A-Za-z]{3})")
 _WORD = re.compile(r"[A-Za-z]{5}|[A-Za-z]{3}")
@@ -53,7 +53,7 @@ def parse(text: str) -> Words:
 def read(text: str) -> Words | None:
     """The words on the `Name words:` line in *text*'s header, or None when it has none."""
     for line in frontmatter.legacy(text).splitlines():
-        if _SECTION.match(line) and not line.startswith("# "):
+        if _SECTION.match(invisible.removed(line)) and not line.startswith("# "):
             return None
 
         if match := _LINE.fullmatch(line.rstrip()):

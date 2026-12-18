@@ -12,6 +12,8 @@ import dataclasses
 import re
 from collections import abc
 
+from . import invisible
+
 _HEADING = re.compile(r"###\s+(?P<label>.+?)\s*#*\s*")
 _TOP_LEVEL_BULLET = re.compile(r"[-*+]\s+(?P<text>.*)")
 _CODE_SPAN = re.compile(r"(`+)(?P<code>.+?)\1")
@@ -33,7 +35,7 @@ def entries(questions: str) -> dict[str, str]:
     found: dict[str, list[str]] = {}
     current: list[str] | None = None
     for line in questions.splitlines():
-        if heading := _HEADING.fullmatch(line):
+        if heading := _HEADING.fullmatch(invisible.removed(line)):
             current = found.setdefault(heading["label"], [])
             continue
 

@@ -34,7 +34,10 @@ def record(data: dict, harness: str, own_root: pathlib.Path) -> None:
     session_gate.mark(own_root, writer, path)
     if path:
         for spec in subscriptions.read(
-            path.read_text(), pathlib.Path.cwd(), vaults=tuple(load_config().brief.vaults)
+            path.read_text(),
+            pathlib.Path.cwd(),
+            vaults=tuple(load_config().brief.vaults),
+            brief=path,
         ):
             if spec.kind == "doc":
                 docs.add(pathlib.Path(spec.target[0]))

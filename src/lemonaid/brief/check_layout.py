@@ -4,7 +4,7 @@ import re
 from collections import abc
 
 from .. import status_registry
-from . import doc_table, layout, lemon_table, pr_table, store
+from . import doc_table, invisible, layout, lemon_table, pr_table, store
 
 _HEADING = re.compile(r"(?P<level>#{1,2})\s+(?P<text>.*?)\s*#*\s*")
 _FENCE = re.compile(r"(```|~~~)")
@@ -18,7 +18,7 @@ def headings(lines: abc.Sequence[str]) -> list[tuple[int, str]]:
     for line in lines:
         if _FENCE.match(line):
             in_fence = not in_fence
-        elif not in_fence and (match := _HEADING.fullmatch(line)):
+        elif not in_fence and (match := _HEADING.fullmatch(invisible.removed(line))):
             found.append((len(match["level"]), match["text"]))
 
     return found
@@ -31,7 +31,7 @@ def stray_ticks(lines: abc.Sequence[str]) -> list[str]:
     for line in lines:
         if _FENCE.match(line):
             in_fence = not in_fence
-        elif not in_fence and _HEADING.fullmatch(line) and line.count("`") % 2:
+        elif not in_fence and _HEADING.fullmatch(invisible.removed(line)) and line.count("`") % 2:
             found.append(f"`{line.strip()}` is a heading line with an unpaired backtick")
 
     return found

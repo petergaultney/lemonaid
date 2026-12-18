@@ -17,7 +17,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import config, home, status_registry
-from . import frontmatter, frontmatter_edit, name_words, names, responsible
+from . import frontmatter, frontmatter_edit, invisible, name_words, names, responsible
 
 # Statuses lemons once set by hand, now read as no status.
 RETIRED = ("working", "waiting")
@@ -220,15 +220,26 @@ def edit(
     *change* sees the brief with header lines (see `frontmatter`), and its result
     goes back into frontmatter, so a brief without a block gets one here unless
     *migrate* is false; *convert* gives it one even when *change* changes nothing.
+    An HTML comment that ends the brief, such as a comment tool's threads, stays last.
     *editor* joins the block's `contributors`. *written* gets the file's text before and
-    after, once it is written. Raises ValueError for a block that isn't valid YAML.
+    after, once it is written. Raises ValueError for a block that isn't valid YAML, or for a
+    brief whose closing HTML comment can't be told apart from the text before it.
     """
     with home.guard.operation():
         for _ in range(_EDIT_ATTEMPTS):
             before = path.read_text()
             frontmatter.fields(before)
-            shown = frontmatter.legacy(before)
+            shown, ending = invisible.ending(frontmatter.legacy(before))
             changed = change(shown)
+            if not ending and invisible.may_end(shown) and changed != shown:
+                raise ValueError(
+                    "the brief ends in an HTML comment that starts inside its text, such as after"
+                    " an unclosed `<!--`; close or remove that opener by hand first, so the edit"
+                    " can't take the comment at the end with it"
+                )
+            if ending:
+                gap = shown[len(shown.rstrip("\n")) :]
+                shown, changed = shown + ending, changed.rstrip("\n") + gap + ending
             if changed == shown and not (convert and not frontmatter.has_block(before)):
                 return  # a rewrite would move the mtime that says when the brief last changed
 
@@ -257,7 +268,9 @@ def _without_status(lines: list[str], i: int) -> str:
 
 def header_end(lines: list[str]) -> int:
     """The index of the first section heading after the title, or the line count."""
-    return next((i for i in range(1, len(lines)) if _SECTION.match(lines[i])), len(lines))
+    return next(
+        (i for i in range(1, len(lines)) if _SECTION.match(invisible.removed(lines[i]))), len(lines)
+    )
 
 
 def with_status(text: str, state: str) -> str:
@@ -286,20 +299,25 @@ def with_now(text: str, now: str) -> str:
     """
     lines = text.splitlines()
     body = [*now.strip().splitlines(), ""]
-    start = next((i for i, line in enumerate(lines) if _NOW_HEADING.fullmatch(line)), None)
+    start = next(
+        (i for i, line in enumerate(lines) if _NOW_HEADING.fullmatch(invisible.removed(line))), None
+    )
     if start is None:
         status = next(
             (i + 1 for i, line in enumerate(lines) if _STATUS_LINE.fullmatch(line.strip())),
             1 if lines and lines[0].startswith("# ") else 0,
         )
-        at = next((i for i in range(status, len(lines)) if _SECTION.match(lines[i])), len(lines))
+        at = next(
+            (i for i in range(status, len(lines)) if _SECTION.match(invisible.removed(lines[i]))),
+            len(lines),
+        )
         head = lines[:at]
         while head and not head[-1].strip():
             head.pop()
         return "\n".join([*head, "", "## Now", *body, *lines[at:]]).rstrip("\n") + "\n"
 
     end = next(
-        (i for i in range(start + 1, len(lines)) if _SECTION.match(lines[i])),
+        (i for i in range(start + 1, len(lines)) if _SECTION.match(invisible.removed(lines[i]))),
         len(lines),
     )
     return "\n".join([*lines[: start + 1], *body, *lines[end:]]).rstrip("\n") + "\n"
