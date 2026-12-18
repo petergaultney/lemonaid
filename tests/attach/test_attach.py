@@ -118,7 +118,7 @@ def test_lemons_lost_with_tmux_are_restored_once_agreed_to(world: World) -> None
         terminal.type("\n")
 
         assert _shown(terminal) == WHERE["C"]  # the last one heard from
-    assert all(world.running(name) for name in WHERE)
+    wait("every lemon to be back", lambda: all(world.running(name) for name in WHERE))
 
 
 def test_lemons_are_offered_when_a_new_tmux_was_started_first(world: World) -> None:  # noqa: F811
@@ -144,7 +144,8 @@ def test_only_the_lemons_it_names_are_restored(world: World) -> None:  # noqa: F
         terminal.type("y\n")
 
         assert _shown(terminal) == WHERE["C"]
-    assert world.running("B") and not world.running("A")
+    wait("B to be back", lambda: world.running("B"))
+    assert not world.running("A")
 
 
 def test_a_lemon_that_stays_down_does_not_open_the_window_now_in_its_place(
