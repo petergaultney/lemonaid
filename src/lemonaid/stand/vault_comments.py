@@ -4,7 +4,8 @@ When a comment arrives, the stand checks again what it checked to show the note:
 still links to it, and that the browser is one the owner paired, or that only the owner can reach
 the stand. The comment is signed with the owner's configured name. It goes in only if the note
 still holds exactly the text the person read, and the passage they selected is where the page found
-it; otherwise the page keeps their draft and says what to do. The plugin answers with the new text,
+it; otherwise the page keeps their draft and says what to do. The stand checks the note once more
+and asks the plugin to write the comment itself; a plugin that doesn't answers with the new text,
 and the stand writes it in place of the note, walking from the vault root again and checking the
 note once more just before the rename.
 """
@@ -89,17 +90,20 @@ def _replace(root: Path, file: str, was: _Found, text: str) -> None:
         raise
 
 
-def _reply(
-    plugins: abc.Sequence[Plugin],
-    path: Path,
-    text: str,
-    signed: str,
-    thread: object,
-    body: str,
-    at: str,
-) -> str:
-    """*text* with a reply in *thread*, a thread id as the page has it (note_threads.for_page) that
-    the plugins report in *text* now, written by the plugin that reported it."""
+def _write(root: Path, file: str, read: _Found, text: str | None) -> None:
+    """*text*, a plugin's answer, in place of the note, unless the plugin wrote it itself (None)."""
+    if text is None:
+        return
+
+    _unchanged(root, file, read)
+    _replace(root, file, read, text)
+
+
+def _thread(
+    plugins: abc.Sequence[Plugin], path: Path, text: str, thread: object
+) -> tuple[Plugin, str]:
+    """The plugin that reports *thread*, a thread id as the page has it (note_threads.for_page),
+    in *text* now, and its key for it."""
     found = [
         (plugin, t.key)
         for plugin, reading in zip(plugins, document.threads(plugins, path, text, ()), strict=True)
@@ -109,7 +113,13 @@ def _reply(
     if len(found) != 1:
         raise ValueError("that thread isn't in the note as it is now: open it again")
 
-    [(plugin, key)] = found
+    return found[0]
+
+
+def _reply(
+    plugin: Plugin, key: str, path: Path, text: str, signed: str, body: str, at: str
+) -> str | None:
+    """*text* with a reply in *plugin*'s thread *key*; None if the plugin wrote it itself."""
     try:
         return write.comment(plugin, path, text, signed, key, body, at)
     except running.Refused as error:
@@ -136,9 +146,14 @@ def _added(
 
         path = root / note.file
         if thread := sent.get("thread"):
-            text = _reply(plugins, path, read.text, signed, thread, sent["body"], at)
+            plugin, key = _thread(plugins, path, read.text, thread)
             _unchanged(root, note.file, read)
-            _replace(root, note.file, read, text)
+            _write(
+                root,
+                note.file,
+                read,
+                _reply(plugin, key, path, read.text, signed, sent["body"], at),
+            )
             return ""
 
         shown = document.body(plugins, path, read.text)
@@ -153,9 +168,13 @@ def _added(
         if isinstance(where, str):
             return where
 
-        text = write.by_first(plugins, path, read.text, signed, where, sent["body"], at)
         _unchanged(root, note.file, read)
-        _replace(root, note.file, read, text)
+        _write(
+            root,
+            note.file,
+            read,
+            write.by_first(plugins, path, read.text, signed, where, sent["body"], at),
+        )
         return ""
     finally:
         os.close(read.folder)
@@ -189,6 +208,11 @@ def add(
     try:
         with _lock:
             problem = _added(root, asked, plugins, signed, sent, at)
+    except write.Unconfirmed as error:
+        problem = (
+            f"the comment may or may not be in the note ({error}): open the note, or the editor"
+            " that has it open, before you send it again"
+        )
     except running.Failed as error:
         problem = f"the comment wasn't added: {error}"
     except (OSError, ValueError, UnicodeDecodeError) as error:

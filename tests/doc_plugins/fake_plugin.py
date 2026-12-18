@@ -4,7 +4,9 @@ on its first request, --incomplete reports that some threads were not read, --no
 adds a note, --notice sends a notice line after hello and before each answer, --hang
 never answers, --deaf never reads a request, and --echo-env NAME answers every request with that variable's value.
 Its `comment` puts `%% <author>: <body>` on a line of its own after the line the range starts on, or
-at the end for a reply, and refuses a range outside the text.
+at the end for a reply, and refuses a range outside the text. With --writes it also has
+`write-comment`, which writes the comment into the file itself, and refuses when the file doesn't
+hold the text it was sent; --write-then-exit exits after writing, without answering.
 """
 
 import hashlib
@@ -65,7 +67,7 @@ while first := stdin.readline():
     if "--crash" in flags:
         sys.exit(4)
 
-    operation = first.decode().split(" ", 1)[0]
+    operation, _, path = first.decode().rstrip("\n").partition(" ")
     fields = []
     while (line := stdin.readline().decode()) and not line.startswith("text "):
         name, _, value = line.rstrip("\n").partition(" ")
@@ -78,6 +80,23 @@ while first := stdin.readline():
     if "--hang" in flags:
         continue
 
+    if operation == "write-comment" and "--writes" in flags:
+        with open(path, encoding="utf-8", newline="") as file:
+            held = file.read()
+        if held != text:
+            stdout.write(b"error the file changed\n")
+        else:
+            with open(path, "w", encoding="utf-8", newline="") as file:
+                file.write(comment(text, fields))
+            if "--write-then-exit" in flags:
+                sys.exit(5)
+            stdout.write(b"ok 7\nwritten")
+        stdout.flush()
+        continue
+    if operation not in ("body", "threads", "comment"):
+        stdout.write(f"error unknown operation {operation}\n".encode())
+        stdout.flush()
+        continue
     if operation == "comment" and "--no-comment" in flags:
         stdout.write(b"error unknown operation comment\n")
         stdout.flush()

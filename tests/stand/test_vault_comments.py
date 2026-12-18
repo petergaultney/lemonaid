@@ -153,7 +153,7 @@ def test_a_plugin_that_fails_leaves_the_note_and_says_why(vault, brief):
 
     found = _add(vault, _sent(vault), plugins=(fake("--crash"), FAKE))
 
-    assert found["problem"].startswith("the comment wasn't added: fake exited")
+    assert found["problem"].startswith("the comment may or may not be in the note (fake exited")
     assert (vault / "Plans" / "launch.md").read_text() == before
 
 
@@ -236,3 +236,49 @@ def test_a_reply_in_a_thread_of_a_plugin_that_doesnt_write_says_so(vault, brief)
         "problem": "the comment wasn't added: fake doesn't write comments: reply in Obsidian"
     }
     assert note.read_text() == was
+
+
+def test_a_plugin_that_writes_comments_itself_writes_the_note(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    writer = fake("--writes", "--no-comment")
+
+    assert _add(vault, _sent(vault), plugins=(writer,)) == {"watched": False}
+    sent = _sent(vault, thread=_bos_thread("fake"), quote="", start=None, end=None, body="Because.")
+    note.write_text(note.read_text() + "%% Bo: Why?\n")
+    sent["digest"] = vault_notes.digest(note.read_text())
+    assert _add(vault, sent, plugins=(writer,)) == {"watched": False}
+
+    assert note.read_text() == (
+        "# Launch\n\n## Risks\n\nnone\n%% Ada: Is that so?\n%% Bo: Why?\n%% Ada: Because.\n"
+    )
+    assert sorted(os.listdir(vault / "Plans")) == ["launch.md", "other.md"]
+
+
+def test_a_plugin_that_writes_refuses_a_note_saved_after_the_stand_checked_it(
+    vault, brief, monkeypatch
+):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    checked = vault_comments._unchanged
+
+    def then_saved(*args):
+        checked(*args)
+        note.write_text(note.read_text() + "saved elsewhere\n")
+
+    monkeypatch.setattr(vault_comments, "_unchanged", then_saved)
+
+    assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
+        "problem": "the comment wasn't added: fake: the file changed"
+    }
+    assert "%% Ada" not in note.read_text()
+
+
+def test_a_plugin_that_wrote_but_didnt_say_so_leaves_the_reader_to_check(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+
+    answer = _add(vault, _sent(vault), plugins=(fake("--writes", "--write-then-exit"), FAKE))
+
+    assert answer["problem"].startswith("the comment may or may not be in the note (fake exited")
+    assert note.read_text().count("%% Ada: Is that so?") == 1
