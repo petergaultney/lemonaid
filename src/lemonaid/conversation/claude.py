@@ -57,6 +57,21 @@ def _entries(record: dict) -> abc.Iterator[entry.Entry]:
             yield entry.Entry(entry.COMPACTED, text, at)
         return
 
+    queued = record.get("attachment")
+    if record.get("type") == "attachment" and isinstance(queued, dict):
+        # a message typed while the lemon was working is recorded only as this attachment
+        prompt = queued.get("prompt")
+        origin = queued.get("origin")
+        if (
+            queued.get("type") == "queued_command"
+            and isinstance(prompt, str)
+            and isinstance(origin, dict)
+            and origin.get("kind") == "human"
+            and prompt.strip()
+        ):
+            yield entry.Entry(entry.USER, _slash_command(prompt.strip()), at)
+        return
+
     origin = record.get("origin") or {}
     kind = origin.get("kind") if isinstance(origin, dict) else None
     if record.get("type") != "user" or (
