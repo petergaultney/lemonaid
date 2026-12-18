@@ -5,6 +5,7 @@ from collections import abc
 
 from ..bookmark import marks
 from ..brief import pr
+from ..doc_plugins import configured
 from ..grove.window import api, edits
 from ..harness import askers
 from ..inbox import db, pins
@@ -18,6 +19,7 @@ from . import (
     pages,
     questions,
     stops,
+    vault_notes,
 )
 from .push import calls as push_calls
 
@@ -68,7 +70,19 @@ class WebApi(api.Api):
     def lemon(self, channel: str, width: int = brief_page.WIDTH) -> dict:
         grove = self._shared.grove
         group = lemon.group_of(grove.blocks, channel) if grove else ("", "")
-        return lemon.view(channel, self._shared.config, self._prs, int(width), group)
+        shown = lemon.view(channel, self._shared.config, self._prs, int(width), group)
+        if "error" in shown:
+            return shown
+
+        return {
+            **shown,
+            "notes": sorted(vault_notes.of_brief(channel, self._shared.config.brief.vaults)),
+        }
+
+    def vault_note(self, channel: str, vault: str, file: str) -> dict:
+        """A note the lemon's brief links to (`vault_notes`), read from disk now."""
+        vaults = self._shared.config.brief.vaults
+        return vault_notes.read(channel, vault, file, vaults, configured.plugins())
 
     def talk(self, channel: str) -> dict:
         return lemon.talk(channel)
@@ -206,6 +220,7 @@ CALLS = frozenset(
         "talk",
         "usage",
         "usage_cached",
+        "vault_note",
         "vaults",
     }
 )
