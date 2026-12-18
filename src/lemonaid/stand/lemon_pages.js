@@ -9,7 +9,7 @@
 // discard it, and which answer it has drawn, which is what makes an answer opened.
 window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   let frame = firstFrame;
-  const key = `lemonaid-page:${channel}`;
+  const key = `lemonaid-page:${channel}`, SHEET = "lemonaid-comments-sheet";  // the comments sheet's height, which a page can't keep
   const asked = new URLSearchParams(location.search).get("page");
   let chosen = asked ?? (() => { try { return localStorage.getItem(key) || ""; } catch { return ""; } })();
   let pages = [], drawnList = "", waiting = "";
@@ -50,6 +50,8 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     clearTimeout(silence);
     silence = setTimeout(() => { plain = !heard; hear({}); }, SILENT_MS);
     made.contentWindow.postMessage({lemonaidAsks: true}, "*");
+    const sheet = (() => { try { return Number(localStorage.getItem(SHEET)); } catch { return 0; } })();
+    if (sheet) made.contentWindow.postMessage({lemonaidSheet: sheet}, "*");
   });
   // A page loaded into a hidden pane (a phone's chat tab) lays itself out at no size; it loads once
   // the pane is shown.
@@ -78,6 +80,8 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   new ResizeObserver(() => { if (waiting) draw(); else look(); }).observe(pane);
   document.addEventListener("visibilitychange", look);
   window.addEventListener("message", event => {
+    const sheet = Number(event.data?.lemonaidSheet);
+    if (event.source === frame.contentWindow && sheet) { try { localStorage.setItem(SHEET, sheet); } catch {} }
     const report = event.data?.lemonaidComments;
     if (event.source !== frame.contentWindow || !report) return;
 

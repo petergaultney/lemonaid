@@ -10,7 +10,7 @@ const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/le
 const element = () => {
   const classes = new Set(), heard = {};
   return {
-    hidden: false, contentWindow: {asked: 0, postMessage() { this.asked += 1; }}, attributes: {}, children: [], dataset: {},
+    hidden: false, contentWindow: {asked: 0, sheets: [], postMessage(sent) { if (sent.lemonaidAsks) this.asked += 1; if (sent.lemonaidSheet) this.sheets.push(sent.lemonaidSheet); }}, attributes: {}, children: [], dataset: {},
     classList: {toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: name => classes.has(name)},
     addEventListener: (kind, run) => { heard[kind] = run; },
     click: () => heard.click(),
@@ -290,4 +290,18 @@ test("a modified click on a page link is left to the browser", () => {
   for (const extra of [{metaKey: true}, {ctrlKey: true}, {shiftKey: true}, {altKey: true}, {button: 1}]) {
     assert.equal(pages.follow(click(`https://grove.example/p/${token}/`, extra)), false);
   }
+});
+
+test("the stand keeps the comments sheet's height a page reports, and gives it to each page it loads", () => {
+  const {pages, live, heard, context} = page("?page=cost");
+  pages.show(listed);
+  live().loaded();
+  assert.deepEqual(live().contentWindow.sheets, []);
+
+  heard.message({source: {}, data: {lemonaidSheet: 30}});  // not the frame's own page
+  heard.message({source: live().contentWindow, data: {lemonaidSheet: 70}});
+  assert.equal(String(context.localStorage.kept["lemonaid-comments-sheet"]), "70");
+
+  live().loaded();
+  assert.deepEqual(live().contentWindow.sheets, [70]);
 });
