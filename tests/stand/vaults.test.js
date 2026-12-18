@@ -30,7 +30,7 @@ function page(stored) {
     localStorage: {getItem: key => store[key] ?? null, setItem: (key, value) => { store[key] = value; }},
     document: {
       documentElement: {},
-      createElement: () => ({append(...nodes) { this.childNodes = nodes; }}),
+      createElement: () => ({dataset: {}, append(...nodes) { this.childNodes = nodes; }}),
     },
     MutationObserver: class { constructor(then) { observers.push(then); } observe() {} },
     window: {},

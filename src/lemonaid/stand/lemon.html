@@ -57,8 +57,18 @@ header, form, nav.tabs { flex-shrink:0; }
 #pagechips button.new::after { content:""; position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--bg); }
 :root { --chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1' y='6' width='2.5' height='5' rx='.5'/%3E%3Crect x='4.75' y='3' width='2.5' height='8' rx='.5'/%3E%3Crect x='8.5' y='1' width='2.5' height='10' rx='.5'/%3E%3C/svg%3E"); }
 #pagechips .alone { margin-left:auto; font-size:12px; color:var(--muted); }
-#brief.paged { display:flex; flex-direction:column; overflow:hidden; }
+#brief.paged:where(:not(.reading)) { display:flex; flex-direction:column; overflow:hidden; }
 #brief.paged #briefbody { display:none; }
+/* A vault note read in the brief's place (vault_reader.js), and the button beside each link to one. */
+#brief.reading > :not(#notepane) { display:none !important; }
+.readhere { margin-left:6px; font:600 11px/16px var(--sans); color:var(--muted); background:var(--raised); border:0; border-radius:var(--r-pill); padding:1px 8px; cursor:pointer; vertical-align:baseline; }
+#notepane .notebar { position:sticky; top:-8px; z-index:1; display:flex; align-items:center; gap:10px; margin:-8px -14px 4px; padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+#notepane .notebar b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#notepane .notebar .back { font:600 12px/18px var(--sans); color:var(--text); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#notepane .notebar .obsidian { font-size:12px; color:var(--muted); white-space:nowrap; }
+#notepane .notemeta { font-size:12px; color:var(--muted); margin-bottom:8px; overflow-wrap:anywhere; }
+#notepane .note { overflow-wrap:anywhere; }
+#notepane .note pre { overflow:auto; }
 #pageframe { flex:1; min-height:0; width:100%; border:0; border-radius:var(--r-s); background:#fff; }
 #divider { flex:0 0 6px; cursor:col-resize; background:var(--surface); box-shadow:inset 1px 0 0 var(--line), inset -1px 0 0 var(--line); touch-action:none; }
 #divider:hover, #divider.dragging { background:var(--accent); }
@@ -207,7 +217,7 @@ textarea::placeholder { color:#6b7484; }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></section>
+<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe><div id="notepane" hidden></div></section>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <div id="question" hidden></div>
@@ -447,6 +457,12 @@ window.addEventListener("click", event => {
   event.stopPropagation();
   document.dispatchEvent(new Event("grove-brief"));
 }, true);
+const notes = window.groveNoteReader({
+  pane: $("brief"), reader: $("notepane"), call, channel,
+  toBrief: () => document.dispatchEvent(new Event("grove-brief")),
+  toChat: () => showTab("chat"),
+  onChat: () => document.body.classList.contains("chat-tab"),
+});
 $("edit").addEventListener("click", () => window.groveEdit(
   {channel, name: shownView.name, pinned: shownView.pinned, unread: shownView.unread},
   done => done.gone ? window.groveHome() : refresh(),
@@ -483,6 +499,7 @@ const showView = v => {
     $("briefbody").innerHTML = drawBrief(v.brief);
   }
   lemonPages.show(v.pages);
+  notes.allow(v.notes);
 };
 const showQuestion = window.groveQuestion($("question"), (id, answers) => call("answer", [channel, id, answers]));  // question.js
 const showDraft = text => {

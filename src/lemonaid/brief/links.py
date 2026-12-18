@@ -40,6 +40,9 @@ _DOC_LINK_CELL = (
 _URL = r"(?P<url>(?<![\w/])(?:https?|obsidian)://[^\s<>`\[\]]+)"
 _LEMON = r"(?P<lemon>(?<![\w./~@:-])[\w-]+(?:\.[\w-]+)+(?![\w-]|\.\w))"
 _FLAGS = re.MULTILINE | re.DOTALL | re.IGNORECASE
+_LINK_END = re.compile(
+    r"""(?:[ \t]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?[ \t]*\)"""
+)
 _MD_ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")  # a backslash before ASCII punctuation
 
 
@@ -154,6 +157,23 @@ def _replace(
         return _link(_label(url), url) + cut
 
     return match[0]
+
+
+def _whole(link: re.Match[str]) -> bool:
+    """Whether *link*'s destination runs to its closing paren or to a quoted title."""
+    return bool(_LINK_END.fullmatch(link[0], link.end("dest") - link.start()))
+
+
+def destinations(markdown: str) -> abc.Iterator[str]:
+    """Where each link in *markdown* goes, as a Markdown renderer reads it: inline links and
+    autolinks, not images, and nothing in code. A link whose destination this can't read whole,
+    such as one nested in parentheses more than once, is left out."""
+    for match in re.finditer(_PROTECTED, markdown, _FLAGS):
+        if match["autolink"]:
+            yield match["autolink"][1:-1]
+        elif match["link"] and not match["image"] and _whole(match):
+            dest = match["dest"]
+            yield _MD_ESCAPE.sub(r"\1", dest[1:-1] if dest.startswith("<") else dest)
 
 
 def linkify(

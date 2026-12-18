@@ -32,6 +32,7 @@
     if (here === MISSING) {
       const text = document.createElement("span");
       text.className = "no-vault";
+      text.dataset.vaultHref = written;
       text.title = `The vault "${vault}" isn't on this device`;
       text.append(...link.childNodes);
       link.replaceWith(text);
