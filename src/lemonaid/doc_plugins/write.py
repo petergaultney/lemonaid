@@ -1,4 +1,5 @@
-"""Asking a plugin to add a person's comment to a document (`comment` in docs/doc-plugins.md).
+"""Asking a plugin to add a person's comment to a document (`write-comment` and `comment` in
+docs/doc-plugins.md).
 
 A plugin that refuses a comment, such as one whose range isn't in the text, keeps running, so
 writes run in a process of their own, apart from the reads that a refusal closes. Nothing is
@@ -14,9 +15,15 @@ from . import run
 
 _KIND = processes.Kind(run.HELLO, run.TIMEOUT, "doc plugin")
 UNKNOWN = "unknown operation comment"  # what a plugin without `comment` answers
+WROTE = "written"  # a plugin's whole answer to `write-comment` when it wrote the comment
 
 
-def comment(
+class Unconfirmed(running.Failed):
+    """A plugin asked to write a comment failed without saying whether it had."""
+
+
+def _ask(
+    operation: str,
     plugin: Plugin,
     path: Path,
     text: str,
@@ -25,9 +32,6 @@ def comment(
     body: str,
     at: str,
 ) -> str:
-    """*text*, the document at *path*, with *author*'s comment in it: on the characters
-    `text[start:end]` for a range, or as a reply to the comment with that id for a string.
-    Raises plugins.running.Failed with the plugin's reason."""
     anchor = (
         [("start", str(where[0])), ("end", str(where[1]))]
         if isinstance(where, tuple)
@@ -35,7 +39,7 @@ def comment(
     )
     return processes.ask(
         processes.Launch(_KIND, plugin),
-        f"comment {path}",
+        f"{operation} {path}",
         [
             ("author", author),
             *anchor,
@@ -46,6 +50,30 @@ def comment(
     )
 
 
+def comment(
+    plugin: Plugin,
+    path: Path,
+    text: str,
+    author: str,
+    where: tuple[int, int] | str,
+    body: str,
+    at: str,
+) -> str | None:
+    """None once *plugin* has written *author*'s comment into the file at *path* itself, else
+    *text*, that file's content, with the comment in it for lemonaid to write: on the characters
+    `text[start:end]` for a range, or as a reply to the comment with that id for a string.
+    Raises plugins.running.Failed with the plugin's reason."""
+    try:
+        if _ask("write-comment", plugin, path, text, author, where, body, at) == WROTE:
+            return None
+    except running.Refused as error:
+        if str(error) != "unknown operation write-comment":
+            raise
+    except running.Failed as error:
+        raise Unconfirmed(f"{plugin.name} {error}") from error
+    return _ask("comment", plugin, path, text, author, where, body, at)
+
+
 def by_first(
     plugins: abc.Sequence[Plugin],
     path: Path,
@@ -54,13 +82,16 @@ def by_first(
     where: tuple[int, int] | str,
     body: str,
     at: str,
-) -> str:
+) -> str | None:
     """`comment`, asked of each of *plugins* in turn until one does not answer that it has no
     `comment` operation. Raises plugins.running.Failed when none has it, or with the name and
-    reason of the first that does, or that fails."""
+    reason of the first that does, or that fails; Unconfirmed when the comment may be in the
+    file."""
     for plugin in plugins:
         try:
             return comment(plugin, path, text, author, where, body, at)
+        except Unconfirmed:
+            raise
         except running.Refused as error:
             if str(error) != UNKNOWN:
                 raise running.Failed(f"{plugin.name}: {error}") from error

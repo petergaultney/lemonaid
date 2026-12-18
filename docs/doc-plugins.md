@@ -51,7 +51,7 @@ ok 57
 
 Any other line the plugin writes is a notice, which other kinds of plugin use to report events between requests; lemonaid ignores notices from a document plugin, and keeps waiting for the answer. The process model and framing live in `src/lemonaid/plugins/`, shared by every kind of plugin.
 
-The path names the document; use it to decide the format (a `.py` file, say), not to read the file again. A result must depend only on the request: lemonaid keeps the latest result for each document, operation and reader with a digest of the text, so a waiter that reads an unchanged document every second asks nothing.
+The path names the document; use it to decide the format (a `.py` file, say), not to read the file again, except in [`write-comment`](#write-comment-optional), which writes it. A `body` or `threads` result must depend only on the request: lemonaid keeps the latest result for each document, operation and reader with a digest of the text, so a waiter that reads an unchanged document every second asks nothing.
 
 A plugin that doesn't say hello, answers `error`, exits, or takes more than 10 seconds to start or to answer fails that call (see [Failures](#failures)); lemonaid closes it and starts it again on a later call, no sooner than 10 seconds after the failure, so a broken plugin isn't started on every poll. A failure is printed once, when it happens.
 
@@ -107,7 +107,11 @@ text 1234
 <1234 bytes of the document>
 ```
 
-`start` and `end` are the selected passage, as code-point offsets into the text, end exclusive. A reply has `re <thread key>` in their place, where the key is one the plugin gave in `threads`. `at` is the time in UTC, and each `body` line is one line of the comment. Answer with the whole new text of the document. lemonaid writes it in place of the file, only if the file hasn't changed since the person read it, so the plugin never writes the file itself. Answer `error` with a sentence the person can act on when you can't add it there, such as a range that splits a comment; the page shows it and keeps their draft. A plugin without this operation answers `error unknown operation comment`, and the stand asks the next one; when none has it, the page says so and keeps the draft.
+`start` and `end` are the selected passage, as code-point offsets into the text, end exclusive. A reply has `re <thread key>` in their place, where the key is one the plugin gave in `threads`. `at` is the time in UTC, and each `body` line is one line of the comment. Answer with the whole new text of the document. lemonaid writes it in place of the file, only if the file hasn't changed since the person read it, so the plugin never writes the file itself, unless it has `write-comment`. Answer `error` with a sentence the person can act on when you can't add it there, such as a range that splits a comment; the page shows it and keeps their draft. A plugin without this operation answers `error unknown operation comment`, and the stand asks the next one; when none has it, the page says so and keeps the draft.
+
+### `write-comment` (optional)
+
+The same request as `comment`, under the name `write-comment`, for a plugin that writes its own files, such as one that holds a lock or routes writes to an open editor. The stand asks it first, right after checking that the file still holds the text the person read. The path is the file to write. Add the comment to the file the way your own tools do, only if what you would write to (the file, or an editor's buffer that holds it) still holds exactly the request's text: that last comparison, just before you write, is yours. Then answer `ok 7` with the text `written`. Answer `error` with a sentence the person can act on when you won't, such as when the file has changed; the page shows it and keeps their draft. A plugin without this operation answers `error unknown operation write-comment`, and the stand asks it for `comment` instead and writes the file itself. Any other answer but `written` also reads as not having written. If the plugin exits or times out instead, the stand can't tell whether the comment went in, so it asks no other plugin and tells the person to look at the note before sending again.
 
 ### Failures
 
