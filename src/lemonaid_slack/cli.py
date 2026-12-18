@@ -11,10 +11,12 @@ from . import (
     config,
     events_cli,
     gateway_socket,
+    handoff,
     host,
     serve,
     session,
     signed_out,
+    signin,
     wakes,
 )
 
@@ -22,10 +24,15 @@ _EXTRA = "uv tool install 'lemonaid-inbox[slack]'"
 
 
 def _cmd_signin(args: argparse.Namespace) -> None:
+    if args.print and sys.stdout.isatty():
+        sys.exit(
+            "Pipe the session on: lemonaid slack signin --print | ssh <host> lemonaid slack import"
+        )
+
     if sys.platform != "darwin":
         sys.exit(
-            "Slack sign-in runs on macOS only, for now. Sign in on a Mac, then copy the session:"
-            " lemonaid slack export | ssh <host> lemonaid slack import"
+            "Slack sign-in runs on macOS only, for now. On a Mac that can SSH here, run:"
+            " lemonaid slack signin --print | ssh <this host> lemonaid slack import"
         )
 
     saved = session.load()
@@ -38,7 +45,13 @@ def _cmd_signin(args: argparse.Namespace) -> None:
             " (or set workspace under [slack] in the config)"
         )
     executable = bundle.ensure(wakes.state_dir(), sys.executable)
-    sys.exit(subprocess.run([str(executable), workspace]).returncode)
+    if not args.print:
+        sys.exit(subprocess.run([str(executable), workspace]).returncode)
+
+    if not (found := handoff.sign_in(executable, workspace)):
+        sys.exit(1)
+
+    print(found)
 
 
 def _cmd_window(args: argparse.Namespace) -> None:
@@ -47,7 +60,10 @@ def _cmd_window(args: argparse.Namespace) -> None:
         from . import window
     except ImportError as error:
         sys.exit(f"Slack sign-in needs the slack extra ({error.name} is missing): {_EXTRA}")
-    sys.exit(window.run(args.workspace))
+    if args.hand_off is None:
+        sys.exit(window.run(args.workspace, signin.keep, in_memory=False))
+
+    sys.exit(window.run(args.workspace, handoff.keep(args.hand_off), in_memory=True))
 
 
 def _cmd_status(_args: argparse.Namespace) -> None:
@@ -128,9 +144,15 @@ def main() -> None:
         default="",
         help="Your workspace's URL, such as https://acme.slack.com/",
     )
+    signin.add_argument(
+        "--print",
+        action="store_true",
+        help="Sign in afresh and print the session to pipe to another host's `import`, saving nothing",
+    )
     signin.set_defaults(func=_cmd_signin)
     window = commands.add_parser("window")  # run by the Lemonaid.app bundle; unlisted in --help
     window.add_argument("workspace")
+    window.add_argument("--hand-off", type=int, metavar="FD")
     window.set_defaults(func=_cmd_window)
     commands.add_parser("status", help="Who lemonaid reads Slack as, and its socket").set_defaults(
         func=_cmd_status

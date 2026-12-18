@@ -1,10 +1,12 @@
 """The Slack sign-in window (macOS, the `slack` extra): Slack's own sign-in pages in a web view,
 run inside Lemonaid.app (see `bundle`), whose title names lemonaid and the host of whatever
-page it shows. Once the page holds a token Slack accepts, it saves the session and closes.
+page it shows. Once the page holds a token Slack accepts, it hands the session to its caller's
+`keep` and closes.
 
 Its web data is kept in a WebKit store of its own, so a second sign-in finds the user still
 signed in, and pywebview's choice, WebKit's default store, which its private mode wipes at every
-start, never holds it. Slack's Content Security Policy refuses pywebview's `evaluate_js`, which
+start, never holds it. A sign-in for another host uses a store kept only in memory instead, so
+that host gets a Slack session of its own and this Mac keeps nothing of it. Slack's Content Security Policy refuses pywebview's `evaluate_js`, which
 wraps a script in `eval()`, so scripts run through WKWebView itself.
 """
 
@@ -14,6 +16,7 @@ import time
 import types
 import urllib.parse
 import uuid
+from collections import abc
 
 import AppKit
 import Foundation
@@ -64,13 +67,17 @@ _LOOK_JS = r"""
 
 class _OwnStore:
     """Stands in for WKWebsiteDataStore in pywebview's Cocoa backend, giving its windows the
-    store `_STORE` (macOS 14 and later) instead of WebKit's default."""
+    store `_STORE` (macOS 14 and later), or with `in_memory` one that is never written to disk,
+    instead of WebKit's default."""
 
     _store = None
+    in_memory = False
 
     @classmethod
     def defaultDataStore(cls):  # the name pywebview calls
-        if cls._store is None:
+        if cls._store is None and cls.in_memory:
+            cls._store = _WEBKIT.WKWebsiteDataStore.nonPersistentDataStore()
+        elif cls._store is None:
             identifier = Foundation.NSUUID.alloc().initWithUUIDString_(_STORE)
             cls._store = _WEBKIT.WKWebsiteDataStore.dataStoreForIdentifier_(identifier)
         return cls._store
@@ -155,7 +162,12 @@ def _lemon() -> AppKit.NSImage:
 
 
 def _wait_for_session(
-    window: webview.Window, workspace: str, result: list[str], status: list[str], failure: list[str]
+    window: webview.Window,
+    workspace: str,
+    keep: abc.Callable[[session.Session], None],
+    result: list[str],
+    status: list[str],
+    failure: list[str],
 ) -> None:
     """*status* holds the last thing said about what the sign-in is waiting on."""
     shown = [""]
@@ -198,8 +210,8 @@ def _wait_for_session(
             continue
 
         try:
-            signin.keep(found)
-        except session.KeychainError as error:
+            keep(found)
+        except (session.KeychainError, OSError) as error:
             failure.append(f"Signed in, but the session was not saved: {error}")
             window.destroy()
             return
@@ -221,10 +233,11 @@ def closing(result: list[str], status: list[str], failure: list[str]) -> str:
     )
 
 
-def run(workspace: str) -> int:
+def run(workspace: str, keep: abc.Callable[[session.Session], None], in_memory: bool) -> int:
     result: list[str] = []
     status: list[str] = []
     failure: list[str] = []
+    _OwnStore.in_memory = in_memory
     window = webview.create_window(_TITLE, workspace, width=1000, height=800)
 
     def started() -> None:
@@ -232,7 +245,9 @@ def run(workspace: str) -> int:
             lambda: AppKit.NSApplication.sharedApplication().setApplicationIconImage_(_lemon())
         )
         threading.Thread(
-            target=_wait_for_session, args=(window, workspace, result, status, failure), daemon=True
+            target=_wait_for_session,
+            args=(window, workspace, keep, result, status, failure),
+            daemon=True,
         ).start()
 
     webview.start(started, private_mode=False, user_agent=_user_agent())
