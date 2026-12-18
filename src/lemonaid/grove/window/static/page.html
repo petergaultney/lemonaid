@@ -1123,7 +1123,7 @@ setInterval(pulse, 70);
 
 function status() {
   const lemons = DATA.blocks.flatMap(b => b.trees.flatMap(t => t.lemons)), trees = DATA.blocks.reduce((n, b) => n + b.trees.length, 0);
-  document.getElementById("sum").textContent = DATA.summary ?? `${lemons.length} lemons on ${trees} trees · ${lemons.filter(l => l.working).length} mid-turn${lemons.some(l => l.unread) ? ` · ${lemons.filter(l => l.unread).length} unread` : ""}`;
+  document.getElementById("sum").textContent = DATA.summary ?? `${lemons.length} lemons on ${trees} trees · ${lemons.filter(l => l.working).length} mid-turn${lemons.some(l => l.unread && (l.counts_unread ?? true)) ? ` · ${lemons.filter(l => l.unread && (l.counts_unread ?? true)).length} unread` : ""}`;
   // The terminal grove's attention chips, as Python renders them (draw/bars.py).
   const esc = s => s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
   document.getElementById("attention").innerHTML = (DATA.attention || []).map(([text, color, fill, bold]) =>
