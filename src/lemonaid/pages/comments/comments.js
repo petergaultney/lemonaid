@@ -21,8 +21,10 @@ button.plain { background:none; color:var(--go); padding:0 8px; }
 #open, #add { position:fixed; z-index:2147483646; box-shadow:0 2px 10px #0004; }
 #open { right:14px; bottom:calc(14px + var(--lift) + env(safe-area-inset-bottom)); background:var(--bg); color:var(--go); border:1px solid var(--line); }
 #add { background:#fac964; color:#241606; border-radius:8px; white-space:nowrap; }
-#panel { position:fixed; z-index:2147483647; inset:0 0 0 auto; width:min(360px,100vw); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; background:var(--bg); border-left:1px solid var(--line); box-shadow:-4px 0 18px #0002; }
-header { display:flex; align-items:center; justify-content:space-between; }
+#panel { scroll-padding-top:64px; position:fixed; z-index:2147483647; inset:0 0 0 auto; width:min(360px,100vw); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; background:var(--bg); border-left:1px solid var(--line); box-shadow:-4px 0 18px #0002; }
+header { display:flex; align-items:center; justify-content:space-between; position:sticky; top:-12px; z-index:1; margin:-12px -14px 0; padding:12px 14px 4px; background:var(--bg); }
+#grip { display:none; }
+#close { font-size:22px; line-height:1; min-width:40px; min-height:40px; }
 h2 { margin:0; font-size:17px; }
 blockquote { margin:0 0 8px; padding:2px 0 2px 10px; border-left:3px solid #dda63a; font-size:14px; max-height:6em; overflow:hidden; overflow-wrap:anywhere; cursor:pointer; }
 blockquote.whole { color:var(--dim); cursor:default; }
@@ -38,7 +40,10 @@ textarea, input { display:block; width:100%; margin:6px 0; padding:8px; border:1
 textarea { resize:vertical; }
 .row { display:flex; gap:6px; align-items:center; }
 #trouble, .problem { margin:6px 0; color:light-dark(#a32020,#ff9d94); font-size:14px; }
-@media (max-width:600px) { #panel { inset:auto 0 0 0; width:100%; max-height:65vh; border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); } }
+@media (max-width:600px) { #panel { scroll-padding-top:80px; inset:auto 0 0 0; width:100%; height:var(--sheet, auto); max-height:var(--sheet, 65vh); border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  header { flex-wrap:wrap; }
+  #grip { display:block; flex-basis:100%; height:18px; margin-top:-6px; touch-action:none; cursor:ns-resize; }
+  #grip::before { content:""; display:block; width:44px; height:5px; margin:6px auto 0; border-radius:3px; background:var(--line); } }
 @media (pointer:coarse) { #add { left:14px !important; top:auto !important; bottom:calc(68px + var(--lift) + env(safe-area-inset-bottom)); } button { min-height:44px; } }
 `;
 const tag = document.querySelector("script[data-lemonaid-comments]");
@@ -104,13 +109,37 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   const done = el("details", {id: "done"}, el("summary"), el("div"));
   const trouble = el("p", {id: "trouble", hidden: true});
   trouble.setAttribute("role", "status");
-  const close = el("button", {type: "button", className: "plain", textContent: "Close"});
+  const close = el("button", {id: "close", type: "button", className: "plain", textContent: "\u00d7", title: "Close"});
+  close.setAttribute("aria-label", "Close");
   const whole = el("button", {type: "button", className: "plain", textContent: "Comment on the whole page", hidden: !onWhole});
   const draft = el("div", {id: "draft"});
-  const panel = el("section", {id: "panel", hidden: true}, el("header", {}, el("h2", {textContent: "Comments"}), close), trouble, draft, whole, list, done);
+  const grip = el("div", {id: "grip", title: "Drag to resize"});
+  const panel = el("section", {id: "panel", hidden: true}, el("header", {}, grip, el("h2", {textContent: "Comments"}), close), trouble, draft, whole, list, done);
   panel.setAttribute("aria-label", "Comments");
   root.append(add, open, panel);
 
+  const SHEET = "lemonaid-comments-sheet";
+  const sized = vh => panel.style.setProperty("--sheet", `${Math.min(95, Math.max(20, vh))}vh`);
+  // A page the stand serves is sandboxed without storage, so the stand keeps the height for it.
+  try { const kept = Number(localStorage.getItem(SHEET)); if (kept) sized(kept); } catch {}
+  addEventListener("message", event => {
+    const kept = Number(event.data?.lemonaidSheet);
+    if (event.source === parent && kept) sized(kept);
+  }, {signal});
+  grip.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    grip.setPointerCapture(event.pointerId);
+    let vh;
+    const move = moved => sized(vh = Math.round(Math.min(95, Math.max(20, 100 * (1 - moved.clientY / innerHeight)))));
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("lostpointercapture", () => {
+      grip.removeEventListener("pointermove", move);
+      if (!vh) return;
+
+      try { localStorage.setItem(SHEET, vh); } catch {}
+      if (parent !== window) parent.postMessage({lemonaidSheet: vh}, "*");
+    }, {once: true});
+  });
   const show = shown => { panel.hidden = !shown; open.hidden = shown; if (!shown) { active = ""; engine.blur(); } };
   open.addEventListener("click", () => show(true));
   const leave = () => { if (!writing()) discard(); show(false); };
