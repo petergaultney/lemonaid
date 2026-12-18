@@ -34,9 +34,11 @@ def test_old_scout_releases_both_locks_before_pane_replacement(runtime, tmp_path
         )
         try:
             _until(  # the scout takes its wait lock before it arms its mailbox
-                lambda: registry.mine(shared.CHANNEL)
-                and wait_state.is_armed(lemon_id)
-                and waiter.is_armed(mailbox)
+                lambda: (
+                    registry.mine(shared.CHANNEL)
+                    and wait_state.is_armed(lemon_id)
+                    and waiter.is_armed(mailbox)
+                )
             )
             replace = pane.replace
 

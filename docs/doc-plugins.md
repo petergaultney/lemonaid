@@ -32,7 +32,7 @@ The plugin's first line, before any request, is its version:
 lemonaid-doc-plugin 1
 ```
 
-A request names the operation and the document, then the reader's names (for `threads`), then the document's text as a counted run of UTF-8 bytes, with LF line endings: exactly the snapshot lemonaid read.
+A request names the operation and the document, then its fields, such as the reader's names for `threads`, then the document's text as a counted run of UTF-8 bytes, with LF line endings: exactly the snapshot lemonaid read.
 
 ```text
 threads /notes/plan.md
@@ -80,10 +80,34 @@ note Reply by appending a block after the thread's last one.
 | `waiting` | The thread waits on the reader named by the call's names. The plugin decides what that means: Relay says a thread waits when its last block is not signed with one of the names. |
 | `text <line>` | The comment to show in the wake, one line each; lines join with newlines. Cut it to a size you choose; lemonaid cuts a whole wake at 30000 characters. |
 | `gist <line>` | One line for a reminder of a thread already reported. Default: the text on one line, cut to 100 characters. |
+| `span <start> <end>` | Optional. The passage the thread is about, as code-point offsets into the text, end exclusive. The stand marks it in a vault note it shows. |
+| `comment <author>` | Optional, any number, in order. One comment of the thread, which the `at`, `lemon` and `body` lines after it describe, up to the next `comment` or `thread`. The stand shows each in a vault note's comment panel; without them it shows the thread's `text`. |
+| `at <time>` | After a `comment`: when it was written, in ISO 8601. |
+| `lemon` | After a `comment`: a lemon wrote it. |
+| `body <line>` | After a `comment`: one line of it. |
+| `resolved` | Optional. The thread is resolved. |
 | `note <line>` | Anywhere: a line shown ahead of this plugin's new threads in a wake, such as how to answer them. |
 | `incomplete` | Anywhere: the plugin could not read every thread, so a thread missing from this reading may still be there. |
 
 lemonaid ignores lines it does not know, so a plugin may print fields a later version will read.
+
+### `comment` (optional)
+
+The stand ([stand.md](stand.md#commenting-on-a-vault-note)) asks for this to add a person's comment to a vault note. It asks each plugin in `[[watch.doc.plugins]]` in turn, and the first that has this operation writes the comment. Its fields, in this order, come between the path and the text:
+
+```text
+comment /notes/plan.md
+author Ada
+start 120
+end 134
+at 2026-12-17T20:00:00Z
+body Is this still true?
+body (a second line of the comment)
+text 1234
+<1234 bytes of the document>
+```
+
+`start` and `end` are the selected passage, as code-point offsets into the text, end exclusive. A reply has `re <thread key>` in their place, where the key is one the plugin gave in `threads`. `at` is the time in UTC, and each `body` line is one line of the comment. Answer with the whole new text of the document. lemonaid writes it in place of the file, only if the file hasn't changed since the person read it, so the plugin never writes the file itself. Answer `error` with a sentence the person can act on when you can't add it there, such as a range that splits a comment; the page shows it and keeps their draft. A plugin without this operation answers `error unknown operation comment`, and the stand asks the next one; when none has it, the page says so and keeps the draft.
 
 ### Failures
 
@@ -100,7 +124,7 @@ A failed `threads` call reads as `incomplete` with no threads. lemonaid keeps ev
 
 ## Relay Comments
 
-The [Relay](https://relay.md) Obsidian plugin writes a thread as an optional `{==highlight==}` followed by blocks `{{authorId="..." author="...">>text<<}}` with nothing in between. A thread waits on the reader until its last block's `author` (else `authorId`) is one of the reader's names. Its body keeps highlighted text and removes the blocks. Its `text` lines open with the passage the thread is about, quoted and labeled as the document's text with its line number and nearest heading: the highlight, or for a comment with no highlight the line it sits on. A passage is cut at 1500 characters; the comment is cut only at 4000. Its keys are the same digests waiters saved before Relay was a plugin, so an upgrade reports nothing twice. The reply format lemons follow is in the packaged `watch-doc` skill.
+The [Relay](https://relay.md) Obsidian plugin writes a thread as an optional `{==highlight==}` followed by blocks `{{authorId="..." author="...">>text<<}}` with nothing in between. A thread waits on the reader until its last block's `author` (else `authorId`) is one of the reader's names. Its body keeps highlighted text and removes the blocks. Its `text` lines open with the passage the thread is about, quoted and labeled as the document's text with its line number and nearest heading: the highlight, or for a comment with no highlight the line it sits on. A passage is cut at 1500 characters; the comment is cut only at 4000. Its `span` is the highlight, and each block is a `comment`. Its keys are the same digests waiters saved before Relay was a plugin, so an upgrade reports nothing twice. The reply format lemons follow is in the packaged `watch-doc` skill.
 
 ## Testing a plugin
 

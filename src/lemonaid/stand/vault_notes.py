@@ -6,6 +6,7 @@ a regular `.md` file under a root in `[brief] vaults`, named by its vault and it
 `obsidian://open` link names it; it is opened one directory at a time without following a symlink.
 """
 
+import hashlib
 import os
 import socket
 import stat
@@ -18,10 +19,11 @@ from ..brief import attached, links
 from ..doc_plugins import document
 from ..inbox import db
 from ..plugins.command import Plugins
+from . import note_threads
 
 MAX_BYTES = 2_000_000
 _HIDDEN = os.O_NOFOLLOW | os.O_CLOEXEC
-_NOT_LINKED = "the brief doesn't link to that note"
+NOT_LINKED = "the brief doesn't link to that note"
 
 
 class Note(ty.NamedTuple):
@@ -68,7 +70,7 @@ def linked(brief: str, roots: abc.Collection[Path]) -> frozenset[Note]:
     return frozenset(n for url in links.destinations(shown) if (n := _linked_by(url)))
 
 
-def _brief_text(channel: str) -> str:
+def brief_text(channel: str) -> str:
     with db.connect() as conn:
         path = attached.by_channel(conn, [channel]).get(channel)
     if path is None:
@@ -83,23 +85,31 @@ def _brief_text(channel: str) -> str:
 def of_brief(channel: str, roots: abc.Collection[Path]) -> frozenset[Note]:
     """The notes the brief attached to *channel* links to, in vaults this machine has."""
     served = {root.name for root in roots}
-    return frozenset(n for n in linked(_brief_text(channel), roots) if n.vault in served)
+    return frozenset(n for n in linked(brief_text(channel), roots) if n.vault in served)
 
 
-def _open(root: Path, file: str) -> Opened:
-    """The regular file at *file* under *root*, reached without following a symlink below *root*.
-    Raises OSError or ValueError."""
-    *folders, name = file.split("/")
+def digest(text: str) -> str:
+    """What the page sends back to say which text of a note it read."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def folder(root: Path, file: str) -> int:
+    """A descriptor of the folder holding *file* under *root*, reached without following a
+    symlink below *root*; the caller closes it. Raises OSError."""
     at = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
-    try:
-        for folder in folders:
-            inner = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | _HIDDEN, dir_fd=at)
+    for name in file.split("/")[:-1]:
+        try:
+            inner = os.open(name, os.O_RDONLY | os.O_DIRECTORY | _HIDDEN, dir_fd=at)
+        finally:
             os.close(at)
-            at = inner
-        fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | _HIDDEN, dir_fd=at)
-    finally:
-        os.close(at)
+        at = inner
+    return at
 
+
+def opened(at: int, name: str) -> Opened:
+    """The regular file *name* in the folder *at*, not followed if it is a symlink. Raises OSError,
+    ValueError or UnicodeDecodeError."""
+    fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | _HIDDEN, dir_fd=at)
     with os.fdopen(fd, "rb") as found:
         about = os.fstat(found.fileno())
         if not stat.S_ISREG(about.st_mode):
@@ -112,7 +122,15 @@ def _open(root: Path, file: str) -> Opened:
         return Opened(content.decode("utf-8"), about.st_mtime)
 
 
-def _root(vault: str, roots: abc.Iterable[Path]) -> Path | None:
+def _open(root: Path, file: str) -> Opened:
+    at = folder(root, file)
+    try:
+        return opened(at, file.rsplit("/", 1)[-1])
+    finally:
+        os.close(at)
+
+
+def root_of(vault: str, roots: abc.Iterable[Path]) -> Path | None:
     return next((r.expanduser().resolve() for r in roots if r.name == vault), None)
 
 
@@ -120,11 +138,12 @@ def read(
     channel: str, vault: object, file: object, roots: abc.Collection[Path], plugins: Plugins
 ) -> dict:
     """The note, as the brief pane shows it, or the problem that stops it: its text without the
-    comments the document *plugins* find, and where and when it was last written."""
+    comments the document *plugins* find, their threads each on its passage in that text, and where
+    and when it was last written."""
     asked = note(vault, file)
-    root = _root(asked.vault, roots) if asked else None
+    root = root_of(asked.vault, roots) if asked else None
     if asked is None or root is None or asked not in of_brief(channel, roots):
-        return {"problem": _NOT_LINKED}
+        return {"problem": NOT_LINKED}
 
     try:
         opened = _open(root, asked.file)
@@ -133,12 +152,20 @@ def read(
     except (OSError, ValueError, UnicodeDecodeError) as error:
         return {"problem": f"can't read the note: {error}"}
 
-    body = document.body(plugins, root / asked.file, opened.text)
+    path = root / asked.file
+    body = document.body(plugins, path, opened.text)
+    found = note_threads.located(
+        document.threads(plugins, path, opened.text, ()),
+        lambda t: document.body(plugins, path, t),
+        opened.text,
+    )
     return {
         "vault": asked.vault,
         "file": asked.file,
         "text": opened.text if body is None else body,
         "comments_shown": body is None,
+        "threads": note_threads.for_page(found),
         "host": socket.gethostname(),
         "changed": opened.changed,
+        "digest": digest(opened.text),
     }

@@ -9,7 +9,7 @@ const MARKS = `
 ::highlight(lemonaid-comment-active) { background-color:#fac964; color:#241606; }
 `;
 const STYLE = `
-:host { all:initial; position:static; color-scheme:light dark; --bg:light-dark(#fff,#1d2226); --fg:light-dark(#1c2225,#e6eaec); --dim:light-dark(#5c686e,#9aa7ad); --line:light-dark(#d5dcdf,#3a4348); --go:light-dark(#14504f,#8fd0cc); --on:light-dark(#fff,#0c2423); }
+:host { all:initial; position:static; --lift:0px; color-scheme:light dark; --bg:light-dark(#fff,#1d2226); --fg:light-dark(#1c2225,#e6eaec); --dim:light-dark(#5c686e,#9aa7ad); --line:light-dark(#d5dcdf,#3a4348); --go:light-dark(#14504f,#8fd0cc); --on:light-dark(#fff,#0c2423); }
 @media print { :host { display:none; } }
 [hidden] { display:none !important; }
 * { box-sizing:border-box; }
@@ -19,7 +19,7 @@ button:disabled { opacity:.5; }
 button.plain { background:none; color:var(--go); padding:0 8px; }
 :focus-visible { outline:2px solid var(--go); outline-offset:2px; }
 #open, #add { position:fixed; z-index:2147483646; box-shadow:0 2px 10px #0004; }
-#open { right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); background:var(--bg); color:var(--go); border:1px solid var(--line); }
+#open { right:14px; bottom:calc(14px + var(--lift) + env(safe-area-inset-bottom)); background:var(--bg); color:var(--go); border:1px solid var(--line); }
 #add { background:#fac964; color:#241606; border-radius:8px; white-space:nowrap; }
 #panel { position:fixed; z-index:2147483647; inset:0 0 0 auto; width:min(360px,100vw); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; background:var(--bg); border-left:1px solid var(--line); box-shadow:-4px 0 18px #0002; }
 header { display:flex; align-items:center; justify-content:space-between; }
@@ -39,7 +39,7 @@ textarea { resize:vertical; }
 .row { display:flex; gap:6px; align-items:center; }
 #trouble, .problem { margin:6px 0; color:light-dark(#a32020,#ff9d94); font-size:14px; }
 @media (max-width:600px) { #panel { inset:auto 0 0 0; width:100%; max-height:65vh; border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); } }
-@media (pointer:coarse) { #add { left:14px !important; top:auto !important; bottom:calc(68px + env(safe-area-inset-bottom)); } button { min-height:44px; } }
+@media (pointer:coarse) { #add { left:14px !important; top:auto !important; bottom:calc(68px + var(--lift) + env(safe-area-inset-bottom)); } button { min-height:44px; } }
 `;
 const tag = document.querySelector("script[data-lemonaid-comments]");
 const off = document.querySelector('meta[name="lemonaid-comments"]')?.content === "off"
@@ -47,17 +47,25 @@ const off = document.querySelector('meta[name="lemonaid-comments"]')?.content ==
 const onAsk = answer => addEventListener("message", event => { if (event.source === parent && event.data?.lemonaidAsks) answer(); });
 const token = import.meta.url.match(/\/p\/([0-9a-f]+)\//)?.[1];  // a link can show another page in the same frame
 const toStand = report => { if (parent !== window) parent.postMessage({lemonaidComments: {...report, page: token}}, "*"); };
-if (tag && !off) start();
+if (tag && !off) start({file: tag.dataset.lemonaidComments, at: new URL("comments", import.meta.url), pass: tag.dataset.pass, name: tag.dataset.name, toStand});
 else if (tag) {  // the stand would otherwise wait for an answer to be drawn on the page it opens
   const report = () => toStand({off: tag.dataset.lemonaidComments === "index.html"});
   report();
   onAsk(report);
 }
 
-function start() {
-  const file = tag.dataset.lemonaidComments, at = new URL("comments", import.meta.url);
-  const pass = tag.dataset.pass;
-  let name = pass ? tag.dataset.name : "", stamp = "", threads = [], picked = null, active = "";
+// The stand's vault reader (vault_reader.js) starts it on a note too: *within* is the element whose
+// text it marks, *ask* stands in for the page's own requests, *place* adds to a new comment what the
+// stand needs to find its text, and a thread may come with the `range` it is on in place of an anchor.
+// *onWhole* offers a comment on the whole document, *settle* resolving a thread, and *lift* raises its
+// buttons above a bar at the foot of the window. *named* puts the reader's name on each send button.
+// *holder* is the element its buttons and panel go in, and leave the screen with.
+// It answers with a function that takes it off again.
+export function start({file, at, pass, name: given, toStand = () => {}, within = document.body, ask: asked,
+                       place = () => ({}), whole: wholeText = "The whole page", onWhole = true, settle: settles = true, lift = 0, named = false,
+                       begin = () => undefined, holder = document.documentElement}) {
+  let name = pass ? given : "", stamp = "", threads = [], picked = null, active = "";
+  const quit = new AbortController(), signal = quit.signal;
 
   const el = (kind, props = {}, ...children) => {
     const made = Object.assign(document.createElement(kind), props);
@@ -66,6 +74,7 @@ function start() {
   };
   const host = el("lemonaid-comments");
   host.setAttribute("data-penciled", "");  // Penciled leaves our own text out of the page's
+  host.style.setProperty("--lift", `${lift}px`);
   const root = host.attachShadow({mode: "open"});
   for (const type of ["keydown", "keyup", "keypress", "input", "paste", "pointerdown", "mousedown", "click", "wheel"])
     root.addEventListener(type, event => event.stopPropagation());  // the page's shortcuts stay its own
@@ -80,14 +89,14 @@ function start() {
     told = text;
     toStand(now);
   };
-  onAsk(() => report(true));
+  if (!asked) onAsk(() => report(true));
   root.addEventListener("input", () => report());
   root.append(el("style", {textContent: STYLE}));
-  document.documentElement.append(host);
+  holder.append(host);
   const marks = new CSSStyleSheet();
   marks.replaceSync(MARKS);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, marks];
-  const engine = annotate(document.body, {storage: "memory", documentId: "lemonaid", colors: ["open"]});
+  const engine = annotate(within, {storage: "memory", documentId: "lemonaid", colors: ["open"]});
 
   const open = el("button", {id: "open", type: "button"});
   const add = el("button", {id: "add", type: "button", textContent: "+ Add comment", hidden: true});
@@ -96,7 +105,7 @@ function start() {
   const trouble = el("p", {id: "trouble", hidden: true});
   trouble.setAttribute("role", "status");
   const close = el("button", {type: "button", className: "plain", textContent: "Close"});
-  const whole = el("button", {type: "button", className: "plain", textContent: "Comment on the whole page"});
+  const whole = el("button", {type: "button", className: "plain", textContent: "Comment on the whole page", hidden: !onWhole});
   const draft = el("div", {id: "draft"});
   const panel = el("section", {id: "panel", hidden: true}, el("header", {}, el("h2", {textContent: "Comments"}), close), trouble, draft, whole, list, done);
   panel.setAttribute("aria-label", "Comments");
@@ -110,6 +119,8 @@ function start() {
 
   const say = problem => { trouble.textContent = problem; trouble.hidden = !problem; };
   const ask = async (sent, seen = stamp) => {
+    if (asked) return asked(sent && {pass, name, ...sent}, seen);
+
     const url = new URL(at);
     if (!sent) url.searchParams.set("stamp", seen);
     const answer = await fetch(url, sent && {
@@ -149,9 +160,15 @@ function start() {
     text.setAttribute("aria-label", label);
     const typed = el("input", {placeholder: "Your name (optional)", maxLength: 40, hidden: Boolean(pass), value: name});
     typed.setAttribute("aria-label", "Your name");
-    const button = el("button", {type: "button", textContent: send});
+    const button = el("button", {type: "button", textContent: named && name ? `${send} as ${name}` : send});
     const problem = el("p", {className: "problem", hidden: true});
-    let key = "";
+    // *begin* notes, when the box is first written in, what the writer had in front of them, and
+    // every send of that text goes with it; only clearing the box lets new text start afresh.
+    let key = "", since;
+    text.addEventListener("input", () => {
+      if (!text.value.trim()) since = undefined;
+      else if (!since) since = begin(sent("", "").thread);
+    });
     const go = async () => {
       if (!text.value.trim() || button.disabled) return;
 
@@ -161,8 +178,9 @@ function start() {
       for (const each of held) each.disabled = true;
       text.readOnly = true;
       try {
-        const found = await ask(sent(text.value, key));
+        const found = await ask({...sent(text.value, key), ...(since === undefined ? {} : {since})});
         text.value = key = "";
+        since = undefined;
         problem.hidden = true;
         take(found);
         made.dispatchEvent(new Event("sent"));
@@ -191,12 +209,13 @@ function start() {
     discard();
     draft.dataset.id = about?.id || "";
     const anchor = about && Object.fromEntries(["quote", "prefix", "suffix", "start", "end"].map(k => [k, about[k]]));
-    const made = box("Write a comment", "Comment", (body, key) => ({do: "comment", body, key, file, anchor: anchor || null}));
+    const range = about && engine.getRange(about.id);
+    const made = box("Write a comment", "Comment", (body, key) => ({do: "comment", body, key, file, anchor: anchor || null, ...(range ? place(range) : {})}));
     const cancel = el("button", {type: "button", className: "plain", textContent: "Cancel"});
     cancel.addEventListener("click", discard);
     made.addEventListener("sent", discard);
     made.querySelector(".row").append(cancel);
-    draft.replaceChildren(el("blockquote", {textContent: about ? about.quote : "The whole page", className: about ? "" : "whole"}), made);
+    draft.replaceChildren(el("blockquote", {textContent: about ? about.quote : wholeText, className: about ? "" : "whole"}), made);
     show(true);
     draft.scrollIntoView({block: "nearest"});
     made.querySelector("textarea").focus();
@@ -222,7 +241,7 @@ function start() {
   });
   // A long press can select text and only then be cancelled. Penciled ignores a selection made during
   // a press, and reads it when a press is lifted but not when it is cancelled.
-  document.addEventListener("pointercancel", () => document.dispatchEvent(new Event("selectionchange")));
+  document.addEventListener("pointercancel", () => document.dispatchEvent(new Event("selectionchange")), {signal});
   add.addEventListener("pointerdown", event => event.preventDefault());  // keeps the selection
   add.addEventListener("click", () => {
     if (!picked) return;
@@ -241,10 +260,11 @@ function start() {
   document.addEventListener("click", event => {
     if (event.target.closest?.("a, button, input, select, textarea, label, summary")) return;
 
+
     const found = engine.annotationAt(event.clientX, event.clientY);
     if (found && found.id === draft.dataset.id) resume();
     else if (found && cards.has(found.id)) reveal(found.id);
-  });
+  }, {signal});
 
   const cards = new Map();
   const when = at => new Date(at).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"});
@@ -261,6 +281,7 @@ function start() {
     const settle = el("button", {type: "button", className: "plain"});
     const reply = box("Reply", "Reply", (body, key) => ({do: "comment", thread: id, body, key}));
     const top = el("article", {}, quote, moved, said, reply);
+    settle.hidden = !settles;
     reply.querySelector(".row").append(settle);
     quote.addEventListener("click", () => { if (engine.getRange(id)) { engine.focus(id); reveal(id); } });
     settle.addEventListener("click", async () => {
@@ -276,6 +297,12 @@ function start() {
     return "";
   };
   const draw = () => {
+    for (const t of threads) {
+      if (t.anchor || !t.range) continue;
+
+      const made = engine.create(t.range, {id: t.id, color: "open"});
+      t.anchor = made && Object.fromEntries(["quote", "prefix", "suffix", "start", "end"].map(k => [k, made[k]]));
+    }
     const mine = threads.filter(t => t.anchor && !t.resolved && t.file === file);
     const drafted = draft.querySelector("textarea") && engine.get(draft.dataset.id);
     const now = new Date().toISOString();
@@ -283,17 +310,33 @@ function start() {
       ...mine.map(t => ({version: 1, color: "open", createdAt: now, updatedAt: now, ...t.anchor, id: t.id})),
       ...(drafted ? [drafted] : []),
     ], {mode: "replace"});
-    for (const id of [...cards.keys()]) if (!threads.some(t => t.id === id)) { cards.get(id).top.remove(); cards.delete(id); }
+    for (const [id, c] of [...cards]) {
+      if (threads.some(t => t.id === id)) continue;
+
+      // a thread that went while a reply to it was being typed keeps its card, so the text can be copied
+      if (c.reply.querySelector("textarea").value.trim()) {
+        c.moved.textContent = "This thread has changed or gone, so your reply can't be sent here. Copy it before you clear it.";
+        c.reply.querySelector(".row button").disabled = true;
+        continue;
+      }
+      c.top.remove();
+      cards.delete(id);
+    }
     for (const thread of threads) {
       if (!cards.has(thread.id)) cards.set(thread.id, card(thread.id));
       const c = cards.get(thread.id), into = thread.resolved ? done.lastElementChild : list;
-      c.quote.textContent = thread.anchor ? thread.anchor.quote : "The whole page";
+      c.quote.textContent = thread.anchor ? thread.anchor.quote : wholeText;
       c.quote.classList.toggle("whole", !thread.anchor);
       c.moved.textContent = note(thread);
       c.said.replaceChildren(...thread.comments.map(r => el("div", {className: r.by === "lemon" ? "said lemon" : "said"},
-        el("b", {textContent: r.author}), " ", el("time", {textContent: when(r.at), dateTime: r.at}), el("p", {textContent: r.body}))));
+        el("b", {textContent: r.author}), " ", r.at ? el("time", {textContent: when(r.at), dateTime: r.at}) : "", el("p", {textContent: r.body}))));
       c.settle.textContent = thread.resolved ? "Reopen" : "Resolve";
       c.settle.dataset.act = thread.resolved ? "reopen" : "resolve";
+      // a resolved thread takes no reply until it is reopened, but a reply already typed stays to copy
+      const shut = thread.resolved && !settles, typed = c.reply.querySelector("textarea").value.trim();
+      c.reply.hidden = shut && !typed;
+      c.reply.querySelector(".row button").disabled = shut;
+      if (shut && typed) c.moved.textContent = "This thread is resolved, so your reply can't be sent. Copy it before you clear it.";
       if (c.top.parentNode !== into) into.append(c.top);  // moving a card would take the focus from its box
     }
     const left = threads.filter(t => !t.resolved).length;
@@ -304,13 +347,23 @@ function start() {
   };
   // The page may redraw its text long after it loaded, which finds or loses what a comment is on.
   let noting = 0;
-  new MutationObserver(() => {
+  const watching = new MutationObserver(() => {
     clearTimeout(noting);
     noting = setTimeout(() => { for (const t of threads) cards.get(t.id).moved.textContent = note(t); }, 1500);
-  }).observe(document.body, {childList: true, subtree: true, characterData: true});
+  });
+  watching.observe(within, {childList: true, subtree: true, characterData: true});
 
   draw();
   engine.ready.then(poll);
-  setInterval(poll, POLL_MS);
-  document.addEventListener("visibilitychange", poll);
+  const polls = setInterval(poll, POLL_MS);
+  document.addEventListener("visibilitychange", poll, {signal});
+  return () => {
+    quit.abort();
+    clearInterval(polls);
+    clearTimeout(noting);
+    watching.disconnect();
+    engine.destroy();
+    host.remove();
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== marks);
+  };
 }

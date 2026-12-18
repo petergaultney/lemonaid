@@ -36,7 +36,7 @@ def _normalized(thread: str) -> str:
     return _WHITESPACE.sub(" ", _AROUND_PIPE.sub("|", "\n".join(lines))).strip()
 
 
-def _shorten(text: str, limit: int) -> str:
+def shorten(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
 
@@ -50,6 +50,21 @@ def last_block(thread: str) -> tuple[str, str]:
     attrs_raw, text = _BLOCK.findall(thread)[-1]
     attrs = dict(_ATTR.findall(attrs_raw))
     return attrs.get("author") or attrs.get("authorId", ""), text
+
+
+def blocks(thread: str) -> list[tuple[str, str]]:
+    """(author, text) of each of the thread's blocks, in order."""
+    found = []
+    for attrs_raw, said in _BLOCK.findall(thread):
+        attrs = dict(_ATTR.findall(attrs_raw))
+        found.append((attrs.get("author") or attrs.get("authorId", ""), said))
+    return found
+
+
+def highlighted(thread: str, start: int) -> tuple[int, int] | None:
+    """The span of the text the thread starting at `start` highlights, if it has a highlight."""
+    found = _HIGHLIGHT.match(thread)
+    return (start + found.start(1), start + found.end(1)) if found else None
 
 
 def threads(text: str) -> list[str]:
@@ -114,7 +129,7 @@ def _passage(thread: str, where: list[str], prose: list[str], index: int) -> str
         if not shown:
             return ""
 
-    quoted = "\n".join(f"> {line}" for line in _shorten(shown.strip(), PASSAGE_LIMIT).split("\n"))
+    quoted = "\n".join(f"> {line}" for line in shorten(shown.strip(), PASSAGE_LIMIT).split("\n"))
     return f"{label} ({', '.join(where)}):\n{quoted}\n"
 
 
@@ -146,7 +161,7 @@ def passages(text: str) -> list[tuple[str, str]]:
 def full_text(thread: str, passage: str = "") -> str:
     """The thread's last comment in full, line breaks kept, under its author, after the passage."""
     author, text = last_block(thread)
-    return f"{passage}{author}:\n{_shorten(text.strip(), COMMENT_LIMIT)}"
+    return f"{passage}{author}:\n{shorten(text.strip(), COMMENT_LIMIT)}"
 
 
 def body_without_threads(text: str) -> str:

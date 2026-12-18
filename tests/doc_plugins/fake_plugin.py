@@ -3,6 +3,8 @@
 on its first request, --incomplete reports that some threads were not read, --note TEXT
 adds a note, --notice sends a notice line after hello and before each answer, --hang
 never answers, --deaf never reads a request, and --echo-env NAME answers every request with that variable's value.
+Its `comment` puts `%% <author>: <body>` on a line of its own after the line the range starts on, or
+at the end for a reply, and refuses a range outside the text.
 """
 
 import hashlib
@@ -33,6 +35,21 @@ def threads(text: str, names: set[str]) -> str:
     return "".join(f"{line}\n" for line in lines)
 
 
+def comment(text: str, fields: list[tuple[str, str]]) -> str:
+    asked = dict(fields)
+    said = " ".join(value for name, value in fields if name == "body")
+    line = f"%% {asked['author']}: {said}\n"
+    if "re" in asked:
+        return text + line
+
+    start, end = int(asked["start"]), int(asked["end"])
+    if not 0 <= start <= end <= len(text):
+        raise ValueError(f"range {start}-{end} is not in the text")
+
+    after = text.find("\n", start) + 1 or len(text)
+    return text[:after] + line + text[after:]
+
+
 def body(text: str) -> str:
     return "".join(line for line in text.splitlines(keepends=True) if not line.startswith("%% "))
 
@@ -49,14 +66,31 @@ while first := stdin.readline():
         sys.exit(4)
 
     operation = first.decode().split(" ", 1)[0]
-    names = set()
-    while (line := stdin.readline().decode()).startswith("name "):
-        names.add(line[5:].rstrip("\n"))
+    fields = []
+    while (line := stdin.readline().decode()) and not line.startswith("text "):
+        name, _, value = line.rstrip("\n").partition(" ")
+        fields.append((name, value))
+    if not line:
+        break
+
+    names = {value for name, value in fields if name == "name"}
     text = stdin.read(int(line.split()[1])).decode()
     if "--hang" in flags:
         continue
 
-    result = (body(text) if operation == "body" else threads(text, names)).encode()
+    if operation == "comment" and "--no-comment" in flags:
+        stdout.write(b"error unknown operation comment\n")
+        stdout.flush()
+        continue
+    if operation == "comment":
+        try:
+            result = comment(text, fields).encode()
+        except ValueError as error:
+            stdout.write(f"error {error}\n".encode())
+            stdout.flush()
+            continue
+    else:
+        result = (body(text) if operation == "body" else threads(text, names)).encode()
     if "--echo-env" in flags:
         result = os.environ.get(flags[flags.index("--echo-env") + 1], "").encode()
     if "--notice" in flags:

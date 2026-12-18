@@ -275,8 +275,9 @@ def test_clicking_a_detached_row_attempts_resume(monkeypatch, tmp_path):
     monkeypatch.setattr(
         LemonaidApp,
         "_activate_row",
-        lambda self, table_id, key: activated.append((table_id, key and key.value))
-        or activate(self, table_id, key),
+        lambda self, table_id, key: (
+            activated.append((table_id, key and key.value)) or activate(self, table_id, key)
+        ),
     )
 
     async def check():

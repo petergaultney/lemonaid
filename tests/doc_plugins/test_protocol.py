@@ -35,3 +35,25 @@ def test_a_missing_gist_is_the_text_on_one_line_cut_to_100_characters():
     [thread] = protocol.parse("thread a\ntext one\ntext " + "x" * 200 + "\n").threads
 
     assert thread.gist == ("one " + "x" * 200)[:100]
+
+
+def test_a_thread_can_give_its_passage_its_comments_and_whether_it_is_resolved():
+    [thread] = protocol.parse(
+        "thread a\nspan 4 9\ntext Ada: why?\ncomment Ada\nat 2026-12-17T20:00:00Z\nbody why?\n"
+        "body really\ncomment Mo (Author)\nlemon\nbody because\nlast Mo (Author)\nresolved\n"
+    ).threads
+
+    assert thread.span == (4, 9)
+    assert thread.comments == (
+        protocol.Said("Ada", "2026-12-17T20:00:00Z", False, "why?\nreally"),
+        protocol.Said("Mo (Author)", "", True, "because"),
+    )
+    assert thread.last == "Mo (Author)"  # a thread's own field after a comment stays the thread's
+    assert thread.resolved
+    assert thread.text == "Ada: why?"
+
+
+def test_a_span_that_isnt_two_ordered_numbers_is_no_span():
+    found = protocol.parse("thread a\nspan 9 4\nthread b\nspan x 4\nthread c\nspan 4\n").threads
+
+    assert [t.span for t in found] == [None, None, None]

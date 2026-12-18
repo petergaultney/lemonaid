@@ -2,11 +2,14 @@
 // copy of the vault or none. Each vault link in the brief or the chat to a note the brief links to
 // gets a `read here` button beside it; the link itself still opens Obsidian, under this device's
 // name for the vault (vaults.js). The note is read from disk on every open, never kept in this
-// browser, and Back returns to the brief or the chat message it was opened from.
+// browser, and Back returns to the brief or the chat message it was opened from. With a document
+// plugin set up, the note's comments show in the pages' comment panel (vault_comments.js), where the
+// stand's owner reads every thread, replies, and selects a passage to comment on it as themselves.
 window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}) => {
   let allowed = new Set();
   let from = null;  // where the reader was opened from, while it is open
   let asked = 0;  // the latest open, so a slow answer to an earlier one is dropped
+  let stop = null;  // takes the comment panel off the open note
   const key = (vault, file) => `${vault}\n${file}`;
   const named = href => {
     if (!/^obsidian:\/\/open\?/i.test(href)) return null;
@@ -72,18 +75,32 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     return [...reader.querySelectorAll(".note h1, .note h2, .note h3, .note h4, .note h5, .note h6")]
       .find(h => simple(h.textContent) === wanted) || null;
   };
+  const comments = window.groveNoteComments({rendered, withoutFrontmatter});
+  const unpanel = () => { stop?.(); stop = null; };
+  const panel = async (found, note) => {
+    const mine = asked, line = reader.querySelector(".notemeta + .said");
+    const said = text => { line.textContent = text; line.hidden = !text; };
+    const changed = now => { if (mine === asked && from) { unpanel(); draw(found, now, "the note changed, so it was read again"); } };
+    const started = await comments({within: reader.querySelector(".note"), found, note, call, channel, said, changed});
+    if (mine === asked && from && !stop) stop = started;
+    else started();
+  };
   const when = seconds => new Date(seconds * 1000).toLocaleString([], {dateStyle: "medium", timeStyle: "short"});
-  const draw = (found, note) => {
+  const draw = (found, note, said = "") => {
     const obsidian = `obsidian://open?vault=${encodeURIComponent(found.vault)}&file=${encodeURIComponent(found.file.replace(/\.md$/i, ""))}`;
     const title = found.file.split("/").pop().replace(/\.md$/i, "");
     reader.innerHTML = `<div class="notebar"><button type="button" class="back">← back</button>`
-      + `<b>${escape(title)}</b><a class="obsidian" href="${escape(obsidian)}">open in Obsidian</a></div>`
+      + `<b>${escape(title)}</b>`
+      + `<a class="obsidian" href="${escape(obsidian)}">open in Obsidian</a></div>`
+      + (said ? `<div class="said">${escape(said)}</div>` : "")
       + (note.problem
         ? `<div class="problem">${escape(note.problem)}</div>`
         : `<div class="notemeta">${escape(found.vault)}/${escape(found.file)} · on ${escape(note.host)}, saved ${escape(when(note.changed))}`
-          + `${note.comments_shown ? " · its comments couldn't be hidden" : ""}</div>`
-          + `<div class="note">${rendered(withoutFrontmatter(note.text))}</div>`);
+          + `${note.comments_shown ? " · its comments couldn't be hidden" : ""}`
+          + `${note.comments ? " · select a passage to comment on it" : ""}</div>`
+          + `<div class="said" hidden></div><div class="note">${rendered(withoutFrontmatter(note.text))}</div>`);
     reader.querySelector(".back").addEventListener("click", () => history.back());
+    if (note.comments && !note.problem) panel(found, note);
     const at = heading(found.heading);
     if (at) at.scrollIntoView({block: "start"});
     else pane.scrollTop = 0;
@@ -98,13 +115,14 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     try { text = decodeURIComponent(text); } catch {}
     heading(text.replace(/-/g, " "))?.scrollIntoView({block: "start"});
   }, true);
-  const open = async found => {
+  const open = async (found, said = "") => {
     if (!from) {
       from = {chat: onChat(), top: pane.scrollTop, entry: `${Date.now()}`};
       history.pushState({lemonaidNote: from.entry}, "");
     }
     pane.classList.add("reading");
     reader.hidden = false;
+    unpanel();
     reader.innerHTML = '<div class="notemeta">reading…</div>';
     toBrief();
     const mine = ++asked;
@@ -114,7 +132,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     } catch (error) {
       note = {problem: String(error)};
     }
-    if (mine === asked && from) draw(found, note);
+    if (mine === asked && from) draw(found, note, said);
   };
   const close = () => {
     if (!from) return;
@@ -123,6 +141,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     from = null;
     asked++;
     reader.hidden = true;
+    unpanel();
     reader.replaceChildren();
     pane.classList.remove("reading");
     pane.scrollTop = back.top;

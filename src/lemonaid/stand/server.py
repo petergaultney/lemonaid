@@ -65,6 +65,12 @@ def _handler(
     class Handler(replies.Replies):
         _device: devices.Device | None = None  # the paired device asking, when pairing is on
 
+        def _owner(self) -> str:
+            """The owner's configured name, when only the owner can reach the stand or this
+            browser is one the owner paired; else "". A name the browser gave itself never counts."""
+            trusted = rules.only_me or (rules.let_in.pairing and self._device is not None)
+            return reader_name if trusted else ""
+
         def _page(self, content: bytes, kind: str) -> None:
             """A page the browser keeps, and fetches again only once it has changed."""
             tag = f'"{hashlib.blake2b(content, digest_size=8).hexdigest()}"'
@@ -263,6 +269,8 @@ def _handler(
             began = time.monotonic()
             try:
                 args = json.loads(sent or b"[]")
+                if name in browser_calls.AS_OWNER:
+                    args = [self._owner(), *args]
                 result = getattr(calls, name)(*args)
             except (ValueError, TypeError) as error:
                 notes.call(name, time.monotonic() - began, str(error), self.client_address[0])

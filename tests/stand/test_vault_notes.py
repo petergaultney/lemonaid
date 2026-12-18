@@ -4,32 +4,9 @@ import os
 
 import pytest
 
-from lemonaid.brief import attached
-from lemonaid.brief import store as brief_store
-from lemonaid.inbox import db
 from lemonaid.stand import vault_notes
 
-CHANNEL = "claude:abc"
-
-
-@pytest.fixture
-def vault(tmp_path):
-    root = tmp_path / "trove"
-    (root / "Plans").mkdir(parents=True)
-    (root / "Plans" / "launch.md").write_text("# Launch\n\n## Risks\n\nnone\n")
-    (root / "Plans" / "other.md").write_text("other\n")
-    return root
-
-
-@pytest.fixture
-def brief():
-    path = brief_store.briefs_dir() / "worker.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("# Worker\n")
-    with db.connect() as conn:
-        db.register_working(conn, CHANNEL, "", name="worker", switch_source="tmux")
-        attached.attach(conn, CHANNEL, path)
-    return path
+from .shared import CHANNEL
 
 
 def _read(vault, file, roots):
@@ -58,7 +35,7 @@ def test_a_path_under_a_vault_root_counts_as_a_link(vault, brief):
 def test_a_note_the_brief_doesnt_link_is_refused(vault, brief):
     brief.write_text("[plan](obsidian://open?vault=trove&file=Plans%2Flaunch)\n")
 
-    assert _read("trove", "Plans/other", [vault]) == {"problem": vault_notes._NOT_LINKED}
+    assert _read("trove", "Plans/other", [vault]) == {"problem": vault_notes.NOT_LINKED}
 
 
 def test_taking_the_link_out_of_the_brief_stops_the_note_being_served(vault, brief):
@@ -67,14 +44,14 @@ def test_taking_the_link_out_of_the_brief_stops_the_note_being_served(vault, bri
 
     brief.write_text("# Worker\n")
 
-    assert _read("trove", "Plans/launch", [vault]) == {"problem": vault_notes._NOT_LINKED}
+    assert _read("trove", "Plans/launch", [vault]) == {"problem": vault_notes.NOT_LINKED}
 
 
 def test_a_vault_this_machine_isnt_configured_with_is_refused(vault, brief):
     brief.write_text("[plan](obsidian://open?vault=work&file=Plans%2Flaunch)\n")
 
     assert vault_notes.of_brief(CHANNEL, [vault]) == frozenset()
-    assert _read("work", "Plans/launch", [vault]) == {"problem": vault_notes._NOT_LINKED}
+    assert _read("work", "Plans/launch", [vault]) == {"problem": vault_notes.NOT_LINKED}
 
 
 @pytest.mark.parametrize(
@@ -124,7 +101,7 @@ def test_a_linked_note_missing_from_this_machine_says_so(vault, brief):
 
 
 def test_a_lemon_without_a_brief_serves_nothing(vault):
-    assert _read("trove", "Plans/launch", [vault]) == {"problem": vault_notes._NOT_LINKED}
+    assert _read("trove", "Plans/launch", [vault]) == {"problem": vault_notes.NOT_LINKED}
 
 
 def test_a_link_with_parentheses_grants_only_the_note_it_names(vault, brief):
