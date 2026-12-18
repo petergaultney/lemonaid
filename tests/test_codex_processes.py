@@ -49,9 +49,11 @@ def _ps(monkeypatch, *rows: str, returncode: int = 0) -> list[list[str]]:
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda argv, **kwargs: asked.append(argv)
-        or subprocess.CompletedProcess(
-            argv, returncode, stdout="".join(f"{row}\n" for row in rows), stderr=""
+        lambda argv, **kwargs: (
+            asked.append(argv)
+            or subprocess.CompletedProcess(
+                argv, returncode, stdout="".join(f"{row}\n" for row in rows), stderr=""
+            )
         ),
     )
     return asked

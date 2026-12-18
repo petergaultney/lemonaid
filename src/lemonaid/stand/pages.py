@@ -10,6 +10,7 @@ from importlib import resources
 
 from .. import grove_name, web_config
 from ..grove.window import page
+from ..pages import comments
 from . import icons
 
 _ICONS = {
@@ -22,6 +23,10 @@ _FILES = {
     "badge.png": "image/png",  # a notification's small icon: Android draws only its shape, in white
     "sw.js": "text/javascript",  # the service worker: push notifications, and the pages kept offline
 }
+_COMMENTS = (
+    "comments.js",
+    "penciled.js",
+)  # the pages' comment panel, which the vault reader starts on a note
 _MANIFEST = "manifest.webmanifest"  # what a phone installs the grove as
 _THEME = "#0b0e13"  # the bar a phone draws above the page, unless the grove has its own color
 
@@ -123,6 +128,8 @@ def lemon(keys: web_config.WebConfig, grove: Grove) -> str:
             "readnews.js",
             "slash.js",
             "lemon_pages.js",
+            "thread_ids.js",
+            "vault_comments.js",
             "vault_reader.js",
             "question.js",
             "up.js",
@@ -186,6 +193,10 @@ def served(keys: web_config.WebConfig, grove: Grove) -> dict[str, tuple[bytes, s
         ),  # alone: the grove scripts call what pairing guards
         **_icons(grove),
         **{name: (here.joinpath(name).read_bytes(), kind) for name, kind in _FILES.items()},
+        **{
+            name: (resources.files(comments).joinpath(name).read_bytes(), "text/javascript")
+            for name in _COMMENTS
+        },
         _MANIFEST: (_manifest(grove), "application/manifest+json"),
     }
 

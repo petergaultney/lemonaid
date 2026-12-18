@@ -1,6 +1,7 @@
 """The calls a browser's page makes into Python: the grove window's own (`window/api.py`), changed
 where a browser on another machine can't do what the window does, and those of a lemon's page."""
 
+import time
 from collections import abc
 
 from ..bookmark import marks
@@ -19,6 +20,7 @@ from . import (
     pages,
     questions,
     stops,
+    vault_comments,
     vault_notes,
 )
 from .push import calls as push_calls
@@ -79,10 +81,23 @@ class WebApi(api.Api):
             "notes": sorted(vault_notes.of_brief(channel, self._shared.config.brief.vaults)),
         }
 
-    def vault_note(self, channel: str, vault: str, file: str) -> dict:
-        """A note the lemon's brief links to (`vault_notes`), read from disk now."""
-        vaults = self._shared.config.brief.vaults
-        return vault_notes.read(channel, vault, file, vaults, configured.plugins())
+    def vault_note(self, owner: str, channel: str, vault: str, file: str) -> dict:
+        """A note the lemon's brief links to (`vault_notes`), read from disk now, with the name a
+        comment on it is signed with."""
+        plugins = configured.plugins()
+        return {
+            **vault_notes.read(channel, vault, file, self._shared.config.brief.vaults, plugins),
+            "comments": bool(plugins),
+            "author": owner,
+        }
+
+    def vault_comment(self, owner: str, channel: str, sent: dict) -> dict:
+        if not isinstance(sent, dict):
+            raise TypeError("a comment is an object")
+
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        vaults = tuple(self._shared.config.brief.vaults)
+        return vault_comments.add(channel, sent, vaults, configured.plugins(), owner, at)
 
     def talk(self, channel: str) -> dict:
         return lemon.talk(channel)
@@ -221,6 +236,8 @@ CALLS = frozenset(
         "usage",
         "usage_cached",
         "vault_note",
+        "vault_comment",
         "vaults",
     }
 )
+AS_OWNER = frozenset({"vault_note", "vault_comment"})  # the server passes `_owner()` first

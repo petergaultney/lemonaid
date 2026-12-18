@@ -45,6 +45,10 @@ def test_it_says_hello_then_answers_each_request_in_turn():
             "text Sam:\n"
             "text is this\n"
             "text true?\n"
+            "span 9 18\n"
+            "comment Sam\n"
+            "body is this\n"
+            "body true?\n"
             f"thread {threads.key(answered)}\n"
             "last Mo (Author)\n"
             "gist Mo (Author): noted\n"
@@ -52,14 +56,34 @@ def test_it_says_hello_then_answers_each_request_in_turn():
             "text > Intro the claim and\n"
             "text Mo (Author):\n"
             "text noted\n"
+            "comment Mo (Author)\n"
+            "body noted\n"
         )
     )
+
+
+def test_a_highlights_span_is_the_text_it_highlights():
+    [start, end] = next(
+        line.split()[1:]
+        for line in cli.answer("threads", _DOC, set()).split("\n")
+        if line.startswith("span ")
+    )
+
+    assert _DOC[int(start) : int(end)] == "the claim"
 
 
 def test_an_unknown_operation_is_an_error_and_the_next_request_still_answers():
     served = _serve(_request("explain"), _request("body", text="plain"))
 
     assert served == b"lemonaid-doc-plugin 1\nerror unknown operation explain\n" + _answer("plain")
+
+
+def test_a_comment_request_is_read_whole_and_answered_unknown():
+    comment = b"comment /doc.md\nauthor Ada\nstart 0\nend 5\nat 2026-12-17T20:00:00Z\nbody hi\n"
+
+    served = _serve(comment + b"text 5\nIntro", _request("body", text="plain"))
+
+    assert served == b"lemonaid-doc-plugin 1\nerror unknown operation comment\n" + _answer("plain")
 
 
 def test_the_installed_command_exits_when_stdin_closes():
