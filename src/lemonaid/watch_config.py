@@ -1,6 +1,7 @@
 """Configurable review-thread filters, role wake lists, GitHub outage debounce, document
 plugins and watch sources for watchers."""
 
+import re
 import sys
 from collections import abc
 from dataclasses import dataclass, field
@@ -17,6 +18,7 @@ class PrConfig:
     skip_resolved: bool = False
     link_nudge: bool = True  # ask about a brief's PR links when they merge or close
     trusted_commenters: frozenset[str] = frozenset()  # "host/login", see _qualified
+    no_wait_checks: tuple[re.Pattern[str], ...] = ()  # see _no_wait_checks
 
 
 @dataclass
@@ -105,6 +107,24 @@ def _doc_plugins(data: object) -> tuple[command.Plugin, ...]:
     return plugin.parse(data.get("plugins", list(plugin.DEFAULT_ENTRIES)))
 
 
+def _no_wait_checks(found: object) -> tuple[re.Pattern[str], ...]:
+    """Each entry is a regex over `<context>: <description>` of a failed or pending commit status."""
+    if not isinstance(found, list) or not all(isinstance(g, str) for g in found):
+        print("Warning: [watch.pr] no_wait_checks must be a list of patterns", file=sys.stderr)
+        return ()
+
+    patterns = []
+    for entry in found:
+        try:
+            patterns.append(re.compile(entry))
+        except (re.error, OverflowError) as e:
+            print(
+                f"Warning: [watch.pr] no_wait_checks entry {entry!r} is ignored: {e}",
+                file=sys.stderr,
+            )
+    return tuple(patterns)
+
+
 def parse(data: dict, tables: dict | None = None) -> WatchConfig:
     """*tables* is the whole config file, for each source's own table."""
     pr = data.get("pr", {})
@@ -130,6 +150,7 @@ def parse(data: dict, tables: dict | None = None) -> WatchConfig:
         pr=PrConfig(
             **values,
             trusted_commenters=frozenset(q for t in trusted if (q := _qualified(t))),
+            no_wait_checks=_no_wait_checks(pr.get("no_wait_checks", [])),
         ),
         roles=_roles(data.get("roles", {})),
         github_debounce=_debounce(data.get("github_debounce", WatchConfig.github_debounce)),

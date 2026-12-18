@@ -8,6 +8,7 @@ including other lemons' and unsigned 🍋 ones, is someone else's. Bots, pending
 the watcher explicitly skips them.
 """
 
+import re
 import typing as ty
 from collections import abc
 
@@ -21,7 +22,7 @@ _ROLLUP = """
           ... on CheckRun { name status conclusion completedAt detailsUrl
             isRequired(pullRequestNumber: $number)
             annotations(first: 10) { nodes { path message annotationLevel location { start { line } } } } }
-          ... on StatusContext { context state createdAt targetUrl isRequired(pullRequestNumber: $number) }
+          ... on StatusContext { context state description createdAt targetUrl isRequired(pullRequestNumber: $number) }
         }
       } }
 """
@@ -101,7 +102,7 @@ def _error(annotation: dict) -> str:
     return f"{annotation['path']}{f':{line}' if line else ''}: {annotation['message']}"
 
 
-def _check(node: dict) -> Check:
+def _check(node: dict, no_wait_checks: abc.Sequence[re.Pattern[str]] = ()) -> Check:
     if node["__typename"] == "CheckRun":
         name, result = node["name"], node["conclusion"] if node["status"] == "COMPLETED" else None
         finished, url = node.get("completedAt") or "", node.get("detailsUrl") or ""
@@ -111,6 +112,10 @@ def _check(node: dict) -> Check:
             node["context"],
             None if node["state"] in ("PENDING", "EXPECTED") else node["state"],
         )
+        if node["state"] in ("FAILURE", "PENDING") and any(
+            check.search(f"{name}: {node.get('description') or ''}") for check in no_wait_checks
+        ):
+            result = "SKIPPED"  # waits for a person, so it is neither running nor failed
         finished, url, annotations = node.get("createdAt") or "", node.get("targetUrl") or "", []
     return Check(
         name,
@@ -194,8 +199,12 @@ def parse(
     *,
     skip_outdated: bool = False,
     skip_resolved: bool = False,
+    no_wait_checks: abc.Sequence[re.Pattern[str]] = (),
 ) -> Snapshot:
-    """Comments signed with one of `signatures` are left out as the watching lemon's own."""
+    """Comments signed with one of `signatures` are left out as the watching lemon's own.
+
+    A failed or pending commit status whose `<context>: <description>` matches one of
+    `no_wait_checks` is skipped rather than failed or still running."""
     pr = r["pullRequest"]
     commit = pr["commits"]["nodes"][0]["commit"]
     return Snapshot(
@@ -210,7 +219,7 @@ def parse(
         ),
         pr["baseRefName"],
         pr["mergeable"],
-        [_check(n) for n in _contexts(commit)["nodes"] if n],
+        [_check(n, no_wait_checks) for n in _contexts(commit)["nodes"] if n],
         r.get("visibility") or "",
         bool(pr.get("viewerDidAuthor")),
         pr_reviewers.assigned(pr),
@@ -228,6 +237,7 @@ def fetch(
     *,
     skip_outdated: bool = False,
     skip_resolved: bool = False,
+    no_wait_checks: abc.Sequence[re.Pattern[str]] = (),
     source: abc.Callable[[str, int], dict | None] = read,
 ) -> Snapshot | None:
     """None when gh fails or GitHub reads are paused - a transient failure must not end the wait.
@@ -238,4 +248,10 @@ def fetch(
     if r is None:
         return None
 
-    return parse(r, signatures, skip_outdated=skip_outdated, skip_resolved=skip_resolved)
+    return parse(
+        r,
+        signatures,
+        skip_outdated=skip_outdated,
+        skip_resolved=skip_resolved,
+        no_wait_checks=no_wait_checks,
+    )

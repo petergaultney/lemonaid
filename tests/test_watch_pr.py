@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import stat
 import subprocess
 import sys
@@ -267,6 +268,35 @@ def test_check_runs_and_status_contexts_are_read():
         _check("e", outcome="skipped"),
         _check("f", outcome="skipped"),
     ]
+
+
+def test_a_configured_no_wait_check_waiting_on_a_person_is_not_a_ci_failure():
+    no_wait = [re.compile(r"^review-policy: .*Waiting for \S+ to apply the \S+ label$")]
+    node = {
+        "__typename": "StatusContext",
+        "context": "review-policy",
+        "state": "FAILURE",
+        "description": "#7: Waiting for sam to apply the self-approval label",
+        "isRequired": True,
+    }
+
+    assert pr_activity._check(node, no_wait) == _check(
+        "review-policy", required=True, outcome="skipped"
+    )
+    assert pr_activity._check(node).outcome == "failed"  # no no_wait configured
+    assert (
+        pr_activity._check(
+            {**node, "description": "Waiting for policy service timed out"}, no_wait
+        ).outcome
+        == "failed"
+    )
+    assert pr_activity._check({**node, "context": "lint"}, no_wait).outcome == "failed"
+    assert pr_activity._check({**node, "state": "PENDING"}, no_wait).outcome == "skipped"
+    assert pr_activity._check({**node, "state": "PENDING", "context": "lint"}, no_wait).outcome == (
+        "pending"
+    )
+    for state, outcome in (("ERROR", "failed"), ("SUCCESS", "passed")):
+        assert pr_activity._check({**node, "state": state}, no_wait).outcome == outcome
 
 
 _SIGNED_FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "watch_pr_signed_comments.json"

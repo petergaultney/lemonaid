@@ -852,6 +852,7 @@ not call the hook.
 | `skip_resolved` | `false` | Skip comments in resolved review threads. |
 | `link_nudge` | `true` | Watch every PR a brief links to for its merge or close, and ask the lemon then whether the link is still relevant (see [watch](watch.md#prs-a-brief-links-to)). `false` watches only `### PRs` rows and `watch pr` lines, and their merge or close events ask nothing. |
 | `trusted_commenters` | `[]` | Commenters whose comments are labeled `trusted`, so a lemon may act on them on a PUBLIC repo even when they are not owners, members or collaborators. Write each as `host/login`, such as `github.com/alice`, so the same name on another forge is a different entry; any other form is ignored with a warning. On github.com, matching ignores case, as GitHub does: logins are unique regardless of case. |
+| `no_wait_checks` | `[]` | Regexes over `<context>: <description>` of a commit status. A status in state `FAILURE` or `PENDING` that matches one counts as skipped, so a check that waits on a person (such as an approval label) is neither a CI failure nor a check still running. A pattern that does not compile is ignored with a warning. |
 
 ```toml
 [watch.pr]
@@ -859,6 +860,7 @@ skip_outdated = true
 skip_resolved = true
 link_nudge = false
 trusted_commenters = ["github.com/alice"]
+no_wait_checks = ['^review-policy: .*Waiting for \S+ to apply the \S+ label$']
 ```
 
 `--skip-outdated` and `--skip-resolved` override the respective config setting to true.
