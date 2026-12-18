@@ -56,6 +56,10 @@ Lemons edit their briefs with [commands](for-lemons.md#editing-a-brief) rather t
 
 A brief keeps its metadata (Lemon-ID, status, parent, who asked for it, who edited it) in YAML frontmatter. Older briefs with header lines convert on their first edit.
 
+## Commenting on a brief
+
+With a [document plugin](doc-plugins.md) for a comment tool that keeps comments in the file, such as marj, comments you add to a brief wake its lemon, which answers in the thread. The brief's views leave the comments out, and the lemon's own edits keep them.
+
 ## Starting lemons with briefs
 
 `lemonaid brief new --child` writes a brief for a lemon that hasn't started yet, with its parent filled in. `--template review` writes a PR reviewer's brief with its waiters, and your own templates go in `~/.lemons/brief-templates/`.

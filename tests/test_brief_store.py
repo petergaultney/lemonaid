@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from lemonaid.brief import frontmatter, store
+from lemonaid.brief import frontmatter, now_edit, section_edit, store
 from lemonaid.config import get_config_path
 
 _BRIEF = """\
@@ -272,3 +272,75 @@ def test_a_new_brief_names_the_configured_responsible_parties():
     path = store.create("Owned", datetime.date(2026, 10, 21))
 
     assert frontmatter.fields(path.read_text())["responsible-parties"] == ["Sam Smith", "Pat Lee"]
+
+
+_THREADS = '<!-- [marj:threads]\n{"id": "k7q", "author": "Ada", "body": "why?"}\n-->\n'
+
+
+def test_an_edit_keeps_the_html_comment_that_ends_the_brief_last(tmp_path):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        f"# Task\n\n## Now\n\n- <wbr><!--[marj:k7q] wbr-->first<!--[/marj:k7q]-->\n\n{_THREADS}"
+    )
+
+    store.edit(path, lambda text: section_edit.add(text, "Later", "a new section"), migrate=False)
+    store.edit(path, lambda text: now_edit.replace(text, "first", "rewritten"), migrate=False)
+
+    assert (
+        path.read_text()
+        == f"# Task\n\n## Now\n\n- rewritten\n\n## Later\n\n- a new section\n\n{_THREADS}"
+    )
+
+
+def test_progress_replaces_a_now_heading_someone_commented_on(tmp_path):
+    path = tmp_path / "brief.md"
+    path.write_text(f"# Task\n\n## <!--[marj:nhb]-->Now<!--[/marj:nhb]-->\n\nold\n\n{_THREADS}")
+
+    store.edit(path, lambda text: now_edit.replace_progress(text, "new"), migrate=False)
+
+    assert path.read_text() == (
+        f"# Task\n\n## <!--[marj:nhb]-->Now<!--[/marj:nhb]-->\n\nnew\n\n{_THREADS}"
+    )
+
+
+def test_an_html_comment_opener_in_a_code_block_is_not_the_brief_ending(tmp_path):
+    path = tmp_path / "brief.md"
+    example = "## Example\n\n```\n<!--\n```\n\n"
+    path.write_text(f"# Task\n\n## Now\n\nold\n\n{example}{_THREADS}")
+
+    store.edit(path, lambda text: now_edit.replace_progress(text, "new"), migrate=False)
+
+    assert path.read_text() == f"# Task\n\n## Now\n\nnew\n\n{example}{_THREADS}"
+
+
+@pytest.mark.parametrize(
+    "example", ["    <!--\n\n", "> ~~~\n> <!--\n> ~~~\n\n", "a lone <!-- opener\n\n"]
+)
+def test_an_unclosed_html_comment_opener_leaves_the_threads_at_the_end(tmp_path, example):
+    path = tmp_path / "brief.md"
+    path.write_text(f"# Task\n\n## Now\n\nold\n\n## Limits\n\n{example}{_THREADS}")
+
+    store.edit(path, lambda text: now_edit.replace_progress(text, "new"), migrate=False)
+
+    assert path.read_text() == f"# Task\n\n## Now\n\nnew\n\n## Limits\n\n{example}{_THREADS}"
+
+
+def test_an_edit_refuses_a_brief_whose_closing_comment_starts_in_its_text(tmp_path):
+    path = tmp_path / "brief.md"
+    text = f"# Task\n\n## Now\n\nold\n\n <!-- unfinished\n\n{_THREADS}"
+    path.write_text(text)
+
+    with pytest.raises(ValueError, match="unclosed"):
+        store.edit(path, lambda t: now_edit.replace_progress(t, "new"), migrate=False)
+
+    assert path.read_text() == text
+
+
+@pytest.mark.parametrize("ending", ["- next -->\n", "- shipped <!-- internal -->\n"])
+def test_an_edit_changes_a_brief_that_ends_in_a_comment_delimiter_mid_line(tmp_path, ending):
+    path = tmp_path / "brief.md"
+    path.write_text(f"# Task\n\n## Now\n\nold\n\n## Later\n\n{ending}")
+
+    store.edit(path, lambda t: now_edit.replace_progress(t, "new"), migrate=False)
+
+    assert path.read_text() == f"# Task\n\n## Now\n\nnew\n\n## Later\n\n{ending}"

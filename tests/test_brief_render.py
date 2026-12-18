@@ -271,3 +271,31 @@ def test_a_lone_lemon_with_no_brief_keeps_its_saved_work_status(tmp_path):
     shown = render.view(target.Target([], [place], place, ["work"], "", lemon=_AUTHOR), 0, _no_prs)
 
     assert "Paused at the parser rewrite." in render.to_markdown(shown, 0)
+
+
+def test_a_brief_shows_without_its_html_comments(tmp_path):
+    path = _brief(
+        tmp_path,
+        "task",
+        "# Task\n\n## Now\n\n- <wbr><!--[marj:k7q] wbr-->first<!--[/marj:k7q]--> step\n\n"
+        '<!-- [marj:threads]\n{"id": "k7q", "body": "see https://github.com/o/r/pull/9"}\n-->\n',
+    )
+
+    out = render.markdown(target.Target([path], [], None, [], "", lemon=_AUTHOR), 0, _no_prs)
+
+    assert "first step" in out
+    assert "marj" not in out and "wbr" not in out
+
+
+def test_an_html_comment_opener_in_a_code_span_hides_nothing(tmp_path):
+    path = _brief(
+        tmp_path,
+        "task",
+        "# Task\n\n## Now\n\nmarj starts a comment with `<!--`.\n\n## Limits\n\n- stay small\n\n"
+        '<!-- [marj:threads]\n{"id": "k7q", "body": "why?"}\n-->\n',
+    )
+
+    out = render.markdown(target.Target([path], [], None, [], "", lemon=_AUTHOR), 0, _no_prs)
+
+    assert "`<!--`" in out and "stay small" in out
+    assert "why?" not in out

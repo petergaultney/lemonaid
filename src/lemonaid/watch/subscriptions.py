@@ -10,6 +10,7 @@ from pathlib import Path
 from ..brief import (
     doc_table,
     identity,
+    invisible,
     lemon_table,
     output_doc,
     pr_mentions,
@@ -191,11 +192,15 @@ def report(
     vaults: tuple[Path, ...] = (),
     children_prs: abc.Set[tuple[str, ...]] = frozenset(),
     link_nudge: bool = True,
+    brief: Path | None = None,
 ) -> Reading:
     """*children_prs* are the PRs this lemon's children author, which make it their parent.
 
     With *link_nudge*, every other PR the brief links to is watched for its merge or close.
+    *brief*, the file *text* was read from, is watched for comments, and its HTML comments,
+    where a comment tool keeps them, are read as no part of it.
     """
+    text = invisible.removed(text)
     problems = []
     try:
         parent = identity.read(text) or owner
@@ -247,6 +252,9 @@ def report(
             legacy=tuple(dict.fromkeys((*old.legacy, *bare))),
             edits=old.edits or row.watch == doc_table.Watch.ALL_EDITS,
         )
+    if brief:
+        key = ("doc", (str(brief.resolve()),))
+        specs.setdefault(key, Subscription("doc", key[1], me, legacy=bare, interval=1, quiet=20))
     for found in pr_mentions.nudged(text) if link_nudge else ():
         key = ("pr", found)
         old = specs.get(key, Subscription("pr", found, me, interval=60, role=roles.MENTION))
@@ -282,5 +290,6 @@ def read(
     owner: str = "",
     vaults: tuple[Path, ...] = (),
     link_nudge: bool = True,
+    brief: Path | None = None,
 ) -> list[Subscription]:
-    return list(report(text, cwd, owner, vaults, link_nudge=link_nudge).specs)
+    return list(report(text, cwd, owner, vaults, link_nudge=link_nudge, brief=brief).specs)

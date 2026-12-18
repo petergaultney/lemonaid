@@ -13,6 +13,8 @@ from collections import abc
 
 import yaml
 
+from . import invisible
+
 # Header-line label (lowercased) and its frontmatter key, in the order `legacy` renders them.
 FIELDS = (
     ("brief-id", "brief-id"),
@@ -188,7 +190,12 @@ def region_end(lines: abc.Sequence[str]) -> int:
     """Where the header region ends: the first section heading after the title."""
     outside = _unfenced(lines)
     return next(
-        (i for i in range(1, len(lines)) if outside[i] and _SECTION.match(lines[i])), len(lines)
+        (
+            i
+            for i in range(1, len(lines))
+            if outside[i] and _SECTION.match(invisible.removed(lines[i]))
+        ),
+        len(lines),
     )
 
 
@@ -199,7 +206,11 @@ def _now(lines: abc.Sequence[str], outside: abc.Sequence[bool]) -> range:
         return range(0)
 
     end = next(
-        (i for i in range(start + 1, len(lines)) if outside[i] and _SECTION.match(lines[i])),
+        (
+            i
+            for i in range(start + 1, len(lines))
+            if outside[i] and _SECTION.match(invisible.removed(lines[i]))
+        ),
         len(lines),
     )
     return range(start + 1, end)

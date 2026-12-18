@@ -15,6 +15,8 @@ from collections import abc
 
 from rich.cells import cell_len, set_cell_size
 
+from . import invisible
+
 _LABELS = {
     "running": "running",
     "waiting on": "waiting_on",
@@ -57,7 +59,7 @@ def parse(now: str) -> Now:
     current = "other"
     from_bullet = False
     for line in now.splitlines():
-        if heading := _HEADING.fullmatch(line):
+        if heading := _HEADING.fullmatch(invisible.removed(line)):
             current = _field(heading["label"]) or "other"
             from_bullet = False
             if current == "needs":

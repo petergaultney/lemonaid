@@ -8,7 +8,7 @@ from rich.style import Style
 from rich.text import Text
 
 from .... import config, status_registry
-from ....brief import colors, hidden
+from ....brief import colors, hidden, invisible
 from ....brief import now as brief_now
 from ....brief import status as brief_status
 from ....brief.colors import RUNNING_TEXT_COLOR, RUNNING_TEXT_COLOR_LIGHT
@@ -189,7 +189,7 @@ class CardBrief:
 
 
 def _parse(text: str, mtime: float) -> CardBrief:
-    parts = brief_status.split(text)
+    parts = brief_status.split(invisible.removed(text))
     now = brief_now.parse(parts.now)
     return CardBrief(
         parts.status,

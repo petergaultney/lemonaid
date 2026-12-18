@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..doc_plugins import document
 from ..plugins.command import Plugins
-from . import doc_table
+from . import doc_table, invisible
 
 _FENCE = re.compile(r" {0,3}(?P<mark>`{3,}|~{3,})")
 _HEADING = re.compile(r"(?P<hashes>#{1,6})\s+(?P<text>.+?)(?:\s+#+)?\s*")
@@ -29,7 +29,7 @@ def _lines(text: str) -> abc.Iterator[tuple[str, re.Match[str] | None]]:
             fence = mark["mark"]
         elif mark and mark["mark"][0] == fence[0] and len(mark["mark"]) >= len(fence):
             fence = ""
-        yield line, None if fence or mark else _HEADING.fullmatch(line)
+        yield line, None if fence or mark else _HEADING.fullmatch(invisible.removed(line))
 
 
 def headings(text: str) -> list[str]:

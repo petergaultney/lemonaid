@@ -7,6 +7,8 @@ import dataclasses
 import re
 from collections import abc
 
+from . import invisible
+
 ORDER = ("needs", "running", "waiting on", "next", "prs", "docs", "lemons", "done")
 
 _NOW_HEADING = re.compile(r"##\s+now\s*", re.IGNORECASE)
@@ -48,7 +50,9 @@ def trimmed(lines: abc.Sequence[str]) -> tuple[str, ...]:
 
 def bounds(lines: abc.Sequence[str]) -> tuple[int, int] | None:
     """The line range of the `## Now` body in a brief's lines, or None without one."""
-    start = next((i for i, line in enumerate(lines) if _NOW_HEADING.fullmatch(line)), None)
+    start = next(
+        (i for i, line in enumerate(lines) if _NOW_HEADING.fullmatch(invisible.removed(line))), None
+    )
     if start is None:
         return None
 
@@ -56,7 +60,7 @@ def bounds(lines: abc.Sequence[str]) -> tuple[int, int] | None:
     for i in range(start + 1, len(lines)):
         if _FENCE.match(lines[i]):
             in_fence = not in_fence
-        elif not in_fence and _SECTION.match(lines[i]):
+        elif not in_fence and _SECTION.match(invisible.removed(lines[i])):
             return start + 1, i
 
     return start + 1, len(lines)
@@ -75,7 +79,7 @@ def parse(body: str) -> Now:
     for line in body.splitlines():
         if _FENCE.match(line):
             in_fence = not in_fence
-        heading = None if in_fence else _SUB_HEADING.fullmatch(line)
+        heading = None if in_fence else _SUB_HEADING.fullmatch(invisible.removed(line))
         if heading:
             sections.append((heading["heading"], []))
         elif is_field(line) and not in_fence:
