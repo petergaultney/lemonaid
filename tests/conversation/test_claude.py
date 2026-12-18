@@ -115,3 +115,20 @@ def test_slash_command_keeps_its_arguments(tmp_path):
         "<command-message>loop</command-message>\n<command-name>/loop</command-name>\n"
         "<command-args>5m /foo</command-args>",
     ) == [entry.Entry(entry.USER, "/loop 5m /foo", "t1")]
+
+
+def _queued(prompt, kind):
+    return {
+        "type": "attachment",
+        "timestamp": "t1",
+        "attachment": {"type": "queued_command", "prompt": prompt, "origin": {"kind": kind}},
+    }
+
+
+def test_read_shows_a_message_typed_while_the_lemon_was_working_as_the_users(tmp_path):
+    transcript = tmp_path / "s.jsonl"
+    _write(transcript, _queued("what's a gap record do?", "human"), _queued("mail", "peer"))
+
+    assert [(each.role, each.text) for each in claude.read(transcript, 10)] == [
+        (entry.USER, "what's a gap record do?")
+    ]
