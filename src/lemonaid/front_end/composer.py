@@ -1,7 +1,8 @@
 """What a harness's composer holds, read from a styled capture of its terminal.
 
 Claude draws its composer between two rules, a heavy angle (U+276F) starting its first line.
-Codex draws a single angle (U+203A), then a blank line and a short footer under the composer.
+Codex draws a single angle (U+203A) and a short footer under the composer, set off by a blank
+line or, in some Codex layouts, by the same two rules Claude draws.
 Both also mark past prompts and dialog choices with the same character, so the composer is the
 last marked line, and only when it has the shape of one; anything else reads as no composer,
 which keeps lemonaid from typing into it.
@@ -31,6 +32,17 @@ def _claude_box(above: str, below: abc.Sequence[str]) -> list[str] | None:
 
     end = next((i for i, line in enumerate(below) if _RULE.match(line)), None)
     return None if end is None else list(below[:end])
+
+
+def _codex_ruled_box(above: str, below: abc.Sequence[str]) -> list[str] | None:
+    """The continuation lines of a Codex composer between two rules. The closing rule is the last
+    line that is a whole rule as wide as the opening one, so a separator pasted into the draft
+    stays in it, and only a short footer may stand under it."""
+    ends = [i for i, line in enumerate(below) if line.strip() == above.strip()]
+    if not ends or len(below) - ends[-1] - 1 > _FOOTER_LINES:
+        return None
+
+    return list(below[: ends[-1]])
 
 
 def _codex_box(first: str, below: abc.Sequence[str]) -> list[str] | None:
@@ -67,7 +79,12 @@ def draft(screen: str) -> str | None:
 
     at, found = marked[-1]
     above, below = drawn[at - 1] if at else "", drawn[at + 1 :]
-    box = _claude_box(above, below) if found[1] == _CLAUDE else _codex_box(found[2], below)
+    if found[1] == _CLAUDE:
+        box = _claude_box(above, below)
+    elif _RULE.match(above) and not _CHOICE.match(found[2]):
+        box = _codex_ruled_box(above, below)
+    else:
+        box = _codex_box(found[2], below)
     if box is None:
         return None
 

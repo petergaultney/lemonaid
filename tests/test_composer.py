@@ -20,6 +20,18 @@ def _codex(*composer_lines: str) -> str:
     )
 
 
+def _ruled_codex(*composer_lines: str) -> str:
+    return (
+        "\u2022 Done.\n\n"
+        + _RULE
+        + "\n"
+        + "\n".join(composer_lines)
+        + "\n"
+        + _RULE
+        + "\n  ~/work \u00b7 branch \u00b7 GPT-6\n  \u2190 for agents\n"
+    )
+
+
 @pytest.mark.parametrize(
     ("screen", "draft"),
     [
@@ -81,6 +93,30 @@ def _codex(*composer_lines: str) -> str:
             "\u2500\u2500\n\u276f\xa0half a draft\n  status\n", None, id="claude-no-rule-below"
         ),
         pytest.param("\u203a 1. Yes\n  2. No\n", None, id="codex-numbered-choice"),
+        pytest.param(_ruled_codex("\u203a \x1b[2mAsk Codex\x1b[0m"), "", id="codex-ruled-empty"),
+        pytest.param(
+            _ruled_codex("\u203a half a draft", "  and more"),
+            "half a draft\nand more",
+            id="codex-ruled-draft",
+        ),
+        pytest.param(
+            "\u2500" * 8 + "\n\u203a \n  \u2500 draft\n" + "\u2500" * 8 + "\n  footer\n",
+            "\u2500 draft",
+            id="codex-ruled-draft-starting-with-a-rule-character",
+        ),
+        pytest.param(
+            "\u2500" * 8
+            + "\n\u203a top\n  "
+            + "\u2500" * 8
+            + "\n  bottom\n"
+            + "\u2500" * 8
+            + "\n  footer\n",
+            "top\n" + "\u2500" * 8 + "\nbottom",
+            id="codex-ruled-draft-with-a-pasted-separator",
+        ),
+        pytest.param(
+            "\u2500\u2500\n\u203a 1. Yes\n\u2500\u2500\n  2. No\n", None, id="codex-ruled-choice"
+        ),
         pytest.param("$ \n", None, id="shell"),
     ],
 )
