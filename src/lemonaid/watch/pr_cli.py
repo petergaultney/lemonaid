@@ -163,6 +163,7 @@ def run(a: argparse.Namespace, repo: str) -> int:
                     skip_resolved=filters.skip_resolved
                     if a.skip_resolved is None
                     else a.skip_resolved,
+                    no_wait_checks=filters.no_wait_checks,
                 ),
                 pr,
                 a.interval,
