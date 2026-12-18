@@ -24,6 +24,7 @@ class Lemon:
     jump_problem: str = ""
     named: bool = False  # its name was given, in the inbox or by `inbox rename`, not derived
     unread: bool = False  # it has news the inbox marks unread
+    counts_unread: bool = True  # its unread mark counts toward its group's unread count and age
     branch: str = ""
     cwd: str = ""
     age: str = ""  # since it last reported, as `4m ago`

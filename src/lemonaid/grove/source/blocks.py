@@ -14,7 +14,7 @@ from ... import brief, freshness
 from ...bookmark import marks
 from ...inbox import context_use, db, group_lead, model_label, provider_color, turns
 from ..model import Block, Lemon, Tree
-from . import digits, rooting
+from . import attention, digits, rooting
 from .inputs import Inputs
 
 UNGROUPED_COLOR = "#c9b79c"
@@ -155,7 +155,7 @@ def _trees(
         Tree(
             key,
             labels[key],
-            main_first(members, lead, parents),
+            attention.of_tree(main_first(members, lead, parents)),
             any(m.channel == lead for m in members),
         )
         for key, members in by_key.items()
