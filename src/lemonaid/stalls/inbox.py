@@ -6,7 +6,7 @@ import dataclasses
 import sqlite3
 
 from .. import brief
-from ..config import Config
+from ..config import Config, load_config
 from ..inbox import view
 from ..watch import pr_activity, pr_poller
 from . import cache, doc_authors, pulls, report
@@ -80,4 +80,10 @@ class Tracker:
 
 def fetch(key: pulls.Key) -> pr_activity.Snapshot | None:
     """The scout host's snapshot of a PR a scout watches, else a read from GitHub."""
-    return pr_activity.fetch(key[0], int(key[1]), (), source=pr_poller.read)
+    return pr_activity.fetch(
+        key[0],
+        int(key[1]),
+        (),
+        review_gates=load_config().watch.pr.review_gates,
+        source=pr_poller.read,
+    )

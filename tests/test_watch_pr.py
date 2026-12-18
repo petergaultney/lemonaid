@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import stat
 import subprocess
 import sys
@@ -267,6 +268,31 @@ def test_check_runs_and_status_contexts_are_read():
         _check("e", outcome="skipped"),
         _check("f", outcome="skipped"),
     ]
+
+
+def test_a_configured_review_gate_waiting_on_a_person_is_not_a_ci_failure():
+    gates = [re.compile(r"^review-policy: .*Waiting for \S+ to apply the \S+ label$")]
+    node = {
+        "__typename": "StatusContext",
+        "context": "review-policy",
+        "state": "FAILURE",
+        "description": "#7: Waiting for sam to apply the self-approval label",
+        "isRequired": True,
+    }
+
+    assert pr_activity._check(node, gates) == _check(
+        "review-policy", required=True, outcome="skipped"
+    )
+    assert pr_activity._check(node).outcome == "failed"  # no gates configured
+    assert (
+        pr_activity._check(
+            {**node, "description": "Waiting for policy service timed out"}, gates
+        ).outcome
+        == "failed"
+    )
+    assert pr_activity._check({**node, "context": "lint"}, gates).outcome == "failed"
+    for state, outcome in (("ERROR", "failed"), ("PENDING", "pending"), ("SUCCESS", "passed")):
+        assert pr_activity._check({**node, "state": state}, gates).outcome == outcome
 
 
 _SIGNED_FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "watch_pr_signed_comments.json"
