@@ -87,4 +87,10 @@ def fetch_pr(key: tuple[str, str]) -> pr_activity.Snapshot | None:
     """The scout host's current snapshot of a PR some lemon watches; None for any other.
     The inspector makes no GitHub calls of its own: a PR becomes evidence when a lemon names
     it in its brief, which its scout then watches."""
-    return pr_activity.fetch(key[0], int(key[1]), (), source=pr_poller.snapshot)
+    return pr_activity.fetch(
+        key[0],
+        int(key[1]),
+        (),
+        no_wait_checks=load_config().watch.pr.no_wait_checks,
+        source=pr_poller.snapshot,
+    )
