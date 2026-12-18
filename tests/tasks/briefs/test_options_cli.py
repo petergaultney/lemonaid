@@ -420,3 +420,12 @@ def test_a_review_brief_names_only_the_task_rule_that_applies(capsys, review):
     assert "Keep it, and never hand it to your parent" in own_text
     assert "Hand it back" not in own_text
     assert "set `merge`, in every repo" in own_text
+
+
+def test_a_review_of_a_lemons_pr_never_tells_its_reviewer_to_set_approve(capsys, review):
+    own = _run(capsys, *review, "--new-task", "--author", _PARENT, "Review a lemon's PR")
+
+    text = Path(own["path"]).read_text()
+    assert "never set `approve`" in text
+    assert "lemonaid task assign TASK_ID --to AUTHOR" in text
+    assert "Keep it, and never hand it to your parent" not in text

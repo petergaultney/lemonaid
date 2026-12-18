@@ -95,8 +95,22 @@ _KEEP = (
 )
 
 
-def task_rule(mode: str) -> str:
-    """What a reviewer does with its task: *mode* is the task plan's, or "" for none."""
+_HAND_NEW = (
+    "You hold a task of your own, because no lemon's task covers the PR. A lemon wrote the PR,"
+    " so never set `approve`: hand the task to the author once your verdict is written"
+    " (`lemonaid task assign TASK_ID --to AUTHOR --reason TEXT`), since the author acts on it"
+    " next, and set no status. "
+)
+
+
+def task_rule(mode: str, author: str = "") -> str:
+    """What a reviewer does with its task: *mode* is the task plan's, or "" for none.
+
+    *author* is the lemon that wrote the PR, if any; a reviewer of a lemon's PR never sets `approve`.
+    """
+    if mode == "new" and author:
+        return _HAND_NEW
+
     return {"new": _KEEP, "task": _HAND_BACK}.get(mode, "")
 
 
