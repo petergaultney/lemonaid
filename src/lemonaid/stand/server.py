@@ -325,7 +325,7 @@ def _reload(
         named = grove_name.current()
         if named != shared.named:
             shared.named = named
-            served.update(pages.served(shared.config.web, pages.grove_of(named)))
+            served.update(pages.served(shared.config.stand, pages.grove_of(named)))
         seen.saw(data.shown(shared.grove) | {"named": dataclasses.asdict(named)})
         told.saw(shared.grove)
     except Exception:  # a refresh thread's top: log it and keep the last grove
@@ -357,7 +357,7 @@ def serve(
     gateway.hold()
     shared, seen = api.Shared(config), changes.Changes()
     told_phones = pusher.Pusher(pushable)
-    served = pages.served(config.web, pages.grove_of(shared.named))
+    served = pages.served(config.stand, pages.grove_of(shared.named))
     _reload(shared, seen, told_phones, served)
     nothing = lambda: None  # noqa: E731
     calls = browser_calls.WebApi(
@@ -381,10 +381,10 @@ def serve(
         calls,
         served,
         seen,
-        page_cdns=config.web.page_cdns,
+        page_cdns=config.stand.page_cdns,
         page_saved=wake.waker(),
-        page_commented=comments.teller(config.web.comment_instructions),
-        reader_name=readers.clean(config.web.reader_name),
-        only_me=config.web.only_me,
+        page_commented=comments.teller(config.stand.comment_instructions),
+        reader_name=readers.clean(config.stand.reader_name),
+        only_me=config.stand.only_me,
     )
     listen.run(places, port, handler_for, tls, told, every)

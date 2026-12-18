@@ -1,4 +1,4 @@
-// The web grove's prefix key (`[web]` in lemonaid's config): the prefix and then the home key (the
+// The web grove's prefix key (`[stand]` in lemonaid's config): the prefix and then the home key (the
 // prefix again, by default) go back to the grove from anywhere, a text box included; the prefix and
 // then the literal key type the prefix; the prefix and then the brief key focus a lemon's brief, on
 // a page that has one. Any other key after the prefix is dropped. On the grove itself, the home key

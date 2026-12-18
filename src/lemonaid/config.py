@@ -24,10 +24,10 @@ from . import (
     po_box_config,
     restore_config,
     rules_config,
+    stand_config,
     status_registry,
     tasks_config,
     watch_config,
-    web_config,
 )
 from .inbox import context_use, openers, snooze_time
 from .skills import source_config
@@ -470,7 +470,7 @@ class Config:
     codex: codex_config.CodexConfig = field(default_factory=codex_config.CodexConfig)
     tasks: tasks_config.TasksConfig = field(default_factory=tasks_config.TasksConfig)
     restore: restore_config.RestoreConfig = field(default_factory=restore_config.RestoreConfig)
-    web: web_config.WebConfig = field(default_factory=web_config.WebConfig)
+    stand: stand_config.StandConfig = field(default_factory=stand_config.StandConfig)
     skill_sources: tuple[source_config.Source, ...] = ()
     rules: rules_config.RulesConfig = field(default_factory=rules_config.RulesConfig)
 
@@ -550,13 +550,13 @@ def lemon_label_problem(template: str) -> str | None:
         return "it has a control character, such as a line break"
     formatter = string.Formatter()
     try:
-        for _, field, spec, _ in formatter.parse(template):
-            if field is None:
+        for _, named, spec, _ in formatter.parse(template):
+            if named is None:
                 continue
-            if field not in LEMON_LABEL_FIELDS:
-                return f"{{{field}}} is not one of {{{'}, {'.join(LEMON_LABEL_FIELDS)}}}"
+            if named not in LEMON_LABEL_FIELDS:
+                return f"{{{named}}} is not one of {{{'}, {'.join(LEMON_LABEL_FIELDS)}}}"
             if spec and any(inner is not None for _, inner, _, _ in formatter.parse(spec)):
-                return f"{{{field}:{spec}}} has a field inside its format spec"
+                return f"{{{named}:{spec}}} has a field inside its format spec"
         formatter.format(template, **dict.fromkeys(LEMON_LABEL_FIELDS, ""))
     except ValueError as error:
         return str(error)
@@ -1005,7 +1005,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
         tasks=tasks_config.parse(data.get("tasks", {})),
         restore=restore_config.parse(data.get("restore", {})),
         codex=codex_config.parse(data.get("codex", {})),
-        web=web_config.parse(data.get("web", {})),
+        stand=stand_config.parse(data.get("stand", {}), "web" in data),
         rules=rules_config.parse(data.get("rules", {})),
     )
 

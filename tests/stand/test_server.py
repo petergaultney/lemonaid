@@ -428,7 +428,7 @@ def test_opening_a_lemons_page_reads_the_news_it_drew_and_no_later():
 
 def test_renaming_the_grove_saves_it_and_serves_its_pages_anew():
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    served = pages.served(Config().web, pages.Grove())
+    served = pages.served(Config().stand, pages.Grove())
     calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, served, **window)
 
     assert calls.name_grove("Ada's grove", "#2e7d5b") == ""
@@ -440,7 +440,7 @@ def test_renaming_the_grove_saves_it_and_serves_its_pages_anew():
 
 
 def test_a_name_given_from_another_view_reaches_the_pages_with_the_next_load(monkeypatch):
-    served = pages.served(Config().web, pages.Grove())
+    served = pages.served(Config().stand, pages.Grove())
     shared, seen = api.Shared(Config()), changes.Changes()
     shared.reload = lambda: None
     monkeypatch.setattr(server.data, "shown", lambda _grove: {})
@@ -463,7 +463,7 @@ def test_only_a_browser_on_this_machine_may_name_the_grove(served, monkeypatch):
 
 def test_a_saved_name_that_looks_like_markup_cannot_end_a_pages_script():
     window = dict.fromkeys(("hide", "leave", "stick", "drag", "refresh", "home"), lambda: None)
-    served = pages.served(Config().web, pages.Grove())
+    served = pages.served(Config().stand, pages.Grove())
     calls = browser_calls.WebApi(api.Shared(Config()), pr.no_state, served, **window)
 
     assert calls.name_grove("</script><script>globalThis.injected=1</script>", "") == ""

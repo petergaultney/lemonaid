@@ -44,7 +44,7 @@ class WebApi(api.Api):
         problem = super().name_grove(name, color)
         if not problem:
             self._served.update(
-                pages.served(self._shared.config.web, pages.grove_of(self._shared.named))
+                pages.served(self._shared.config.stand, pages.grove_of(self._shared.named))
             )
         return problem
 

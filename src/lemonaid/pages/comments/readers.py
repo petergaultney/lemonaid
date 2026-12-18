@@ -6,7 +6,7 @@ stand has a signed cookie with its name, or with none, which means it is the own
 opens gets a pass signed for that page and name, and its comments carry the pass. A browser that
 only has a page's link has no cookie, so its comments have no pass and whatever name is typed.
 A cookie or pass from a paired browser names its device, and is worth nothing once that device is
-no longer paired. On a stand only its owner reaches (`[web] only_me`), every browser is the owner's.
+no longer paired. On a stand only its owner reaches (`[stand] only_me`), every browser is the owner's.
 
 A name says whose comment it is, and doesn't limit anyone: a browser that can open the stand can
 already write to its lemons as the owner.
