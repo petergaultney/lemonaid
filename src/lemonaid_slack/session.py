@@ -73,6 +73,11 @@ def _parse(raw: str) -> Session:
         raise KeychainError("the stored Slack session is not a lemonaid session") from error
 
 
+def encode(session: Session) -> str:
+    """The session as the JSON `import_` accepts."""
+    return json.dumps(dataclasses.asdict(session))
+
+
 def _keychain_load() -> Session | None:
     found = _run(["find-generic-password", "-s", SERVICE, "-a", _ACCOUNT, "-w"])
     if found.returncode == _NOT_FOUND:
@@ -85,7 +90,7 @@ def _keychain_load() -> Session | None:
 
 
 def _keychain_save(session: Session) -> None:
-    value = json.dumps(dataclasses.asdict(session)).encode().hex()
+    value = encode(session).encode().hex()
     command = f"add-generic-password -U -s {SERVICE} -a {_ACCOUNT} -l {SERVICE} -X {value}\n"
     if len(command) > _LINE_LIMIT:
         raise KeychainError("the session is too long for the Keychain item")
@@ -114,7 +119,7 @@ def _linux_load() -> Session | None:
 
 def _linux_save(session: Session) -> None:
     try:
-        session_linux.write(json.dumps(dataclasses.asdict(session)))
+        session_linux.write(encode(session))
     except OSError as error:
         raise KeychainError(f"can't save the Slack session: {error}") from error
 
@@ -145,11 +150,11 @@ def delete() -> bool:
 
 
 def export() -> str:
-    """The session as the JSON `import_` accepts, to carry it to another host."""
+    """The saved session as the JSON `import_` accepts, to carry it to another host."""
     if (current := load()) is None:
         raise KeychainError("lemonaid has no Slack session to export")
 
-    return json.dumps(dataclasses.asdict(current))
+    return encode(current)
 
 
 def import_(raw: str) -> Session:
