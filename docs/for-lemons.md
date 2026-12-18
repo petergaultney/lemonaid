@@ -1404,7 +1404,8 @@ described in [Codex setup](codex.md#3-allow-brief-and-message-commands-under-the
 registered; stop it with `TaskStop` or its pid.
 
 Never use `pkill -f` with a waiter command such as `lemonaid mailbox watch --self`: the
-pattern matches every lemon's waiter on the machine.
+pattern matches every lemon's waiter on the machine. On macOS, the arguments after the pattern also become patterns: see
+[watch.md](watch.md#never-pkill-a-waiter).
 
 `lemonaid watch restart <Lemon-ID>` restarts every waiter that lemon has, so a parent can
 reset a child's waiters without the child doing anything; `--self` does the same for you. You need
@@ -1584,7 +1585,7 @@ kinds. Details: [event-notes.md](event-notes.md).
 
 ## Watching subscription usage
 
-`lemonaid usage` prints one line per Claude and Codex limit window. `lemonaid usage --watch` blocks until usage crosses a step or its pace projects running out, prints one line per alert, and exits. Run it as a background Bash task and rearm it after each wake. See `docs/usage.md`.
+`lemonaid usage` prints one line per Claude and Codex limit window. `lemonaid usage --watch` blocks until usage crosses a step or its pace projects running out, prints one line per alert, and exits. Run it as a background Bash task and rearm it after each wake. It registers as your `usage` waiter. `lemonaid watch stop --self usage` stops it. The command never stops another lemon's `usage --watch`. Never stop it with `pkill`: see [watch.md](watch.md#never-pkill-a-waiter). Without a lemon identity, it does not register and prints that on stderr. Then stop it by its task or pid. See `docs/usage.md`.
 
 ## Triaging GitHub notifications
 
