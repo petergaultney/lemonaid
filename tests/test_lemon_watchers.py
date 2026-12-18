@@ -364,3 +364,14 @@ def test_watch_loop_records_each_new_context_reading_once(tmp_path, monkeypatch)
         )
 
     assert recorded == [("codex:abc", 1_000, 258_400), ("codex:abc", 3_000, 258_400)]
+
+
+def test_a_queued_message_is_not_the_turn_moving():
+    newest_first = [
+        {"type": "queue-operation", "timestamp": "2026-12-18T02:57:07.733Z"},
+        {"type": "assistant", "timestamp": "2026-12-18T02:56:28.260Z"},
+    ]
+
+    assert watcher._newest_timestamp(newest_first) == watcher.parse_timestamp(
+        "2026-12-18T02:56:28.260Z"
+    )
