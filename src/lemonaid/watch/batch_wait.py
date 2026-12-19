@@ -181,6 +181,7 @@ def wait(
     harness: tuple[abc.Iterable[Path], abc.Iterable[int]] = ((), ()),
     latest_turn: turns.Turns | None = None,
     edits_by_turn: bool = False,
+    queued: bool = False,
 ) -> bool:
     """Deliver one batch; True instead when a restart was requested.
 
@@ -324,7 +325,7 @@ def wait(
                     )
                     for message, body, kept in messages:
                         if kept is None:
-                            store.mark_done(message)
+                            store.mark_done(message, queued)
                         else:
                             try:
                                 po_box.inbox.claim(
