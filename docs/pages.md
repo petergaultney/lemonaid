@@ -54,7 +54,7 @@ A page opened from disk has nowhere to save, and `page.js` is missing there.
 
 ## Comments
 
-You can comment on any page the stand serves, and its lemon answers in the same thread. Select some text and choose `+ Add comment`, or open `Comments` in the corner to comment on the whole page. Closing the panel keeps a comment you have started to write, and clicking its marked text brings it back; an empty one goes away. The text stays marked while its thread is open. Each thread can be answered, resolved and reopened, and the page shows the lemon's reply a few seconds after it is written. The `Comments` button counts the open threads, and how many of them the lemon answered last. The lemon adds nothing to its page for this.
+You can comment on any page the stand serves, and its lemon answers in the same thread. Select some text and choose the comment icon that appears at the right edge beside it, or open `Comments` in the corner to comment on the whole page. Closing the panel keeps a comment you have started to write, and clicking its marked text brings it back; an empty one goes away. The text stays marked while its thread is open. Each thread can be answered, resolved and reopened, and the page shows the lemon's reply a few seconds after it is written. The `Comments` button counts the open threads, and how many of them the lemon answered last. The lemon adds nothing to its page for this.
 
 Comments are kept beside the page, so a new version of the page keeps them. In the stand, a new version waits to load while you have an unsent comment, and the page's dot shows that it is there. Each one finds its text again when the text moved or changed a little, and otherwise says that the text changed or is gone. `page rm` removes them with the page.
 

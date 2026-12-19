@@ -111,7 +111,8 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
     },
     begin: thread => thread ? {brief: current.brief, digest: current.digest} : shown(),  // from the first keystroke
     whole: "The whole brief", onWhole: false, settle: false, named: true,
-    lift: Math.max(0, innerHeight - within.closest("#brief").getBoundingClientRect().bottom),
+    lift: () => { const bar = document.querySelector("nav.tabs").getBoundingClientRect(); return bar.height ? innerHeight - bar.top : 0; },  // a phone's bottom bar stays usable
     holder: within.closest("#brief"),  // hidden with the brief, as on a phone's chat tab
+    openers: [...document.querySelectorAll("button.briefcomments")],  // lemon.html: atop the brief, and a phone's bottom bar
   });
 };

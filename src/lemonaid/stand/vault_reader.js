@@ -91,6 +91,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     const title = found.file.split("/").pop().replace(/\.md$/i, "");
     reader.innerHTML = `<div class="notebar"><button type="button" class="back">← back</button>`
       + `<b>${escape(title)}</b>`
+      + `<button type="button" class="comments" data-short hidden>Comments</button>`
       + `<a class="obsidian" href="${escape(obsidian)}">open in Obsidian</a></div>`
       + (said ? `<div class="said">${escape(said)}</div>` : "")
       + (note.problem
