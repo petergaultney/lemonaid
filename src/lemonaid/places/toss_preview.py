@@ -3,6 +3,7 @@
 import json
 import sys
 import typing as ty
+from pathlib import Path
 
 from . import escape, ownership, target, teardown, toss_warning, windows
 
@@ -12,6 +13,8 @@ class Preview(ty.NamedTuple):
     refusals: list[str]
     warnings: list[str]
     clients: list[tuple[str, str]]
+    # Each directory's work-check concerns, as the refusals show them.
+    concerns: dict[Path, list[str]]
 
     @property
     def would_proceed(self) -> bool:
@@ -29,7 +32,7 @@ def build(
     force: bool,
 ) -> Preview:
     if doomed is None:
-        return Preview(None, [why_not], [], [])
+        return Preview(None, [why_not], [], [], {})
 
     concerns = {place.directory: teardown.concerns(place) for place in doomed.places}
     moves, escape_error = escape.preview(doomed.session) if doomed.session else ([], "")
@@ -65,6 +68,7 @@ def build(
             ),
         ],
         [*moves, *window_moves],
+        concerns,
     )
 
 

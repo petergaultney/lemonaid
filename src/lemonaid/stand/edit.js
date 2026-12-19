@@ -3,7 +3,7 @@
 // didn't, stays in the sheet until it is closed, since the grove's edits answer both in plain words;
 // a call that failed outright goes to the server's log too.
 (() => {
-  const EDITS = [["rename", "Rename"], ["snooze", "Snooze"], ["pin", ""], ["group", "Move to group"], ["archive", "Archive"]];
+  const EDITS = [["rename", "Rename"], ["snooze", "Snooze"], ["pin", ""], ["group", "Move to group"], ["archive", "Archive"], ["end", "End lemon"], ["end_tree", "End with its whole tree"]];
   const HOLD_MS = 500, SLOP = 10;  // how long a hold is, and how far a finger may move while holding
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
@@ -48,6 +48,7 @@
     let info;
     try { info = await ask("lemon_edit_info", [action, lemon.channel]); } catch (e) { return say(failure(e), true); }
     if (info.problem) return say(info.problem, true);
+    if (action === "end" || action === "end_tree") return sureToEnd(action, lemon, info, after);
 
     const field = (value, hint) => `<input value="${esc(value)}" placeholder="${esc(hint)}" spellcheck="false" autocapitalize="off" enterkeyhint="done">`;
     const choices = list => list.map(([value, label]) => `<button data-value="${esc(value)}">${esc(label)}</button>`).join("");
@@ -64,6 +65,14 @@
     s.querySelector("[data-go]")?.addEventListener("click", go);
     if (input) input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
     if (action === "rename") { input.focus(); input.select(); }
+  }
+
+  // Tossing can lose unsaved work, so the sheet lists what it ends and tosses, and No comes first.
+  function sureToEnd(action, lemon, info, after) {
+    const s = open(`<div class="title">${esc(info.what)}</div>`
+      + `<div class="said" style="white-space:pre-wrap">${info.lines.map(esc).join("\n")}</div>`
+      + '<button class="go" data-close>No</button><button class="quiet" data-yes>Yes, end them</button>');
+    s.querySelector("[data-yes]").onclick = () => make(action, lemon, info.confirm, after);
   }
 
   // *lemon* is {channel, name, pinned, unread}; *after({said, gone})* runs once what an edit did is read

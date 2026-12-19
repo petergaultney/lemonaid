@@ -180,7 +180,9 @@ being kept. It defaults to yes when that list shows only a workspace closing and
 clean directories being released. Actionable lemons, work-check concerns, kept or
 unresolved directories, windows closing in shared sessions, and windows left
 open in protected sessions make it default to no. Enter accepts the routine case
-and cancels the unusual case.
+and cancels the unusual case. After the answer, the toss looks again: a window or
+pane that appeared, other directories, or unfinished work the confirmation didn't
+show stops it, and nothing is closed.
 
 ```
 $ lp toss relay-notifications

@@ -197,15 +197,35 @@ def resolve_toss_target(
     return _for_place(config, place)
 
 
+def panes(doomed: TossTarget) -> set[tuple[str, str]]:
+    return {
+        (window, pane.pane)
+        for window, panes in [*doomed.session_windows.items(), *doomed.partial.items()]
+        for pane in panes
+    }
+
+
 def changed_since(
-    config: Config, key: str | None, planned: TossTarget, unattended: bool = False
+    config: Config,
+    key: str | None,
+    planned: TossTarget,
+    unattended: bool = False,
+    closed_ok: bool = False,
 ) -> str:
-    """Reject changes to the closure or cleanup plan while confirmation was open."""
+    """Reject changes to the closure or cleanup plan while confirmation was open. *closed_ok*
+    allows windows and panes that have only closed since, as ending lemons closes theirs."""
     now, why_not = resolve_toss_target(config, key, unattended)
     if now is None:
         return f"{why_not}\nThat changed since the plan was made; nothing was closed."
 
     if now == planned:
+        return ""
+
+    if (
+        closed_ok
+        and (now.session, now.places) == (planned.session, planned.places)
+        and panes(now) <= panes(planned)
+    ):
         return ""
 
     was, is_now = set(planned.closing), set(now.closing)

@@ -98,7 +98,7 @@ test("tab's keys choose a tree's first lemon, another lemon, the whole tree, or 
   assert.deepEqual(shown.map(t => [t.key, t.channel, !!t.block]), [["ant", "c:1", false], ["ant", "c:2", false], ["bee", "", false], ["", "", true]]);
 });
 
-test("a block's menu recolors it and changes its number, block 0's gives back its home group's, and a lemon's or a tree's does neither", () => {
+test("a block's menu recolors it and changes its number, block 0's gives back its home group's, and a lemon's or a tree's does neither, and a lemon can be ended alone or with its tree", () => {
   const context = {EDITS: null};
   vm.createContext(context);
   const line = name => menuJs.match(new RegExp(`const ${name} = [^\\n]*`))[0];
@@ -106,7 +106,7 @@ test("a block's menu recolors it and changes its number, block 0's gives back it
 
   assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(editsFor({block: true}).map(e => e[0]))", context)), ["color", "earlier", "later", "home"]);
   assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(editsFor({block: true, home: true}).map(e => e[0]))", context)), ["home"]);
-  assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(editsFor({}).map(e => e[0]))", context)), ["rename", "snooze", "archive", "pin", "group", "graft"]);
+  assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(editsFor({}).map(e => e[0]))", context)), ["rename", "snooze", "archive", "pin", "group", "graft", "end", "end_tree"]);
 });
 
 test("an edit's letter chooses it from the menu with or without Shift", () => {

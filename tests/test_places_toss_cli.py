@@ -52,7 +52,9 @@ def _resolves_to(monkeypatch, doomed: target.TossTarget | None, why_not: str = "
     monkeypatch.setattr(
         target, "resolve_toss_target", lambda config, key, unattended=False: (doomed, why_not)
     )
-    monkeypatch.setattr(target, "changed_since", lambda config, key, planned, unattended=False: "")
+    monkeypatch.setattr(
+        target, "changed_since", lambda config, key, planned, unattended=False, closed_ok=False: ""
+    )
     monkeypatch.setattr(toss_cli.toss_warning, "affected", lambda doomed: [])
     tossed: list = []
     monkeypatch.setattr(toss_cli.teardown, "toss", lambda *a, **kw: tossed.append((a, kw)) or None)
@@ -391,6 +393,26 @@ def test_force_overrides_unfinished_work(monkeypatch, tmp_path):
     assert len(tossed) == 1
 
 
+def test_unfinished_work_that_appears_during_the_prompt_tears_nothing_down(
+    monkeypatch, tmp_path, capsys
+):
+    doomed = _target("work", [_place(tmp_path, "feat")])
+    tossed = _resolves_to(monkeypatch, doomed)
+    monkeypatch.setattr(toss_cli.teardown, "concerns", lambda place: [])
+
+    def answer(prompt):
+        monkeypatch.setattr(toss_cli.teardown, "concerns", lambda place: ["1 uncommitted"])
+        return "y"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    with pytest.raises(SystemExit):
+        toss_cli.cmd_toss(_args())
+
+    assert not tossed
+    assert "more to lose than you confirmed (1 uncommitted)" in capsys.readouterr().err
+
+
 def test_editable_install_refuses_to_release_its_source(monkeypatch, tmp_path, capsys):
     place = _place(tmp_path, "checkout")
     doomed = _target("work", [place])
@@ -498,7 +520,11 @@ def test_a_plan_that_changed_during_the_prompt_tears_nothing_down(monkeypatch, t
     monkeypatch.setattr(
         target,
         "changed_since",
-        lambda config, key, planned, unattended=False: "The layout changed; nothing was closed.",
+        lambda config,
+        key,
+        planned,
+        unattended=False,
+        closed_ok=False: "The layout changed; nothing was closed.",
     )
     monkeypatch.setattr("builtins.input", lambda prompt: "y")
 
