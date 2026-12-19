@@ -124,3 +124,33 @@ def test_a_long_run_of_standalone_comments_is_scanned_once():
 
     assert len(threads.passages(text)) == 20000
     assert time.monotonic() - started < 3
+
+
+def test_an_example_block_inside_code_is_not_a_thread():
+    text = (
+        'Write `{{authorId="x" author="Filmy Boy (Author)">>text<<}}` to reply.\n\n'
+        '```\n{{author="Sam">>fenced<<}}\n```\n\n'
+        f"{_ASKED}\n"
+    )
+
+    assert threads.threads(text) == [_ASKED]
+    assert threads.body_without_threads(text) == text.replace(_ASKED, "the claim")
+
+
+def test_a_block_carrying_one_of_my_ids_is_mine_whatever_its_name():
+    thread = _ASKED + '{{authorId="FilmyBoy.plan" author="Filmy Boy (Author)">>Done.<<}}'
+
+    assert threads.unanswered(thread, {"QuickOdd (Author)", "FilmyBoy.plan"}) == []
+
+
+def test_a_fence_inside_a_comment_hides_no_later_thread():
+    fenced = '{{authorId="FilmyBoy.plan" author="Filmy Boy (Author)">>Run:\n```\nmake\n```<<}}'
+    text = f"{fenced}\n\nLater.\n\n{_ASKED}\n"
+
+    assert threads.threads(text) == [fenced, _ASKED]
+
+
+def test_a_longer_closing_fence_ends_the_code():
+    text = '````\n{{author="Sam">>fenced<<}}\n`````\n\n' + _ASKED
+
+    assert threads.threads(text) == [_ASKED]

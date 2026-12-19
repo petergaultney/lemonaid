@@ -4,6 +4,8 @@ A thread is an optional `{==highlight==}` followed by one or more comment blocks
 `{{key="value" ...>>text<<}}`, with nothing in between. The Relay Comments plugin reads
 the attributes in any order and omits `authorId` when it equals `author`, so both are
 optional here too; a block's author is `author`, falling back to `authorId`.
+
+Blocks inside Markdown code (fences and inline spans) are examples, not comments.
 """
 
 import bisect
@@ -25,6 +27,8 @@ _AROUND_PIPE = re.compile(r"[ \t]*\|[ \t]*")
 _WHITESPACE = re.compile(r"\s+")
 _HEADING = re.compile(r"#{1,6} +\S")
 _FENCE = re.compile(r"\s{0,3}(`{3,}|~{3,})(.*)")
+_FENCE_OPEN = re.compile(r"[ \t]*(`{3,}|~{3,})")
+_INLINE_CODE = re.compile(r"(`+)[^`\n]+?\1")
 
 
 def _normalized(thread: str) -> str:
@@ -45,20 +49,69 @@ def shorten(text: str, limit: int) -> str:
     )
 
 
+def attributes(thread: str) -> list[dict[str, str]]:
+    return [dict(_ATTR.findall(attrs_raw)) for attrs_raw, _ in _BLOCK.findall(thread)]
+
+
+def blocks(thread: str) -> list[tuple[str, str, str]]:
+    """(author, authorId, text) of each block; either name stands in for the other when only
+    one is given."""
+    return [
+        (a.get("author") or a.get("authorId", ""), a.get("authorId") or a.get("author", ""), text)
+        for a, (_, text) in zip(attributes(thread), _BLOCK.findall(thread), strict=True)
+    ]
+
+
 def last_block(thread: str) -> tuple[str, str]:
     """(author, text) of the thread's last block."""
-    attrs_raw, text = _BLOCK.findall(thread)[-1]
-    attrs = dict(_ATTR.findall(attrs_raw))
-    return attrs.get("author") or attrs.get("authorId", ""), text
+    author, _, text = blocks(thread)[-1]
+    return author, text
 
 
-def blocks(thread: str) -> list[tuple[str, str]]:
-    """(author, text) of each of the thread's blocks, in order."""
-    found = []
-    for attrs_raw, said in _BLOCK.findall(thread):
-        attrs = dict(_ATTR.findall(attrs_raw))
-        found.append((attrs.get("author") or attrs.get("authorId", ""), said))
-    return found
+def is_mine(thread: str, mine: abc.Set[str]) -> bool:
+    """Whether the last block is signed with, or carries the id of, one of *mine*."""
+    author, author_id, _ = blocks(thread)[-1]
+    return author in mine or author_id in mine
+
+
+def _fences(text: str) -> abc.Iterator[tuple[int, int]]:
+    """A fence closes on a line of at least as many of its own marks; an unclosed one runs
+    to the end, as in CommonMark."""
+    opener, start, at = "", 0, 0
+    for line in text.splitlines(keepends=True):
+        if not opener and (found := _FENCE_OPEN.match(line)):
+            opener, start = found[1], at
+        elif opener and re.fullmatch(rf"{re.escape(opener[0])}{{{len(opener)},}}", line.strip()):
+            yield start, at + len(line)
+            opener = ""
+        at += len(line)
+    if opener:
+        yield start, len(text)
+
+
+def _inside(spans: abc.Sequence[tuple[int, int]], position: int) -> bool:
+    """Whether *position* falls in one of *spans*, which are sorted and don't overlap."""
+    at = bisect.bisect_right(spans, position, key=lambda span: span[0]) - 1
+    return at >= 0 and spans[at][0] <= position < spans[at][1]
+
+
+def _code(text: str) -> list[tuple[int, int]]:
+    """Code spans in order, found with every comment block blanked, so code inside a comment's
+    text can't open a fence or span that hides the comments after it."""
+    blanked = _BLOCK.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    fences = list(_fences(blanked))
+    inline = [m.span() for m in _INLINE_CODE.finditer(blanked) if not _inside(fences, m.start())]
+    return sorted(fences + inline)
+
+
+def matches(text: str) -> list[re.Match[str]]:
+    """The threads in *text*, leaving out examples inside code."""
+    code = _code(text)
+    return [m for m in _THREAD.finditer(text) if not _inside(code, m.start())]
+
+
+def in_code(text: str, position: int) -> bool:
+    return _inside(_code(text), position)
 
 
 def highlighted(thread: str, start: int) -> tuple[int, int] | None:
@@ -68,12 +121,12 @@ def highlighted(thread: str, start: int) -> tuple[int, int] | None:
 
 
 def threads(text: str) -> list[str]:
-    return [m.group(0) for m in _THREAD.finditer(text)]
+    return [m.group(0) for m in matches(text)]
 
 
 def located(text: str) -> list[tuple[str, int]]:
     """Each thread with the offset in `text` where it starts."""
-    return [(m.group(0), m.start()) for m in _THREAD.finditer(text)]
+    return [(m.group(0), m.start()) for m in matches(text)]
 
 
 def key(thread: str) -> str:
@@ -82,8 +135,8 @@ def key(thread: str) -> str:
 
 
 def unanswered(text: str, mine: abc.Set[str]) -> list[str]:
-    """Threads whose last block is not signed with one of `mine`."""
-    return [t for t in threads(text) if last_block(t)[0] not in mine]
+    """Threads whose last block is not signed with, and does not carry the id of, one of `mine`."""
+    return [t for t in threads(text) if not is_mine(t, mine)]
 
 
 def gist(thread: str) -> str:
@@ -167,8 +220,9 @@ def full_text(thread: str, passage: str = "") -> str:
 def body_without_threads(text: str) -> str:
     """The prose a human or lemon wrote: comment blocks removed, highlighted text kept."""
 
-    def keep_highlight(m: re.Match[str]) -> str:
+    out, at = [], 0
+    for m in matches(text):
         h = _HIGHLIGHT.match(m.group(0))
-        return h.group(1) if h else ""
-
-    return _THREAD.sub(keep_highlight, text)
+        out += [text[at : m.start()], h.group(1) if h else ""]
+        at = m.end()
+    return "".join([*out, text[at:]])
