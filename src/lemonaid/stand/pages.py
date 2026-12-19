@@ -66,14 +66,14 @@ def _page_keys(keys: stand_config.StandConfig) -> dict[str, str]:
 
 
 def _keys(keys: stand_config.StandConfig, grove: Grove) -> str:
-    """The page's own scripts' first: its notes for the log, this device's vault names, how its links open, the groves
-    it can switch to, then its prefix key. A grove left with the default name goes by its host in
-    the switcher, since two such groves would otherwise look alike."""
+    """The scripts every page runs before its own. A grove left with the default name goes by its
+    host in the switcher, since two such groves would otherwise look alike."""
     here = resources.files(__package__)
     return (
         f"{here.joinpath('notes.js').read_text()}\n"
         f"{here.joinpath('vaults.js').read_text()}\n"
         f"{here.joinpath('links.js').read_text()}\n"
+        f"{here.joinpath('header_drag.js').read_text()}\n"
         f"window.groveName = {page.script_json('' if grove.name == Grove.name else grove.name)};\n"
         f"window.groveColor = {page.script_json(grove.color)};\n"
         f"{here.joinpath('groves.js').read_text()}\n"

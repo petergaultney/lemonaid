@@ -8,6 +8,9 @@ groves (the prefix and then `g`, the Groves menu, or the picker the logo opens) 
 grove's window in the place of the one shown, which is hidden rather than closed, so its page, its
 open stream and its cookie stay as they were. A window the picker took to a grove it wasn't opened
 on goes back to its own when its grove is chosen.
+
+The windows have no title bar, as the local window has none. A page's header moves the window by
+calling `drag`, which a browser showing the same page lacks.
 """
 
 import functools
@@ -16,9 +19,10 @@ import urllib.parse
 from collections import abc
 
 import webview
+from PyObjCTools import AppHelper
 from webview import menu
 
-from . import home, links, settings
+from . import home, links, native, settings
 
 
 class _GroveApi(links.LinkApi):
@@ -27,8 +31,13 @@ class _GroveApi(links.LinkApi):
         bases: abc.Sequence[str],
         next_grove: abc.Callable[[], bool],
         show_grove: abc.Callable[[int], None],
+        drag: abc.Callable[[], None],
     ) -> None:
         self._bases, self._next_grove, self._show_grove = bases, next_grove, show_grove
+        self._drag = drag
+
+    def drag(self) -> None:
+        self._drag()
 
     def next_grove(self) -> bool:
         """Whether there was another grove to show."""
@@ -96,6 +105,7 @@ def run(urls: abc.Sequence[str]) -> None:
         bases,
         lambda: show((shown[0] + 1) % len(windows)),
         functools.partial(_show_home, windows, bases, shown),
+        lambda: AppHelper.callAfter(native.drag, windows[shown[0]].native),
     )
     for at, base in enumerate(bases):
         window = webview.create_window(
@@ -105,6 +115,8 @@ def run(urls: abc.Sequence[str]) -> None:
             height=800,
             hidden=at > 0,
             js_api=api,
+            frameless=True,
+            easy_drag=False,  # dragging anywhere would take over text selection
             text_select=True,  # pywebview's default injects user-select:none into every page
         )
         assert window is not None
