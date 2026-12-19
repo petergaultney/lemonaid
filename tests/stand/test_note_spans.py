@@ -1,5 +1,7 @@
 """Where a passage selected in a note as the page shows it is in the file (stand/note_spans.py)."""
 
+import time
+
 import pytest
 
 from lemonaid.stand import note_spans
@@ -54,7 +56,85 @@ def test_a_span_in_code_or_raw_html_shows_and_is_found():
     text = "run `ship it` or <b>ship it</b>\n"
 
     assert _in_file(text, "ship it", 5, 12) == (5, 12)
+    assert _in_file(text, "ship it", 4, 13) == (4, 13)
     assert _in_file(text, "ship it", 20, 27) == (20, 27)
+
+
+def test_a_selection_ending_in_code_takes_in_the_whole_code_span():
+    text = "a harness `resumable(row)`, all\n"
+
+    assert _in_file(text, "harness resumable(row)", 2, 26) == (2, 26)
+    assert _in_file(text, "harness resumable(row)", 2, 25) == note_spans.UNMAPPED
+
+
+@pytest.mark.parametrize(
+    ("text", "quote"),
+    [
+        ("plus a `reach` operation\n", "plus a reach operation"),
+        ("see **the** _new_ plan\n", "see the new plan"),
+        ("read [the plan](https://example.test/plan) first\n", "read the plan first"),
+        ("all in [#831](https://example.test/831), as proposed\n", "all in #831, as proposed"),
+    ],
+)
+def test_a_selection_across_inline_markup_is_found_whole(text, quote):
+    end = len(text) - 1
+
+    assert _in_file(text, quote, 0, end) == (0, end)
+
+
+@pytest.mark.parametrize(
+    ("text", "quote", "start", "end"),
+    [
+        ("[plan](https://example.test/p)\n", "plan", 1, 5),
+        ("see **two words**\n", "two words", 6, 15),
+        ("snake_case\n", "case", 6, 10),
+        ("~~done~~\n", "done", 2, 6),
+    ],
+)
+def test_a_selection_within_markup_stays_within_it(text, quote, start, end):
+    assert _in_file(text, quote, start, end) == (start, end)
+
+
+@pytest.mark.parametrize(
+    ("text", "quote", "start", "end"),
+    [
+        ("run `ship it`\n", "run ship", 0, 9),
+        ("see **two words**\n", "see two", 0, 9),
+        ("see **two words**\n", "see two", 0, 7),
+        ("[plan](https://example.test/p) now\n", "plan now", 1, 34),
+    ],
+)
+def test_a_selection_crossing_one_edge_of_markup_is_refused(text, quote, start, end):
+    assert _in_file(text, quote, start, end) == note_spans.UNMAPPED
+
+
+def test_a_selection_is_never_placed_in_a_reference_links_label():
+    text = "[go][a**b**c] - abc\n\n[a**b**c]: https://example.org\n"
+
+    assert _in_file(text, "abc", 16, 19) == (16, 19)
+    assert _in_file(text, "abc", 5, 12) == note_spans.UNMAPPED
+
+
+def test_marker_characters_already_in_the_note_cant_place_a_span_in_an_address():
+    text = "&#xE000;abc&#xE001; &#xE002;abc&#xE003; [go](a**b**c)\n"
+    start = text.index("a**b**c")
+
+    assert _in_file(text, "abc", start, start + 7) == note_spans.UNMAPPED
+
+
+def test_a_near_miss_before_the_passage_doesnt_slow_the_search():
+    text = "a_" * 40 + "y\n\n" + "a" * 40 + "x\n"
+    start = text.index("a" * 40 + "x")
+    began = time.monotonic()
+
+    assert _in_file(text, "a" * 40 + "x", start, start + 41) == (start, start + 41)
+    assert time.monotonic() - began < 0.5
+
+
+def test_a_selection_across_markup_still_needs_the_words_it_shows():
+    assert _in_file(
+        "read [the plan](https://example.test/plan) first\n", "read the first", 0, 47
+    ) == (note_spans.UNMAPPED)
 
 
 def test_a_passage_in_the_note_too_often_asks_for_more_of_it():
