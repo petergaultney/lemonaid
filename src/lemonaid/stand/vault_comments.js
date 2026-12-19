@@ -4,29 +4,74 @@
 // taken out (stand/note_threads.py): a thread's passage comes as one, and a new comment's goes
 // back as one.
 window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
-  const MARKS = ["\uE000", "\uE001"];
-  const loose = text => text.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+  const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const loose = text => text.trim().split(/\s+/).map(escaped).join("\\s+");
+  // Inline markup the rendered note doesn't show: emphasis, code and strikethrough marks, a link's
+  // opening bracket, and its closing bracket and address. As stand/note_spans.py.
+  const EDGES = 3, EDGE_CHARS = "*_~`", LINK_CLOSE = "\\]\\([^()\\s]*\\)";
+  // Markup that may come before the character *following*, leaving that character to it: no
+  // character of the gap can also be *following*, so a match has one way through.
+  const gap = following => {
+    const chars = [..."*_~`["].filter(c => c !== following).map(escaped).join("");
+    return `(?:[${chars}]${following === "]" ? "" : `|${LINK_CLOSE}`})*`;
+  };
+  // *text* as Markdown may write it: loose, with inline markup allowed between any two characters.
+  const written = text => text.trim().split(/\s+/)
+    .map((word, w) => [...word].map((char, at) => (w || at ? gap(char) : "") + escaped(char)).join(""))
+    .join(`${gap(" ")}\\s+`);
+  // *start* to *end* of *body*, then that span taking in markup characters around it, fewest first.
+  const edged = (body, start, end) => {
+    let before = 0, after = 0;
+    while (before < EDGES && EDGE_CHARS.includes(body[start - before - 1] ?? " ")) before++;
+    while (after < EDGES && EDGE_CHARS.includes(body[end + after] ?? " ")) after++;
+    const spans = [];
+    for (let back = 0; back <= before; back++) for (let on = 0; on <= after; on++) spans.push([start - back, end + on, back + on]);
+    return spans.sort((x, y) => x[2] - y[2]);
+  };
   const points = s => [...s].length;  // the stand counts code points, not UTF-16 units
   const units = (s, count) => [...s].slice(0, count).join("").length;
-  // The rendered note's text with *body*, the note without its frontmatter, marked from *from* to *to*.
-  const shownMarked = (body, from, to) => {
-    const shown = document.createElement("div");
-    shown.innerHTML = rendered(body.slice(0, from) + MARKS[0] + body.slice(from, to) + MARKS[1] + body.slice(to));
-    return shown.textContent;
+  const shownOf = html => { const shown = document.createElement("div"); shown.innerHTML = html; return shown; };
+  // Two private-use characters in none of *texts*, to mark a span with.
+  const freshMarks = (...texts) => {
+    const used = new Set(texts.join("")), free = [];
+    for (let point = 0xE000; free.length < 2; point++) if (!used.has(String.fromCharCode(point))) free.push(String.fromCharCode(point));
+    return free;
+  };
+  // The rendered note's text with *body*, the note without its frontmatter, marked from *from* to
+  // *to* with *marks*, and whether both marks show within the same element, so a comment there
+  // splits no code, emphasis or link.
+  const shownMarked = (body, from, to, marks) => {
+    const shown = shownOf(rendered(body.slice(0, from) + marks[0] + body.slice(from, to) + marks[1] + body.slice(to)));
+    const holder = mark => {
+      const walk = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) if (node.data.includes(mark)) return node.parentNode;
+      return null;
+    };
+    const text = shown.textContent, start = holder(marks[0]);
+    const once = mark => text.indexOf(mark) === text.lastIndexOf(mark);
+    return {text, balanced: start !== null && start === holder(marks[1]) && once(marks[0]) && once(marks[1])};
   };
 
   // Where in *text* the copy of *quote* shown at offset *at* of the rendered note is: the copy that,
-  // marked in the source and rendered as the page renders it, shows whole and marked at *at*. A copy
-  // the markup splits or hides (a link's address, a comment) never does, so it is never chosen.
+  // marked in the source and rendered as the page renders it, shows whole and marked at *at*, its
+  // marks within the same element. A copy the markup splits or hides (a link's address, a comment)
+  // never does, so it is never chosen. A copy with code or emphasis inside it may be; one that ends
+  // inside them takes in the markup around it if that keeps the marks together.
   const sourceSpan = (text, quote, at) => {
     const body = withoutFrontmatter(text), base = text.length - body.length;
     const whole = new RegExp(`^${loose(quote)}$`);
-    for (const m of body.matchAll(new RegExp(loose(quote), "g"))) {
-      const seen = shownMarked(body, m.index, m.index + m[0].length);
-      const from = seen.indexOf(MARKS[0]), to = seen.indexOf(MARKS[1]);
-      if (from === at && to > from && whole.test(seen.slice(from + 1, to))) {
-        const start = points(text.slice(0, base + m.index));
-        return {start, end: start + points(m[0])};
+    const plain = shownOf(rendered(body)).textContent, marks = freshMarks(body, plain);
+    // marking must leave the rest of the note's text as it was: marks that change how the note
+    // parses, as in a reference link's label, aren't in text a reader sees
+    const unmarked = seen => seen.split(marks[0]).join("").split(marks[1]).join("") === plain;
+    for (const m of body.matchAll(new RegExp(written(quote), "g"))) {
+      for (const [from, to] of edged(body, m.index, m.index + m[0].length)) {
+        const seen = shownMarked(body, from, to, marks);
+        const shownFrom = seen.text.indexOf(marks[0]), shownTo = seen.text.indexOf(marks[1]);
+        if (seen.balanced && unmarked(seen.text) && shownFrom === at && shownTo > shownFrom && whole.test(seen.text.slice(shownFrom + 1, shownTo))) {
+          const start = points(text.slice(0, base + from));
+          return {start, end: start + points(body.slice(from, to))};
+        }
       }
     }
     return null;
@@ -39,8 +84,9 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
     const [from, to] = span.map(at => units(text, at) - base);
     if (from < 0 || to <= from) return null;
 
-    const seen = shownMarked(body, from, to);
-    const start = seen.indexOf(MARKS[0]), end = seen.indexOf(MARKS[1]) - 1;
+    const marks = freshMarks(body, shownOf(rendered(body)).textContent);
+    const seen = shownMarked(body, from, to, marks).text;
+    const start = seen.indexOf(marks[0]), end = seen.indexOf(marks[1]) - 1;
     if (start < 0 || end <= start) return null;
 
     const range = document.createRange(), walk = document.createTreeWalker(within, NodeFilter.SHOW_TEXT);
@@ -92,7 +138,7 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
     };
     const ask = async (sent, seen) => {
       if (!sent) return seen ? read(seen) : {stamp: current.digest, threads: threads()};
-      if (sent.unplaced) throw new Error("that passage can't be found as written in the note: select plain words, without bold or a link in them");
+      if (sent.unplaced) throw new Error("that passage can't be found in the note: select words within one paragraph or bullet");
 
       if (sent.thread && !keys.has(sent.thread)) throw new Error("that thread is gone from the note");
 
