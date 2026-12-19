@@ -54,3 +54,13 @@ def test_a_key_must_be_hex_and_an_odd_id_is_unknown():
     with pytest.raises(ValueError, match="key"):
         receipts.resend(mailbox, "../*", _send(mailbox, "x"))
     assert receipts.receipt("../*") == receipts.UNKNOWN
+
+
+def test_a_message_a_harness_queue_accepted_is_queued_and_never_resent():
+    mailbox = store.mailbox_for_id("Work.alpha")
+    path = store.send(mailbox, "first", "me", "ab12")
+    store.mark_done(path, queued=True)
+
+    assert receipts.receipt(receipts.message_id(path)).startswith("queued ")
+    assert receipts.by_key("ab12").startswith("queued ")
+    assert not receipts.resend(mailbox, "ab12", _send(mailbox, "second"))

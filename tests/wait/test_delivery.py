@@ -4,7 +4,7 @@ import time
 
 from lemonaid import po_box, po_box_config
 from lemonaid.brief import doc_table
-from lemonaid.messages import store
+from lemonaid.messages import receipts, store
 from lemonaid.watch import batch_wait, delivery
 
 from ..po_box.shared import configure_po_box, keypair, public
@@ -266,3 +266,18 @@ def test_a_notice_names_its_kept_file_when_an_earlier_claim_in_the_batch_expires
     [notice] = [text for path, text, _ in messages if path.name == "b.md"]
     named = card.inbox / po_box.inbox.READ / "b.copy-1.md"
     assert notice.endswith(f"It is at {named}.\n") and named.read_bytes() == b"\xff not text"
+
+
+def test_a_batch_that_only_queues_its_mail_leaves_a_queued_receipt(tmp_path):
+    sent = []
+    _path, inbox, _root, stop, thread, errors = shared.start(
+        tmp_path, shared.BRIEF, sent.append, queued=True
+    )
+    try:
+        message = store.send(inbox, "Queued, not read", "other.IndexElf")
+        thread.join(5)
+        assert len(sent) == 1 and not errors
+        assert receipts.receipt(receipts.message_id(message)).startswith("queued ")
+    finally:
+        stop.set()
+        thread.join(5)

@@ -77,7 +77,7 @@ def test_queued_message_moves_to_done(capsys, fake_codex):
     assert queued[4] == "lemonaid message: From: claude:sender"
     assert queued[-3] == "Please review."  # the date line follows
     assert not list(mailbox.glob("*.md"))
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
     assert capsys.readouterr().out.endswith("Please review.\n")
 
 
@@ -104,13 +104,13 @@ def test_failed_queue_leaves_message_pending_for_the_next_watch(capsys, fake_cod
     assert "codex queue exited 3" in error
     assert "queue refused" in error
     assert len(list(mailbox.glob("*.md"))) == 1
-    assert not list((mailbox / "done").glob("*.md"))
+    assert not list((mailbox / "done" / "queued").glob("*.md"))
 
     monkeypatch.setenv("FAKE_CODEX_EXIT", "0")
     _watch("--codex-thread", "thread-1")
 
     assert not list(mailbox.glob("*.md"))
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
 
 
 def test_missing_codex_leaves_message_pending(capsys, tmp_path, monkeypatch):
@@ -144,7 +144,7 @@ def test_watch_inside_codex_queues_into_its_own_thread(capsys, fake_codex, monke
         "--thread",
         "01a0d8ce-long-thread-id",
     ]
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
 
 
 def test_watching_another_channel_from_codex_does_not_queue(capsys, fake_codex, monkeypatch):
@@ -177,7 +177,7 @@ def test_concurrent_watches_queue_a_message_once(capsys, fake_codex, monkeypatch
 
     assert sorted(exits) == [0, 1]
     assert Path(f"{fake_codex}.calls").read_text() == "queued\n"
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
     assert "No message before the watch timeout" in capsys.readouterr().err
 
 
@@ -199,7 +199,7 @@ def test_plain_receiver_waits_while_codex_queues(capsys, fake_codex, monkeypatch
     codex_watch.join(timeout=5)
 
     assert calls.read_text() == "queued\n"
-    assert len(list((mailbox / "done").glob("*.md"))) == 1
+    assert len(list((mailbox / "done" / "queued").glob("*.md"))) == 1
     assert capsys.readouterr().out.endswith("Please review.\n")
 
 
