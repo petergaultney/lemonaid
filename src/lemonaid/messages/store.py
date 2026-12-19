@@ -73,6 +73,14 @@ def forwarded(mailbox: Path) -> Path:
     raise ValueError(f"Mailbox forwards more than {_MAX_HOPS} times: {mailbox}")
 
 
+URGENT = "Urgent: yes"
+
+
+def urgent(text: str) -> bool:
+    """Whether a message file's *text* was sent with `tell --urgent`."""
+    return URGENT in text.partition("\n\n")[0].splitlines()
+
+
 def new_path(mailbox: Path, key: str = "") -> Path:
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S%fZ")
     return mailbox / f"{stamp}-{key or uuid.uuid4().hex}.md"
@@ -97,13 +105,16 @@ def place(path: Path, text: str) -> Path:
     return path
 
 
-def write(mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "") -> Path:
+def write(
+    mailbox: Path, body: str, sender: str, key: str = "", reply_to: str = "", urgent: bool = False
+) -> Path:
     reply = f"Reply-To: {reply_to}\n" if reply_to else ""
-    text = f"From: {sender}\n{reply}Sent: {sent_now()}\n\n{body.rstrip()}\n"
+    flag = f"{URGENT}\n" if urgent else ""
+    text = f"From: {sender}\n{reply}{flag}Sent: {sent_now()}\n\n{body.rstrip()}\n"
     return place(new_path(mailbox, key), text)
 
 
-def send(mailbox: Path, body: str, sender: str, key: str = "") -> Path:
+def send(mailbox: Path, body: str, sender: str, key: str = "", urgent: bool = False) -> Path:
     """*key*, a hex string, names the message in place of a random one, so a sender can find
     its receipt again without keeping the ID."""
     if not body.strip():
@@ -120,7 +131,7 @@ def send(mailbox: Path, body: str, sender: str, key: str = "") -> Path:
         if mailbox.is_symlink():
             raise ValueError(f"Mailbox is a symlink: {mailbox}")
 
-        return write(mailbox, body, sender, key)
+        return write(mailbox, body, sender, key, urgent=urgent)
 
 
 def _pending(mailbox: Path) -> abc.Iterator[Path]:

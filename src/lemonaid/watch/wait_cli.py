@@ -15,7 +15,6 @@ from ..launch.restart import gates
 from ..messages import store, waiter
 from . import (
     attachment,
-    batch_text,
     batch_wait,
     codex_scout,
     cursors,
@@ -85,13 +84,7 @@ def run(args: argparse.Namespace) -> int:
         return 3
     output = gates.deliver(
         channel,
-        delivery.queue_text(
-            thread,
-            "lemonaid watch",
-            lambda m: batch_text.compose(
-                m, then="Then rearm `lemonaid watch --self --codex-thread`."
-            ),
-        )
+        codex_scout.to_thread(thread, "Then rearm `lemonaid watch --self --codex-thread`.")
         if thread
         else delivery.to_stdout,
     )

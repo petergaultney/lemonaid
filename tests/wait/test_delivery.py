@@ -4,7 +4,7 @@ import time
 
 from lemonaid import po_box, po_box_config
 from lemonaid.brief import doc_table
-from lemonaid.messages import store
+from lemonaid.messages import steered, store
 from lemonaid.watch import batch_wait, delivery
 
 from ..po_box.shared import configure_po_box, keypair, public
@@ -266,3 +266,38 @@ def test_a_notice_names_its_kept_file_when_an_earlier_claim_in_the_batch_expires
     [notice] = [text for path, text, _ in messages if path.name == "b.md"]
     named = card.inbox / po_box.inbox.READ / "b.copy-1.md"
     assert notice.endswith(f"It is at {named}.\n") and named.read_bytes() == b"\xff not text"
+
+
+def test_a_batch_with_urgent_mail_names_all_its_mail(tmp_path):
+    sent = []
+    _path, mailbox, _root, stop, thread, errors = shared.start(tmp_path, shared.BRIEF, sent.append)
+    try:
+        urgent = store.send(mailbox, "Memory is low.", "other.IndexElf", urgent=True)
+        later = store.send(mailbox, "When you can.", "other.IndexElf")
+        thread.join(5)
+        assert not thread.is_alive() and not errors
+        assert [delivery.urgent_in(each) for each in sent] == [(urgent.stem, later.stem)]
+    finally:
+        stop.set()
+        thread.join(5)
+
+
+def test_mail_an_earlier_batch_steered_is_moved_out_of_the_next_one(tmp_path):
+    mailbox = store.mailbox_for_id("task.IndexElf")
+    handed = store.send(mailbox, "Memory is low.", "other.IndexElf", urgent=True)
+    steered.hold(
+        steered.Unsettled(
+            "t", "unix://", "turn", "c", "text", (handed.stem,), steered.State.ACCEPTED
+        )
+    )
+    store.send(mailbox, "When you can.", "other.IndexElf")
+    sent = []
+    _path, _mailbox, _root, stop, thread, errors = shared.start(tmp_path, shared.BRIEF, sent.append)
+    try:
+        thread.join(5)
+        assert not thread.is_alive() and not errors
+        assert len(sent) == 1 and "When you can." in sent[0] and "Memory is low." not in sent[0]
+        assert store.peek_next(mailbox) is None
+    finally:
+        stop.set()
+        thread.join(5)

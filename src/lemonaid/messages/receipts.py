@@ -12,26 +12,45 @@ from collections import abc
 from pathlib import Path
 
 from .. import home
-from . import store
+from . import steered, store
 
 PENDING = "pending"
 UNKNOWN = "unknown"
+STEER_UNSETTLED = "steer unconfirmed"
+QUEUE_UNSETTLED = "queue unconfirmed"
 
 
 def message_id(path: Path) -> str:
     return path.stem
 
 
+def _when(at: float) -> str:
+    return datetime.datetime.fromtimestamp(at, datetime.UTC).isoformat(timespec="seconds")
+
+
+def _held(record: steered.Unsettled) -> str:
+    if record.state is steered.State.ACCEPTED:
+        return f"steer accepted {_when(record.at)}"
+
+    return QUEUE_UNSETTLED if record.state is steered.State.QUEUEING else STEER_UNSETTLED
+
+
 def _receipt(pending: abc.Iterable[Path], received: abc.Iterable[Path]) -> str:
     if any(True for _ in pending):
         return PENDING
 
-    times = [path.stat().st_mtime for path in received]
-    if not times:
+    received = list(received)
+    if not received:
         return UNKNOWN
 
-    at = datetime.datetime.fromtimestamp(max(times), datetime.UTC)
-    return f"delivered {at.isoformat(timespec='seconds')}"
+    ids = [message_id(path) for path in received]
+    if held := next(filter(None, map(steered.holding, ids)), None):
+        return _held(held)
+
+    if steers := [at for each in ids if (at := steered.read_at(each)) is not None]:
+        return f"steered {_when(max(steers))}"
+
+    return f"delivered {_when(max(path.stat().st_mtime for path in received))}"
 
 
 def _plain(name: str) -> bool:
@@ -40,7 +59,10 @@ def _plain(name: str) -> bool:
 
 def receipt(message: str) -> str:
     """`pending` while the message waits in a mailbox, `delivered <time>` once its lemon
-    received it, or `unknown` when no mailbox holds it."""
+    received it, or `unknown` when no mailbox holds it. Urgent mail steered into a Codex
+    turn reads `steer accepted <time>` once the daemon took it, `steered <time>` once the
+    turn read it, `steer unconfirmed` when the daemon's answer was lost, and `queue
+    unconfirmed` when its fallback to the queue was cut off."""
     if not _plain(message):
         return UNKNOWN
 
@@ -70,7 +92,7 @@ def resend(mailbox: Path, key: str, send: abc.Callable[[], Path]) -> bool:
         held = {path.parent for path in root.glob(f"*/*-{key}.md")} | {store.forwarded(mailbox)}
         for box in sorted(held):
             locks.enter_context(store.receive_lock(box))
-        if by_key(key).startswith("delivered"):
+        if by_key(key) not in (PENDING, UNKNOWN):
             return False
 
         for path in root.glob(f"*/*-{key}.md"):
