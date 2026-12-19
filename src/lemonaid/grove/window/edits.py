@@ -1,6 +1,7 @@
 """The terminal grove's select-mode edits, from the window's right-click menu: rename, snooze,
 archive, pin, move to another group or onto another lemon's tree, and recolor, made by the same
-changes. A block's menu also changes block numbers: home (block 0) and earlier or later.
+changes. A block's menu also changes block numbers: home (block 0) and earlier or later. Ending
+lemons, which the terminal grove doesn't offer, is `endings`.
 """
 
 import dataclasses
@@ -12,6 +13,7 @@ from ...inbox import snooze_time
 from ..source import block_numbers, changes, renames
 from ..tui import keys, picking
 from ..tui.frame import Grove
+from . import endings
 
 ACTIONS = ("rename", "snooze", "archive", "pin", "group", "graft", "color")
 
@@ -76,6 +78,9 @@ def placed(grove: Grove, channel: str) -> tuple[str, str] | None:
 
 def info(grove: Grove, config: Config, action: str, digit: str, key: str, channel: str) -> dict:
     """What the page's dialog for the edit shows: what it changes, and the choices it offers."""
+    if action in endings.ACTIONS:
+        return endings.info(grove, config, action, digit, key, channel)
+
     target = _target(grove, action, digit, key, channel)
     if isinstance(target, str):
         return {"problem": target}
@@ -111,6 +116,9 @@ def make(
 ) -> str:
     """Make the edit with the dialog's *answer*; what happened, or why it didn't.
     *rename_session(old, new)* renames a tree's tmux session; without it, only lemons are renamed."""
+    if action in endings.ACTIONS:
+        return endings.make(grove, config, action, digit, key, channel, answer)
+
     if action in _RENUMBERING:
         return _renumber(grove, config, action, digit)
 

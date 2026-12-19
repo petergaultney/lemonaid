@@ -2,7 +2,7 @@
 // choosing one from the keyboard after `Tab`; those that need an answer ask for it in a small dialog, and
 // Python makes the change (window/edits.py). Each edit has the terminal's letter.
 const menu = document.getElementById("menu"), dialog = document.getElementById("dialog");
-const EDITS = [["rename", "r", "Rename…"], ["snooze", "s", "Snooze…"], ["archive", "a", "Archive"], ["pin", "p", "Pin or unpin"], ["group", "g", "Move to group…"], ["graft", "t", "To another lemon's tree…"], ["color", "c", "Recolor block…"]];
+const EDITS = [["rename", "r", "Rename…"], ["snooze", "s", "Snooze…"], ["archive", "a", "Archive"], ["pin", "p", "Pin or unpin"], ["group", "g", "Move to group…"], ["graft", "t", "To another lemon's tree…"], ["color", "c", "Recolor block…"], ["end", "n", "End lemon…"], ["end_tree", "w", "End with its whole tree…"]];
 // A block's own edits: its number (the inbox's group order) or block 0, which a home group shares with
 // the lemons in no group.
 const BLOCK_EDITS = [["color", "c", "Recolor block…"], ["earlier", "e", "Earlier number"], ["later", "l", "Later number"], ["home", "h", "Make it the home block"]];
@@ -99,11 +99,32 @@ function edit(action, target, answer) {
   window.pywebview.api.edit(action, target.digit, target.key, target.channel, answer).then(said);
 }
 
+// Tossing can lose unsaved work, so it lists what it ends and tosses, and asks; no is the default, and only
+// `y` or the Yes button goes ahead.
+function confirmEnd(action, target, info) {
+  dialog.innerHTML = `<div class="title">${escaped(info.what)}</div>`
+    + `<div style="max-height:50vh; overflow-y:auto; white-space:pre-wrap">${info.lines.map(escaped).join("\n")}</div>`
+    + '<div class="item on" data-no>No</div><div class="item" data-yes>Yes, end them</div><div class="hint">y to end · n, enter or esc to cancel</div>';
+  dialog.style.display = "block";
+  dialog.tabIndex = -1;
+  dialog.focus();
+  const yes = () => edit(action, target, info.confirm);
+  dialog.querySelector("[data-no]").addEventListener("click", closeMenus);
+  dialog.querySelector("[data-yes]").addEventListener("click", yes);
+  dialog.onkeydown = ev => {
+    if (!dialogOpen()) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (ev.key === "y" || ev.key === "Y") yes();
+    else if (["n", "N", "Enter", "Escape"].includes(ev.key)) closeMenus();
+  };
+}
+
 async function begin(action, target) {
   if (["archive", "pin", "earlier", "later", "home"].includes(action)) return edit(action, target, "");
 
   const info = await window.pywebview.api.edit_info(action, target.digit, target.key, target.channel);
   if (info.problem) return said(info.problem);
+  if (action === "end" || action === "end_tree") return confirmEnd(action, target, info);
 
   const field = (value, hint) => `<input id="answer" value="${escaped(value)}" placeholder="${escaped(hint)}" spellcheck="false">`;
   const choices = list => list.map(([value, label]) => `<div class="item" data-value="${escaped(value)}">${escaped(label)}</div>`).join("");
@@ -165,7 +186,7 @@ function showHelp() {
     ...(zoomed ? [["a letter", "jump to that tree's first lemon"], [".s1", "another lemon on tree s: 1 is the second, 0a the eleventh"], [". .", "back to this block's fit"], ["drag a tree", "move it within its block"], ["drag a bare tree", "move it, or off its block's ground to clear it"]]
       : [["a digit", "zoom into that block"], ["click a tree", "jump to its first lemon"], [".", "back to the grove's fit"], ["drag a block", "move it, or by its edge resize it; open ground too"]]),
     ["click a lemon's row", "jump to that lemon; on its other page, a PR number opens the PR"],
-    ["right-click", "a lemon's, tree's or block's edits: rename, snooze, archive, pin, move to a group or another lemon's tree; recolor a block"],
+    ["right-click", "a lemon's, tree's or block's edits: rename, snooze, archive, pin, move to a group or another lemon's tree, end it or its whole tree; recolor a block"],
     ["tab", zoomed ? "choose from the keyboard: a letter, .s1, $ and a letter for the whole tree, or # for the block; then its edit's letter" : "choose from the keyboard: a block's digit first"],
     ["/", "search Brief-IDs, sessions and names; ↑ ↓ choose, enter jumps"],
     [`hold ${flipKey}`, zoomed ? "each lemon's PRs, branch, model and context" : "each tree's mid-turn lemons, fullest context and latest report"],

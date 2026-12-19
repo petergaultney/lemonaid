@@ -10,7 +10,16 @@ import sys
 from pathlib import Path
 
 from ..config import load_config
-from . import audit, ownership, self_install, target, teardown, toss_preview, toss_warning
+from . import (
+    audit,
+    ownership,
+    self_install,
+    target,
+    teardown,
+    toss_commit,
+    toss_preview,
+    toss_warning,
+)
 
 
 def _label(place: ownership.Place) -> str:
@@ -189,24 +198,12 @@ def cmd_toss(args: argparse.Namespace) -> None:
         sys.exit(1)
 
     # The prompt may have sat for a while; what was confirmed has to still be true.
-    if changed := target.changed_since(config, args.key, doomed, unattended=unattended):
-        _audit(args, doomed, "refused", changed)
-        print(changed, file=sys.stderr)
-        sys.exit(1)
-
-    if refusal := self_install.editable_install_refusal(doomed):
-        _audit(args, doomed, "refused", refusal)
-        print(refusal, file=sys.stderr)
-        sys.exit(1)
-
-    # Recorded before teardown starts: a toss run from inside its own target is killed by it.
-    who = audit.caller()
-    _audit(args, doomed, "tearing-down", who=who)
-    error = teardown.toss(
-        doomed.session, doomed.places, doomed.partial, requester=audit.requester(who)
+    refused, error = toss_commit.commit(
+        config, args.key, doomed, concerns, _flags(args), unattended, closed_ok=False
     )
-    if error:
-        _audit(args, doomed, "failed", error)
+    if refused:
+        print(refused, file=sys.stderr)
+        sys.exit(1)
 
     if args.json:
         print(
