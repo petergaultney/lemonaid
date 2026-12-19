@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from .. import slash
+from ..harness import openclaw
 from ..harness.openclaw import sessions
 from ..inbox import db
 
@@ -54,6 +55,9 @@ def of(channel: str) -> dict:
         row = db.get_by_channel(conn, channel, unread_only=False)
     if row is None:
         return {"commands": [], "problem": f"No live lemon on {channel}"}
+
+    if openclaw.agent_gone.gone(row):  # the gateway refuses its commands too
+        return {"commands": [], "problem": ""}
 
     key, now = _keyed(row), time.monotonic()
     with _lock:

@@ -48,6 +48,8 @@ makes each conversation session someone wrote in during the last 90 days a lemon
 
 The sync also binds each conversation's lemon to the Codex thread running it, which OpenClaw's Codex plugin records in OpenClaw's state database (`~/.openclaw/state/openclaw.sqlite`), so `--self` commands from the session find their lemon without registering, and find it again after OpenClaw moves the session to a new thread, within a minute. That record is the plugin's own and not a published interface; if it is missing or reads differently, the sync logs it and a session registers itself as above.
 
+When an agent is removed from the gateway's config, the sync marks its sessions' lemons gone. One with a brief stays, with its brief; one without a brief goes the way of any quiet conversation and is archived once its session leaves the gateway's list. The grove's lemon page then says so in place of the gateway's `Unknown agent id` refusal. A lemon on the gateway's machine moves the brief to another agent's session with `lemonaid brief attach --channel <the new session's channel> <brief>`; the new session needs a row first, which it gets within a minute of someone writing in its room. A gateway that lists no agents, or fails to, marks nothing.
+
 Archiving a session in OpenClaw (`openclaw sessions archive`, or the Control UI) archives its lemon, whoever registered it and whether or not it has a brief, as closing a Claude or Codex session does. When OpenClaw restores the session, by hand or because a new message arrived in its room, the lemon comes back as it was.
 
 To keep it current, run

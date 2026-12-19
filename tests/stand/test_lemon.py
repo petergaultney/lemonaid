@@ -538,3 +538,17 @@ def test_view_says_why_a_lemon_nothing_can_reach_has_no_box(monkeypatch):
     monkeypatch.setattr(lemon.pick, "named", lambda name: None)
 
     assert "claude:lost" in lemon.view("claude:lost", Config(), pr.no_state)["unreachable"]
+
+
+def test_view_says_a_lemon_whose_openclaw_agent_was_removed_has_no_box():
+    with db.connect() as conn:
+        db.register_working(conn, "openclaw:agent:garden:main", "", name="garden")
+        conn.execute(
+            "UPDATE notifications SET metadata = json_set(metadata, '$.agent_gone', json('true'))"
+        )
+        conn.commit()
+
+    assert (
+        "agent was removed"
+        in lemon.view("openclaw:agent:garden:main", Config(), pr.no_state)["unreachable"]
+    )

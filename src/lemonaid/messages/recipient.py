@@ -15,6 +15,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import handlers, process_table
+from ..harness import openclaw
 from ..harness.claude import session_socket
 from ..harness.codex import channels as codex_channels
 from ..harness.codex import daemon_setup, processes, queued
@@ -34,9 +35,10 @@ ASKING = "asking"
 DEAF = "deaf"
 DEAD = "dead"
 MOVED = "moved"  # its harness runs, but not on the terminal its row records
+GONE = "gone"  # its OpenClaw agent was removed from the gateway
 PARKED = "parked"  # a background job runs its Claude conversation, or Codex holds its messages
 
-UNREAD = frozenset({ASKING, DEAF, DEAD, PARKED})
+UNREAD = frozenset({ASKING, DEAF, DEAD, GONE, PARKED})
 
 _HARNESSES = ("claude", "codex")
 
@@ -161,6 +163,15 @@ def unrun_codex() -> dict[str, str]:
     }
 
 
+def ended(row: db.Notification | None) -> State | None:
+    """The state of a recipient nothing can bring back, which needs no delivery service started
+    for it, or None."""
+    if row is not None and openclaw.agent_gone.gone(row):
+        return State(GONE, "its OpenClaw agent was removed")
+
+    return None
+
+
 def classify(
     channel: str,
     row: db.Notification | None,
@@ -188,6 +199,9 @@ def classify(
 
     if not channel.startswith(("claude:", "codex:", sessions.PREFIX)):
         return State(UNKNOWN, "lemonaid can't tell whether this harness reads its mailbox")
+
+    if gone := ended(row):
+        return gone
 
     if row is None or alive is False:
         return State(DEAD, "its harness is not running")
