@@ -1,3 +1,5 @@
+import json
+
 from lemonaid.messages import store
 
 from . import shared
@@ -11,7 +13,13 @@ def test_a_missing_doc_reaches_its_lemon_once_without_changing_the_brief(tmp_pat
     path, _inbox, root, stop, thread, errors = shared.start(tmp_path, text, sent.append)
     renamed = tmp_path / "renamed.md"
     try:
-        shared.eventually(lambda: bool(list((root / "doc").glob("*.presence.json"))))
+        inode = doc.stat().st_ino
+        shared.eventually(  # the brief's own file is watched too, so wait for this doc's record
+            lambda: any(
+                (json.loads(each.read_text()).get("identity") or [0, 0])[1] == inode
+                for each in (root / "doc").glob("*.presence.json")
+            )
+        )
         doc.rename(renamed)
         thread.join(5)
         assert not thread.is_alive() and not errors
