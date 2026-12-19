@@ -58,7 +58,7 @@ A brief keeps its metadata (Lemon-ID, status, parent, who asked for it, who edit
 
 ## Commenting on a brief
 
-With a [document plugin](doc-plugins.md) for a comment tool that keeps comments in the file, such as marj, comments you add to a brief wake its lemon, which answers in the thread. The brief's views leave the comments out, and the lemon's own edits keep them.
+With a [document plugin](doc-plugins.md) for a comment tool that keeps comments in the file, such as marj, comments you add to a brief wake its lemon, which answers in the thread. The brief's views leave the comments out, and the lemon's own edits keep them. The stand's brief pane can add them from a phone ([stand](stand.md#commenting-on-a-brief)).
 
 ## Starting lemons with briefs
 

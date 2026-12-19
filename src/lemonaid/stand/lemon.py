@@ -23,7 +23,7 @@ from ..inbox import db, pins, turns
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
-from . import attachments, brief_page, drafts, questions
+from . import attachments, brief_page, drafts, questions, vault_notes
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
@@ -97,11 +97,19 @@ def _unreachable(row: db.Notification, found: interface.FrontEnd | None) -> str:
     return ""
 
 
+def _digest(path: Path) -> str:
+    try:
+        return vault_notes.digest(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
 def _brief(
     row: db.Notification, config: Config, prs: pr.Lookup, width: int
 ) -> tuple[str, dict, render.Section | None]:
     """(path, parts, its lemon's section) of *row*'s brief as the inbox's brief pane draws it
-    (`brief_page`). Without one, the parts are the card the inbox draws for a lemon with no
+    (`brief_page`), with the digest of the text it was drawn from, or "" when the file changed
+    while it was drawn. Without one, the parts are the card the inbox draws for a lemon with no
     brief, and the path and section are empty."""
     now = time.time()
     with db.connect() as conn:
@@ -115,6 +123,7 @@ def _brief(
             None,
         )
 
+    before = _digest(path)
     shown = family.added(
         render.view(
             target.for_notification(row, found),
@@ -126,7 +135,8 @@ def _brief(
         )
     )
     own = shown.sections[0] if shown.sections else None
-    return str(path), brief_page.drawn(shown, now, config.brief.vaults, width), own
+    drawn = brief_page.drawn(shown, now, config.brief.vaults, width)
+    return str(path), {**drawn, "digest": before if before == _digest(path) else ""}, own
 
 
 def _pages(brief: str) -> list[dict]:
