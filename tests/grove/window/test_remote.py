@@ -6,6 +6,7 @@ import time
 import pytest
 
 pytest.importorskip("webview")
+pytest.importorskip("PyObjCTools")  # pywebview installs on Linux too; the window needs macOS
 
 from lemonaid.grove.window import home, remote  # noqa: E402
 
@@ -68,7 +69,7 @@ def test_closing_one_grove_closes_them_all_once():
 def test_the_picker_shows_a_grove_with_a_window_here_in_its_own_window():
     bases = ["http://work.local:8770/", "http://home-server:8770/"]
     asked: list[int] = []
-    grove_api = remote._GroveApi(bases, lambda: False, asked.append)
+    grove_api = remote._GroveApi(bases, lambda: False, asked.append, lambda: None)
 
     assert [g["name"] for g in grove_api.groves()] == ["work.local:8770", "home-server:8770"]
     assert grove_api.show_grove("http://home-server:8770/")
@@ -93,7 +94,7 @@ def test_a_window_the_picker_took_elsewhere_goes_back_to_its_own_grove():
 
 def test_a_remote_window_keeps_each_groves_zoom_in_its_settings(tmp_path, monkeypatch):
     monkeypatch.setattr(remote.settings, "path", lambda: tmp_path / "grove-window.json")
-    api = remote._GroveApi(["http://a/"], lambda: False, lambda at: None)
+    api = remote._GroveApi(["http://a/"], lambda: False, lambda at: None, lambda: None)
     api.keep_zoom("http://a", {"views": {"1x1": {}}})
 
     assert api.zoom("http://a") == {"views": {"1x1": {}}}
