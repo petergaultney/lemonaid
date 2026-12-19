@@ -9,8 +9,8 @@ grove's window in the place of the one shown, which is hidden rather than closed
 open stream and its cookie stay as they were. A window the picker took to a grove it wasn't opened
 on goes back to its own when its grove is chosen.
 
-The windows have no title bar, as the local window has none. A page's header moves the window by
-calling `drag`, which a browser showing the same page lacks.
+The windows have no title bar, as the local window has none. Dragging a page's header moves the
+window, and double-clicking it fills the screen, through calls a browser showing the same page lacks.
 """
 
 import functools
@@ -22,7 +22,7 @@ import webview
 from PyObjCTools import AppHelper
 from webview import menu
 
-from . import home, links, native, settings
+from . import home, links, native, settings, zooming
 
 
 class _GroveApi(links.LinkApi):
@@ -32,12 +32,16 @@ class _GroveApi(links.LinkApi):
         next_grove: abc.Callable[[], bool],
         show_grove: abc.Callable[[int], None],
         drag: abc.Callable[[], None],
+        double_clicked_bar: abc.Callable[[], None],
     ) -> None:
         self._bases, self._next_grove, self._show_grove = bases, next_grove, show_grove
-        self._drag = drag
+        self._drag, self._double_clicked_bar = drag, double_clicked_bar
 
     def drag(self) -> None:
         self._drag()
+
+    def double_clicked_bar(self) -> None:
+        self._double_clicked_bar()
 
     def next_grove(self) -> bool:
         """Whether there was another grove to show."""
@@ -106,6 +110,9 @@ def run(urls: abc.Sequence[str]) -> None:
         lambda: show((shown[0] + 1) % len(windows)),
         functools.partial(_show_home, windows, bases, shown),
         lambda: AppHelper.callAfter(native.drag, windows[shown[0]].native),
+        lambda: AppHelper.callAfter(
+            zooming.double_clicked, windows[shown[0]].native, zooming.title_bar_action()
+        ),
     )
     for at, base in enumerate(bases):
         window = webview.create_window(
@@ -127,7 +134,9 @@ def run(urls: abc.Sequence[str]) -> None:
         menu.MenuAction(f"Show {urllib.parse.urlsplit(base).netloc}", functools.partial(show, at))
         for at, base in enumerate(bases)
     ]
+    kept: list = []  # the key's monitor, which stops when collected
     webview.start(
+        lambda: AppHelper.callAfter(lambda: kept.append(zooming.zoom_on_key())),
         private_mode=False,  # keeps the pages' storage: saved views, kept conversations, cookies
         menu=[menu.Menu("Groves", groves)] if len(bases) > 1 else [],
     )
