@@ -105,6 +105,7 @@ def run(urls: abc.Sequence[str]) -> None:
             height=800,
             hidden=at > 0,
             js_api=api,
+            text_select=True,  # pywebview's default injects user-select:none into every page
         )
         assert window is not None
         window.events.closed += functools.partial(_close_all, windows, closing)

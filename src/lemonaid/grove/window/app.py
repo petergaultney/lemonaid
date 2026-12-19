@@ -88,6 +88,7 @@ def run(config: Config) -> None:
         height=800,
         hidden=True,
         transparent=True,
+        text_select=True,  # pywebview's default injects user-select:none into every page it loads
     )
     window_ref.append(window)
 
