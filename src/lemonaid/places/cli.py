@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .. import brief, docs, launch
+from ..brief import child_naming
 from ..config import Config, PlaceRoot, load_config
 from ..launch import options
 from ..watch import children_waiter
@@ -46,7 +47,13 @@ def cmd_open(args: argparse.Namespace) -> None:
     config = dataclasses.replace(
         config, tmux_session=resolved.session_config(config.tmux_session, args.harness)
     )
-    given, error = launch.handoff.prepare(args.brief, args.parent, args.name, tuple(args.group))
+    given, error = launch.handoff.prepare(
+        args.brief,
+        args.parent,
+        args.name,
+        tuple(args.group),
+        semantic_name=getattr(args, "semantic_name", False),
+    )
     line = resolved.line
     if not error and given.brief:
         error = launch.command.unclaimable(line)
@@ -121,6 +128,9 @@ def cmd_open(args: argparse.Namespace) -> None:
             and (dialog := launch.window.startup_dialog(window_id))
         ):
             error = f"Opened, but the lemon in {session}:{index} is waiting at {dialog}"
+
+    if getattr(args, "semantic_name", False) and not args.json and given.lemon_id:
+        print(f"Brief-ID: {given.lemon_id}")
 
     if args.json:
         print(
@@ -282,6 +292,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         "--root", help="Root to acquire under (default: the one containing cwd)"
     )
     options.add_arguments(open_parser)
+    child_naming.add_argument(open_parser)
     open_parser.add_argument(
         "--prompt",
         default="",

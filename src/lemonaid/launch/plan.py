@@ -35,7 +35,13 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
             "--untracked can't take --brief, --parent or --group: an untracked lemon never claims a brief",
         )
 
-    given, error = handoff.prepare(args.brief, args.parent, args.name, tuple(args.group))
+    given, error = handoff.prepare(
+        args.brief,
+        args.parent,
+        args.name,
+        tuple(args.group),
+        semantic_name=getattr(args, "semantic_name", False),
+    )
     if error:
         return None, error
 
