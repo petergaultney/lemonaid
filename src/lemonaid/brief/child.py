@@ -82,36 +82,15 @@ def output_doc_values(output_doc: str, vaults: abc.Iterable[Path]) -> dict[str, 
     }
 
 
-_HAND_BACK = (
-    "You hold the PR's own task, taken from its author. Hand it back to the author once your"
-    " verdict is written (`lemonaid task assign TASK_ID --to AUTHOR --reason TEXT`), since the"
-    " author acts on it next, and set no status. "
-)
-_KEEP = (
-    "You hold a task of your own, because no lemon's task covers the PR. Keep it, and never"
-    " hand it to your parent: set Status `outside` while you wait for the author's changes and"
-    " `approve` once the PR is clear. Once the maintainer's approving review is on the PR, `approve` is"
-    " stale: set `merge`, in every repo. Close the task when the PR merges or closes. "
-)
+_TASK = {
+    "task": "You hold the PR's own task, taken from its author. ",
+    "new": "You hold a task of your own, because no lemon's task covers the PR. ",
+}
 
 
-_HAND_NEW = (
-    "You hold a task of your own, because no lemon's task covers the PR. A lemon wrote the PR,"
-    " so never set `approve`: hand the task to the author once your verdict is written"
-    " (`lemonaid task assign TASK_ID --to AUTHOR --reason TEXT`), since the author acts on it"
-    " next, and set no status. "
-)
-
-
-def task_rule(mode: str, author: str = "") -> str:
-    """What a reviewer does with its task: *mode* is the task plan's, or "" for none.
-
-    *author* is the lemon that wrote the PR, if any; a reviewer of a lemon's PR never sets `approve`.
-    """
-    if mode == "new" and author:
-        return _HAND_NEW
-
-    return {"new": _KEEP, "task": _HAND_BACK}.get(mode, "")
+def task_rule(mode: str) -> str:
+    """The task a reviewer holds, as a fact; what to do with it is the reviewer docs' to say."""
+    return _TASK.get(mode, "")
 
 
 def _tell(parent_id: str, author: str) -> str:
