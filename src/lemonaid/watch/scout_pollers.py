@@ -309,6 +309,7 @@ def open_poller(
             (spec.me, *spec.legacy, *signatures),
             skip_outdated=spec.skip_outdated,
             skip_resolved=spec.skip_resolved,
+            no_wait_checks=settings.pr.no_wait_checks,
             source=pr_poller.read,
         )
         if snapshot is None:
