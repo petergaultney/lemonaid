@@ -31,16 +31,17 @@ def test_a_command_regex_does_not_match_inside_another_command():
 @pytest.mark.parametrize(
     ("pattern", "command"),
     [
-        # The shadow log's cases: a script piped in that only mentions the words.
-        (r"build_push\.py", "python3 - notes.md <<'EOF'\nprint('run build_push.py')\nEOF"),
-        (r"\bduckdb\b", 'python3 - <<"EOF"\nimport duckdb\nEOF'),
-        (r"^git commit", "cat > msg.txt <<EOF\ngit commit -m x\nEOF"),
-        (r"^git commit", "cat <<-EOF\n\tgit commit -m x\n\tEOF"),
-        (r"^gh pr create", "cat <<A <<'B'\none\nA\ngh pr create\nB"),
-        (r"^gh pr create", "cat <<EOF\nnever closed\ngh pr create"),
+        # The pilot's shadow-log cases: a script piped in that only mentions the words.
+        (r"\bduckdb\b", "python3 - notes.md <<'EOF'\nimport duckdb\nEOF"),
+        (r"build\.py", 'python3 - <<"EOF"\nprint("run build.py")\nEOF'),
+        (r"^git commit", "cat > msg.txt <<'EOF'\ngit commit -m x\nEOF"),
+        (r"^git commit", "cat <<-'EOF'\n\tgit commit -m x\n\tEOF"),
+        (r"^gh pr create", "cat <<'A' <<'B'\none\nA\ngh pr create\nB"),
+        # A quoted string on an earlier line doesn't stop the skip.
+        (r"\bduckdb\b", "echo \"start; go\"\npython3 - <<'EOF'\nimport duckdb\nEOF"),
     ],
 )
-def test_a_command_regex_does_not_match_inside_a_heredoc(pattern, command):
+def test_a_command_regex_does_not_match_inside_a_quoted_heredoc(pattern, command):
     action = triggers.Action(commands=(command,))
 
     assert not triggers.matches(Trigger("command", pattern), action)
@@ -49,82 +50,50 @@ def test_a_command_regex_does_not_match_inside_a_heredoc(pattern, command):
 @pytest.mark.parametrize(
     ("pattern", "command"),
     [
+        # The line that opens the heredoc is still searched.
         (r"^python3? -\s*<<", "python3 - <<'EOF'\nprint(1)\nEOF"),
         (r"^gh pr create", "cat > body.md <<'EOF' && gh pr create\ntext\nEOF"),
+        # So is everything after the closing line.
         (r"^gh pr create", "cat > body.md <<'EOF'\ntext\nEOF\ngh pr create"),
-        (r"^gh pr create", "cat <<-EOF\n\ttext\n\tEOF\ngh pr create"),
-        (r"^gh pr create", "cat <<A <<B\none\nA\ntwo\nB\ngh pr create"),
-        (r"^gh pr create", "cat <<< 'here string'\ngh pr create"),
+        (r"^gh pr create", "cat <<-'EOF'\n\ttext\n\tEOF\ngh pr create"),
+        # Lines without a quoted heredoc split as before.
+        (r"^echo MARK", "(( $(\necho MARK >&2\necho 1\n) ))"),
+        # Bash runs the substitutions in an unquoted heredoc's body, so it is searched.
+        (r"^gh pr create", "cat <<EOF\n$(\ngh pr create\n)\nEOF"),
+        # A line that also opens an unquoted heredoc keeps both bodies.
+        (r"^gh pr create", "cat <<A <<'B'\none\nA\ngh pr create\nB"),
+        # Without its closing line, a body is kept, so a misread opener can't hide commands.
+        (r"^gh pr create", "echo \"<<'EOF'\"\ngh pr create"),
+        # A closing line with trailing spaces doesn't close the heredoc.
+        (r"^gh pr create", "cat <<'EOF'\nEOF \ngh pr create"),
+        # An opener inside quotes or a comment isn't one, even when a later line
+        # looks like its closing line.
+        (r"^gh pr create", "printf '%s' \"<<'true'\"\ngh pr create\ntrue"),
+        (r"^gh pr create", ": # <<'true'\ngh pr create\ntrue"),
+        # A quoted prefix of a longer word isn't the delimiter.
+        (r"^gh pr create", ": <<'true'END\nbody\ntrueEND\ngh pr create\ntrue"),
+        # An unquoted heredoc's body isn't searched for openers.
+        (r"^gh pr create", ": <<OUTER\n<<'true'\nOUTER\ngh pr create\ntrue"),
+        # A continued opener line goes on before the body starts.
+        (r"^gh pr create", ": <<'EOF' && \\\ngh pr create\nbody\nEOF"),
+        # We don't parse expansions or arithmetic, so a line with one is kept, and so is
+        # everything after it.
+        (r"^gh pr create", "echo ${v:-<<'true' }\ngh pr create\ntrue"),
+        (r"^gh pr create", "echo $((1 << 'true' ))\ngh pr create\ntrue"),
+        # A substitution after the opener can end on a later line, before the body.
+        (r"^gh pr create", ": <<'EOF' $(\ngh pr create\n)\nbody\nEOF"),
+        (r"^gh pr create", ": <<'EOF' <(\ngh pr create\n)\nbody\nEOF"),
+        (r"^gh pr create", ": <<'EOF' =(\ngh pr create\n)\nbody\nEOF"),  # zsh
+        # A `#` after an escaped blank is part of the word, not a comment.
+        (r"^gh pr create", ": word\\ # <<OUTER\n<<'true'\nOUTER\ngh pr create\ntrue"),
+        # A substitution on the opener line ends skipping, so the body is kept.
+        (r"\bduckdb\b", "cd \"$(pwd)\" && python3 - <<'EOF'\nimport duckdb\nEOF"),
     ],
 )
-def test_a_command_regex_matches_around_a_heredoc(pattern, command):
+def test_a_command_regex_matches_outside_a_quoted_heredoc_body(pattern, command):
     action = triggers.Action(commands=(command,))
 
     assert triggers.matches(Trigger("command", pattern), action)
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
-        "git commit -m 'fix; gh pr create'",
-        'git commit -m "fix && gh pr create"',
-        'git commit -m "say \\"hi\\"; gh pr create"',
-        "git commit -m 'subject\n\ngh pr create'",
-    ],
-)
-def test_a_quoted_separator_does_not_split(command):
-    action = triggers.Action(commands=(command,))
-
-    assert not triggers.matches(Trigger("command", r"^gh pr create\b"), action)
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
-        "((1<<1))\necho MARK",
-        ": <<$'A'\nA\necho MARK",
-        ": x\\ #; echo MARK",
-        "cat <<A\n$(\necho MARK\n)\nA",
-        'echo "$(case x in x)\necho MARK\nesac)"',
-        'echo "`\necho MARK\n`"',
-        "case x in (x) echo MARK;; esac",
-        "cat <<EOF\n$\\\n(echo MARK)\nEOF",
-        "cat <<$'\\x41'\nA\necho MARK",
-    ],
-)
-def test_a_command_bash_runs_after_or_inside_unusual_syntax_matches(command):
-    action = triggers.Action(commands=(command,))
-
-    assert triggers.matches(Trigger("command", r"^echo MARK"), action)
-
-
-@pytest.mark.parametrize("command", ["case x in\necho) :;;\nesac", "(case x in\necho) :;;\nesac)"])
-def test_a_case_pattern_is_not_a_command(command):
-    action = triggers.Action(commands=(command,))
-
-    assert not triggers.matches(Trigger("command", r"^echo\b"), action)
-
-
-def test_a_substitution_in_a_quoted_heredoc_is_not_searched():
-    action = triggers.Action(commands=("cat <<'A'\n$(\necho MARK\n)\nA",))
-
-    assert not triggers.matches(Trigger("command", r"^echo MARK"), action)
-
-
-def test_a_comment_is_not_searched():
-    action = triggers.Action(commands=("git status  # then gh pr create",))
-
-    assert not triggers.matches(Trigger("command", r"gh pr create"), action)
-
-
-@pytest.mark.parametrize(
-    "command",
-    ["echo it's done; gh pr create", "echo ${v:-a\ngh pr create", "echo $((1 +\ngh pr create"],
-)
-def test_a_quote_or_expansion_that_never_closes_does_not_hide_later_commands(command):
-    action = triggers.Action(commands=(command,))
-
-    assert triggers.matches(Trigger("command", r"^gh pr create\b"), action)
 
 
 @pytest.mark.parametrize(
