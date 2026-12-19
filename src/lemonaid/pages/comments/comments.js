@@ -20,8 +20,9 @@ button.plain { background:none; color:var(--go); padding:0 8px; }
 :focus-visible { outline:2px solid var(--go); outline-offset:2px; }
 #open, #add { position:fixed; z-index:2147483646; box-shadow:0 2px 10px #0004; }
 #open { right:14px; bottom:calc(14px + var(--lift) + env(safe-area-inset-bottom)); background:var(--bg); color:var(--go); border:1px solid var(--line); }
-#add { background:#fac964; color:#241606; border-radius:8px; white-space:nowrap; }
-#panel { scroll-padding-top:64px; position:fixed; z-index:2147483647; inset:0 0 0 auto; width:min(360px,100vw); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; background:var(--bg); border-left:1px solid var(--line); box-shadow:-4px 0 18px #0002; }
+#add { width:36px; height:36px; padding:0; display:grid; place-items:center; background:#fac964; color:#241606; border-radius:50%; }
+#add svg { width:20px; height:20px; }
+#panel { scroll-padding-top:64px; position:fixed; z-index:2147483647; inset:0 0 var(--lift) auto; width:min(360px,100vw); overflow-y:auto; overscroll-behavior:contain; padding:12px 14px; background:var(--bg); border-left:1px solid var(--line); box-shadow:-4px 0 18px #0002; }
 header { display:flex; align-items:center; justify-content:space-between; position:sticky; top:-12px; z-index:1; margin:-12px -14px 0; padding:12px 14px 4px; background:var(--bg); }
 #grip { display:none; }
 #close { font-size:22px; line-height:1; min-width:40px; min-height:40px; }
@@ -40,11 +41,11 @@ textarea, input { display:block; width:100%; margin:6px 0; padding:8px; border:1
 textarea { resize:vertical; }
 .row { display:flex; gap:6px; align-items:center; }
 #trouble, .problem { margin:6px 0; color:light-dark(#a32020,#ff9d94); font-size:14px; }
-@media (max-width:600px) { #panel { scroll-padding-top:80px; inset:auto 0 0 0; width:100%; height:var(--sheet, auto); max-height:var(--sheet, 65vh); border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+@media (max-width:600px) { #panel { scroll-padding-top:80px; inset:auto 0 var(--lift) 0; width:100%; height:var(--sheet, auto); max-height:min(var(--sheet, 65vh), calc(100vh - var(--lift) - 8px)); border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + max(0px, env(safe-area-inset-bottom) - var(--lift))); }
   header { flex-wrap:wrap; }
   #grip { display:block; flex-basis:100%; height:18px; margin-top:-6px; touch-action:none; cursor:ns-resize; }
   #grip::before { content:""; display:block; width:44px; height:5px; margin:6px auto 0; border-radius:3px; background:var(--line); } }
-@media (pointer:coarse) { #add { left:14px !important; top:auto !important; bottom:calc(68px + var(--lift) + env(safe-area-inset-bottom)); } button { min-height:44px; } }
+@media (pointer:coarse) { #add { width:44px; height:44px; } button { min-height:44px; } }
 `;
 const tag = document.querySelector("script[data-lemonaid-comments]");
 const off = document.querySelector('meta[name="lemonaid-comments"]')?.content === "off"
@@ -62,13 +63,15 @@ else if (tag) {  // the stand would otherwise wait for an answer to be drawn on 
 // The stand's vault reader (vault_reader.js) starts it on a note too: *within* is the element whose
 // text it marks, *ask* stands in for the page's own requests, *place* adds to a new comment what the
 // stand needs to find its text, and a thread may come with the `range` it is on in place of an anchor.
-// *onWhole* offers a comment on the whole document, *settle* resolving a thread, and *lift* raises its
-// buttons above a bar at the foot of the window. *named* puts the reader's name on each send button.
-// *holder* is the element its buttons and panel go in, and leave the screen with.
+// *onWhole* offers a comment on the whole document, *settle* resolving a thread, and *lift* (pixels, or a
+// function measuring them) raises its buttons and a phone's sheet above a bar at the foot of the window. *named* puts the reader's name on each send button.
+// *holder* is the element its buttons and panel go in, and leave the screen with. *openers* are
+// buttons of the page's own that open the panel in place of the one it floats over the page;
+// one marked data-short shows only the count.
 // It answers with a function that takes it off again.
 export function start({file, at, pass, name: given, toStand = () => {}, within = document.body, ask: asked,
                        place = () => ({}), whole: wholeText = "The whole page", onWhole = true, settle: settles = true, lift = 0, named = false,
-                       begin = () => undefined, holder = document.documentElement}) {
+                       begin = () => undefined, holder = document.documentElement, openers = []}) {
   let name = pass ? given : "", stamp = "", threads = [], picked = null, active = "";
   const quit = new AbortController(), signal = quit.signal;
 
@@ -79,7 +82,12 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   };
   const host = el("lemonaid-comments");
   host.setAttribute("data-penciled", "");  // Penciled leaves our own text out of the page's
-  host.style.setProperty("--lift", `${lift}px`);
+  let raised = 0;
+  const lifted = () => {
+    raised = typeof lift === "function" ? lift() : lift;
+    host.style.setProperty("--lift", `${raised}px`);
+  };
+  lifted();
   const root = host.attachShadow({mode: "open"});
   for (const type of ["keydown", "keyup", "keypress", "input", "paste", "pointerdown", "mousedown", "click", "wheel"])
     root.addEventListener(type, event => event.stopPropagation());  // the page's shortcuts stay its own
@@ -104,7 +112,9 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   const engine = annotate(within, {storage: "memory", documentId: "lemonaid", colors: ["open"]});
 
   const open = el("button", {id: "open", type: "button"});
-  const add = el("button", {id: "add", type: "button", textContent: "+ Add comment", hidden: true});
+  const add = el("button", {id: "add", type: "button", title: "Add comment", hidden: true});
+  add.setAttribute("aria-label", "Add comment");
+  add.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm7 4v3H8v2h3v3h2v-3h3v-2h-3V7z"/></svg>';
   const list = el("div", {id: "threads"});
   const done = el("details", {id: "done"}, el("summary"), el("div"));
   const trouble = el("p", {id: "trouble", hidden: true});
@@ -116,7 +126,8 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   const grip = el("div", {id: "grip", title: "Drag to resize"});
   const panel = el("section", {id: "panel", hidden: true}, el("header", {}, grip, el("h2", {textContent: "Comments"}), close), trouble, draft, whole, list, done);
   panel.setAttribute("aria-label", "Comments");
-  root.append(add, open, panel);
+  root.append(add, ...openers.length ? [] : [open], panel);
+  const shownOpeners = openers.length ? openers : [open];
 
   const SHEET = "lemonaid-comments-sheet";
   const sized = vh => panel.style.setProperty("--sheet", `${Math.min(95, Math.max(20, vh))}vh`);
@@ -130,7 +141,7 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     event.preventDefault();
     grip.setPointerCapture(event.pointerId);
     let vh;
-    const move = moved => sized(vh = Math.round(Math.min(95, Math.max(20, 100 * (1 - moved.clientY / innerHeight)))));
+    const move = moved => sized(vh = Math.round(Math.min(95, Math.max(20, 100 * (innerHeight - raised - moved.clientY) / innerHeight))));
     grip.addEventListener("pointermove", move);
     grip.addEventListener("lostpointercapture", () => {
       grip.removeEventListener("pointermove", move);
@@ -140,9 +151,19 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
       if (parent !== window) parent.postMessage({lemonaidSheet: vh}, "*");
     }, {once: true});
   });
-  const show = shown => { panel.hidden = !shown; open.hidden = shown; if (!shown) { active = ""; engine.blur(); } };
+  const show = shown => {
+    if (shown) lifted();
+    panel.hidden = !shown;
+    open.hidden = shown;
+    for (const each of openers) each.setAttribute("aria-expanded", String(shown));
+    if (!shown) { active = ""; engine.blur(); }
+  };
   open.addEventListener("click", () => show(true));
   const leave = () => { if (!writing()) discard(); show(false); };
+  for (const each of openers) {
+    each.hidden = false;
+    each.addEventListener("click", () => panel.hidden ? show(true) : leave(), {signal});
+  }
   close.addEventListener("click", leave);
   panel.addEventListener("keydown", event => { if (event.key === "Escape") leave(); });
 
@@ -257,17 +278,31 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   };
   whole.addEventListener("click", () => writing() ? resume() : compose(null));
 
-  // Selecting text offers a comment on it, beside the selection, or at the foot of a touch screen,
-  // whose own menu takes the place beside it.
+  // Selecting text offers a comment on it with an icon at the text's right edge, level with the
+  // selection's first line, clear of the text and of a phone's own selection menu.
+  const scroller = () => {
+    for (let each = within; each; each = each.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(each).overflowY)) return each;
+    }
+  };
+  const beside = () => {
+    if (!picked) return;
+
+    const line = picked.getClientRects()[0] ?? picked.getBoundingClientRect();
+    const edge = within.getBoundingClientRect().right;
+    const seen = scroller()?.getBoundingClientRect() ?? {top: 0, bottom: innerHeight};
+    add.style.visibility = line.bottom < seen.top || line.top > seen.bottom ? "hidden" : "";  // scrolled away with its text
+    add.style.left = `${Math.max(8, Math.min(innerWidth - add.offsetWidth - 8, edge - add.offsetWidth))}px`;
+    add.style.top = `${line.top + (line.height - add.offsetHeight) / 2}px`;
+  };
   engine.on("select", found => {
     picked = found && !found.annotation ? found.range.cloneRange() : null;
     add.hidden = !picked;
-    if (!picked) return;
-
-    const where = picked.getBoundingClientRect();
-    add.style.left = `${Math.max(8, Math.min(innerWidth - 160, where.right - 50))}px`;
-    add.style.top = `${where.bottom + 52 > innerHeight ? Math.max(8, where.top - 48) : where.bottom + 8}px`;
+    beside();
   });
+  document.addEventListener("scroll", beside, {capture: true, passive: true, signal});
+  addEventListener("resize", beside, {signal});
+  addEventListener("resize", lifted, {signal});
   // A long press can select text and only then be cancelled. Penciled ignores a selection made during
   // a press, and reads it when a press is lifted but not when it is cancelled.
   document.addEventListener("pointercancel", () => document.dispatchEvent(new Event("selectionchange")), {signal});
@@ -370,7 +405,13 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     }
     const left = threads.filter(t => !t.resolved).length;
     const answered = threads.filter(t => !t.resolved && t.comments.at(-1).by === "lemon").length;
-    open.textContent = left ? `Comments (${left}${answered ? `, ${answered} answered` : ""})` : "Comments";
+    const label = left ? `Comments (${left}${answered ? `, ${answered} answered` : ""})` : "Comments";
+    for (const each of shownOpeners) {
+      each.textContent = "short" in each.dataset ? `\u{1F4AC}${left ? ` ${left}` : ""}` : label;  // a narrow bar's button keeps only the count
+      each.title = label;
+      each.setAttribute("aria-label", label);
+      each.classList.toggle("answered", answered > 0);
+    }
     done.hidden = left === threads.length;
     done.firstElementChild.textContent = `Resolved (${threads.length - left})`;
   };
@@ -393,6 +434,7 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     watching.disconnect();
     engine.destroy();
     host.remove();
+    for (const each of openers) each.hidden = true;
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== marks);
   };
 }

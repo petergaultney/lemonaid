@@ -41,7 +41,14 @@ body.brief-tab nav.tabs .send { visibility:hidden; }
 /* While a turn runs, a square stop beside send, both slimmer, so the bar still fits a narrow phone. */
 nav.tabs .stop { flex:0 0 44px; padding:0; margin-left:auto; display:flex; align-items:center; justify-content:center; background:var(--danger); color:#fff; }
 nav.tabs .stop svg { width:18px; height:18px; }
-nav.tabs .stop:not([hidden]) + .send { margin-left:0; padding:0 14px; }
+nav.tabs .stop:not([hidden]) ~ .send { margin-left:0; padding:0 14px; }
+/* The brief's comments (brief_comments.js): on a phone, in send's place on the brief tab; else atop the brief. */
+nav.tabs .briefcomments { margin-left:auto; flex:0 0 auto; padding:0 14px; background:var(--raised); color:var(--text); white-space:nowrap; }
+nav.tabs .briefcomments.answered, #notepane .notebar .comments.answered { box-shadow:inset 0 0 0 2px var(--accent); }
+nav.tabs .stop:not([hidden]) ~ .briefcomments { margin-left:0; }
+body.chat-tab nav.tabs .briefcomments, body:has(#brief.reading, #brief.paged) nav.tabs .briefcomments { display:none; }
+body.brief-tab:not(:has(#brief.reading, #brief.paged)) nav.tabs .briefcomments:not([hidden]) ~ .send { display:none; }
+#brief > .briefcomments { position:sticky; top:0; display:block; z-index:2; margin:0 0 6px auto; box-shadow:0 0 0 4px var(--bg); font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
 main { flex:1; display:flex; min-height:0; }
 header, form, nav.tabs { flex-shrink:0; }
 #brief { flex:0 0 var(--brief, 42%); overflow:auto; padding:8px 14px; outline:none; }
@@ -58,13 +65,14 @@ header, form, nav.tabs { flex-shrink:0; }
 :root { --chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1' y='6' width='2.5' height='5' rx='.5'/%3E%3Crect x='4.75' y='3' width='2.5' height='8' rx='.5'/%3E%3Crect x='8.5' y='1' width='2.5' height='10' rx='.5'/%3E%3C/svg%3E"); }
 #pagechips .alone { margin-left:auto; font-size:12px; color:var(--muted); }
 #brief.paged:where(:not(.reading)) { display:flex; flex-direction:column; overflow:hidden; }
-#brief.paged #briefbody, #brief.paged > lemonaid-comments { display:none; }
+#brief.paged #briefbody, #brief.paged > lemonaid-comments, #brief.paged > .briefcomments { display:none; }
 /* A vault note read in the brief's place (vault_reader.js), and the button beside each link to one. */
 #brief.reading > :not(#notepane) { display:none !important; }
 .readhere { margin-left:6px; font:600 11px/16px var(--sans); color:var(--muted); background:var(--raised); border:0; border-radius:var(--r-pill); padding:1px 8px; cursor:pointer; vertical-align:baseline; }
-#notepane .notebar { position:sticky; top:-8px; z-index:1; display:flex; align-items:center; gap:10px; margin:-8px -14px 4px; padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--line); }
-#notepane .notebar b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#notepane .notebar { position:sticky; top:-8px; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:-8px -14px 4px; padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+#notepane .notebar b { flex:1 1 8em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #notepane .notebar .back { font:600 12px/18px var(--sans); color:var(--text); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#notepane .notebar .comments { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; white-space:nowrap; }
 #notepane .notebar .obsidian { font-size:12px; color:var(--muted); white-space:nowrap; }
 #notepane .notemeta { font-size:12px; color:var(--muted); margin-bottom:8px; overflow-wrap:anywhere; }
 #notepane .note { overflow-wrap:anywhere; }
@@ -213,12 +221,13 @@ textarea::placeholder { color:#6b7484; }
   textarea { font-size:16px; }  /* below 16px, a phone zooms the page into the box */
   #brief { flex:1; }
   #divider { display:none; }
+  #brief > .briefcomments { display:none; }  /* the bottom bar's stands in for it */
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe><div id="notepane" hidden></div></section>
+<section id="brief" tabindex="-1"><button type="button" class="briefcomments" hidden>Comments</button><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe><div id="notepane" hidden></div></section>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <div id="question" hidden></div>
@@ -227,7 +236,7 @@ textarea::placeholder { color:#6b7484; }
 <div id="how"></div></form>
 </section>
 </main>
-<nav class="tabs"><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="send" type="submit" form="say">send</button></nav>
+<nav class="tabs"><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a><button data-tab="brief">brief</button><button data-tab="chat" class="on">chat</button><button class="stop" type="button" title="stop its turn" aria-label="stop its turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button type="button" class="briefcomments" data-short hidden>Comments</button><button class="send" type="submit" form="say">send</button></nav>
 <script>
 const channel = new URLSearchParams(location.search).get("channel") || "";
 // The page's own elements, found once before any rendered content can carry the same ids.

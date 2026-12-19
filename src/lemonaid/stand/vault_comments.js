@@ -118,8 +118,9 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
       file: found.file, pass: "owner", name: note.author, within, ask, place,
       begin: thread => ({digest: current.digest, key: keys.get(thread)?.id}),
       whole: "The whole note", onWhole: false, settle: false, named: true,
-      lift: Math.max(0, innerHeight - within.closest("#brief").getBoundingClientRect().bottom),
+      lift: () => { const bar = document.querySelector("nav.tabs").getBoundingClientRect(); return bar.height ? innerHeight - bar.top : 0; },  // a phone's bottom bar stays usable
       holder: within.closest("#notepane"),  // hidden with the note, as on a phone's chat tab
+      openers: [...within.closest("#notepane").querySelectorAll(".notebar .comments")],
     });
   };
 };
