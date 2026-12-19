@@ -1,6 +1,6 @@
 import pytest
 
-from lemonaid import config
+from lemonaid import config, watch_config
 
 
 @pytest.mark.parametrize("outdated", [False, True])
@@ -64,3 +64,10 @@ def test_an_unknown_role_or_kind_warns_and_keeps_the_default(tmp_path, capsys):
     err = capsys.readouterr().err
     assert "[watch.roles.lead] is ignored" in err
     assert "[watch.roles.parent] wake must be a list" in err
+
+
+def test_a_review_gate_that_cannot_compile_is_ignored(capsys):
+    gates = watch_config.parse({"pr": {"review_gates": ["a{99999999999}", "ok"]}}).pr.review_gates
+
+    assert [g.pattern for g in gates] == ["ok"]
+    assert "ignored" in capsys.readouterr().err

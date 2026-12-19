@@ -1,6 +1,7 @@
 """Configurable review-thread filters, role wake lists, GitHub outage debounce, document
 plugins and watch sources for watchers."""
 
+import re
 import sys
 from collections import abc
 from dataclasses import dataclass, field
@@ -17,6 +18,7 @@ class PrConfig:
     skip_resolved: bool = False
     link_nudge: bool = True  # ask about a brief's PR links when they merge or close
     trusted_commenters: frozenset[str] = frozenset()  # "host/login", see _qualified
+    review_gates: tuple[re.Pattern[str], ...] = ()  # see _review_gates
 
 
 @dataclass
@@ -105,6 +107,23 @@ def _doc_plugins(data: object) -> tuple[command.Plugin, ...]:
     return plugin.parse(data.get("plugins", list(plugin.DEFAULT_ENTRIES)))
 
 
+def _review_gates(found: object) -> tuple[re.Pattern[str], ...]:
+    """Each entry is a regex over `<context>: <description>` of a failed commit status."""
+    if not isinstance(found, list) or not all(isinstance(g, str) for g in found):
+        print("Warning: [watch.pr] review_gates must be a list of patterns", file=sys.stderr)
+        return ()
+
+    gates = []
+    for entry in found:
+        try:
+            gates.append(re.compile(entry))
+        except (re.error, OverflowError) as e:
+            print(
+                f"Warning: [watch.pr] review_gates entry {entry!r} is ignored: {e}", file=sys.stderr
+            )
+    return tuple(gates)
+
+
 def parse(data: dict, tables: dict | None = None) -> WatchConfig:
     """*tables* is the whole config file, for each source's own table."""
     pr = data.get("pr", {})
@@ -130,6 +149,7 @@ def parse(data: dict, tables: dict | None = None) -> WatchConfig:
         pr=PrConfig(
             **values,
             trusted_commenters=frozenset(q for t in trusted if (q := _qualified(t))),
+            review_gates=_review_gates(pr.get("review_gates", [])),
         ),
         roles=_roles(data.get("roles", {})),
         github_debounce=_debounce(data.get("github_debounce", WatchConfig.github_debounce)),

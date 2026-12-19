@@ -266,9 +266,16 @@ def check_needs_attention(
 
 
 def _newest_timestamp(recent: list[dict]) -> float | None:
-    """The timestamp of the first entry of *recent*, newest first, that has one."""
+    """The timestamp of the first entry of *recent*, newest first, that has one. A message queued
+    for a lemon (`queue-operation`) isn't the lemon's turn moving, even while a dialog holds it."""
     return next(
-        (ts for entry in recent if (ts := parse_timestamp(entry.get("timestamp", "")))), None
+        (
+            ts
+            for entry in recent
+            if entry.get("type") != "queue-operation"
+            and (ts := parse_timestamp(entry.get("timestamp", "")))
+        ),
+        None,
     )
 
 
