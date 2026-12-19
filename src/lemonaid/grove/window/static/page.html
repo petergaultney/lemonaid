@@ -149,6 +149,11 @@ document.getElementById("placement").addEventListener("click", () => window.pywe
 document.getElementById("top").addEventListener("mousedown", e => {
   if (e.button === 0 && e.target.id !== "placement") window.pywebview.api.drag();
 });
+// A double-click on it fills the screen, as a title bar's does, where the window offers that.
+document.getElementById("top").addEventListener("dblclick", e => {
+  const api = window.pywebview.api;
+  if (!e.target.closest("#placement, #logo, .chip") && api.double_clicked_bar) api.double_clicked_bar();
+});
 // Back to the whole grove with nothing under way, as it opens after a jump or once hidden.
 function wholeGrove() {
   typed = ""; drag = press = moving = search = dot = selecting = focus = null; flipped = false;

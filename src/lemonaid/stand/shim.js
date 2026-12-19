@@ -57,7 +57,7 @@
     // Leaving the grove (Backspace or Escape at the whole grove, Space, q) goes back to the last lemon,
     // unless the local grove window shows this page (the grove switcher brought it there), whose
     // own Python hides it and places it as on its own grove.
-    ...Object.fromEntries(["dismiss", "to_terminal", "drag", "stick"].map(name => [name, async () => {
+    ...Object.fromEntries(["dismiss", "to_terminal", "drag", "double_clicked_bar", "stick"].map(name => [name, async () => {
       if (native && native[name]) return native[name]();
       if (name === "dismiss" || name === "to_terminal") return window.groveBack && window.groveBack();
     }])),
