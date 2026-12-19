@@ -215,7 +215,7 @@ def test_a_reply_to_a_thread_the_note_doesnt_have_now_is_refused(vault, brief, t
     answer = _add(vault, _sent(vault, thread=thread, body="Because."))
 
     assert answer == {
-        "problem": "can't add it to the note: that thread isn't in the note as it is now: open it again"
+        "problem": "can't add it to the note: that thread isn't in the file as it is now: open it again"
     }
     assert note.read_text() == was
 

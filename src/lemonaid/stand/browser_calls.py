@@ -12,6 +12,7 @@ from ..harness import askers
 from ..inbox import db, pins
 from . import (
     attachments,
+    brief_comments,
     brief_page,
     commands,
     drafts,
@@ -98,6 +99,16 @@ class WebApi(api.Api):
         at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         vaults = tuple(self._shared.config.brief.vaults)
         return vault_comments.add(channel, sent, vaults, configured.plugins(), owner, at)
+
+    def brief_threads(self, owner: str, channel: str) -> dict:
+        return brief_comments.read(channel, configured.plugins(), owner)
+
+    def brief_comment(self, owner: str, channel: str, sent: dict) -> dict:
+        if not isinstance(sent, dict):
+            raise TypeError("a comment is an object")
+
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        return brief_comments.add(channel, sent, configured.plugins(), owner, at)
 
     def talk(self, channel: str) -> dict:
         return lemon.talk(channel)
@@ -197,6 +208,8 @@ CALLS = frozenset(
         "answer",
         "attach",
         "block_refusal",
+        "brief_comment",
+        "brief_threads",
         "clear_draft",
         "commands",
         "data",
@@ -240,4 +253,6 @@ CALLS = frozenset(
         "vaults",
     }
 )
-AS_OWNER = frozenset({"vault_note", "vault_comment"})  # the server passes `_owner()` first
+AS_OWNER = frozenset(
+    {"brief_threads", "brief_comment", "vault_note", "vault_comment"}
+)  # the server passes `_owner()` first

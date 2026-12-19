@@ -46,6 +46,9 @@ class _Calls:
     def name_grove(self, name, color):
         return ""
 
+    def brief_threads(self, owner, channel):
+        return {"owner": owner, "channel": channel}
+
 
 @pytest.fixture
 def seen():
@@ -133,6 +136,19 @@ def test_the_icon_is_served_as_an_image(served):
 def test_api_calls_reach_the_window_api(served):
     assert _post(served + "/api/data", []) == (200, {"blocks": []})
     assert _post(served + "/api/search", ["barn"]) == (200, ["barn"])
+
+
+@pytest.mark.parametrize(("only_me", "owner"), [(False, ""), (True, "Ada")])
+def test_an_owners_call_is_made_as_the_owner_only_when_the_browser_is_trusted(seen, only_me, owner):
+    handler = server._handler(_Calls(), {}, seen, reader_name="Ada", only_me=only_me)
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/api/brief_threads"
+        assert _post(url, ["claude:abc"]) == (200, {"owner": owner, "channel": "claude:abc"})
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
 
 
 def test_a_cold_usage_cache_answers_null(served):

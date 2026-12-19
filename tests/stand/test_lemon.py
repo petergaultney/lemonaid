@@ -17,7 +17,7 @@ from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
 from lemonaid.pages import state, store
 from lemonaid.pages.comments import log
-from lemonaid.stand import attachments, lemon, stops
+from lemonaid.stand import attachments, lemon, stops, vault_notes
 
 CHANNEL = "claude:abc"
 
@@ -52,6 +52,7 @@ def test_view_shows_the_brief_and_how_text_goes_in(worker):
     assert "Worker" in shown["brief"]["sections"][0]["card"]  # drawn as the inbox's brief pane
     assert "<span style=" in shown["brief"]["sections"][0]["card"]
     assert shown["pinned"] is False
+    assert shown["brief"]["digest"] == vault_notes.digest(worker.read_text())
 
 
 def test_a_lemon_with_no_brief_gets_the_card_one_with_a_brief_gets():

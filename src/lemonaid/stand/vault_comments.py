@@ -21,7 +21,7 @@ from ..doc_plugins import document, write
 from ..plugins import running
 from ..plugins.command import Plugin
 from ..watch import subscriptions
-from . import note_spans, note_threads, vault_notes
+from . import note_spans, thread_replies, vault_notes
 
 _lock = threading.Lock()  # one comment written at a time
 
@@ -99,37 +99,6 @@ def _write(root: Path, file: str, read: _Found, text: str | None) -> None:
     _replace(root, file, read, text)
 
 
-def _thread(
-    plugins: abc.Sequence[Plugin], path: Path, text: str, thread: object
-) -> tuple[Plugin, str]:
-    """The plugin that reports *thread*, a thread id as the page has it (note_threads.for_page),
-    in *text* now, and its key for it."""
-    found = [
-        (plugin, t.key)
-        for plugin, reading in zip(plugins, document.threads(plugins, path, text, ()), strict=True)
-        for t in reading.reading.threads
-        if note_threads.thread_id(reading.plugin, t.key) == thread
-    ]
-    if len(found) != 1:
-        raise ValueError("that thread isn't in the note as it is now: open it again")
-
-    return found[0]
-
-
-def _reply(
-    plugin: Plugin, key: str, path: Path, text: str, signed: str, body: str, at: str
-) -> str | None:
-    """*text* with a reply in *plugin*'s thread *key*; None if the plugin wrote it itself."""
-    try:
-        return write.comment(plugin, path, text, signed, key, body, at)
-    except running.Refused as error:
-        if str(error) == write.UNKNOWN:
-            raise running.Failed(
-                f"{plugin.name} doesn't write comments: reply in Obsidian"
-            ) from error
-        raise running.Failed(f"{plugin.name}: {error}") from error
-
-
 def _added(
     root: Path,
     note: vault_notes.Note,
@@ -146,13 +115,13 @@ def _added(
 
         path = root / note.file
         if thread := sent.get("thread"):
-            plugin, key = _thread(plugins, path, read.text, thread)
+            plugin, key = thread_replies.found(plugins, path, read.text, thread)
             _unchanged(root, note.file, read)
             _write(
                 root,
                 note.file,
                 read,
-                _reply(plugin, key, path, read.text, signed, sent["body"], at),
+                thread_replies.reply(plugin, key, path, read.text, signed, sent["body"], at),
             )
             return ""
 
