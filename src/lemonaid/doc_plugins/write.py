@@ -31,6 +31,7 @@ def _ask(
     where: tuple[int, int] | str,
     body: str,
     at: str,
+    checked: abc.Sequence[tuple[str, str]],
 ) -> str:
     anchor = (
         [("start", str(where[0])), ("end", str(where[1]))]
@@ -43,6 +44,7 @@ def _ask(
         [
             ("author", author),
             *anchor,
+            *checked,
             ("at", at),
             *(("body", line) for line in body.replace("\r\n", "\n").split("\n")),
         ],
@@ -58,20 +60,22 @@ def comment(
     where: tuple[int, int] | str,
     body: str,
     at: str,
+    checked: abc.Sequence[tuple[str, str]] = (),
 ) -> str | None:
     """None once *plugin* has written *author*'s comment into the file at *path* itself, else
     *text*, that file's content, with the comment in it for lemonaid to write: on the characters
     `text[start:end]` for a range, or as a reply to the comment with that id for a string.
-    Raises plugins.running.Failed with the plugin's reason."""
+    *checked* are the fields that name the file the caller checked, sent only to a plugin that
+    writes it (`write-comment`). Raises plugins.running.Failed with the plugin's reason."""
     try:
-        if _ask("write-comment", plugin, path, text, author, where, body, at) == WROTE:
+        if _ask("write-comment", plugin, path, text, author, where, body, at, checked) == WROTE:
             return None
     except running.Refused as error:
         if str(error) != "unknown operation write-comment":
             raise
     except running.Failed as error:
         raise Unconfirmed(f"{plugin.name} {error}") from error
-    return _ask("comment", plugin, path, text, author, where, body, at)
+    return _ask("comment", plugin, path, text, author, where, body, at, ())
 
 
 def by_first(
@@ -82,6 +86,7 @@ def by_first(
     where: tuple[int, int] | str,
     body: str,
     at: str,
+    checked: abc.Sequence[tuple[str, str]] = (),
 ) -> str | None:
     """`comment`, asked of each of *plugins* in turn until one does not answer that it has no
     `comment` operation. Raises plugins.running.Failed when none has it, or with the name and
@@ -89,7 +94,7 @@ def by_first(
     file."""
     for plugin in plugins:
         try:
-            return comment(plugin, path, text, author, where, body, at)
+            return comment(plugin, path, text, author, where, body, at, checked)
         except Unconfirmed:
             raise
         except running.Refused as error:

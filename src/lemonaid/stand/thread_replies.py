@@ -27,11 +27,19 @@ def found(
 
 
 def reply(
-    plugin: Plugin, key: str, path: Path, text: str, signed: str, body: str, at: str
+    plugin: Plugin,
+    key: str,
+    path: Path,
+    text: str,
+    signed: str,
+    body: str,
+    at: str,
+    checked: abc.Sequence[tuple[str, str]] = (),
 ) -> str | None:
-    """*text* with a reply in *plugin*'s thread *key*; None if the plugin wrote it itself."""
+    """*text* with a reply in *plugin*'s thread *key*; None if the plugin wrote it itself.
+    *checked* names the file the caller checked (write.comment)."""
     try:
-        return write.comment(plugin, path, text, signed, key, body, at)
+        return write.comment(plugin, path, text, signed, key, body, at, checked)
     except running.Refused as error:
         if str(error) == write.UNKNOWN:
             raise running.Failed(

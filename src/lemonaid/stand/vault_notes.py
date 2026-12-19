@@ -34,6 +34,7 @@ class Note(ty.NamedTuple):
 class Opened(ty.NamedTuple):
     text: str
     changed: float  # its modification time, in seconds
+    file: tuple[int, int] = (0, 0)  # the device and inode of the file this text was read from
 
 
 def note(vault: object, file: object) -> Note | None:
@@ -119,7 +120,7 @@ def opened(at: int, name: str) -> Opened:
         if about.st_size > MAX_BYTES or len(content) > MAX_BYTES:
             raise ValueError(f"the note is over {MAX_BYTES // 1_000_000} MB")
 
-        return Opened(content.decode("utf-8"), about.st_mtime)
+        return Opened(content.decode("utf-8"), about.st_mtime, (about.st_dev, about.st_ino))
 
 
 def _open(root: Path, file: str) -> Opened:

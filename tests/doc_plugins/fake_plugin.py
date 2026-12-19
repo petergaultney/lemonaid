@@ -81,9 +81,16 @@ while first := stdin.readline():
         continue
 
     if operation == "write-comment" and "--writes" in flags:
+        asked = dict(fields)
         with open(path, encoding="utf-8", newline="") as file:
             held = file.read()
-        if held != text:
+            seen = os.fstat(file.fileno())
+        if "inode" in asked and (asked["device"], asked["inode"]) != (
+            str(seen.st_dev),
+            str(seen.st_ino),
+        ):
+            stdout.write(b"error not the file you read\n")
+        elif held != text:
             stdout.write(b"error the file changed\n")
         else:
             with open(path, "w", encoding="utf-8", newline="") as file:
