@@ -282,3 +282,45 @@ def test_a_plugin_that_wrote_but_didnt_say_so_leaves_the_reader_to_check(vault, 
 
     assert answer["problem"].startswith("the comment may or may not be in the note (fake exited")
     assert note.read_text().count("%% Ada: Is that so?") == 1
+
+
+def test_a_plugin_that_writes_refuses_a_note_replaced_after_the_stand_checked_it(
+    vault, brief, monkeypatch
+):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    checked = vault_comments._unchanged
+
+    def then_replaced(*args):
+        checked(*args)
+        (vault / "Plans" / "copy.md").write_text(note.read_text())
+        (vault / "Plans" / "copy.md").replace(note)  # the same text, another file
+
+    monkeypatch.setattr(vault_comments, "_unchanged", then_replaced)
+
+    assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
+        "problem": "the comment wasn't added: fake: not the file you read"
+    }
+    assert "%% Ada" not in note.read_text()
+
+
+def test_a_note_replaced_while_the_stand_first_reads_it_is_refused(vault, brief, monkeypatch):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    opened = vault_notes.opened
+    replaced = []
+
+    def read_then_replaced(at, name):
+        read = opened(at, name)
+        if not replaced:
+            replaced.append(True)
+            (vault / "Plans" / "copy.md").write_text(note.read_text())
+            (vault / "Plans" / "copy.md").replace(note)  # the same text, another file
+        return read
+
+    monkeypatch.setattr(vault_notes, "opened", read_then_replaced)
+
+    assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
+        "problem": "can't add it to the note: the note changed while the comment was being added"
+    }
+    assert "%% Ada" not in note.read_text()

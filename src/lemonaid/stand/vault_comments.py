@@ -44,7 +44,9 @@ def watched(brief: str, path: Path, roots: tuple[Path, ...]) -> bool:
 class _Found(ty.NamedTuple):
     folder: int  # the caller closes it
     text: str
-    identity: tuple[int, int, int]  # the folder's device and inode, and the file's inode
+    identity: tuple[
+        int, int, int, int
+    ]  # the folder's device and inode, the file's device and inode
 
 
 def _found(root: Path, file: str) -> _Found:
@@ -54,8 +56,7 @@ def _found(root: Path, file: str) -> _Found:
         name = file.rsplit("/", 1)[-1]
         read = vault_notes.opened(at, name)
         where = os.fstat(at)
-        inode = os.stat(name, dir_fd=at, follow_symlinks=False).st_ino
-        return _Found(at, read.text, (where.st_dev, where.st_ino, inode))
+        return _Found(at, read.text, (where.st_dev, where.st_ino, *read.file))
     except BaseException:
         os.close(at)
         raise
@@ -90,6 +91,16 @@ def _replace(root: Path, file: str, was: _Found, text: str) -> None:
         raise
 
 
+def _checked(root: Path, read: _Found) -> tuple[tuple[str, str], ...]:
+    """What names the note the stand checked, for a plugin that writes it (`write-comment` in
+    docs/doc-plugins.md)."""
+    return (
+        ("device", str(read.identity[2])),
+        ("inode", str(read.identity[3])),
+        ("within", str(root)),
+    )
+
+
 def _write(root: Path, file: str, read: _Found, text: str | None) -> None:
     """*text*, a plugin's answer, in place of the note, unless the plugin wrote it itself (None)."""
     if text is None:
@@ -121,7 +132,9 @@ def _added(
                 root,
                 note.file,
                 read,
-                thread_replies.reply(plugin, key, path, read.text, signed, sent["body"], at),
+                thread_replies.reply(
+                    plugin, key, path, read.text, signed, sent["body"], at, _checked(root, read)
+                ),
             )
             return ""
 
@@ -142,7 +155,9 @@ def _added(
             root,
             note.file,
             read,
-            write.by_first(plugins, path, read.text, signed, where, sent["body"], at),
+            write.by_first(
+                plugins, path, read.text, signed, where, sent["body"], at, _checked(root, read)
+            ),
         )
         return ""
     finally:
