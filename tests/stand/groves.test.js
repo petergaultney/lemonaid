@@ -48,6 +48,37 @@ test("a grove is added by name and address, and removed", () => {
   assert.deepEqual(listed(api), []);
 });
 
+test("a grove stored twice, under either scheme, is listed once and removed whole", () => {
+  const local = {"lemonaid-groves": JSON.stringify([
+    {name: "home", url: "http://home-server:8770/", mine: true},
+    {name: "home again", url: "https://home-server:8770/"},
+    {name: "home dup", url: "http://home-server:8770/"},
+  ])};
+  const {api} = page("http://work.local:8770/groups", {local});
+
+  assert.equal(api.list().length, 1);
+  assert.equal(api.add("x", "https://home-server:8770/"), "That grove is listed already; edit it above");
+  api.remove(api.list()[0].url);
+  assert.deepEqual(listed(api), []);
+});
+
+test("an alias saved here wins over one another grove taught, in either order", () => {
+  for (const stored of [
+    [{name: "taught", url: "http://home-server:8770/"}, {name: "mine", url: "https://home-server:8770/", mine: true}],
+    [{name: "mine", url: "https://home-server:8770/", mine: true}, {name: "taught", url: "http://home-server:8770/"}],
+  ]) {
+    const {api} = page("http://work.local:8770/groups", {local: {"lemonaid-groves": JSON.stringify(stored)}});
+
+    assert.deepEqual(listed(api), ["mine https://home-server:8770/"]);
+  }
+});
+
+test("groves get letters from their names, each free", () => {
+  const {api} = page("http://work.local:8770/groups");
+
+  assert.deepEqual(Array.from(api.lettered(["home server", "hq", "work", "Home"])), ["h", "q", "w", "o"]);
+});
+
 test("a switch carries the list and the grove it came from in the fragment", () => {
   const {api, context} = page("http://work.local:8770/groups", {window: {groveName: "work"}});
   api.add("home", "http://home-server:8770/");

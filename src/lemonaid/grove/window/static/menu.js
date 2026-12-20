@@ -188,6 +188,7 @@ function showHelp() {
     ["click a lemon's row", "jump to that lemon; on its other page, a PR number opens the PR"],
     ["right-click", "a lemon's, tree's or block's edits: rename, snooze, archive, pin, move to a group or another lemon's tree, end it or its whole tree; recolor a block"],
     ["tab", zoomed ? "choose from the keyboard: a letter, .s1, $ and a letter for the whole tree, or # for the block; then its edit's letter" : "choose from the keyboard: a block's digit first"],
+    ...(window.groveKeys ? [[`${window.groveKeys.prefix} then g`, "switch groves, or the logo opens the picker: a letter or number picks one"]] : []),
     ["/", "search Brief-IDs, sessions and names; ↑ ↓ choose, enter jumps"],
     [`hold ${flipKey}`, zoomed ? "each lemon's PRs, branch, model and context" : "each tree's mid-turn lemons, fullest context and latest report"],
     ["- +", "smaller or larger labels in this view"],

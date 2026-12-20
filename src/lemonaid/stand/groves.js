@@ -60,7 +60,8 @@
 
     return kept || served;
   };
-  const others = () => clean(read()).filter(g => !same(g.url, self()));
+  // One entry per grove, the one saved here (`mine`) in preference to one another grove taught.
+  const others = () => clean(read()).filter(g => !same(g.url, self())).filter((g, i, all) => all.find(o => same(o.url, g.url) && (o.mine || !all.some(m => m.mine && same(m.url, g.url)))) === g);
   const here = () => shown(own());
   const list = () => others().map(shown);
   // Whether a page's title names the grove: once someone named or colored it, here or on its
@@ -76,17 +77,17 @@
   const named = (name, url, color) => {
     if (!url) return "That isn't an address, such as http://home-server:8770/";
     if (!name.trim()) return "Give it a name";
-    const own = clean(read()), at = own.findIndex(g => g.url === url), entry = {name: name.trim().slice(0, 60), url, color: color || "", mine: true};
+    const own = clean(read()), at = own.findIndex(g => same(g.url, url)), entry = {name: name.trim().slice(0, 60), url, color: color || "", mine: true};
     write(at < 0 ? [...own, entry] : own.map((g, i) => i === at ? entry : g));
     return "";
   };
   const add = (name, typed, color = "") => {
     const url = base(typed);
     if (url && same(url, self())) return "That's this grove; edit it above";
-    if (list().some(g => g.url === url)) return "That grove is listed already; edit it above";
+    if (list().some(g => same(g.url, url))) return "That grove is listed already; edit it above";
     return named(name, url, color);
   };
-  const remove = url => write(clean(read()).filter(g => g.url !== url || same(url, self())));
+  const remove = url => write(clean(read()).filter(g => !same(g.url, url) || same(url, self())));
   const repainting = change => (...args) => { const said = change(...args); paint(); return said; };
 
   // The desktop window's own Python, which shim.js keeps as `groveNative` on the canvas.
@@ -143,8 +144,8 @@
     const theirs = (Array.isArray(shows) ? shows : []).filter(g => g && typeof g.url === "string" && !same(g.url, self()));
     const urls = new Set(theirs.map(g => g.url)), kept = list();
     return [
-      ...kept.map(g => ({...g, windowed: urls.has(g.url)})),
-      ...theirs.filter(g => !kept.some(k => k.url === g.url)).map(g => shown({name: String(g.name || g.url || "this machine"), url: g.url, color: "", windowed: true})),
+      ...kept.map(g => ({...g, saved: true, windowed: urls.has(g.url)})),
+      ...theirs.filter(g => !kept.some(k => k.url === g.url)).map(g => shown({name: String(g.name || g.url || "this machine"), url: g.url, color: "", saved: false, windowed: true})),
     ];
   };
   const go = grove => (grove.windowed ? native().show_grove(grove.url) : open(grove));
@@ -156,19 +157,32 @@
 
   const dot = g => `<i style="display:inline-block;flex:0 0 auto;width:14px;height:14px;border-radius:50%;background:${esc(g.color)};margin-right:10px;vertical-align:-1px"></i>`;
 
-  // The picker: this grove, then each other one to switch to, by tap or by its number.
+  // Letters as the terminal grove gives its trees (`pick_letter` in grove/layout/labels.py).
+  const LETTERS = "abcdefghijklmnopqrstuvwxyz";
+  const lettered = names => {
+    const taken = new Set();
+    return names.map(name => {
+      const lowered = name.toLowerCase();
+      const found = [...lowered.split(/\s+/).map(w => w[0] || ""), ...lowered, ...LETTERS].find(c => LETTERS.includes(c) && !taken.has(c)) || "";
+      taken.add(found);
+      return found;
+    });
+  };
+
+  // The picker: this grove, then each other one to switch to.
   let sheet = null;
   const close = () => { if (sheet) { sheet.remove(); sheet = null; } };
-  let choices = [];
+  let choices = [], letters = [];
   const pick = async () => {
     close();
     choices = await every();
+    letters = lettered(choices.map(g => g.name));
     const me = here();
     sheet = document.createElement("div");
     sheet.id = "groves";
     sheet.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.45);display:flex;justify-content:center;font:16px system-ui,sans-serif;align-items:" + (matchMedia("(pointer: fine)").matches ? "center" : "flex-end");
     const row = "display:block;width:100%;box-sizing:border-box;min-height:52px;padding:12px 16px;margin-top:6px;border:0;border-radius:10px;text-align:left;font:inherit;color:inherit;text-decoration:none";
-    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${i < 9 ? `<small style="float:right;opacity:0.5">${i + 1}</small>` : ""}</button>`);
+    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${letters[i] ? `<small style="float:right;opacity:0.5">${letters[i]}${i < 9 ? ` · ${i + 1}` : ""}</small>` : ""}</button>`);
     sheet.innerHTML = `<div style="width:min(480px,100%);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:14px;background:var(--surface,#161b24);color:var(--text,#e6e9ef)">`
       + `<div style="opacity:0.75;padding:0 4px 4px">${dot(me)}In <b>${esc(me.name)}</b>. Switch to:</div>`
       + (rows.length ? rows.join("") : `<div style="margin-top:10px;padding:0 4px">No other groves yet.</div>`)
@@ -184,9 +198,9 @@
   };
   document.addEventListener("keydown", e => {
     if (!sheet) return;
-    const at = Number(e.key) - 1;
+    const at = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : letters.indexOf(e.key.toLowerCase());
     if (e.key === "Escape") close();
-    else if (at >= 0 && at < choices.length) { close(); go(choices[at]); }
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && at >= 0 && at < choices.length) { close(); go(choices[at]); }
     else return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -252,6 +266,6 @@
   if (typeof setInterval === "function") setInterval(ask, ASK_SECONDS * 1000);
   document.addEventListener?.("visibilitychange", ask);
 
-  window.groveGroves = {here, list, titled, every, add: repainting(add), edit, remove: repainting(remove), open, go, merge, dot, heard};
+  window.groveGroves = {lettered, here, list, titled, every, add: repainting(add), edit, remove: repainting(remove), open, go, merge, dot, heard};
   window.grovePick = pick;
 })();
