@@ -14,6 +14,7 @@ from . import (
     failure_state,
     notes,
     own_edits,
+    pr_detector,
     scout_pollers,
     scout_sources,
     subscriptions,
@@ -142,8 +143,10 @@ class Scout:
                         )
                         if wake_with := getattr(poll, "wake_with", None):
                             wake_with(self.wake)  # a watch source's plugin wakes it
-                    poll()
+                    result = poll()
                     failure_state.clear(failed)
+                    if result is pr_detector.FINISHED:
+                        return
                 except delivery.Failed:
                     break
                 except (OSError, ValueError, RuntimeError) as error:

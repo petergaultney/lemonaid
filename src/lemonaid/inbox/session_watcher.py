@@ -19,44 +19,18 @@ from ..harness import claude, openclaw, opencode
 from ..harness.claude import live_sessions
 from ..harness.codex import turns
 from ..hooks import end_reports
-from ..lemon_watchers import ModelInfo, start_unified_watcher, tty_processes, watcher
+from ..lemon_watchers import start_unified_watcher, tty_processes, watcher
 from ..restore import auto, front_ends, loss, readiness
 from ..watch import codex_waiter
-from . import db, ended, teardown_evidence
+from . import db, ended, session_snapshot, teardown_evidence
 
-_ActiveRow = tuple[str, str, str, float, bool, str | None, str, str | None]
-_SessionOrder = tuple[int, int, int]  # tmux.navigation.SessionOrder, without importing tmux
 _LOSS_SECONDS = 30.0  # between checks for lemons lost with their terminal server
 _READY_SECONDS = 60.0  # between checks of which running lemons a restore would miss
 
 
-def active_sessions() -> list[_ActiveRow]:
-    """Every live session with a session ID and directory, switchable or not.
-
-    Stale cleanup archives dead sessions regardless of where they can be switched from.
-    Each is (channel, session_id, cwd, created_at, is_unread, tty, message, switch_source).
-    A lemon lost with its terminal server, or whose harness crashed, is left out: nothing
-    about its pane or tty says anything about it now, and restore needs its row as it is.
-    """
+def active_sessions() -> list[session_snapshot.ActiveRow]:
     with db.connect() as conn:
-        notifications = db.get_active(conn, switch_source=None)
-
-    return [
-        (
-            n.channel,
-            n.metadata["session_id"],
-            n.metadata["cwd"],
-            n.created_at,
-            n.is_unread,
-            n.metadata.get("tty"),
-            n.message,
-            n.switch_source,
-        )
-        for n in notifications
-        if n.metadata.get("session_id")
-        and n.metadata.get("cwd")
-        and not ended.revivable(n.metadata)
-    ]
+        return session_snapshot.active_sessions(db.get_active(conn))
 
 
 def mark_channel_read(channel: str) -> int:
@@ -84,48 +58,6 @@ def update_channel_message(channel: str, message: str) -> int:
         return db.update_message(conn, channel, message)
 
 
-def recorded_sockets() -> dict[str, str]:
-    """Which tmux server each active session was last seen on.
-
-    The watcher asks tmux whether a pane is still there, and a pane on
-    another server is absent from this one's listing for reasons that have
-    nothing to do with the session being alive.
-    """
-    with db.connect() as conn:
-        return {
-            n.channel: socket
-            for n in db.get_active(conn, switch_source="tmux")
-            if (socket := n.metadata.get("tmux_socket"))
-        }
-
-
-def recorded_tmux_session_orders() -> dict[str, _SessionOrder]:
-    """Each active channel's tmux identity, if recorded by its own hook."""
-    with db.connect() as conn:
-        orders: dict[str, _SessionOrder] = {}
-        for notification in db.get_active(conn, switch_source="tmux"):
-            value = notification.metadata.get("tmux_session_order")
-            if (
-                isinstance(value, list)
-                and len(value) == 3
-                and all(isinstance(part, int) for part in value)
-            ):
-                orders[notification.channel] = (value[0], value[1], value[2])
-        return orders
-
-
-def recorded_tmux_pane_ids() -> dict[str, str]:
-    """Each active channel's recorded tmux pane id, if its own hook recorded one."""
-    with db.connect() as conn:
-        return {
-            n.channel: value[0]
-            for n in db.get_active(conn, switch_source="tmux")
-            if isinstance(value := n.metadata.get("tmux_pane_identity"), list)
-            and value
-            and isinstance(value[0], str)
-        }
-
-
 def protected_brief_channels(brief_status_of: abc.Callable[[Path], str]) -> set[str]:
     """Channels whose attached brief is waiting for a person to act."""
     with db.connect() as conn:
@@ -135,11 +67,8 @@ def protected_brief_channels(brief_status_of: abc.Callable[[Path], str]) -> set[
             if not teardown_evidence.applies(n)
         ]
         paths = attached.by_channel(conn, channels)
-    return {
-        channel
-        for channel, path in paths.items()
-        if brief_status_of(path) in status_registry.yours(config.brief_statuses())
-    }
+    yours = status_registry.yours(config.brief_statuses())
+    return {channel for channel, path in paths.items() if brief_status_of(path) in yours}
 
 
 def locate_sessions(active: list[tuple]) -> dict[str, str | ty.Literal[False] | None]:
@@ -157,23 +86,12 @@ def locate_sessions(active: list[tuple]) -> dict[str, str | ty.Literal[False] | 
     return handlers.where_sessions_are(sessions)
 
 
-def recorded_models() -> dict[str, ModelInfo]:
-    with db.connect() as conn:
-        return {
-            n.channel: ModelInfo(provider, model)
-            for n in db.get_active(conn, switch_source=None)
-            if isinstance((provider := n.metadata.get("model_provider")), str)
-            and isinstance((model := n.metadata.get("model")), str)
-            and model
-        }
-
-
 def record_channel_location(
     channel: str,
     session: str,
     window: str,
     socket: str | None = None,
-    session_order: _SessionOrder | None = None,
+    session_order: session_snapshot.SessionOrder | None = None,
 ) -> None:
     """Note where a session is sitting, so `tmux restore` can rebuild it.
 
@@ -288,8 +206,10 @@ def start(
         )
     )
 
+    rows: list[db.Notification] = []
+
     def active() -> list[tuple]:
-        nonlocal last_repair, last_loss, last_ready, was_up
+        nonlocal rows, last_repair, last_loss, last_ready, was_up
         now = time.monotonic()
         if last_repair is None or now - last_repair >= 10:
             last_repair = now
@@ -330,7 +250,10 @@ def start(
             last_ready = now
             with db.connect() as conn:
                 readiness.check(conn, config)
-        return active_sessions()
+        # The watcher reads all four metadata maps immediately after get_active.
+        with db.connect() as conn:
+            rows = db.get_active(conn)
+        return session_snapshot.active_sessions(rows)
 
     start_unified_watcher(
         backends=ty.cast(list, [claude.watcher, openclaw.watcher, opencode.watcher]),
@@ -342,10 +265,10 @@ def start(
         record_location=record_channel_location,
         record_model=record_channel_model,
         record_context=record_channel_context,
-        models=recorded_models,
-        sockets=recorded_sockets,
-        session_orders=recorded_tmux_session_orders,
-        pane_ids=recorded_tmux_pane_ids,
+        models=lambda: session_snapshot.recorded_models(rows),
+        sockets=lambda: session_snapshot.recorded_sockets(rows),
+        session_orders=lambda: session_snapshot.recorded_tmux_session_orders(rows),
+        pane_ids=lambda: session_snapshot.recorded_tmux_pane_ids(rows),
         locate_sessions=locate_sessions,
         auto_read_patterns=config.inbox.auto_read,
         mark_read_after_turn=mark_channel_read_after_turn,

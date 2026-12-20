@@ -4,10 +4,8 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import pr_states, pr_url, watch_config
 from ..config import load_config
 from ..doc_plugins import configured
-from ..launch import end
 from ..log import get_logger
 from ..sources import plugin, problems
 from . import (
@@ -21,18 +19,13 @@ from . import (
     mention_events,
     notes,
     notification_events,
-    own_edits,
-    own_pushes,
     path_presence,
-    pr_activity,
-    pr_events,
+    pr_detector,
     pr_poller,
-    pr_wait,
     repo_activity,
     repo_events,
     review_events,
     review_requests,
-    roles,
     source_events,
     subscriptions,
     turns,
@@ -239,6 +232,9 @@ def open_poller(
         )
         return lambda: briefs_events.poll(watch, deliver)
 
+    if spec.kind == "pr":
+        return pr_detector.open_pr(spec, root, directory, me, writer, deliver, signatures)
+
     settings = load_config().watch
     if source := plugin.named(settings.sources, spec.kind):
         return source_events.Poller(
@@ -280,65 +276,4 @@ def open_poller(
             lambda: notification_events.poll(stem, spec.target[1:], deliver, spec.backlog),
         )
 
-    repo, number = spec.target
-    stem = pr_wait.state_stem(directory, repo, int(number), me)
-    trusted = watch_config.logins_on(settings.pr.trusted_commenters, pr_url.HOST)
-    wake = roles.wake(spec.role or roles.AUTHOR, settings.roles)
-    if writer:
-        own_pushes.register(own_edits.root(), writer)
-    head, retry_at = spec.head, 0.0
-    reported = pr_events.reported_state(stem)
-    # a mention that closed before this lemon first saw it is old news
-    finished = reported == "MERGED" or (
-        spec.role == roles.MENTION
-        and (reported == "CLOSED" or (not reported and pr_states.is_finished(repo, number)))
-    )
-    failed = failure_state.path(root, spec, "github")
-
-    def pr() -> None:
-        nonlocal head, finished, retry_at
-        if finished or time.monotonic() < retry_at:
-            return
-
-        pr_poller.interested(
-            repo, int(number), root.name, comments=spec.comments and roles.COMMENTS in wake
-        )
-        snapshot = pr_activity.fetch(
-            repo,
-            int(number),
-            (spec.me, *spec.legacy, *signatures),
-            skip_outdated=spec.skip_outdated,
-            skip_resolved=spec.skip_resolved,
-            source=pr_poller.read,
-        )
-        if snapshot is None:
-            _log.warning("Cannot read GitHub for %s#%s", repo, number)
-            retry_at = time.monotonic() + github_failures.failed(
-                root, failed, f"{repo}#{number}", deliver, spec.interval, settings.github_debounce
-            )
-            return
-
-        github_failures.recovered(root, failed)
-        pr_states.record(repo, number, snapshot.state)
-        pr_events.poll(
-            stem,
-            int(number),
-            snapshot,
-            deliver,
-            head=head if not stem.with_suffix(".head.json").exists() else "",
-            comments=spec.comments,
-            ci=spec.ci,
-            own_head=lambda value: own_pushes.is_own(own_edits.root(), writer, value),
-            trusted=trusted,
-            wake=wake,
-            mentioned=spec.mentioned,
-            repo=repo,
-            ending=lambda: end.hint.lines(root.name, f"https://{pr_url.HOST}/{repo}/pull/{number}"),
-        )
-        head = ""
-        # a closed PR can reopen, so it is still read unless the brief only links to it
-        finished = snapshot.state == "MERGED" or (
-            spec.role == roles.MENTION and snapshot.state == "CLOSED"
-        )
-
-    return pr
+    raise ValueError(f"Unknown watch source: {spec.kind}")

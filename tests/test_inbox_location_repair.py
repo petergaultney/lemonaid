@@ -93,7 +93,11 @@ def test_watcher_repairs_on_startup_and_periodically(monkeypatch):
     with db.connect() as conn:
         assert db.get(conn, row.id).metadata["tty"] == _AUTHOR["tty"]
         _add(conn, "codex:author", _REVIEWER)
+    assert callbacks["pane_ids"]()["codex:author"] == "%2"
     callbacks["get_active"]()
+    assert callbacks["pane_ids"]()["codex:author"] == "%4"
+    assert callbacks["sockets"]()["codex:author"] == "/tmp/server"
+    assert callbacks["session_orders"]()["codex:author"] == (20, 10, 1)
     with db.connect() as conn:
         assert db.get(conn, row.id).metadata["tty"] == _REVIEWER["tty"]
     callbacks["get_active"]()

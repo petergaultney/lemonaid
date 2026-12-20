@@ -34,7 +34,7 @@ def _in_block(markdown: str, start: int, end: int) -> abc.Iterator[tuple[int, in
 
 
 def _hidden(markdown: str) -> abc.Iterator[tuple[int, int]]:
-    if "<" not in markdown:
+    if "<!--" not in markdown and "<wbr>" not in markdown:
         return
 
     starts = [0, *(m.end() for m in re.finditer("\n", markdown))]
