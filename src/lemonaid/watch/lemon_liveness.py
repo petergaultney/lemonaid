@@ -74,6 +74,7 @@ def _problem(
     lemon_id: str,
     status: str,
     sessions: abc.Callable[[str], abc.Set[str] | None],
+    commands: abc.Callable[[str], list[str] | None] | None,
     parked: abc.Callable[[], abc.Mapping[str, str]],
     unrun: abc.Callable[[], abc.Mapping[str, str]],
     restoring: abc.Callable[[], bool],
@@ -101,7 +102,7 @@ def _problem(
     if cwd and not pathlib.Path(cwd).is_dir():
         return Problem("gone", "", f"its directory {cwd} is gone")
 
-    alive = recipient.harness_alive(row)
+    alive = recipient.harness_alive(row, commands)
     exited_at = row.metadata.get("exited_at")
     if alive is False or exited_at is not None:
         reason = str(row.metadata.get("exit_reason") or "no reason recorded")
@@ -143,6 +144,7 @@ def probe(
         return {}
 
     sessions = functools.cache(sessions or briefs_orphans.live_sessions)
+    listing = functools.cache(recipient.tty_commands)
     parked = functools.cache(recipient.parked_jobs)
     unrun = functools.cache(recipient.unrun_codex)
     restoring = functools.cache(auto.running)
@@ -152,6 +154,10 @@ def probe(
     by_path = {
         entry.path: entry for entry in attached.for_paths(conn, filter(None, paths.values()))
     }
+
+    def commands(tty: str) -> list[str] | None:
+        return listing()(tty)
+
     found: dict[str, Problem | None] = {}
     for lemon_id, status in statuses.items():
         path = paths[lemon_id]
@@ -164,7 +170,15 @@ def probe(
             found[lemon_id] = Problem("gone", "", "no session is attached to its brief")
         else:
             found[lemon_id] = _problem(
-                entry, lemon_id, status, sessions, parked, unrun, restoring, host_settling
+                entry,
+                lemon_id,
+                status,
+                sessions,
+                commands if len(statuses) > 1 else None,
+                parked,
+                unrun,
+                restoring,
+                host_settling,
             )
     return found
 

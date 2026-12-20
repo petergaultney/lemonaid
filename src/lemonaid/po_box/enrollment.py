@@ -85,6 +85,9 @@ def sync(
 ) -> list[cards.Card]:
     """The lemon's live cards, one per attached folder, after matching them to *brief*."""
     folders = po_box_config.attached(config)
+    if not folders:
+        return []
+
     try:
         text = brief.read_text(encoding="utf-8")
         frontmatter.fields(text)
