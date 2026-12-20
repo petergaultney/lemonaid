@@ -148,7 +148,7 @@ def run(
         if time.monotonic() >= settles_at:
             settles_at = float("inf")
             scout_failures.clear(lemon_id)
-        return not stopping() and harness.alive() and attachment.holds(path, channel, harness.alive)
+        return not stopping() and harness.alive() and attached_here()
 
     def output(message: str) -> None:
         with slots.yielded():
@@ -165,6 +165,9 @@ def run(
     try:
         wait_state.clear_delivery(lemon_id)
         with (
+            attachment.checker(
+                path, channel, harness.alive, polling=pacing.idle is None
+            ) as attached_here,
             waiter.armed(mailbox),
             push_scout.logged(lemon_id, harness.session, stopping)
             if harness.session

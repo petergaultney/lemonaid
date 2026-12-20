@@ -7,7 +7,9 @@ under the title, and `frontmatter_edit.carried` moves the header lines an edit l
 back into the block.
 """
 
+import copy
 import datetime
+import functools
 import re
 from collections import abc
 
@@ -80,10 +82,10 @@ def has_block(text: str) -> bool:
     return split(text)[0] is not None
 
 
-def parsed(block: abc.Sequence[str]) -> dict:
-    """The block's mapping; raises ValueError when it isn't one."""
+@functools.lru_cache(maxsize=512)
+def _mapping(source: str) -> dict:
     try:
-        loaded = yaml.safe_load("\n".join(block))
+        loaded = yaml.safe_load(source)
     except yaml.YAMLError as error:
         raise ValueError(f"The frontmatter isn't valid YAML: {error}".splitlines()[0]) from None
 
@@ -94,6 +96,11 @@ def parsed(block: abc.Sequence[str]) -> dict:
         raise ValueError("The frontmatter isn't a mapping of keys to values")
 
     return loaded
+
+
+def parsed(block: abc.Sequence[str]) -> dict:
+    """Each editor gets its own mapping, including nested lists such as contributors."""
+    return copy.deepcopy(_mapping("\n".join(block)))
 
 
 def fields(text: str) -> dict:

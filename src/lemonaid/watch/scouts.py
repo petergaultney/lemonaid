@@ -112,7 +112,8 @@ class Scout:
     def run(self) -> None:
         poll = None
         failed = failure_state.path(self.root, self.spec, "error")
-        sources = scout_sources.of(self.spec)
+        events = self.pacing is not waits.TIMERS
+        sources = scout_sources.of(self.spec) if events else scout_sources.Sources([], [])
         unwatch = self.pacing.watch(sources.paths, sources.pids, self.wake, sources.contents)
         stamp: tuple | None = scout_sources.stamp(sources)
         settling = self.spec.quiet + _SETTLE
@@ -156,7 +157,8 @@ class Scout:
                             break
                 self._mark_ready()
                 if (
-                    self.spec.kind == "briefs"
+                    events
+                    and self.spec.kind == "briefs"
                     and (current := scout_sources.of(self.spec)) != sources
                 ):
                     # a child linked or unlinked, or a watched lemon added

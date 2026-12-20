@@ -1,6 +1,7 @@
 """Find and parse the brief attached to a lemon or stored in a place's `.z/`."""
 
 import dataclasses
+import functools
 import re
 from collections import abc
 from pathlib import Path
@@ -90,7 +91,8 @@ def pick(briefs: abc.Sequence[Brief], names: abc.Iterable[str]) -> list[Brief]:
     return list(briefs)
 
 
-def split(text: str) -> Parts:
+@functools.lru_cache(maxsize=256)
+def _split(text: str, states: tuple[str, ...]) -> Parts:
     title, status, area = "", "", ""
     now: list[str] = []
     questions: list[str] = []
@@ -124,7 +126,7 @@ def split(text: str) -> Parts:
             rest.append(line)
 
     state = status_registry.canonical(status.split(maxsplit=1)[0].lower()) if status else ""
-    state = state if state in store.states() else ""
+    state = state if state in states else ""
 
     return Parts(
         title,
@@ -136,6 +138,10 @@ def split(text: str) -> Parts:
         area,
         "\n".join(summary).strip(),
     )
+
+
+def split(text: str) -> Parts:
+    return _split(text, store.states())
 
 
 def age(seconds: float) -> str:
