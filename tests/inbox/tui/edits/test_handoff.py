@@ -13,6 +13,15 @@ from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.edits import handoff_dialog
 from lemonaid.inbox.tui.edits.handoff_screens import HandoffConfirm, HandoffScreen
 
+from .. import shared
+
+
+def _built(app: App) -> bool:
+    """The dialog is up with both choices drawn, which can come a few refreshes after it shows."""
+    return (
+        isinstance(app.screen, HandoffScreen) and len(app.screen.query("SelectCurrent #label")) == 2
+    )
+
 
 @pytest.mark.parametrize("recovery", [False, True])
 @pytest.mark.parametrize("cancel_at", ["selection", "confirmation", "never"])
@@ -28,8 +37,7 @@ def test_selection_confirm_cancel(monkeypatch, recovery, cancel_at, size):
         app = App()
         async with app.run_test(size=size) as pilot:
             handoff_dialog.open_dialog(app, "claude:old", Config())
-            await pilot.pause()
-            assert isinstance(app.screen, HandoffScreen)
+            await shared.until(pilot, lambda: _built(app))
             if cancel_at == "selection":
                 if size[1] == 10:
                     app.screen.query_one("#cancel").scroll_visible(animate=False, immediate=True)
@@ -87,8 +95,7 @@ def test_top_inbox_shortcut_scrolls_buttons_into_view(monkeypatch):
         monkeypatch.setattr(app, "_selected_notification", lambda: row)
         async with app.run_test(size=(80, 10)) as pilot:
             await pilot.press("alt+h")
-            await pilot.pause()
-            assert isinstance(app.screen, HandoffScreen)
+            await shared.until(pilot, lambda: _built(app))
             app.screen.query_one("#handoff-mode", Select).value = "recovery"
             app.screen.query_one("#review").focus()
             await pilot.pause()
