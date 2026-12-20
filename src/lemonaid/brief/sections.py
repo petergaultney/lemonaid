@@ -1,6 +1,7 @@
 """Heading ranges shared by generic edits and old/new brief layout readers."""
 
 import dataclasses
+import functools
 import re
 from collections import abc
 
@@ -103,6 +104,7 @@ def body(text: str, heading: Heading, *, direct: bool = False) -> tuple[str, ...
     )
 
 
+@functools.lru_cache(maxsize=256)
 def behavior(text: str) -> tuple[layout.Section, ...]:
     return tuple(
         layout.Section(h.name, body(text, h))

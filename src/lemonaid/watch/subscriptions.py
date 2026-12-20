@@ -2,6 +2,7 @@
 
 import argparse
 import dataclasses
+import functools
 import re
 import shlex
 from collections import abc
@@ -88,6 +89,25 @@ class Subscription:
         return self.kind, self.target
 
 
+@functools.cache
+def _parser() -> _Parser:
+    parser = _Parser(allow_abbrev=False)
+    sub = parser.add_subparsers(dest="kind", required=True)
+    for module in (
+        doc_cli,
+        file_cli,
+        command_cli,
+        pr_cli,
+        repo_cli,
+        reviews_cli,
+        mentions_cli,
+        notifications_wait_cli,
+        briefs_cli,
+    ):
+        module.add_parser(sub)
+    return parser
+
+
 def _parse(command: str, parent: str, me: str, cwd: Path) -> Subscription | None:
     command = re.sub(r"--head\s+<[^>]+>", "", command)
     words = shlex.split(command)
@@ -109,21 +129,7 @@ def _parse(command: str, parent: str, me: str, cwd: Path) -> Subscription | None
 
         return Subscription(source.name, target, given.me or me, interval=1, args=given.args)
 
-    parser = _Parser(allow_abbrev=False)
-    sub = parser.add_subparsers(dest="kind", required=True)
-    for module in (
-        doc_cli,
-        file_cli,
-        command_cli,
-        pr_cli,
-        repo_cli,
-        reviews_cli,
-        mentions_cli,
-        notifications_wait_cli,
-        briefs_cli,
-    ):
-        module.add_parser(sub)
-    args = parser.parse_args(words[2:])
+    args = _parser().parse_args(words[2:])
     if args.status or not getattr(args, "wait", True):
         raise Problem(f"Use the --wait form: {command}")
 

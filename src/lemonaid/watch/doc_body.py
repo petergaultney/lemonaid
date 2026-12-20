@@ -22,7 +22,7 @@ def changed(
         settle(own)
         return "", own
 
-    if body_norm.normalized(body) == body_norm.normalized(w.settled_body):
+    if body == w.settled_body or body_norm.normalized(body) == body_norm.normalized(w.settled_body):
         if body != w.settled_body:
             settle(w.consumed)
         w.pending_body = body

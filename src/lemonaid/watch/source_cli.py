@@ -14,6 +14,7 @@ import sys
 import time
 from collections import abc
 
+from .. import watch_config
 from ..config import load_config
 from ..plugins import running
 from ..sources import host, plugin
@@ -36,7 +37,10 @@ def _sources() -> tuple[plugin.Source, ...]:
 
 def subscription(words: abc.Sequence[str]) -> tuple[plugin.Source, plugin.Words] | None:
     """The source and its words, when *words* (after `lemonaid watch`) name a source."""
-    if not words or not (source := plugin.named(_sources(), words[0])):
+    if not words or words[0] in watch_config.OWN_KINDS:
+        return None
+
+    if not (source := plugin.named(_sources(), words[0])):
         return None
 
     return source, plugin.words(words[1:])
