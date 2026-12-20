@@ -11,7 +11,7 @@
     const {here, every, dot} = window.groveGroves;
     const me = here(), others = (await every()).filter(g => /^https?:/.test(g.url));
     const row = (g, mine) => editing === g.url
-      ? `<form class="grove edit" data-url="${esc(g.url)}"><input name="name" value="${esc(g.name)}" spellcheck="false" aria-label="name"><input name="color" type="color" value="${esc(g.color)}" aria-label="color"><span class="item" data-save>save</span>${mine ? "" : '<span class="item" data-remove>remove</span>'}<span class="item" data-cancel>cancel</span></form>`
+      ? `<form class="grove edit" data-url="${esc(g.url)}"><input name="name" value="${esc(g.name)}" spellcheck="false" aria-label="name"><input name="color" type="color" value="${esc(g.color)}" aria-label="color"><span class="item" data-save>save</span>${mine || !g.saved ? "" : '<span class="item" data-remove>remove</span>'}<span class="item" data-cancel>cancel</span></form>`
       : `<div class="grove">${dot(g)}<span class="name">${mine ? "this grove: " : ""}<b>${esc(g.name)}</b> <span class="url">${esc(g.url)}</span></span>${mine ? "" : `<span class="item" data-go="${esc(g.url)}">switch</span>`}${g.url || mine ? `<span class="item" data-edit="${esc(g.url)}">edit</span>` : ""}</div>`;
     panel.innerHTML = `<h1>groves</h1>${[row(me, true), ...others.map(g => row(g, false))].join("")}`
       + '<form class="add"><input name="name" placeholder="name, such as home-server" spellcheck="false"><input name="url" placeholder="address, such as http://home-server:8770/" spellcheck="false"><span class="item" data-add>add</span></form>'
