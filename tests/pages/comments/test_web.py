@@ -96,7 +96,11 @@ def test_a_comment_tells_the_lemon_once_and_a_poll_shows_it_once(ask, told, tmp_
     assert _say(ask, anchor=ANCHOR, key="k")[0] == 200
     assert told == [thread["id"]]
     again = ask("GET", _page_at(f"_lemonaid/comments?stamp={found['stamp']}"))[1]
-    assert json.loads(again) == {"stamp": found["stamp"]}
+    assert json.loads(again) == {"stamp": found["stamp"], "version": found["version"]}
+    assert (
+        f'data-version="{found["version"]}"'
+        in ask("GET", _page_at(), headers=_ELSEWHERE)[1].decode()
+    )
     assert _say(ask, do="resolve", thread=thread["id"])[0] == 200
     assert json.loads(ask("GET", _page_at("_lemonaid/comments"))[1])["threads"][0]["resolved"]
 

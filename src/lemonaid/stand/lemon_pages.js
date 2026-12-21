@@ -5,8 +5,10 @@
 // A page with a version or a lemon's answer no device has opened (the stand's `new`) is marked on its
 // chip and on *tab* (the phone's brief button), which also counts the pages; *opened*(token, latest)
 // tells the stand when this browser shows it. The page's own script (pages/comments/comments.js)
-// reports whether someone is writing a comment, which keeps the version they have until they send or
-// discard it, and which answer it has drawn, which is what makes an answer opened.
+// reports whether someone is writing a comment, and which answer it has drawn, which is what makes an
+// answer opened. A page with comments keeps the version it shows when the lemon replaces it, and offers the
+// new one at its top; its Reload button asks this script for it, and the reader's place comes back with it.
+// A page without comments is loaded again at once.
 window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   let frame = firstFrame;
   const key = `lemonaid-page:${channel}`, SHEET = "lemonaid-comments-sheet";  // the comments sheet's height, which a page can't keep
@@ -15,6 +17,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   let pages = [], drawnList = "", waiting = "";
   const SILENT_MS = 1000;  // how long a loaded document has to say it has comments
   let said = {}, heard = false, plain = false, silence = 0;  // of the frame: its last report, whether it made any, whether its page loaded without one
+  let mute = false, back = null;  // mute: the document loaded in the frame said nothing, so it offers nothing; back: where the reader was in the page that is being loaded again
   const shown = new Set();  // what was opened here, until the stand's next view says so too
   const row = document.createElement("div"), menu = window.grovePageMenu(pane);
   row.className = "row";
@@ -29,9 +32,11 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     tab.classList.toggle("fresh", pages.some(fresh));
   };
   const address = page => `p/${page.token}/?v=${page.changed}`;  // a new `changed` is a replaced page: load it again
+  const showing = page => said.version ?? frame.getAttribute("src")?.split("?v=")[1];  // the version the document says it drew, since the server serves the newest for any ?v=
   const look = () => {
     const page = pages.find(p => p.name === chosen);
-    if (!page || document.hidden || !pane.clientWidth || !fresh(page) || frame.getAttribute("src") !== address(page)) return;
+    const src = frame.getAttribute("src");
+    if (!page || document.hidden || !pane.clientWidth || !fresh(page) || !src?.startsWith(`p/${page.token}/`) || showing(page) !== String(page.changed)) return;
 
     const drawn = said.answer ? `${page.changed}:${said.answer}` : page.changed;
     if (!said.off && (drawn !== page.latest || (said.answer === undefined && !plain))) return;
@@ -42,34 +47,39 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     menu.button.classList.toggle("new", pages.some(fresh));
     mark();
   };
-  const hear = report => {
-    const held = said.writing;
-    said = report;
-    if (held && !said.writing) draw();
+  const keeps = () => said.writing || !(said.off || mute);  // a version it offers itself, or may yet offer
+  const settle = next => {
+    const held = keeps();
+    next();
+    if (held && !keeps()) draw();
     look();
   };
+  const hear = report => settle(() => { said = report; });
   // A link can take the frame to a document without comments, which never says that a draft is gone.
   const listen = made => made.addEventListener("load", () => {
     if (made !== frame || made.getAttribute("src") === null) return;
 
     clearTimeout(silence);
-    silence = setTimeout(() => { plain = !heard; hear({}); }, SILENT_MS);
+    mute = false;
+    silence = setTimeout(() => settle(() => { mute = true; plain = !heard; said = {}; }), SILENT_MS);
     made.contentWindow.postMessage({lemonaidAsks: true}, "*");
+    if (back) made.contentWindow.postMessage({lemonaidScroll: back}, "*");
+    back = null;
     const sheet = (() => { try { return Number(localStorage.getItem(SHEET)); } catch { return 0; } })();
     if (sheet) made.contentWindow.postMessage({lemonaidSheet: sheet}, "*");
   });
   // A page loaded into a hidden pane (a phone's chat tab) lays itself out at no size; it loads once
   // the pane is shown.
-  const load = src => {
+  const load = (src, forced = false) => {
     waiting = pane.clientWidth ? "" : src;
     if (waiting) return;
 
     if (frame.getAttribute("src") !== src) {
-      if (said.writing && frame.getAttribute("src").split("?")[0] === src.split("?")[0]) return;
+      if (!forced && frame.getAttribute("src") !== null && keeps() && frame.getAttribute("src").split("?")[0] === src.split("?")[0]) return look();
 
       clearTimeout(silence);
       said = {};
-      heard = plain = false;
+      heard = plain = mute = false;
       if (frame.getAttribute("src") === null) frame.setAttribute("src", src);
       else {  // changing a loaded frame's src adds a back-history entry; a new frame's first load doesn't
         const next = frame.cloneNode(false);
@@ -84,17 +94,34 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   listen(frame);
   new ResizeObserver(() => { if (waiting) draw(); else look(); reveal(); }).observe(pane);
   document.addEventListener("visibilitychange", look);
+  // Shift+R with the focus in the stand, not in the page, reloads a page that is offering its new version.
+  document.addEventListener("keydown", event => {
+    const typing = event.target;
+    if (frame.hidden || !frame.getClientRects().length || event.defaultPrevented || event.key?.toLowerCase() !== "r" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (typing?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(typing?.tagName)) return;
+
+    event.preventDefault();
+    frame.contentWindow.postMessage({lemonaidReloadKey: true}, "*");
+  });
   window.addEventListener("message", event => {
+    const again = event.source === frame.contentWindow && event.data?.lemonaidReload;
+    if (again && again.root === true && /^\d+$/.test(String(again.version)) && frame.getAttribute("src")?.startsWith(`p/${again.page}/`)) {
+      back = Array.isArray(again.scroll) ? again.scroll.map(Number) : null;
+      load(`p/${again.page}/?v=${again.version}`, true);
+      return;
+    }
+    if (again) event.source.postMessage({lemonaidReloadHere: true}, "*");  // a linked document, or another page's, loads itself
     const sheet = Number(event.data?.lemonaidSheet);
     if (event.source === frame.contentWindow && sheet) { try { localStorage.setItem(SHEET, sheet); } catch {} }
     const report = event.data?.lemonaidComments;
     if (event.source !== frame.contentWindow || !report) return;
 
     clearTimeout(silence);
+    mute = false;
     heard = true;
     plain = false;
     const own = frame.getAttribute("src").startsWith(`p/${report.page}/`);  // not another page a link led to
-    hear({writing: report.writing === true, ...(own ? {answer: report.answer, off: report.off === true} : {})});
+    hear({writing: report.writing === true, ...(own ? {answer: report.answer, off: report.off === true, version: report.version} : {})});
   });
   const choose = name => {
     chosen = name;
