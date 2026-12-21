@@ -156,7 +156,9 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     panel.hidden = !shown;
     open.hidden = shown;
     for (const each of openers) each.setAttribute("aria-expanded", String(shown));
-    if (!shown) { active = ""; engine.blur(); }
+    if (!shown && active && !picked) engine.blur();  // an unmarked selection stays the engine's, so the button follows it
+    if (!shown) active = "";
+    beside();
   };
   open.addEventListener("click", () => show(true));
   const leave = () => { if (!writing()) discard(); show(false); };
@@ -278,21 +280,35 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   };
   whole.addEventListener("click", () => writing() ? resume() : compose(null));
 
-  // Selecting text offers a comment on it with an icon at the text's right edge, level with the
+  // Selecting text offers a comment on it with an icon just past the text column's right edge, level with the
   // selection's first line, clear of the text and of a phone's own selection menu.
   const scroller = () => {
     for (let each = within; each; each = each.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(each).overflowY)) return each;
     }
   };
+  // The right edge of the text column the selection is in, so the icon sits by the text and not at the far edge of a wide window.
+  const columnEdge = range => {
+    const wide = within.getBoundingClientRect().right;
+    let each = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    for (; each && each !== within; each = each.parentElement) {
+      const style = getComputedStyle(each);
+      if (!/^(block|list-item|table-cell|flow-root)$/.test(style.display)) continue;
+
+      const box = each.getBoundingClientRect();
+      return Math.min(wide, box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth));
+    }
+    return wide;
+  };
   const beside = () => {
     if (!picked) return;
 
     const line = picked.getClientRects()[0] ?? picked.getBoundingClientRect();
-    const edge = within.getBoundingClientRect().right;
     const seen = scroller()?.getBoundingClientRect() ?? {top: 0, bottom: innerHeight};
     add.style.visibility = line.bottom < seen.top || line.top > seen.bottom ? "hidden" : "";  // scrolled away with its text
-    add.style.left = `${Math.max(8, Math.min(innerWidth - add.offsetWidth - 8, edge - add.offsetWidth))}px`;
+    const cover = panel.hidden ? 0 : panel.getBoundingClientRect().left;  // a side panel is over the page's right edge; a sheet starts at 0
+    const right = Math.min(cover > 0 ? cover : innerWidth, seen.right ?? innerWidth);  // nor past the reading pane, beside a chat
+    add.style.left = `${Math.max(8, Math.min(right - add.offsetWidth - 8, columnEdge(picked) + 12))}px`;
     add.style.top = `${line.top + (line.height - add.offsetHeight) / 2}px`;
   };
   engine.on("select", found => {
