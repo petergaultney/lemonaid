@@ -169,13 +169,19 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
   const panel = async (found, note) => {
     const mine = asked, line = reader.querySelector(".notemeta + .said");
     const said = text => { line.textContent = text; line.hidden = !text; };
-    const changed = now => { if (mine === asked && from) { unpanel(); draw(found, now, "the note changed, so it was read again"); } };
+    const changed = now => {
+      if (mine !== asked || !from) return;
+
+      const top = pane.scrollTop;
+      unpanel();
+      draw(found, now, "the note changed, so it was read again", top);
+    };
     const started = await comments({within: reader.querySelector(".note"), found, note, call, channel, said, changed});
     if (mine === asked && from && !stop) stop = started;
     else started();
   };
   const when = seconds => new Date(seconds * 1000).toLocaleString([], {dateStyle: "medium", timeStyle: "short"});
-  const draw = (found, note, said = "") => {
+  const draw = (found, note, said = "", top = null) => {
     const obsidian = `obsidian://open?vault=${encodeURIComponent(found.vault)}&file=${encodeURIComponent(found.file.replace(/\.md$/i, ""))}`;
     const title = found.file.split("/").pop().replace(/\.md$/i, "");
     reader.innerHTML = `<div class="notebar"><button type="button" class="back">← back</button>`
@@ -193,7 +199,8 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     if (note.comments && !note.problem) panel(found, note);
     if (!note.problem) ticking(found, note);
     const at = heading(found.heading);
-    if (at) at.scrollIntoView({block: "start"});
+    if (top !== null) pane.scrollTop = top;  // the note was read again where the reader is
+    else if (at) at.scrollIntoView({block: "start"});
     else pane.scrollTop = 0;
   };
   // A link within the note to one of its headings moves to it, without a new history entry.

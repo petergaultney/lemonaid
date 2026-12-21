@@ -7,7 +7,7 @@ A lemon can build you a web app and put it where its brief is: on its page in th
 - a tool, such as a calculator, a planner or a simulator you can turn the knobs on;
 - an interface to the lemon itself: a form, a checklist to tick through, a choice among drafts, whose answers the page saves and the lemon is woken to read.
 
-The lemon can replace a page as often as it likes, and every open view of it reloads with the new version.
+The lemon can replace a page as often as it likes. A view with comments shows a "new version" bar with a Reload button (or Shift+R, while the page has focus) at the top of the page (above the Comments button on a phone), and reloading keeps where you were scrolled to. Inside the stand, a view without comments loads the new version by itself; a page opened alone without comments has to be reloaded by hand.
 
 ## Making one
 
@@ -18,7 +18,7 @@ lemonaid page list --self
 lemonaid page rm --self run-table
 ```
 
-A page belongs to the lemon's brief, so a lemon needs one first (`lemonaid brief new --self`). Its name is lowercase letters, digits and `-`. Adding a page under a name it already has replaces it, all at once, and a stand showing it loads it again within a second or two. The page's `<title>` describes it; its name labels it.
+A page belongs to the lemon's brief, so a lemon needs one first (`lemonaid brief new --self`). Its name is lowercase letters, digits and `-`. Adding a page under a name it already has replaces it, all at once. Open views offer or load the new version as described at the top of this page. The page's `<title>` describes it; its name labels it.
 
 `page add` copies the page into `pages/<brief file name>/<page name>/` under lemonaid's state directory (`~/.local/state/lemonaid` unless `LEMONAID_STATE_DIR` says otherwise). It refuses a symlink, a file type other than HTML, JavaScript, CSS, JSON, CSV, text, Markdown, images, fonts and source maps, a folder named `_lemonaid` at the top, and more than 10 MB. An archived brief keeps its pages on disk, and the stand stops showing them.
 
@@ -56,7 +56,7 @@ A page opened from disk has nowhere to save, and `page.js` is missing there.
 
 You can comment on any page the stand serves, and its lemon answers in the same thread. Select some text and choose the comment icon that appears at the right edge beside it, or open `Comments` in the corner to comment on the whole page. Closing the panel keeps a comment you have started to write, and clicking its marked text brings it back; an empty one goes away. The text stays marked while its thread is open. Each thread can be answered, resolved and reopened, and the page shows the lemon's reply a few seconds after it is written. The `Comments` button counts the open threads, and how many of them the lemon answered last. The lemon adds nothing to its page for this.
 
-Comments are kept beside the page, so a new version of the page keeps them. In the stand, a new version waits to load while you have an unsent comment, and the page's dot shows that it is there. Each one finds its text again when the text moved or changed a little, and otherwise says that the text changed or is gone. `page rm` removes them with the page.
+Comments are kept beside the page, so a new version of the page keeps them. Reloading for a new version discards an unsent comment (the bar says so), and a text selection is not kept; the scroll position is. Each one finds its text again when the text moved or changed a little, and otherwise says that the text changed or is gone. `page rm` removes them with the page.
 
 A new comment puts a message in the lemon's mailbox with the marked text, the comment, who wrote it and what the lemon may do because of it. Comments within five seconds of each other go in one message. The lemon uses:
 

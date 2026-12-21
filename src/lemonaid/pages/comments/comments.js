@@ -40,6 +40,7 @@ time, .note, summary { color:var(--dim); font-size:13px; }
 textarea, input { display:block; width:100%; margin:6px 0; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); font-size:16px; }
 textarea { resize:vertical; }
 .row { display:flex; gap:6px; align-items:center; }
+#stale { position:fixed; z-index:2147483647; top:10px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; max-width:calc(100vw - 20px); padding:6px 8px 6px 14px; border:1px solid var(--line); border-radius:22px; background:var(--bg); box-shadow:0 2px 12px #0004; font:14px/1.45 system-ui,sans-serif; color:var(--fg); }
 #trouble, .problem { margin:6px 0; color:light-dark(#a32020,#ff9d94); font-size:14px; }
 @media (max-width:600px) { #panel { scroll-padding-top:80px; inset:auto 0 var(--lift) 0; width:100%; height:var(--sheet, auto); max-height:min(var(--sheet, 65vh), calc(100vh - var(--lift) - 8px)); border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + max(0px, env(safe-area-inset-bottom) - var(--lift))); }
   header { flex-wrap:wrap; }
@@ -53,9 +54,52 @@ const off = document.querySelector('meta[name="lemonaid-comments"]')?.content ==
 const onAsk = answer => addEventListener("message", event => { if (event.source === parent && event.data?.lemonaidAsks) answer(); });
 const token = import.meta.url.match(/\/p\/([0-9a-f]+)\//)?.[1];  // a link can show another page in the same frame
 const toStand = report => { if (parent !== window) parent.postMessage({lemonaidComments: {...report, page: token}}, "*"); };
-if (tag && !off) start({file: tag.dataset.lemonaidComments, at: new URL("comments", import.meta.url), pass: tag.dataset.pass, name: tag.dataset.name, toStand});
+// A new version of the page is loaded again by the stand, which hands back where the reader was. A document that
+// reloads itself keeps the place in `window.name`, the one thing a sandboxed page keeps across its own reload
+// (its history state and storage are lost), and puts the page's own name back.
+const KEPT = "lemonaid-scroll:";
+const restore = ([x, y]) => {
+  const began = performance.now(), moved = new AbortController();  // the browser or the page may still move to the top as it loads, so it keeps putting the reader back until they scroll
+  for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, () => moved.abort(), {once: true, passive: true, signal: moved.signal});
+  const step = () => {
+    if (moved.signal.aborted || performance.now() - began > 1500) return;
+
+    if (Math.abs(scrollY - y) > 2 || Math.abs(scrollX - x) > 2) scrollTo(x, y);
+    setTimeout(step, 50);
+  };
+  step();
+};
+const reloadHere = () => {
+  window.name = KEPT + JSON.stringify({name: window.name, scroll: [scrollX, scrollY]});
+  location.reload();
+};
+if (window.name.startsWith(KEPT)) {
+  try {
+    const {name, scroll} = JSON.parse(window.name.slice(KEPT.length));
+    window.name = name;
+    restore(scroll.map(Number));
+  } catch (error) {
+    window.name = "";
+    console.warn("lemonaid: could not restore the scroll position", error);
+  }
+}
+// A document the page links to reloads itself, as the stand doesn't know which one the frame shows.
+const reload = version => {
+  const root = location.pathname.endsWith(`/p/${token}/`) || location.pathname.endsWith(`/p/${token}/index.html`);
+  if (parent === window) reloadHere();
+  else parent.postMessage({lemonaidReload: {page: token, version, root, scroll: [scrollX, scrollY]}}, "*");
+};
+if (parent !== window) addEventListener("message", event => {
+  if (event.source === parent && event.data?.lemonaidReloadHere) reloadHere();
+
+  const scroll = event.source === parent && event.data?.lemonaidScroll;
+  if (!Array.isArray(scroll)) return;
+
+  restore(scroll.map(Number));
+});
+if (tag && !off) start({file: tag.dataset.lemonaidComments, at: new URL("comments", import.meta.url), pass: tag.dataset.pass, name: tag.dataset.name, toStand, version: tag.dataset.version, reload});
 else if (tag) {  // the stand would otherwise wait for an answer to be drawn on the page it opens
-  const report = () => toStand({off: tag.dataset.lemonaidComments === "index.html"});
+  const report = () => toStand({off: tag.dataset.lemonaidComments === "index.html", version: tag.dataset.version});
   report();
   onAsk(report);
 }
@@ -68,8 +112,10 @@ else if (tag) {  // the stand would otherwise wait for an answer to be drawn on 
 // *holder* is the element its buttons and panel go in, and leave the screen with. *openers* are
 // buttons of the page's own that open the panel in place of the one it floats over the page;
 // one marked data-short shows only the count.
+// *version* is the version of the page drawn, and *reload* loads the newest one, which the stand's answers
+// offer at the top of the page when they name another; a note has neither.
 // It answers with a function that takes it off again.
-export function start({file, at, pass, name: given, toStand = () => {}, within = document.body, ask: asked,
+export function start({file, at, pass, name: given, toStand = () => {}, within = document.body, ask: asked, version = "", reload = () => {},
                        place = () => ({}), whole: wholeText = "The whole page", onWhole = true, settle: settles = true, lift = 0, named = false,
                        begin = () => undefined, holder = document.documentElement, openers = []}) {
   let name = pass ? given : "", stamp = "", threads = [], picked = null, active = "";
@@ -94,8 +140,9 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   // The stand (lemon_pages.js) holds back a new version of the page while there is unsent text here,
   // and takes the lemon's last answer for seen once it is drawn. It asks whenever its frame has loaded.
   let told = "", answer;
+  const unsent = () => [...root.querySelectorAll("textarea")].some(each => each.value.trim());
   const report = asked => {
-    const now = {writing: [...root.querySelectorAll("textarea")].some(each => each.value.trim()), answer};
+    const now = {writing: unsent(), answer, version};
     const text = JSON.stringify(now);
     if (!asked && text === told) return;
 
@@ -103,7 +150,7 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     toStand(now);
   };
   if (!asked) onAsk(() => report(true));
-  root.addEventListener("input", () => report());
+  root.addEventListener("input", () => { report(); offer(); });
   root.append(el("style", {textContent: STYLE}));
   holder.append(host);
   const marks = new CSSStyleSheet();
@@ -181,8 +228,38 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     if (!answer.ok) throw new Error(await answer.text());
     return answer.json();
   };
+  let newer = "";
+  const offered = el("span");
+  const stale = el("div", {id: "stale", hidden: true}, offered, el("button", {type: "button", textContent: "Reload (Shift+R)"}));
+  stale.setAttribute("role", "status");
+  root.append(stale);
+  stale.lastElementChild.addEventListener("click", () => reload(newer));
+  const reloadKey = event => {  // Shift+R, with the focus in the page or in the stand around it; by the character, since layouts put R on different keys
+    if (stale.hidden || event.defaultPrevented || event.key?.toLowerCase() !== "r" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+
+    const typing = event.composedPath()[0];  // Option+R types a character on a Mac
+    if (typing?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(typing?.tagName)) return;
+
+    event.preventDefault();
+    reload(newer);
+  };
+  addEventListener("keydown", reloadKey, {capture: true, signal});  // ahead of the page's own key handlers
+  addEventListener("message", event => {
+    if (event.source === parent && event.data?.lemonaidReloadKey && !stale.hidden) reload(newer);
+  }, {signal});
+  function offer() {
+    stale.hidden = !newer;
+    const said = `A new version of this page is ready.${unsent() ? " Reloading discards your unsent comment." : ""}`;
+    if (offered.textContent !== said) offered.textContent = said;  // an unchanged write would still be a mutation, and loop
+  }
+  const changing = new MutationObserver(offer);  // a box that is sent or discarded leaves the warning with nothing to warn of
+  changing.observe(root, {childList: true, subtree: true});
   const take = found => {
     stamp = found.stamp;
+    if (version && found.version && found.version !== version && found.version !== newer) {
+      newer = found.version;
+      offer();
+    }
     if (!found.threads) return;
 
     threads = found.threads;
@@ -446,6 +523,7 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   return () => {
     quit.abort();
     clearInterval(polls);
+    changing.disconnect();
     clearTimeout(noting);
     watching.disconnect();
     engine.destroy();

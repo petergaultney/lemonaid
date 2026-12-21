@@ -38,6 +38,7 @@ def tag(page: store.Page, file: str, reader: readers.Reader) -> bytes:
         "data-name": reader.name,
         "data-standing": reader.standing,
         "data-pass": readers.pass_for(page, reader),
+        "data-version": str(page.changed),
     }
     written = " ".join(f'{name}="{html.escape(value)}"' for name, value in attributes.items())
     up = "../" * file.count("/")
@@ -51,7 +52,12 @@ def _shown(page: store.Page) -> dict[str, ty.Any]:
         {**each._asdict(), "waiting": each.waiting, "comments": [_public(c) for c in each.comments]}
         for each in threads.of(records)
     ]
-    return {"stamp": stamp, "threads": found, "answer": log.last_answer(records)}
+    return {
+        "stamp": stamp,
+        "threads": found,
+        "answer": log.last_answer(records),
+        "version": str(page.changed),
+    }
 
 
 def _public(record: log.Record) -> log.Record:
@@ -60,7 +66,10 @@ def _public(record: log.Record) -> log.Record:
 
 def get(page: store.Page, query: str) -> Result:
     seen = urllib.parse.parse_qs(query).get("stamp", [""])[0]
-    return Result(200, {"stamp": seen} if seen == log.stamp(page) else _shown(page))
+    return Result(
+        200,
+        {"stamp": seen, "version": str(page.changed)} if seen == log.stamp(page) else _shown(page),
+    )
 
 
 def _writable(text: str) -> str:

@@ -10,7 +10,7 @@ const script = ["page_menu.js", "lemon_pages.js"].map(name => fs.readFileSync(pa
 const element = () => {
   const classes = new Set(), heard = {};
   return {
-    hidden: false, style: {kept: {}, setProperty(name, value) { this.kept[name] = value; }}, offsetLeft: 0, offsetWidth: 0, scrollLeft: 0, open: false, showModal() { this.open = true; }, close() { this.open = false; }, getBoundingClientRect: () => ({bottom: 0, right: 0}), contentWindow: {asked: 0, sheets: [], postMessage(sent) { if (sent.lemonaidAsks) this.asked += 1; if (sent.lemonaidSheet) this.sheets.push(sent.lemonaidSheet); }}, attributes: {}, children: [], dataset: {},
+    hidden: false, shown: true, getClientRects() { return this.shown ? [{}] : []; }, style: {kept: {}, setProperty(name, value) { this.kept[name] = value; }}, offsetLeft: 0, offsetWidth: 0, scrollLeft: 0, open: false, showModal() { this.open = true; }, close() { this.open = false; }, getBoundingClientRect: () => ({bottom: 0, right: 0}), contentWindow: {asked: 0, sheets: [], postMessage(sent) { if (sent.lemonaidAsks) this.asked += 1; if (sent.lemonaidSheet) this.sheets.push(sent.lemonaidSheet); }}, attributes: {}, children: [], dataset: {},
     classList: {toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: name => classes.has(name)},
     addEventListener: (kind, run) => { heard[kind] = run; },
     click: () => heard.click(),
@@ -29,7 +29,7 @@ const page = (search = "") => {
   const context = {
     location: {search}, URLSearchParams, innerWidth: 1024,
     localStorage: {kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; }},
-    document: {createElement: element, hidden: false, addEventListener: (kind, run) => { heard[kind] = run; }},
+    document: {createElement: element, hidden: false, addEventListener: (kind, run) => { heard[kind] = run; if (kind === "keydown") context.document.keys = run; }},
     addEventListener: (kind, run) => { heard[kind] = run; },
     setTimeout: run => timers.push(run), clearTimeout: id => { if (id) timers[id - 1] = null; },
     ResizeObserver: class { constructor(run) { observed.push(run); } observe() {} },
@@ -40,9 +40,10 @@ const page = (search = "") => {
   const pages = context.grovePages("claude:abc", pane, chips, frame, tab, (token, latest) => told.push(`${token}:${latest}`));
   const live = () => { let each = frame; while (each.replacedBy) each = each.replacedBy; return each; };
   const say = (comments, source = live().contentWindow) => heard.message({source, data: {lemonaidComments: {page: live().getAttribute("src").split("/")[1], ...comments}}});
+  const reload = (version, scroll = [0, 0]) => heard.message({source: live().contentWindow, data: {lemonaidReload: {page: live().getAttribute("src").split("/")[1], version: String(version), root: true, scroll}}});
   const waited = () => timers.splice(0, timers.length, ...timers.map(() => null)).forEach(run => run?.());
   const row = () => chips.children[0].children;
-  return {pages, row, pane, chips, frame, live, tab, told, context, heard, say, waited, resized: () => observed.forEach(run => run())};
+  return {pages, row, reload, pane, chips, frame, live, tab, told, context, heard, say, waited, resized: () => observed.forEach(run => run())};
 };
 
 const listed = [{name: "cost", title: "Cost by week", token: "t1", changed: "5", latest: "5", new: true}, {name: "form", title: "Form", token: "t2", changed: "7", latest: "7", new: true}];
@@ -72,7 +73,7 @@ test("a chip shows its page in the brief's place, and the brief chip goes back",
 });
 
 test("the address picks a page, a replaced page loads again, and a hidden pane waits to load it", () => {
-  const {pages, pane, live, resized} = page("?page=cost");
+  const {pages, pane, live, resized, say} = page("?page=cost");
   pane.clientWidth = 0;
   pages.show(listed);
   assert.equal(live().getAttribute("src"), null);
@@ -81,6 +82,7 @@ test("the address picks a page, a replaced page loads again, and a hidden pane w
   resized();
   assert.equal(live().getAttribute("src"), "p/t1/?v=5");
 
+  say({off: true});  // a page without comments has no way to offer the new version
   pages.show([{...listed[0], changed: "6"}, listed[1]]);
   assert.equal(live().getAttribute("src"), "p/t1/?v=6");
 });
@@ -99,7 +101,7 @@ test("switching pages replaces the frame, since a changed src on a loaded frame 
 });
 
 test("a page no device has opened is marked new until this one opens it, which tells the stand", () => {
-  const {pages, row, tab, pane, told, say} = page("?page=cost");
+  const {pages, row, tab, pane, told, say, reload} = page("?page=cost");
   pane.clientWidth = 0;
   pages.show(listed);
   assert.equal(tab.getAttribute("data-pages"), "2");
@@ -119,6 +121,9 @@ test("a page no device has opened is marked new until this one opens it, which t
 
   pages.show([{...listed[0], changed: "6", latest: "6", new: true}, {...listed[1], new: false}]);
   say({writing: false, answer: ""});
+  assert.equal(tab.classList.contains("fresh"), true);  // the page offers the new version, which isn't opened until it is loaded
+  reload(6);
+  say({writing: false, answer: ""});
   assert.equal(tab.classList.contains("fresh"), false);
   assert.deepEqual(told, ["t1:5", "t1:6"]);
   pages.show([]);
@@ -128,7 +133,7 @@ test("a page no device has opened is marked new until this one opens it, which t
 const drafting = {writing: true, answer: ""}, done = {writing: false, answer: ""};
 
 test("a page someone is writing a comment on keeps its version, and its dot, until they are done", () => {
-  const {pages, row, live, told, say} = page("?page=cost");
+  const {pages, row, live, told, say, reload} = page("?page=cost");
   pages.show(listed);
   say(done);
   say(drafting);
@@ -140,6 +145,8 @@ test("a page someone is writing a comment on keeps its version, and its dot, unt
   assert.equal(live().getAttribute("src"), "p/t1/?v=5");
 
   say(done);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");  // the page offers the new version, it isn't loaded under the reader
+  reload(6);
   assert.equal(live().getAttribute("src"), "p/t1/?v=6");
   say(done);
   assert.deepEqual(told, ["t1:5", "t1:6"]);
@@ -288,7 +295,7 @@ test("a link to a page's other file, query or fragment, or another lemon's page,
 test("a modified click on a page link is left to the browser", () => {
   const {pages} = withPage();
 
-  for (const extra of [{metaKey: true}, {ctrlKey: true}, {shiftKey: true}, {altKey: true}, {button: 1}]) {
+  for (const extra of [{metaKey: true}, {ctrlKey: true}, {altKey: true}, {button: 1}]) {
     assert.equal(pages.follow(click(`https://grove.example/p/${token}/`, extra)), false);
   }
 });
@@ -359,4 +366,77 @@ test("the menu ends under its button, unless that would put it off the left edge
     button.click();
     assert.equal(dialog.style.kept["--right"], right);
   }
+
+});
+
+test("reloading a page loads the version it names and gives the new frame the reader's place", () => {
+  const {pages, frame, live, say, reload} = page("?page=cost");
+  pages.show(listed);
+  frame.loaded();
+  say(done);
+  pages.show([{...listed[0], changed: "6", latest: "6"}, listed[1]]);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+
+  reload(6, [0, 340]);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=6");
+  const sent = [];
+  live().contentWindow.postMessage = message => sent.push(message);
+  live().loaded();
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.filter(m => m.lemonaidScroll))), [{lemonaidScroll: [0, 340]}]);
+
+  live().loaded();
+  assert.equal(sent.filter(m => m.lemonaidScroll).length, 1);  // only the load it was for
+});
+
+test("a reload that names no version, or one of another page, is ignored", () => {
+  const {pages, live, say, heard} = page("?page=cost");
+  pages.show(listed);
+  say(done);
+  heard.message({source: live().contentWindow, data: {lemonaidReload: {page: "t1", version: "../x", scroll: [0, 1]}}});
+  heard.message({source: live().contentWindow, data: {lemonaidReload: {page: "t2", version: "9", scroll: [0, 1]}}});
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+});
+
+test("a document a page links to reloads itself, and so does one from another page", () => {
+  const {pages, live, say, heard} = page("?page=cost");
+  pages.show(listed);
+  say(done);
+  const sent = [];
+  live().contentWindow.postMessage = message => sent.push(message);
+  const send = reload => heard.message({source: live().contentWindow, data: {lemonaidReload: {page: "t1", version: "6", scroll: [0, 1], ...reload}}});
+  send({root: false});
+  send({page: "t9", root: true});
+  assert.equal(sent.filter(m => m.lemonaidReloadHere).length, 2);
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");
+});
+
+test("the version a document says it drew is the one that opens the page, whatever was asked for", () => {
+  const {pages, live, told, say} = page("?page=cost");
+  pages.show(listed);  // asked for 5
+  say({writing: false, answer: "", version: "7"});
+  assert.deepEqual(told, []);
+
+  pages.show([{...listed[0], changed: "7", latest: "7"}, listed[1]]);
+  assert.deepEqual(told, ["t1:7"]);  // the report it already made is enough
+  assert.equal(live().getAttribute("src"), "p/t1/?v=5");  // nothing was loaded again
+});
+
+test("Shift+R in the stand is passed to the page's frame, unless it is typing or the frame is hidden", () => {
+  const {pages, live, say, context, row} = page("?page=cost");
+  const heard = [];
+  pages.show(listed);
+  say(done);
+  live().contentWindow.postMessage = message => heard.push(message);
+  const press = (target, extra = {}) => context.document.keys({key: "R", code: "KeyO", shiftKey: true, target, preventDefault() { this.prevented = true; }, ...extra});
+  press({tagName: "DIV"});
+  press({tagName: "TEXTAREA"});
+  press({tagName: "DIV"}, {altKey: true});
+  assert.equal(heard.filter(m => m.lemonaidReloadKey).length, 1);
+
+  live().shown = false;  // behind a vault note, which hides the pane's contents with CSS
+  press({tagName: "DIV"});
+  live().shown = true;
+  row()[0].click();  // the brief is showing
+  press({tagName: "DIV"});
+  assert.equal(heard.filter(m => m.lemonaidReloadKey).length, 1);
 });
