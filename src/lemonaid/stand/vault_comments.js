@@ -165,7 +165,7 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
     return start({
       file: found.file, pass: "owner", name: note.author, within, ask, place,
       begin: thread => ({digest: current.digest, key: keys.get(thread)?.id}),
-      whole: "The whole note", onWhole: false, settle: false, named: true,
+      whole: "The whole note", settle: false, named: true,
       lift: () => { const bar = document.querySelector("nav.tabs").getBoundingClientRect(); return bar.height ? innerHeight - bar.top : 0; },  // a phone's bottom bar stays usable
       holder: within.closest("#notepane"),  // hidden with the note, as on a phone's chat tab
       openers: [...within.closest("#notepane").querySelectorAll(".notebar .comments")],
