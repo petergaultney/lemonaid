@@ -107,7 +107,7 @@ else if (tag) {  // the stand would otherwise wait for an answer to be drawn on 
 // The stand's vault reader (vault_reader.js) starts it on a note too: *within* is the element whose
 // text it marks, *ask* stands in for the page's own requests, *place* adds to a new comment what the
 // stand needs to find its text, and a thread may come with the `range` it is on in place of an anchor.
-// *onWhole* offers a comment on the whole document, *settle* resolving a thread, and *lift* (pixels, or a
+// *settle* offers resolving a thread, and *lift* (pixels, or a
 // function measuring them) raises its buttons and a phone's sheet above a bar at the foot of the window. *named* puts the reader's name on each send button.
 // *holder* is the element its buttons and panel go in, and leave the screen with. *openers* are
 // buttons of the page's own that open the panel in place of the one it floats over the page;
@@ -116,7 +116,7 @@ else if (tag) {  // the stand would otherwise wait for an answer to be drawn on 
 // offer at the top of the page when they name another; a note has neither.
 // It answers with a function that takes it off again.
 export function start({file, at, pass, name: given, toStand = () => {}, within = document.body, ask: asked, version = "", reload = () => {},
-                       place = () => ({}), whole: wholeText = "The whole page", onWhole = true, settle: settles = true, lift = 0, named = false,
+                       place = () => ({}), whole: wholeText = "The whole page", settle: settles = true, lift = 0, named = false,
                        begin = () => undefined, holder = document.documentElement, openers = []}) {
   let name = pass ? given : "", stamp = "", threads = [], picked = null, active = "";
   const quit = new AbortController(), signal = quit.signal;
@@ -168,10 +168,9 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   trouble.setAttribute("role", "status");
   const close = el("button", {id: "close", type: "button", className: "plain", textContent: "\u00d7", title: "Close"});
   close.setAttribute("aria-label", "Close");
-  const whole = el("button", {type: "button", className: "plain", textContent: "Comment on the whole page", hidden: !onWhole});
   const draft = el("div", {id: "draft"});
   const grip = el("div", {id: "grip", title: "Drag to resize"});
-  const panel = el("section", {id: "panel", hidden: true}, el("header", {}, grip, el("h2", {textContent: "Comments"}), close), trouble, draft, whole, list, done);
+  const panel = el("section", {id: "panel", hidden: true}, el("header", {}, grip, el("h2", {textContent: "Comments"}), close), trouble, draft, list, done);
   panel.setAttribute("aria-label", "Comments");
   root.append(add, ...openers.length ? [] : [open], panel);
   const shownOpeners = openers.length ? openers : [open];
@@ -355,7 +354,6 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     draft.scrollIntoView({block: "nearest"});
     draft.querySelector("textarea").focus();
   };
-  whole.addEventListener("click", () => writing() ? resume() : compose(null));
 
   // Selecting text offers a comment on it with an icon just past the text column's right edge, level with the
   // selection's first line, clear of the text and of a phone's own selection menu.

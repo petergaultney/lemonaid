@@ -54,7 +54,7 @@ A page opened from disk has nowhere to save, and `page.js` is missing there.
 
 ## Comments
 
-You can comment on any page the stand serves, and its lemon answers in the same thread. Select some text and choose the comment icon that appears at the right edge beside it, or open `Comments` in the corner to comment on the whole page. Closing the panel keeps a comment you have started to write, and clicking its marked text brings it back; an empty one goes away. The text stays marked while its thread is open. Each thread can be answered, resolved and reopened, and the page shows the lemon's reply a few seconds after it is written. The `Comments` button counts the open threads, and how many of them the lemon answered last. The lemon adds nothing to its page for this.
+You can comment on any page the stand serves, and its lemon answers in the same thread. Select some text and choose the comment icon that appears at the right edge beside it, or open `Comments` in the corner to read and answer the threads. To comment on a page as a whole, select its title. Closing the panel keeps a comment you have started to write, and clicking its marked text brings it back; an empty one goes away. The text stays marked while its thread is open. Each thread can be answered, resolved and reopened, and the page shows the lemon's reply a few seconds after it is written. The `Comments` button counts the open threads, and how many of them the lemon answered last. The lemon adds nothing to its page for this.
 
 Comments are kept beside the page, so a new version of the page keeps them. Reloading for a new version discards an unsent comment (the bar says so), and a text selection is not kept; the scroll position is. Each one finds its text again when the text moved or changed a little, and otherwise says that the text changed or is gone. `page rm` removes them with the page.
 
@@ -67,7 +67,7 @@ lemonaid page resolve --self cost-by-week k7f
 lemonaid page reopen --self cost-by-week k7f
 ```
 
-A page with comments of its own, or one that needs its corner, turns these off with `<meta name="lemonaid-comments" content="off">`. A chart drawn on a canvas has no text to select, so comment on the whole page there. A page opened from disk has no comments.
+A page with comments of its own, or one that needs its corner, turns these off with `<meta name="lemonaid-comments" content="off">`. A chart drawn on a canvas has no text to select, so give it a caption or title and comment on that. A page opened from disk has no comments.
 
 ### Whose comment it is
 
