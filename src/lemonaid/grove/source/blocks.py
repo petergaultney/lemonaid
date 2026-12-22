@@ -21,7 +21,8 @@ UNGROUPED_COLOR = "#c9b79c"
 _NO_DIGITS: abc.Mapping[str, Any] = types.MappingProxyType({})
 
 
-def _context(n: db.Notification, thresholds: abc.Mapping[str, context_use.Threshold]) -> str:
+def context_reading(n: db.Notification, thresholds: abc.Mapping[str, context_use.Threshold]) -> str:
+    """The lemon's context use against its threshold, as `42%`, or "" when there is none."""
     used, window = n.metadata.get("context_tokens"), n.metadata.get("context_window")
     if not isinstance(used, int):
         return ""
@@ -65,7 +66,7 @@ def _lemon(
         quiet=not status and not working and not n.is_unread,
         model=label[0] if label else "",
         provider=provider_color.provider(n.channel, label[1] if label else ""),
-        context=_context(n, thresholds),
+        context=context_reading(n, thresholds),
         emoji=inputs.emojis.get(n.channel, ""),
         pinned=n.channel in inputs.pinned,
         born=inputs.births.get(n.channel, n.created_at),

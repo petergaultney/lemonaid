@@ -133,6 +133,7 @@ def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
             "vault_comments.js",
             "vault_reader.js",
             "question.js",
+            "status_line.js",
             "up.js",
         ),
     )

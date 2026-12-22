@@ -23,7 +23,7 @@ from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
-from . import attachments, brief_page, drafts, questions, vault_notes
+from . import attachments, brief_page, drafts, questions, status_line, vault_notes
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
@@ -231,6 +231,7 @@ def view(
         "attach": name != openclaw_chat.NAME
         or gateway.held(),  # an OpenClaw lemon's files need a held one
         "question": questions.shown(row, askers.of(row.channel)),
+        "line": status_line.of(row, config),
     }
 
 
