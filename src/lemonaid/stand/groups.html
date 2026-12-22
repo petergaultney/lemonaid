@@ -38,8 +38,7 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 /* A group's page keeps the grove's title bar, which meets the phone's bar, in the grove's color too;
    the group is a chip in it and the title bar's bottom edge. */
 body.in-group > header { --accent:var(--grove-accent, #f2d94e); --accent-ink:var(--grove-ink, #0b0e13); border-bottom:5px solid var(--group); }
-body.in-group > header h1 { align-self:center; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:var(--r-pill); background:color-mix(in srgb, var(--accent-ink) 16%, transparent); }
-body.in-group > header h1::before { content:""; flex:none; width:10px; height:10px; border-radius:50%; background:var(--group); box-shadow:0 0 0 1px #0b0e1355; }
+body.in-group > header h1 { align-self:center; display:inline-flex; align-items:center; gap:6px; padding:0 10px; border-radius:var(--r-pill); background:#0b0e13; color:color-mix(in oklab, var(--group) 75%, #fff); }
 /* A tree's lemons: its most pressing one a full row, the rest small rows under it on a rail from
    its dot. Folded, the rest are only dots on the rail's stub; the rail's column folds and unfolds it. */
 .tree { position:relative; box-shadow:inset 0 1px 0 var(--line); }

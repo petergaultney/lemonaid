@@ -107,3 +107,11 @@ def test_a_wide_screens_bars_override_each_pages_own_styles():
         last = head[head.rindex("<style>") :]
 
         assert "@media (min-width: 761px)" in last
+
+
+def test_every_phone_page_can_draw_the_groves_counts_in_its_title_bar():
+    keys, grove = stand_config.StandConfig(), pages.Grove()
+    for page in (pages.lemon, pages.groups, pages.vaults, pages.settings):
+        drawn = page(keys, grove)
+
+        assert drawn.index("window.attentionChips = ") < drawn.index('fetch("api/attention"')

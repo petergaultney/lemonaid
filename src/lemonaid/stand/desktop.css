@@ -1,16 +1,24 @@
 /* A wide screen's bars, in the look of the grove's own (grove/window/static/page.html's .bar), so
    moving between the grove and a page changes no style. Inlined after each page's own styles
    (pages.py); a phone, at 760px and narrower, keeps phone.css's. */
+header .attention { display:none; }
 @media (min-width: 761px) {
+  html body > header .attention { display:block; flex:none; white-space:pre; line-height:17px; }
   html body > header, html body > nav { background:#161b24; color:#e6ebf2; border-radius:0; font:600 13px/20px "SF Mono", Menlo, monospace; }
-  html body > header { height:calc(22px + env(safe-area-inset-top)); padding:env(safe-area-inset-top) 8px 0; align-items:center; gap:8px; }
+  /* Each item sits where the grove's bar puts it, to the pixel, so switching views moves nothing. */
+  html body > header { height:calc(22px + env(safe-area-inset-top)); padding:calc(1px + env(safe-area-inset-top)) 8px 0; align-items:center; gap:1ch; line-height:19px; }
+  html body > header .home { margin:-1px calc(6px - 1ch) 0 0; }
+  header { border-bottom:2px solid transparent; }  /* on every page, so each centers its items alike */
   html body > header, html body.in-group > header { border-bottom-width:2px; }  /* the status's or group's color, as a hairline */
   html body > header :is(h1, .sum, .bid, .group) { font:inherit; letter-spacing:normal; }
+  /* The names truncate, so the counts and Edit stay in view on a narrow window. */
+  html body > header :is(.grove-name, .group) { display:block; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  html body > header :is(.status, #edit, .home) { flex:none; }
   html body > header .sum { color:#aab3c2; opacity:1; }
   html body > header .bid { color:#7c8696; opacity:1; }
-  html body > header .group { padding:0; background:none; color:#aab3c2; }
+  html body > header .group { padding:0; background:none; }
   html body.in-group > header h1 { padding:0; background:none; }
-  html body > header :is(.grove-name, .status), html body.grove-titled > header h1 { padding:0 6px; border-radius:0; box-shadow:none; font:800 13px/18px "SF Mono", Menlo, monospace; letter-spacing:normal; }
+  html body > header :is(.grove-name, .status), html body.grove-titled > header h1 { padding:0 6px; border-radius:0; box-shadow:none; font:800 13px/17px "SF Mono", Menlo, monospace; letter-spacing:normal; }
   html body > header .grove-name, html body.grove-titled > header h1 { background:var(--grove-accent, #f2d94e); color:var(--grove-ink, #0b0e13); }
   html body > header .status { color:#0b0e13; }
   html body > header #edit { margin:0 0 0 auto; padding:0; background:none; color:#7c8696; font:inherit; text-decoration:underline dotted; cursor:pointer; }
