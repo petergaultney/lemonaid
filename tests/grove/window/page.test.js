@@ -78,7 +78,7 @@ function choosing() {
     {key: "bee", letter: "b", label: "bee", lemons: [lemon("c:3", "three")]},
   ]};
   const context = {
-    selecting: {mode: ""}, zoomed: "2", DATA: {blocks: [block]}, module: undefined,
+    selecting: {mode: ""}, zoomed: "2", typed: "", DATA: {blocks: [block]}, module: undefined,
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, zoomTo: () => {},
     menuBeside: target => shown.push(target),
   };
@@ -96,6 +96,64 @@ test("tab's keys choose a tree's first lemon, another lemon, the whole tree, or 
   type("$", "b");
   type("#");
   assert.deepEqual(shown.map(t => [t.key, t.channel, !!t.block]), [["ant", "c:1", false], ["ant", "c:2", false], ["bee", "", false], ["", "", true]]);
+});
+
+test("tab's comma reaches a tree with a comma letter: its first lemon, another, or the whole tree", () => {
+  const {context, shown, type} = choosing();
+  context.DATA.blocks[0].trees.push({key: "cow", letter: ",a", label: "cow", lemons: [lemon("c:4", "four"), lemon("c:5", "five")]});
+
+  type(",", "a");
+  type(".", ",", "a", "1");
+  type("Shift", "$", ",", "a");
+  assert.deepEqual(shown.map(t => [t.key, t.channel]), [["cow", "c:4"], ["cow", "c:5"], ["cow", ""]]);
+});
+
+test("a key tab's choosing doesn't take leaves select mode, so the next letter picks no tree", () => {
+  for (const keys of [["!"], ["A"], ["ArrowDown"], ["z"], [",", "1"], [",", ","], [".", "b"], [".", "a", "7"], ["9"]]) {
+    const {context, shown, type} = choosing();
+
+    type(...keys);
+    assert.equal(context.selecting, null, keys.join(" "));
+    assert.deepEqual(shown, [], keys.join(" "));
+  }
+
+  const {context, shown, type} = choosing();
+  context.said = () => {};
+  vm.runInContext("selectKey({key: 'a', metaKey: true})", context);
+  assert.equal(context.selecting, null);
+  assert.deepEqual(shown, []);
+});
+
+test("a block number only begun, or one there is no block for, picks no tree in the block still shown", () => {
+  for (const keys of [["1", "a"], ["1", "2"], ["1", "$"]]) {
+    const {context, shown, type} = choosing();
+    context.DATA.blocks.push({digit: "14", group: "far", trees: []});
+    context.zoomTo = d => { if (context.DATA.blocks.some(b => b.digit === d)) context.zoomed = d; };
+
+    type(...keys);
+    assert.equal(context.selecting, null, keys.join(" "));
+    assert.deepEqual(shown, [], keys.join(" "));
+  }
+
+  const {context, type} = choosing();
+  context.DATA.blocks.push({digit: "14", group: "far", trees: []});
+  context.zoomTo = d => { context.zoomed = d; };
+  type("1", "4");
+  assert.equal(context.zoomed, "14");
+});
+
+test("tab's choosing takes no shortcut, though Alt may type its symbols", () => {
+  for (const event of [{key: "a", altKey: true}, {key: "a", ctrlKey: true}, {key: "Backspace", ctrlKey: true}, {key: "Backspace", altKey: true}]) {
+    const {context, shown} = choosing();
+
+    vm.runInContext(`selecting = {mode: "", comma: true}; selectKey(${JSON.stringify(event)})`, context);
+    assert.equal(context.selecting, null, JSON.stringify(event));
+    assert.deepEqual(shown, []);
+  }
+
+  const {context} = choosing();
+  vm.runInContext(`selectKey({key: "$", altKey: true})`, context);
+  assert.equal(context.selecting.mode, "$");
 });
 
 test("a block's menu recolors it and changes its number, block 0's gives back its home group's, and a lemon's or a tree's does neither, and a lemon can be ended alone or with its tree", () => {
@@ -624,4 +682,19 @@ test("taking the focus back keeps the block, and only a summon or a hide returns
   context.summoned = false;
   context.window.setShown(true);
   assert.deepEqual(shown, ["whole", "whole"], "a page that stays open keeps its block when shown");
+});
+
+test("a refresh that moves the zoomed block leaves select mode, so a half-made choice picks nothing", async () => {
+  const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
+  const block = (digit, group) => ({digit, group, plot: {}, trees: []});
+  const context = {
+    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, summoned: false, selecting: {mode: "", comma: true}, typed: "",
+    drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object,
+    window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], open: [], named: []})}}},
+  };
+  vm.createContext(context);
+  vm.runInContext(body, context);
+
+  await context.window.groveData();
+  assert.equal(context.selecting, null);
 });

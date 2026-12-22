@@ -215,6 +215,11 @@ def typing(where: Where) -> bool:
     )
 
 
+def half_typed(where: Where) -> bool:
+    """Whether digits are typed that only begin a block's number."""
+    return bool(where.digits) and where.digits != where.block
+
+
 def uses(where: Where, key: str, blocks: abc.Sequence[Block], arrangement: Arrangement) -> bool:
     """Whether the grove has a meaning for *key* now; a key it doesn't use belongs to the inbox."""
     if where.search is not None or key in ("escape", "slash", "/", "backspace") or key.isdigit():
@@ -252,4 +257,5 @@ def reconcile(where: Where, before: abc.Sequence[Block], after: abc.Sequence[Blo
     if new.digit == where.block:
         return where
 
-    return dataclasses.replace(where, block=new.digit, digits=new.digit)
+    digits = where.digits if half_typed(where) else new.digit
+    return dataclasses.replace(where, block=new.digit, digits=digits)

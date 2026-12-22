@@ -54,41 +54,56 @@ function menuKey(e) {
 
 // `Tab` chooses from the keyboard, as the terminal grove's select mode does: a block's digit, then a
 // tree's letter for its first lemon, `.s1` for another, `$` and a letter for the whole tree, or `#` for
-// the block. The choice opens its menu beside it.
+// the block; a `,` before the letter of a tree that has one. The choice opens its menu beside it. A key
+// that chooses nothing leaves select mode, so that the next one can't pick a tree.
 function menuBeside(target, on) {
   const h = hits.find(on) || hits.find(h => h.block && h.block.digit === target.digit && h.ground), r = cv.getBoundingClientRect();
   showMenu(r.left + (h ? h.x + Math.min(h.w, 60) : 40), r.top + (h ? h.y + h.h : 40), target);
 }
 function selectKey(e) {
+  if (["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"].includes(e.key)) return;  // held to type `$` or `#`
+  const cancel = why => { selecting = null; draw(); said(`${why}: selection cancelled`); };
   const was = selecting, b = zoomed && DATA.blocks.find(b => b.digit === zoomed);
   if (!/^[0-9]$/.test(e.key) || was.letter) typed = "";  // only digits build a block's number
   if (e.key === "Tab" || e.key === "Escape") { selecting = null; return draw(); }
+  // Alt may be how a layout types `#` or `$`, but with anything else it is a shortcut.
+  if (e.metaKey || e.ctrlKey || (e.altKey && !/^[^a-z0-9]$/i.test(e.key))) return cancel("select mode takes no shortcuts");
   if (e.key === "Backspace") {  // a choice under way, then back to the view select mode began in, then out of it
-    if (was.mode) selecting = {mode: ""};
+    if (was.mode || was.comma || was.partial) selecting = {mode: ""};
     else if (zoomed !== selectFrom) goTo(selectFrom);
     else selecting = null;
     return draw();
   }
-  if (/^[0-9]$/.test(e.key) && !was.letter) {  // a block's number, as the page's own keys build one: 1 then 2 is block 12
+  if (was.partial && !/^[0-9]$/.test(e.key)) return cancel(`no block ${was.partial}`);  // else it would pick from the block still shown
+  if (/^[0-9]$/.test(e.key) && !was.letter && !was.comma) {  // a block's number, as the page's own keys build one: 1 then 2 is block 12
     selecting = {mode: ""}; typed = (typed + e.key).slice(-2);
-    return zoomTo(DATA.blocks.some(b => b.digit === typed) ? typed : e.key);
+    const begins = DATA.blocks.some(b => b.digit.startsWith(typed));
+    if (!begins && was.partial) return cancel(`no block ${typed}`);
+    if (!begins) typed = e.key;
+    if (DATA.blocks.some(b => b.digit === typed)) return zoomTo(typed);
+    if (!DATA.blocks.some(b => b.digit.startsWith(typed))) return cancel(`no block ${typed}`);
+    selecting = {mode: "", partial: typed};
+    return status();
   }
-  if (!b) { said("type a block's digit first"); return; }
+  if (!b) return cancel("type a block's digit first");
 
   selecting = {mode: ""};
-  if (e.key === "#" && (b.group || b.home)) return menuBeside({digit: b.digit, key: "", channel: "", title: b.group || b.home, block: true, home: !b.group}, () => false);
-  if (e.key === "$" || e.key === ".") { selecting = {mode: e.key}; return status(); }
-  const t = was.letter ? b.trees.find(t => t.letter === was.letter) : b.trees.find(t => t.letter === e.key);
-  if (!t) { status(); return said(`no tree ${b.digit}${was.letter || e.key}`); }
+  if (!was.comma) {
+    if (e.key === "#" && (b.group || b.home)) return menuBeside({digit: b.digit, key: "", channel: "", title: b.group || b.home, block: true, home: !b.group}, () => false);
+    if (e.key === "$" || e.key === ".") { selecting = {mode: e.key}; return status(); }
+    if (e.key === "," && !was.letter) { selecting = {mode: was.mode, comma: true}; return status(); }
+  }
+  const letter = was.letter || (was.comma ? "," : "") + e.key, t = b.trees.find(t => t.letter === letter);
+  if (!t) return cancel(`no tree ${b.digit}${letter}`);
   if (was.mode === "$") return menuBeside({digit: b.digit, key: t.key, channel: "", title: `${b.digit}${t.letter} ${t.label}`}, h => h.tree === t && !h.lemon);
   if (was.mode === "." && !was.letter) {
-    if (t.lemons.length < 2) { status(); return said("that tree has one lemon: its letter alone chooses it"); }
-    selecting = {mode: ".", letter: e.key, num: ""};
+    if (t.lemons.length < 2) return cancel("that tree has one lemon, chosen by its letter alone");
+    selecting = {mode: ".", letter, num: ""};
     return status();
   }
   const num = (was.num || "") + e.key, i = was.letter ? lemonIndex(num) : 0;
   if (was.letter && num === "0" && t.lemons.length > 10) { selecting = {...was, num}; return status(); }
-  if (i === null || i >= t.lemons.length) { status(); return said(`no lemon .${t.letter}${num} on this tree`); }
+  if (i === null || i >= t.lemons.length) return cancel(`no lemon .${t.letter}${num} on this tree`);
   const l = t.lemons[i];
   status();
   menuBeside({digit: b.digit, key: t.key, channel: l.channel, title: l.name || l.session}, h => h.lemon === l);
@@ -194,7 +209,7 @@ function showHelp() {
       : [["a digit", "zoom into that block"], ["click a tree", "jump to its first lemon"], [".", "back to the grove's fit"], ["drag a block", "move it, or by its edge resize it; open ground too"]]),
     ["click a lemon's row", "jump to that lemon; on its other page, a PR number opens the PR"],
     ["right-click", "a lemon's, tree's or block's edits: rename, snooze, archive, pin, move to a group or another lemon's tree, end it or its whole tree; recolor a block"],
-    ["tab", zoomed ? "choose from the keyboard: a letter, .s1, $ and a letter for the whole tree, or # for the block; then its edit's letter" : "choose from the keyboard: a block's digit first"],
+    ["tab", zoomed ? "choose from the keyboard: a letter, .s1, $ and a letter for the whole tree, or # for the block, with a , before a comma letter; then its edit's letter" : "choose from the keyboard: a block's digit first"],
     ...(window.groveKeys ? [[`${window.groveKeys.prefix} then g`, "switch groves, or the logo opens the picker: a letter or number picks one"]] : []),
     ["/", "search Brief-IDs, sessions and names; ↑ ↓ choose, enter jumps"],
     [`hold ${flipKey}`, zoomed ? "each lemon's PRs, branch, model and context" : "each tree's mid-turn lemons, fullest context and latest report"],
