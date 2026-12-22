@@ -1,0 +1,30 @@
+/* A wide screen's bars, in the look of the grove's own (grove/window/static/page.html's .bar), so
+   moving between the grove and a page changes no style. Inlined after each page's own styles
+   (pages.py); a phone, at 760px and narrower, keeps phone.css's. */
+@media (min-width: 761px) {
+  html body > header, html body > nav { background:#161b24; color:#e6ebf2; border-radius:0; font:600 13px/20px "SF Mono", Menlo, monospace; }
+  html body > header { height:calc(22px + env(safe-area-inset-top)); padding:env(safe-area-inset-top) 8px 0; align-items:center; gap:8px; }
+  html body > header, html body.in-group > header { border-bottom-width:2px; }  /* the status's or group's color, as a hairline */
+  html body > header :is(h1, .sum, .bid, .group) { font:inherit; letter-spacing:normal; }
+  html body > header .sum { color:#aab3c2; opacity:1; }
+  html body > header .bid { color:#7c8696; opacity:1; }
+  html body > header .group { padding:0; background:none; color:#aab3c2; }
+  html body.in-group > header h1 { padding:0; background:none; }
+  html body > header :is(.grove-name, .status), html body.grove-titled > header h1 { padding:0 6px; border-radius:0; box-shadow:none; font:800 13px/18px "SF Mono", Menlo, monospace; letter-spacing:normal; }
+  html body > header .grove-name, html body.grove-titled > header h1 { background:var(--grove-accent, #f2d94e); color:var(--grove-ink, #0b0e13); }
+  html body > header .status { color:#0b0e13; }
+  html body > header #edit { margin:0 0 0 auto; padding:0; background:none; color:#7c8696; font:inherit; text-decoration:underline dotted; cursor:pointer; }
+  html body > header .icon { margin-block:0; margin-right:0; padding:0 4px; }
+  html body > header .icon :is(svg, img) { width:16px; height:16px; }
+
+  html body > nav { gap:8px; padding:0 8px env(safe-area-inset-bottom); }
+  html body > nav > * { height:22px; min-height:0; border-radius:0; font:inherit; }
+  html body > nav > :is(a, button) { background:none; color:#aab3c2; }
+  html body > nav > a.home { flex:0 0 20px; box-shadow:none; }
+  html body > nav > a.home img { width:18px; height:18px; }
+  html body > nav .lemon { font:inherit; }
+  html body > nav .lemon.new { color:#f4f6fa; font-weight:800; }
+  html body > nav .lemon::after { height:2px; border-radius:0; }
+  html body > nav .lemon :is(.busy, .badge) { top:7px; }
+  html body > nav .label { -webkit-line-clamp:1; }
+}

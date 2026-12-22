@@ -98,7 +98,8 @@ def _phone(
     """A page made for a phone, which edits a lemon in a sheet of its own (`edit.js`) and keeps
     conversations to draw at once (`talks.js`), and runs its *own* scripts, after the grove window's
     *window_own* ones it shares, before its body's. The
-    phone pages' shared look (`phone.css`) comes before the page's own styles, which refine it."""
+    phone pages' shared look (`phone.css`) comes before the page's own styles, which refine it,
+    and a wide screen's bars (`desktop.css`) after them, which override them."""
     here = resources.files(__package__)
     scripts = "\n".join(
         [
@@ -111,6 +112,9 @@ def _phone(
         .read_text()
         .replace(
             "<style>", f"<style>\n{here.joinpath('phone.css').read_text()}</style>\n<style>", 1
+        )
+        .replace(
+            "</head>", f"<style>\n{here.joinpath('desktop.css').read_text()}</style></head>", 1
         )
     )
     return _first(f"{_keys(keys, grove)}\n{scripts}", body, grove)
