@@ -140,3 +140,18 @@ def test_a_multi_select_dialog_whose_cursor_has_moved_gets_no_keys():
 
     assert "partly answered" in dialog.ready(moved, Q_PETS)
     assert dialog.still(moved, Q_PETS) == ""
+
+
+def test_a_selected_cancel_is_refused_whatever_is_printed_above_it():
+    cancel = BARE_SUBMIT.replace(f"{MARK} 1.", "  1.").replace("  2. Cancel", f"{MARK} 2. Cancel")
+
+    assert "selected" in dialog.ready(SUBMIT + cancel, None)
+    assert "selected" in dialog.ready(cancel.replace("→ Cat", "→ Esc to cancel"), None)
+
+
+def test_a_selected_chat_about_this_stops_the_keys():
+    chatting = CAPITALIZED_MULTI.replace(f"{MARK} 1.", "  1.").replace(
+        "  5. Chat", f"{MARK} 5. Chat"
+    )
+
+    assert "Chat about this" in dialog.still(chatting, Q_PETS)
