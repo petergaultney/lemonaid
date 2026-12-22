@@ -1,8 +1,12 @@
+import dataclasses
+
+import pytest
+
 from lemonaid.grove.tui import selecting
 from lemonaid.grove.tui.keys import Where
 
-from ..shared import block, tree
-from .shared import ARRANGEMENT, BLOCKS, CORE, LOOSE, NOTES, press
+from ..shared import block, lemon, tree
+from .shared import ARRANGEMENT, BIG, BLOCKS, CORE, LOOSE, NOTES, press
 
 
 def test_outside_select_mode_a_letter_still_jumps():
@@ -46,7 +50,7 @@ def test_up_and_down_move_along_the_trees_list_and_stop_at_its_ends():
 
 def test_a_place_past_the_tree_says_so():
     where, _, _ = press("tab", "1", ".", CORE, "7")
-    assert where.selected_lemon == "" and "no lemon 7" in where.note
+    assert not where.selecting and "no lemon 7" in where.note
 
 
 def test_enter_or_o_jumps_to_the_choice():
@@ -57,7 +61,7 @@ def test_enter_or_o_jumps_to_the_choice():
 
 def test_enter_on_a_block_alone_asks_for_a_tree():
     where, channel, _ = press("tab", "1", "enter")
-    assert channel == "" and "choose a tree" in where.note
+    assert channel == "" and not where.selecting and "no tree or lemon" in where.note
 
 
 def test_a_letter_edits_the_chosen_lemon():
@@ -89,6 +93,19 @@ def test_a_digit_that_only_starts_a_block_number_waits_for_the_next_digit_in_sel
     assert press("tab", "1", "0", blocks=blocks)[0].block == "10"
 
 
+def test_a_half_typed_or_missing_block_number_picks_no_tree_in_the_block_still_shown():
+    blocks = (block("shop", "2", BIG), block("far", "14", tree("t")))
+    for typed in (("1", CORE), ("1", "2"), ("1", "$")):
+        where, _, target = press("tab", "2", *typed, blocks=blocks)
+        assert (where.selecting, where.selected_tree, target) == (False, "", None), typed
+    assert press("tab", "2", "1", "4", blocks=blocks)[0].block == "14"
+
+
+def test_entering_select_mode_drops_a_comma_typed_to_jump():
+    where, _, _ = press("1", ",", "tab")
+    assert (where.selecting, where.comma) == (True, False)
+
+
 def test_brackets_move_the_zoomed_blocks_group_to_an_earlier_or_later_number():
     for key, action in (("[", "earlier"), ("]", "later")):
         where, _, target = press("tab", "2", key)
@@ -102,10 +119,49 @@ def test_brackets_need_a_zoomed_block_with_a_group():
     assert target is None and "no group" in where.note
 
 
-def test_another_letter_with_a_choice_says_what_letters_do():
+def test_another_letter_with_a_choice_cancels_and_says_what_letters_do():
     where, channel, target = press("tab", "1", CORE, "x")
     assert (channel, target) == ("", None)
-    assert where.selected_lemon == "claude:a" and "r s a p g t c" in where.note
+    assert not where.selecting and "r s a p g t c" in where.note
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        ("!",),
+        (CORE.upper(),),
+        ("left",),
+        ("enter",),
+        ("9",),
+        (",", "1"),
+        (",", ","),
+        (",", CORE),  # no such comma tree
+        ("$", "!"),
+        (".", CORE, "7"),
+        (CORE, ","),
+    ],
+)
+def test_a_key_that_chooses_nothing_leaves_select_mode_so_the_next_picks_no_tree(typed):
+    where, channel, target = press("tab", "1", *typed)
+    assert (where.selecting, where.selected_tree, channel, target) == (False, "", "", None)
+    assert "selection cancelled" in where.note
+
+
+def test_a_comma_and_a_letter_choose_a_tree_past_the_single_letters():
+    cow = tree("/work/cow", lemon("claude:four"), lemon("claude:five"))
+    blocks = (block("shop", "1", cow),)
+    spot = ARRANGEMENT.trees[("shop", "core")]
+    arrangement = dataclasses.replace(
+        ARRANGEMENT,
+        trees={**ARRANGEMENT.trees, ("shop", "/work/cow"): dataclasses.replace(spot, letter=",a")},
+    )
+    for typed, chosen in (
+        ((",", "a"), "claude:four"),
+        ((".", ",", "a", "1"), "claude:five"),
+        (("$", ",", "a"), ""),
+    ):
+        where, _, _ = press("tab", "1", *typed, blocks=blocks, arrangement=arrangement)
+        assert (where.selecting, where.selected_tree, where.selected_lemon) == (True, ",a", chosen)
 
 
 def test_backspace_goes_back_to_the_block_then_out_of_it():

@@ -46,6 +46,7 @@ _SELECT = [
         "choose another lemon on that tree, as .c1; past nine, 0 and a letter",
     ),
     ("$, a letter", "choose the whole tree, to edit every lemon on it or to move it"),
+    (",, a letter", "a tree past the 25th, also after a dot and a letter or after $"),
     ("↑ ↓", "with a lemon chosen, the next or previous lemon on its tree"),
     (
         "arrows",

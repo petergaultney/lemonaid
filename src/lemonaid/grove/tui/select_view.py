@@ -28,7 +28,7 @@ def prompt(
         return f"select: type a block number, or / to search · {leave}"
 
     at = f"select {choice.typed(where, blocks, arrangement)}"
-    if where.dot or where.whole:
+    if where.dot or where.comma or where.whole:
         return f"{at}: type the tree's letter · {leave}"
     if where.tree:
         return f"{at}: type the lemon's place on the tree, 1 to 9, or 0 and a letter past 9"

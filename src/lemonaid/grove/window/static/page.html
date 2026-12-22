@@ -180,7 +180,7 @@ const keptZoom = d => { try { const z = sessionStorage.getItem(zoomedKey); retur
 // A `/` search under way, {text, found, chosen}, and a `.` typed in a block toward a lemon's place, {letter, num}.
 // `spill`: the block's digit where a `,` was typed, toward the letter of a tree with a comma letter.
 let search = null, dot = null, spill = null, searchAsked = 0;  // searchAsked: the last search Python was asked for; navigating keeps its answer wanted
-// `Tab`'s select mode: {mode: "" | "." | "$", letter, num}, what's typed toward a choice, and the view it began in
+// `Tab`'s select mode: {mode: "" | "." | "$", comma, partial, letter, num}, what's typed toward a choice, and the view it began in
 let selecting = null, selectFrom = null;
 let listMarks = [];  // what drawList drew that a click reaches, a lemon's row or a PR, in the list's own pixels
 const worst = t => RANK.find(s => t.lemons.some(l => l.status === s)) || "";
@@ -1138,6 +1138,7 @@ function status() {
   document.body.classList.toggle("selecting", !!selecting);
   if (search) where.textContent = searchLine();
   else if (selecting) where.textContent = !zoomed ? "select > a block's digit · tab leaves"
+    : selecting.comma ? `select > ${zoomed} ${selecting.mode}, · a tree's letter, for a tree past the 25th`
     : selecting.mode === "$" ? `select > ${zoomed} $ · a tree's letter, for the whole tree`
     : selecting.mode === "." ? `select > ${zoomed} .${selecting.letter || ""}${selecting.num || ""} · ${selecting.letter ? "the lemon's place: 1 for the second" : "a tree's letter"}`
     : `select > ${zoomed} · a letter for its first lemon · .s1 another · $ and a letter the whole tree · # the block · tab leaves`;
@@ -1358,7 +1359,7 @@ function onKey(e) {
   if (search) return searchKey(e);
   if (selecting) return selectKey(e);
   if (!/^[0-9]$/.test(e.key)) typed = "";  // only digits build a block's number
-  if (e.key === "Tab") { selecting = {mode: ""}; selectFrom = zoomed; return draw(); }
+  if (e.key === "Tab") { selecting = {mode: ""}; spill = dot = null; selectFrom = zoomed; return draw(); }
   if (e.key === usageKey) return usageOpen() ? hideUsage() : showUsage();
   if (usageOpen() && (e.key === "Escape" || e.key === "q" || e.key === "Backspace")) return hideUsage();
   if (isFlipKey(e)) {  // shown while held, or until pressed again, as `grove_flip` says
@@ -1597,11 +1598,13 @@ window.groveData = async () => {
   const gone = zoomed && !renumbered && !d.blocks.some(b => b.digit === zoomed);  // the block's last lemon left
   const groups = new Set(d.blocks.map(b => `block:${b.group || "packhouse"}`));
   for (const size of Object.values(views)) for (const key of Object.keys(size)) if (key !== "grove" && !groups.has(key)) delete size[key];  // its block is gone
+  const moved = zoomed && DATA && DATA.blocks.find(b => b.digit === zoomed)?.group !== d.blocks.find(b => b.digit === zoomed)?.group;
   const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length])]), d.open]);
   const first = !DATA;
   if (shape !== window.groveShape) { layouts = {}; window.groveShape = shape; }
   DATA = d;
-  if (renumbered && renumbered.digit !== zoomed) { selecting = selecting && {mode: ""}; goTo(renumbered.digit); }
+  if (selecting && moved) { selecting = null; typed = ""; said("the block moved: selection cancelled"); }  // a key meant for it would pick elsewhere
+  if (renumbered && renumbered.digit !== zoomed) goTo(renumbered.digit);
   if (first || gone) goTo(first && !summoned ? keptZoom(d) : null);
   if (drag?.landing || moving?.landing) landed(d);
   draw();

@@ -27,7 +27,7 @@ def typed(where: keys.Where, blocks: abc.Sequence[Block], arrangement: Arrangeme
     """The choice as its keys, as `5`, `5s`, `5.s1` or `5$s`."""
     found = chosen(where, blocks, arrangement)
     if found is None:
-        typing = "." if where.dot else "$" if where.whole else ""
+        typing = ("." if where.dot else "$" if where.whole else "") + "," * where.comma
         return where.block + typing + (f".{where.tree}{where.number}" if where.tree else "")
 
     block, tree, lemon = found
