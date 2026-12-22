@@ -125,7 +125,7 @@ def test_a_context_reading_far_past_its_threshold_is_capped_as_the_inbox_caps_it
         metadata={"tmux_session": "s", "context_tokens": 10_050, "model": "opus"},
     )
     thresholds = {"claude": context_use.Threshold(tokens=1000)}
-    assert blocks._context(n, thresholds) == "999%"
+    assert blocks.context_reading(n, thresholds) == "999%"
 
 
 def test_a_lemon_knows_its_branch_prs_and_age():

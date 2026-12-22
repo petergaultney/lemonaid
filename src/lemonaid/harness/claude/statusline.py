@@ -159,19 +159,22 @@ def get_git_info(cwd: str) -> tuple[str, bool]:
         return "", False
 
 
+def last_message_time(timestamp_file: Path | None) -> float:
+    """When the session's user last sent a message, or 0 where the hook hasn't recorded it."""
+    if timestamp_file is None:
+        return 0
+
+    try:
+        return float(timestamp_file.read_text().strip())
+    except (ValueError, OSError):
+        return 0
+
+
 def get_elapsed_since_last_message(timestamp_file: Path | None) -> str:
     """Read the previous timestamp and return formatted elapsed time."""
-    if timestamp_file is None:
-        return ""
-    try:
-        if timestamp_file.exists():
-            prev_timestamp = float(timestamp_file.read_text().strip())
-            elapsed = time.time() - prev_timestamp
-            if elapsed >= 0:
-                return f"{RED}{elapsed:.1f}s{RESET}"
-    except (ValueError, OSError):
-        pass
-    return ""
+    sent = last_message_time(timestamp_file)
+    elapsed = time.time() - sent
+    return f"{RED}{elapsed:.1f}s{RESET}" if sent and elapsed >= 0 else ""
 
 
 def write_current_timestamp(timestamp_file: Path | None) -> None:
