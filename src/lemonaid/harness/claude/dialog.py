@@ -7,9 +7,10 @@ from ..questions import Question
 from . import questions
 
 # Claude Code's releases word these differently (2.1.330 capitalizes "Esc", for one)
-_FOOTER = "esc to cancel"  # matched in any case
+_FOOTER = "esc to cancel"
 _OTHER = ("Type something else", "Type something.", "Type something")
 _CHAT = re.compile(r"\s*(?:\u276f\s*)?\d+\.\s+Chat about this\s*")
+_CHATTING = re.compile(r"\s*\u276f\s*\d+\.\s+Chat about this\s*")
 _CANCEL = re.compile(r"\s*(?:\u276f\s*)?2\.\s+Cancel\s*")
 _FIRST = re.compile(r"\s*\u276f\s*1\.")
 _QUOTED = re.compile(r"^\s*\u2502")  # beside each line of a question
@@ -23,14 +24,14 @@ def _squeezed(text: str) -> str:
 
 
 def _end(lines: list[str]) -> int | None:
-    """Where the dialog at the bottom of *lines* stops: at its footer, or, for a Submit tab drawn
-    with none, after its last choice."""
-    footer = max((i for i, line in enumerate(lines) if _FOOTER in line.lower()), default=None)
-    if footer is not None:
-        return footer
-
+    """Where the dialog at the bottom of *lines* stops: after the last choice of a Submit tab drawn
+    with no footer, else at its footer. The bottom row comes first, since an answer such a tab
+    lists, or an older dialog above it, can hold a footer's words."""
     last = max((i for i, line in enumerate(lines) if line.strip()), default=None)
-    return None if last is None or not _CANCEL.fullmatch(lines[last]) else last + 1
+    if last is not None and _CANCEL.fullmatch(lines[last]):
+        return last + 1
+
+    return max((i for i, line in enumerate(lines) if _FOOTER in line.lower()), default=None)
 
 
 def _dialog(screen: str) -> list[str] | None:
@@ -67,6 +68,10 @@ def _shown(screen: str, question: Question | None, fresh: bool) -> str:
     lines = _dialog(screen)
     if lines is None:
         return "its terminal doesn't show the question dialog"
+
+    # Enter there leaves the question for a chat
+    if any(_CHATTING.fullmatch(line) for line in screen_text.visible(screen).splitlines()):
+        return "its terminal has 'Chat about this' selected"
 
     if question is None:
         on = any(re.fullmatch(rf"\s*\u276f\s*1\.\s+{questions.SUBMIT}\s*", line) for line in lines)
