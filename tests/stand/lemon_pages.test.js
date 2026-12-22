@@ -295,7 +295,7 @@ test("a link to a page's other file, query or fragment, or another lemon's page,
 test("a modified click on a page link is left to the browser", () => {
   const {pages} = withPage();
 
-  for (const extra of [{metaKey: true}, {ctrlKey: true}, {altKey: true}, {button: 1}]) {
+  for (const extra of [{metaKey: true}, {ctrlKey: true}, {shiftKey: true}, {altKey: true}, {button: 1}]) {
     assert.equal(pages.follow(click(`https://grove.example/p/${token}/`, extra)), false);
   }
 });
