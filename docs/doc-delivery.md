@@ -111,9 +111,9 @@ A lemon whose packages can't be built starts in `classic`, with a warning.
 
 Each delivery to Claude Code stays under 10,000 characters. When several docs match one
 action, the hook gives whole what fits, and for the rest their reminder line, or a line
-naming the doc. A doc too long ever to fit is named once, for the lemon to read. Package
-docs that don't fit at SessionStart, as in a session started without lemonaid's flags,
-arrive over the next tool calls.
+naming the doc. A doc too long ever to fit is named once, for the lemon to read, with its
+reminder line if one is set and fits. Package docs that don't fit at SessionStart, as in a
+session started without lemonaid's flags, arrive over the next tool calls.
 
 A session started without `LEMONAID_DOCS`, such as a fork, gets `[docs] mode`, whatever
 its source's mode. For Claude Code that matches what the fork loads: its own launch flags,
@@ -170,7 +170,8 @@ Each line of `<state>/doc-deliveries.jsonl` has `at`, `harness`, `session`, `win
 - A `doc` line adds `doc`, `section`, the `package` or `trigger` that brought it,
   `delivery` and `chars`, the length of the text it carries. `delivery` is `full`,
   `reminder`, `refuse` for a `before` trigger's first match, `pointer` for a line naming
-  a doc too long to give, or `launch` for a doc in a Claude lemon's system prompt. Its
+  a doc too long to give (followed by its reminder line, if one is set and fits), or
+  `launch` for a doc in a Claude lemon's system prompt. Its
   `shadow` is true when the lemon's mode only logged it.
 
 ## Reading it

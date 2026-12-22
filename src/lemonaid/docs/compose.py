@@ -4,7 +4,7 @@ Claude cuts hook context over 10,000 characters to a preview, so a Claude delive
 stays under `CLAUDE_LIMIT`. What doesn't fit is given as its reminder line, or as a
 line naming the doc, and stays undelivered so its next match tries again. A package
 doc that doesn't fit waits for the next tool call. A doc too long ever to fit is named
-once, for the lemon to read.
+once, for the lemon to read, with its reminder line if that fits too.
 
 When any offer is a `before` trigger's first match, the call is refused, and
 everything given goes in the refusal's reason, since the call never ran.
@@ -77,8 +77,13 @@ def _fitted(
         return delivery, text, True
     if delivery == "reminder":
         return None
-    if len(text) > most:  # it will never fit, so its pointer is all it gets
+    if len(text) > most:  # it will never fit, so its pointer stands in for it
         pointer = _pointer(offer)
+        if offer.doc.reminder:
+            reminded = f"{pointer}\n{_text(offer, 'reminder')}"
+            if len(reminded) <= room:
+                return "pointer", reminded, True
+
         return ("pointer", pointer, True) if len(pointer) <= room else None
     if "package" in offer.source:
         return None
