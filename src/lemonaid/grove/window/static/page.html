@@ -55,6 +55,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 <div id="dialog"></div>
 <div id="groves-panel"></div>
 <script src="layout.js"></script>
+<script src="attention.js"></script>
 <script src="usage_chart.js"></script>
 <script src="keys.js"></script>
 <script>
@@ -1130,10 +1131,7 @@ setInterval(pulse, 70);
 function status() {
   const lemons = DATA.blocks.flatMap(b => b.trees.flatMap(t => t.lemons)), trees = DATA.blocks.reduce((n, b) => n + b.trees.length, 0);
   document.getElementById("sum").textContent = DATA.summary ?? `${lemons.length} lemons on ${trees} trees · ${lemons.filter(l => l.working).length} mid-turn${lemons.some(l => l.unread && (l.counts_unread ?? true)) ? ` · ${lemons.filter(l => l.unread && (l.counts_unread ?? true)).length} unread` : ""}`;
-  // The terminal grove's attention chips, as Python renders them (draw/bars.py).
-  const esc = s => s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
-  document.getElementById("attention").innerHTML = (DATA.attention || []).map(([text, color, fill, bold]) =>
-    `<span style="color:${color};background:${fill};font-weight:${bold ? 800 : 500}">${esc(text)}</span>`).join("");
+  document.getElementById("attention").innerHTML = window.attentionChips(DATA.attention);
   document.getElementById("hint").textContent = zoomed ? `letter jumps · , and a letter past the 25th · .s1 other lemons · / search · right-click or tab edits · ${flipKey} other page · ? keys · esc back` : `digit zooms · click jumps · / search · right-click or tab edits · drag a block or its edge · ? keys · esc closes`;
   const b = zoomed && DATA.blocks.find(b => b.digit === zoomed), where = document.getElementById("where");
   where.style.color = "";

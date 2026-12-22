@@ -7,6 +7,8 @@ from collections import abc
 from ..bookmark import marks
 from ..brief import pr
 from ..doc_plugins import configured
+from ..grove.draw import bars
+from ..grove.tui import frame
 from ..grove.window import api, edits
 from ..harness import askers
 from ..inbox import db, pins
@@ -65,6 +67,11 @@ class WebApi(api.Api):
         with db.connect() as conn:
             found = db.get_by_channel(conn, channel, unread_only=False)
         return {"lemon": channel} if found else f"No live lemon on {channel}"
+
+    def attention(self) -> list[tuple[str, str, str, bool]]:
+        """The grove's counts by status, as runs for `attention.js`; none before it first loads."""
+        grove = self._shared.grove
+        return bars.chips(frame.attention(grove)) if grove else []
 
     def switch(self, channel: str) -> str:
         """The window's jump, which switches the server's terminal."""
@@ -207,6 +214,7 @@ CALLS = frozenset(
     {
         "answer",
         "attach",
+        "attention",
         "block_refusal",
         "brief_comment",
         "brief_threads",

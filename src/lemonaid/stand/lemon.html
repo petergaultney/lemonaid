@@ -11,8 +11,7 @@ a { color:var(--link); }
 /* The grove's color is the title bar; the group keeps a chip, the send button and your messages' edge. */
 body > header { --accent:var(--grove-accent, #f2d94e); --accent-ink:var(--grove-ink, #0b0e13); padding:calc(6px + env(safe-area-inset-top)) var(--s3) 3px; }
 header .group:empty { display:none; }
-header .group { align-self:center; display:inline-flex; align-items:center; gap:5px; font:600 var(--t-xs)/18px var(--sans); padding:0 8px; border-radius:var(--r-pill); background:color-mix(in srgb, var(--accent-ink) 16%, transparent); }
-header .group::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--group, transparent); box-shadow:0 0 0 1px #0b0e1355; }
+header .group { align-self:center; display:inline-flex; align-items:center; gap:5px; font:600 var(--t-xs)/18px var(--sans); padding:0 8px; border-radius:var(--r-pill); background:#0b0e13; color:color-mix(in oklab, var(--group, #e6ebf2) 75%, #fff); }
 header .home { display:flex; align-self:center; }
 header .home img { width:20px; height:20px; }
 body > header h1 { color:inherit; }
@@ -511,7 +510,7 @@ const showView = v => {
   if (v.color) { root.setProperty("--accent", v.color); root.setProperty("--accent-ink", v.ink || "#0b0e13"); }
   else { root.removeProperty("--accent"); root.removeProperty("--accent-ink"); }
   $("group").textContent = v.group || "";
-  $("group").style.setProperty("--group", v.color || "transparent");
+  $("group").style.setProperty("--group", v.color || "");
   $("status").textContent = shownStatus(v, 14) || "";
   $("status").title = v.status === "outside" && v.party ? `outside: waiting on ${v.party}` : "";
   const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", outside: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
