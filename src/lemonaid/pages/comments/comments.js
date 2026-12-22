@@ -42,7 +42,7 @@ textarea { resize:vertical; }
 .row { display:flex; gap:6px; align-items:center; }
 #stale { position:fixed; z-index:2147483647; top:10px; left:50%; transform:translateX(-50%); display:flex; gap:10px; align-items:center; max-width:calc(100vw - 20px); padding:6px 8px 6px 14px; border:1px solid var(--line); border-radius:22px; background:var(--bg); box-shadow:0 2px 12px #0004; font:14px/1.45 system-ui,sans-serif; color:var(--fg); }
 #trouble, .problem { margin:6px 0; color:light-dark(#a32020,#ff9d94); font-size:14px; }
-@media (max-width:600px) { #panel { scroll-padding-top:80px; inset:auto 0 var(--lift) 0; width:100%; height:var(--sheet, auto); max-height:min(var(--sheet, 65vh), calc(100vh - var(--lift) - 8px)); border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + max(0px, env(safe-area-inset-bottom) - var(--lift))); }
+@media (max-width:600px) { #stale { top:auto; bottom:calc(58px + var(--lift) + env(safe-area-inset-bottom)); } #panel:not([hidden]) ~ #stale { top:10px; bottom:auto; } #panel { scroll-padding-top:80px; inset:auto 0 var(--lift) 0; width:100%; height:var(--sheet, auto); max-height:min(var(--sheet, 65vh), calc(100vh - var(--lift) - 8px)); border-left:0; border-top:1px solid var(--line); border-radius:14px 14px 0 0; padding-bottom:calc(12px + max(0px, env(safe-area-inset-bottom) - var(--lift))); }
   header { flex-wrap:wrap; }
   #grip { display:block; flex-basis:100%; height:18px; margin-top:-6px; touch-action:none; cursor:ns-resize; }
   #grip::before { content:""; display:block; width:44px; height:5px; margin:6px auto 0; border-radius:3px; background:var(--line); } }
@@ -236,7 +236,7 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   const reloadKey = event => {  // Shift+R, with the focus in the page or in the stand around it; by the character, since layouts put R on different keys
     if (stale.hidden || event.defaultPrevented || event.key?.toLowerCase() !== "r" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
 
-    const typing = event.composedPath()[0];  // Option+R types a character on a Mac
+    const typing = event.composedPath()[0];  // a letter typed into a field is not a reload
     if (typing?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(typing?.tagName)) return;
 
     event.preventDefault();
