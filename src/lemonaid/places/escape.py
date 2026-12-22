@@ -64,14 +64,13 @@ def _escape_target(doomed_session: str) -> str:
     """Where to send a client that has no last session of its own to go back to.
 
     Wherever you came from first - finishing a piece of work usually means going
-    back to what you left. Otherwise a session that wants attention, and failing
-    that the most recently active one.
+    back to what you left, if it is still there. Otherwise a session that wants
+    attention, and failing that the most recently active one.
     """
-    back_session, _ = tmux.navigation.load_back_location()
-    if back_session and back_session != doomed_session:
-        return back_session
-
     by_recency = _live_sessions_by_recency(doomed_session)
+    back_session, _ = tmux.navigation.load_back_location()
+    if back_session in by_recency:
+        return back_session
 
     return _wants_attention(set(by_recency)) or next(iter(by_recency), "")
 
