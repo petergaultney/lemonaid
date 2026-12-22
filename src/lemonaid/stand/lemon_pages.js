@@ -1,5 +1,5 @@
 // The chips at the top of a lemon's brief pane that swap the brief for one of its pages
-// (docs/pages.md). A page runs in a sandboxed frame with an opaque origin, which the server's
+// (docs/pages.md): one row that scrolls sideways, and the page menu (page_menu.js) at its end. A page runs in a sandboxed frame with an opaque origin, which the server's
 // CSP header gives it too, so it can't reach this page, its storage or the grove's calls.
 // The page chosen is kept per lemon in this browser; `?page=<name>` in the address picks one.
 // A page with a version or a lemon's answer no device has opened (the stand's `new`) is marked on its
@@ -16,6 +16,10 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   const SILENT_MS = 1000;  // how long a loaded document has to say it has comments
   let said = {}, heard = false, plain = false, silence = 0;  // of the frame: its last report, whether it made any, whether its page loaded without one
   const shown = new Set();  // what was opened here, until the stand's next view says so too
+  const row = document.createElement("div"), menu = window.grovePageMenu(pane);
+  row.className = "row";
+  chips.replaceChildren(row, menu.button, menu.dialog);
+  let marked = [];  // the page chips as last drawn, in the row and in the menu
   const fresh = page => page.new && !shown.has(`${page.name}:${page.latest}`);
   const mark = () => {
     if (!tab) return;
@@ -34,7 +38,8 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
 
     shown.add(`${page.name}:${page.latest}`);
     opened?.(page.token, page.latest);
-    for (const each of chips.children) if (each.dataset?.page === page.name) each.classList.toggle("new", false);
+    for (const each of marked) if (each.dataset.page === page.name) each.classList.toggle("new", false);
+    menu.button.classList.toggle("new", pages.some(fresh));
     mark();
   };
   const hear = report => {
@@ -77,7 +82,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     look();
   };
   listen(frame);
-  new ResizeObserver(() => { if (waiting) draw(); else look(); }).observe(pane);
+  new ResizeObserver(() => { if (waiting) draw(); else look(); reveal(); }).observe(pane);
   document.addEventListener("visibilitychange", look);
   window.addEventListener("message", event => {
     const sheet = Number(event.data?.lemonaidSheet);
@@ -102,6 +107,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     button.textContent = label;
     button.title = title;
     button.classList.toggle("on", name === chosen);
+    button.dataset.choice = "";
     if (page) {
       button.dataset.page = name;
       button.classList.toggle("page", true);
@@ -110,20 +116,25 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     button.addEventListener("click", () => choose(name));
     return button;
   };
+  const choices = () => [chip("brief", "", "the brief"), ...pages.map(p => chip(p.name, p.name, p.title, p))];
+  // Scrolls the row, and only the row, until the chosen chip is in it.
+  const reveal = () => {
+    const on = [...row.children].find(each => each.classList.contains("on"));
+    if (!on) return;
+
+    const left = on.offsetLeft - row.offsetLeft;
+    row.scrollLeft = Math.max(left + on.offsetWidth - row.clientWidth, Math.min(row.scrollLeft, left));
+  };
   const draw = () => {
     const page = pages.find(p => p.name === chosen);
     chips.hidden = !pages.length;
-    const alone = document.createElement("a");
-    alone.className = "alone";
-    alone.textContent = "open alone";
-    alone.target = "_blank";
-    alone.rel = "noopener";
-    if (page) alone.href = `p/${page.token}/`;
-    chips.replaceChildren(
-      chip("brief", "", "the brief"),
-      ...pages.map(p => chip(p.name, p.name, p.title, p)),
-      ...(page ? [alone] : []),
-    );
+    if (chips.hidden) menu.dialog.close();  // hidden while still modal, it would leave nothing to click
+    const inRow = choices(), inMenu = choices();
+    marked = [...inRow.slice(1), ...inMenu.slice(1)];
+    row.replaceChildren(...inRow);
+    menu.draw(page, inMenu);
+    menu.button.classList.toggle("new", pages.some(fresh));
+    reveal();
     pane.classList.toggle("paged", Boolean(page));
     frame.hidden = !page;
     mark();

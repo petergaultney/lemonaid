@@ -87,7 +87,17 @@ A name tells the lemon whose comment it is, and doesn't limit what that person c
 
 ## In the stand
 
-A lemon with pages gets a row of chips at the top of its brief pane: `brief`, then each page. Tapping one shows the page where the brief was, on a phone (the brief tab) and on a wide screen alike, and `open alone` opens it in a tab of its own. Each browser remembers which one it last showed for each lemon, and `/lemon?channel=<channel>&page=<name>` opens a lemon on a page. A page you haven't opened since the lemon last published it has a dot on its chip, and a phone's `brief` button shows how many pages there are, filled in while one is new. A lemon's answer to a [comment](#comments) on the page brings the dot back, until the page has shown you the answer. Opening a page on any device clears its dot on every device, since the stand keeps what you last opened.
+A lemon with pages gets one row of chips at the top of its brief pane: `brief`, then each page. Tapping one shows the page where the brief was, on a phone (the brief tab) and on a wide screen alike. The row scrolls sideways when the chips don't fit, and keeps the shown page in view. Each browser remembers which one it last showed for each lemon, and `/lemon?channel=<channel>&page=<name>` opens a lemon on a page.
+
+The `⋯` button at the end of the row opens a menu with:
+
+- every page by name, and the brief;
+- the shown page's text size, from 50% to 200%, which each browser remembers for that page;
+- `Open alone`, which opens the page in a tab of its own.
+
+Text size works like a browser's zoom on the page alone: the page is laid out wider or narrower and then scaled, so text sized in `px`, images and spacing all change with it. Below 100% a page sees a wider screen than the phone's, so its media queries may pick a wider layout, and its comment button and panel shrink too. A page opened alone has only the browser's own zoom.
+
+A page you haven't opened since the lemon last published it has a dot on its chip and on the `⋯` button, and a phone's `brief` button shows how many pages there are, filled in while one is new. A lemon's answer to a [comment](#comments) on the page brings the dot back, until the page has shown you the answer. Opening a page on any device clears its dot on every device, since the stand keeps what you last opened.
 
 The stand serves each page at `/p/<token>/`, where the token is a keyed hash of the brief and page name. A page runs sandboxed, with no origin of its own, in the frame and when opened alone: it can't call the stand's API, read its cookie or its stored drafts, or move the page around it. Its own requests come without the pairing cookie, so `/p/` doesn't ask for one; the token stands in for it, and anyone who can reach the stand and has a page's link can open it and save to it. The network rules (the tailnet, or the home network's address and names) apply as everywhere else.
 
