@@ -28,6 +28,7 @@ class Answer(ty.NamedTuple):
 class Step(ty.NamedTuple):
     question: Question | None  # the screen must show it, unanswered, or None: a last confirmation
     presses: tuple[Press, ...]
+    optional: bool = False  # not every harness release asks; skipped once the answer is recorded
 
 
 @dataclasses.dataclass(frozen=True)

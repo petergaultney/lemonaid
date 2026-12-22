@@ -215,9 +215,24 @@ def test_answering_presses_each_questions_keys_once_its_dialog_shows(asking, mon
 
     assert said == ""
     assert [p.keys for p in terminal.pressed] == [
-        "2", "1", "3", "a  b;", *["Down"] * 4, "Enter", "Enter",
+        "2", "1", "Down", "Down", "a  b;", "Down", "Enter", "Enter",
     ]  # fmt: skip
     assert _row().is_read
+
+
+@pytest.mark.parametrize("tab", [True, False])
+def test_a_lone_multi_select_question_takes_the_submit_tab_only_if_one_comes(
+    asking, monkeypatch, tab
+):
+    call = json.loads(asking.read_text())
+    call["message"]["content"][0]["input"]["questions"] = [PETS]
+    asking.write_text(json.dumps(call) + "\n")
+    ends = ["Enter", "Enter"] if tab else ["Enter"]
+    terminal = _Terminal(asking, [_dialog(PETS), *([SUBMIT] if tab else [])], ends)
+    _front_end(monkeypatch, terminal)
+
+    assert _answer(CHANNEL, "toolu_1", [{"picked": [0]}]) == ""
+    assert [p.keys for p in terminal.pressed] == ["1", "Down", "Down", "Down", *ends]
 
 
 def test_an_earlier_question_above_another_dialog_gets_no_keys(asking, monkeypatch):
