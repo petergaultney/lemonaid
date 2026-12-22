@@ -33,6 +33,58 @@ SUBMIT = f"""\
     2. Cancel
   esc to cancel
 """
+# as Claude Code 2.1.330 draws them
+RULE = chr(0x2500) * 40
+BAR = chr(0x2502)  # beside each line of a question
+Q_SECRET = Question(
+    "Should I open an infra PR for the secret?",
+    "Prod secret",
+    (("Open the PR", ""), ("Keep asking", "")),
+    False,
+)
+CAPITALIZED = f"""\
+{RULE}
+ \u2610 Prod secret
+
+{BAR} Should I open an infra PR
+{BAR} for the secret?
+
+{MARK} 1. Open the PR
+     Add a password
+  2. Keep asking
+     Leave the plan as it is
+  3. Type something.
+{RULE}
+  4. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+"""
+CAPITALIZED_MULTI = f"""\
+{RULE}
+←  \u2610 Pets  ✔ Submit  →
+Which pets?
+{MARK} 1. [ ] Cat
+  2. [ ] Dog
+  3. [ ] Fish
+  4. [ ] Type something
+     Submit
+{RULE}
+  5. Chat about this
+Enter to select · ↑/↓ to navigate · Esc to cancel
+"""
+BARE_SUBMIT = f"""\
+{RULE}
+←  \u2612 Pets  ✔ Submit  →
+
+Review your answers
+
+ \u25cf Which pets?
+   → Cat
+
+{MARK} 1. Submit answers
+  2. Cancel
+
+"""
 ANSWERED = f"""\
 ⏺ Answered Claude's questions:
   ⎿  · Which color? → Red
@@ -69,3 +121,22 @@ def test_while_answering_the_choices_made_so_far_are_allowed_but_not_another_que
     assert dialog.still(typed, Q_COLOR) == ""
     assert "doesn't show 'Which color?'" in dialog.still(PETS_DIALOG, Q_COLOR)
     assert "partly answered" in dialog.ready(typed, Q_COLOR)
+
+
+def test_a_dialog_with_chat_about_this_under_its_own_rule_is_read():
+    assert dialog.ready(CAPITALIZED, Q_SECRET) == ""
+    assert dialog.ready(CAPITALIZED_MULTI, Q_PETS) == ""
+
+
+def test_a_submit_tab_without_a_footer_is_read():
+    assert dialog.ready(BARE_SUBMIT, None) == ""
+    assert "doesn't show the question dialog" in dialog.ready(
+        BARE_SUBMIT + "something printed below\n", None
+    )
+
+
+def test_a_multi_select_dialog_whose_cursor_has_moved_gets_no_keys():
+    moved = CAPITALIZED_MULTI.replace(f"{MARK} 1.", "  1.").replace("  2. [", f"{MARK} 2. [")
+
+    assert "partly answered" in dialog.ready(moved, Q_PETS)
+    assert dialog.still(moved, Q_PETS) == ""

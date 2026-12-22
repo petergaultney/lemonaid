@@ -6,9 +6,10 @@ PermissionRequest replaces it.
 
 The dialog's keys, as Claude Code 2.1 draws it: a digit picks that option of a single-select
 question and moves on; the number after the last option starts typed text, which Enter ends.
-In a multi-select question digits toggle options, and Enter on the row under them (Down stops
-there) moves on. With more than one question, a last tab lists the answers over "Submit
-answers", where the cursor already is.
+In a multi-select question digits toggle options without moving the cursor, text is typed on the
+row after the last option, and Enter on the row under that one moves on. With more than one
+question, or in some releases one multi-select question, a last tab lists the answers over
+"Submit answers", where the cursor already is.
 """
 
 import json
@@ -98,16 +99,20 @@ def _checked(question: Question, answer: Answer) -> str:
 
 def _keys(question: Question, answer: Answer) -> abc.Iterator[Press]:
     typed = re.sub(r"\r?\n", " ", answer.other)  # a line break would end the text early
-    other = str(len(question.options) + 1)
     yield from (Press(str(at + 1)) for at in dict.fromkeys(answer.picked))
-    if typed.strip():
-        yield from (Press(other), Press(typed, text=True))
-        if not question.multi:
-            yield Press("Enter")
+    if not question.multi:
+        if typed.strip():
+            other = str(len(question.options) + 1)
+            yield from (Press(other), Press(typed, text=True), Press("Enter"))
 
-    if question.multi:
-        yield from (Press("Down") for _ in range(len(question.options) + 2))
-        yield Press("Enter")
+        return
+
+    # digits leave the cursor on the first option; past the row under the text row, some
+    # releases go on to "Chat about this"
+    yield from (Press("Down") for _ in question.options)
+    if typed.strip():
+        yield Press(typed, text=True)
+    yield from (Press("Down"), Press("Enter"))
 
 
 def plan(questions: abc.Sequence[Question], answers: abc.Sequence[Answer]) -> list[Step] | str:
@@ -119,7 +124,9 @@ def plan(questions: abc.Sequence[Question], answers: abc.Sequence[Answer]) -> li
     if why := next((w for q, a in pairs if (w := _checked(q, a))), ""):
         return why
 
+    # a lone multi-select question gets the Submit tab from some releases only
+    tab = len(questions) > 1 or questions[0].multi
     return [
         *(Step(q, tuple(_keys(q, a))) for q, a in pairs),
-        *([Step(None, (Press("Enter"),))] if len(questions) > 1 else []),
+        *([Step(None, (Press("Enter"),), optional=len(questions) == 1)] if tab else []),
     ]

@@ -84,17 +84,29 @@ def test_typed_text_takes_the_number_after_the_options_and_enter():
     assert step.presses == (Press("3"), Press("teal, with  a 2;", text=True), Press("Enter"))
 
 
-def test_multi_select_toggles_then_goes_down_to_the_row_under_the_options():
-    (step,) = questions.plan([Q_PETS], [Answer((0, 2), "kiwi")])
+def test_multi_select_toggles_then_goes_down_to_type_and_on_to_the_row_under_it():
+    step, _ = questions.plan([Q_PETS], [Answer((0, 2), "kiwi")])
 
     assert step.presses == (
         Press("1"),
         Press("3"),
-        Press("4"),
+        *[Press("Down")] * 3,
         Press("kiwi", text=True),
-        *[Press("Down")] * 5,
+        Press("Down"),
         Press("Enter"),
     )
+
+
+def test_multi_select_with_nothing_typed_goes_straight_down_to_the_row_under_it():
+    step, _ = questions.plan([Q_PETS], [Answer((1,), "")])
+
+    assert step.presses == (Press("2"), *[Press("Down")] * 4, Press("Enter"))
+
+
+def test_a_lone_multi_select_question_may_or_may_not_get_a_submit_tab():
+    _, tab = questions.plan([Q_PETS], [Answer((1,), "")])
+
+    assert tab == Step(None, (Press("Enter"),), optional=True)
 
 
 def test_several_questions_end_on_the_submit_tab():

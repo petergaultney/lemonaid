@@ -103,6 +103,9 @@ def _step(
     """Press *step*'s keys once the dialog shows its question. Returns why it stopped, or ""."""
     why = ""
     for _ in range(_TRIES):
+        if step.optional and asker.result(row, asked_id) is not None:
+            return ""
+
         if not (why := asker.ready(screen(row) or "", step.question)):
             break
 
