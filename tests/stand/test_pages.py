@@ -98,3 +98,12 @@ def test_every_served_pages_scripts_parse(tmp_path):
             path.write_text(script)
             checked = subprocess.run(["node", "--check", str(path)], capture_output=True, text=True)
             assert checked.returncode == 0, f"{name} script {at}: {checked.stderr}"
+
+
+def test_a_wide_screens_bars_override_each_pages_own_styles():
+    keys, grove = stand_config.StandConfig(), pages.Grove()
+    for page in (pages.lemon, pages.groups, pages.vaults, pages.settings):
+        head = page(keys, grove).split("</head>")[0]
+        last = head[head.rindex("<style>") :]
+
+        assert "@media (min-width: 761px)" in last
