@@ -5,12 +5,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/lemon_pages.js"), "utf8");
+const script = ["page_menu.js", "lemon_pages.js"].map(name => fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand", name), "utf8")).join("\n");
 
 const element = () => {
   const classes = new Set(), heard = {};
   return {
-    hidden: false, contentWindow: {asked: 0, sheets: [], postMessage(sent) { if (sent.lemonaidAsks) this.asked += 1; if (sent.lemonaidSheet) this.sheets.push(sent.lemonaidSheet); }}, attributes: {}, children: [], dataset: {},
+    hidden: false, style: {kept: {}, setProperty(name, value) { this.kept[name] = value; }}, offsetLeft: 0, offsetWidth: 0, scrollLeft: 0, open: false, showModal() { this.open = true; }, close() { this.open = false; }, getBoundingClientRect: () => ({bottom: 0, right: 0}), contentWindow: {asked: 0, sheets: [], postMessage(sent) { if (sent.lemonaidAsks) this.asked += 1; if (sent.lemonaidSheet) this.sheets.push(sent.lemonaidSheet); }}, attributes: {}, children: [], dataset: {},
     classList: {toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: name => classes.has(name)},
     addEventListener: (kind, run) => { heard[kind] = run; },
     click: () => heard.click(),
@@ -27,7 +27,7 @@ const element = () => {
 const page = (search = "") => {
   const observed = [], heard = {}, timers = [];
   const context = {
-    location: {search}, URLSearchParams,
+    location: {search}, URLSearchParams, innerWidth: 1024,
     localStorage: {kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; }},
     document: {createElement: element, hidden: false, addEventListener: (kind, run) => { heard[kind] = run; }},
     addEventListener: (kind, run) => { heard[kind] = run; },
@@ -41,7 +41,8 @@ const page = (search = "") => {
   const live = () => { let each = frame; while (each.replacedBy) each = each.replacedBy; return each; };
   const say = (comments, source = live().contentWindow) => heard.message({source, data: {lemonaidComments: {page: live().getAttribute("src").split("/")[1], ...comments}}});
   const waited = () => timers.splice(0, timers.length, ...timers.map(() => null)).forEach(run => run?.());
-  return {pages, pane, chips, frame, live, tab, told, context, heard, say, waited, resized: () => observed.forEach(run => run())};
+  const row = () => chips.children[0].children;
+  return {pages, row, pane, chips, frame, live, tab, told, context, heard, say, waited, resized: () => observed.forEach(run => run())};
 };
 
 const listed = [{name: "cost", title: "Cost by week", token: "t1", changed: "5", latest: "5", new: true}, {name: "form", title: "Form", token: "t2", changed: "7", latest: "7", new: true}];
@@ -56,16 +57,16 @@ test("without pages there are no chips and the brief stays", () => {
 });
 
 test("a chip shows its page in the brief's place, and the brief chip goes back", () => {
-  const {pages, chips, pane, live, context} = page();
+  const {pages, row, pane, live, context} = page();
   pages.show(listed);
-  assert.deepEqual(chips.children.map(c => c.textContent), ["brief", "cost", "form"]);
+  assert.deepEqual(row().map(c => c.textContent), ["brief", "cost", "form"]);
 
-  chips.children[2].click();
+  row()[2].click();
   assert.equal(live().getAttribute("src"), "p/t2/?v=7");
   assert.equal(pane.classList.contains("paged"), true);
   assert.equal(context.localStorage.kept["lemonaid-page:claude:abc"], "form");
 
-  chips.children[0].click();
+  row()[0].click();
   assert.equal(pane.classList.contains("paged"), false);
   assert.equal(live().hidden, true);
 });
@@ -85,33 +86,33 @@ test("the address picks a page, a replaced page loads again, and a hidden pane w
 });
 
 test("switching pages replaces the frame, since a changed src on a loaded frame adds back-history entries", () => {
-  const {pages, chips, frame, live} = page();
+  const {pages, row, frame, live} = page();
   pages.show(listed);
-  chips.children[1].click();
+  row()[1].click();
   assert.equal(frame.getAttribute("src"), "p/t1/?v=5");
   assert.equal(frame.replacedBy, undefined);  // the first load reuses the frame
 
-  chips.children[2].click();
+  row()[2].click();
   assert.equal(frame.getAttribute("src"), "p/t1/?v=5");
   assert.equal(live().getAttribute("src"), "p/t2/?v=7");
   assert.notEqual(live(), frame);
 });
 
 test("a page no device has opened is marked new until this one opens it, which tells the stand", () => {
-  const {pages, chips, tab, pane, told, say} = page("?page=cost");
+  const {pages, row, tab, pane, told, say} = page("?page=cost");
   pane.clientWidth = 0;
   pages.show(listed);
   assert.equal(tab.getAttribute("data-pages"), "2");
   assert.equal(tab.classList.contains("fresh"), true);
-  assert.deepEqual(chips.children.slice(0, 3).map(c => c.classList.contains("new")), [false, true, true]);
+  assert.deepEqual(row().slice(0, 3).map(c => c.classList.contains("new")), [false, true, true]);
   assert.deepEqual(told, []);
 
   pane.clientWidth = 400;
-  chips.children[1].click();
+  row()[1].click();
   assert.deepEqual(told, []);  // not before its comments are drawn
   say({writing: false, answer: ""});
   assert.deepEqual(told, ["t1:5"]);
-  assert.deepEqual(chips.children.slice(0, 3).map(c => c.classList.contains("new")), [false, false, true]);
+  assert.deepEqual(row().slice(0, 3).map(c => c.classList.contains("new")), [false, false, true]);
 
   pages.show([{...listed[0], new: false}, {...listed[1], new: false}]);  // opened on another device
   assert.equal(tab.classList.contains("fresh"), false);
@@ -127,13 +128,13 @@ test("a page no device has opened is marked new until this one opens it, which t
 const drafting = {writing: true, answer: ""}, done = {writing: false, answer: ""};
 
 test("a page someone is writing a comment on keeps its version, and its dot, until they are done", () => {
-  const {pages, chips, live, told, say} = page("?page=cost");
+  const {pages, row, live, told, say} = page("?page=cost");
   pages.show(listed);
   say(done);
   say(drafting);
   pages.show([{...listed[0], changed: "6", latest: "6"}, listed[1]]);
   assert.equal(live().getAttribute("src"), "p/t1/?v=5");
-  assert.equal(chips.children[1].classList.contains("new"), true);
+  assert.equal(row()[1].classList.contains("new"), true);
 
   say(done, {});  // another window has no say
   assert.equal(live().getAttribute("src"), "p/t1/?v=5");
@@ -144,7 +145,7 @@ test("a page someone is writing a comment on keeps its version, and its dot, unt
   assert.deepEqual(told, ["t1:5", "t1:6"]);
 
   say(drafting);
-  chips.children[2].click();  // another page is the person's own choice
+  row()[2].click();  // another page is the person's own choice
   assert.equal(live().getAttribute("src"), "p/t2/?v=7");
 });
 
@@ -185,13 +186,13 @@ test("an answer stays marked when a page loads without saying what it drew", () 
 });
 
 test("a page that turned comments off is opened without its answers, but not by a file it links to", () => {
-  const {pages, chips, told, say} = page("?page=cost");
+  const {pages, row, told, say} = page("?page=cost");
   pages.show([{...listed[0], latest: "5:k7f"}, {...listed[1], latest: "7:m2x"}]);
   say({off: true});
   say({off: true});
   assert.deepEqual(told, ["t1:5:k7f"]);
 
-  chips.children[2].click();
+  row()[2].click();
   say({off: false});  // a file with comments off, before the page's first one said anything
   assert.deepEqual(told, ["t1:5:k7f"]);
 });
@@ -220,26 +221,26 @@ test("a document without comments that a page links to doesn't open the page's a
 });
 
 test("an answer stays marked when the reader leaves before the page has drawn it", () => {
-  const {pages, chips, live, told, say} = page("?page=cost");
+  const {pages, row, live, told, say} = page("?page=cost");
   pages.show(listed);
   say(done);
   const left = live().contentWindow;
   pages.show([{...listed[0], latest: "5:k7f"}, listed[1]]);
-  chips.children[2].click();
+  row()[2].click();
   say({writing: false, answer: "k7f"}, left);
-  assert.equal(chips.children[1].classList.contains("new"), true);
+  assert.equal(row()[1].classList.contains("new"), true);
   assert.deepEqual(told, ["t1:5"]);
 
-  chips.children[1].click();
+  row()[1].click();
   say({writing: false});  // its comments haven't been fetched
   assert.deepEqual(told, ["t1:5"]);
   say({writing: false, answer: "k7f"});
-  assert.equal(chips.children[1].classList.contains("new"), false);
+  assert.equal(row()[1].classList.contains("new"), false);
   assert.deepEqual(told, ["t1:5", "t1:5:k7f"]);
 });
 
 test("an answer drawn out of sight is marked until the window and the pane are looked at", () => {
-  const {pages, pane, chips, told, heard, context, say, resized} = page("?page=cost");
+  const {pages, pane, row, told, heard, context, say, resized} = page("?page=cost");
   pages.show(listed);
   say(done);
   context.document.hidden = true;
@@ -248,11 +249,11 @@ test("an answer drawn out of sight is marked until the window and the pane are l
   say({writing: false, answer: "k7f"});
   context.document.hidden = false;
   heard.visibilitychange();
-  assert.equal(chips.children[1].classList.contains("new"), true);
+  assert.equal(row()[1].classList.contains("new"), true);
 
   pane.clientWidth = 400;
   resized();
-  assert.equal(chips.children[1].classList.contains("new"), false);
+  assert.equal(row()[1].classList.contains("new"), false);
   assert.deepEqual(told, ["t1:5", "t1:5:k7f"]);
 });
 
@@ -304,4 +305,58 @@ test("the stand keeps the comments sheet's height a page reports, and gives it t
 
   live().loaded();
   assert.deepEqual(live().contentWindow.sheets, [70]);
+});
+
+const menuOf = chips => {
+  const [sizes, choices, alone] = chips.children[2].children;
+  const [, smaller, shown, larger] = sizes.children;
+  return {sizes, choices: choices.children, alone, smaller, shown, larger};
+};
+
+test("the page menu lists every page, and a choice there shows it", () => {
+  const {pages, chips, live} = page();
+  pages.show(listed);
+  assert.deepEqual(menuOf(chips).choices.map(c => c.textContent), ["brief", "cost", "form"]);
+  assert.equal(menuOf(chips).sizes.hidden, true);  // the brief has no text size
+
+  menuOf(chips).choices[2].click();
+  assert.equal(live().getAttribute("src"), "p/t2/?v=7");
+  assert.equal(menuOf(chips).alone.href, "p/t2/");
+});
+
+test("a text size is kept for each page and scales its frame", () => {
+  const {pages, chips, pane, row} = page("?page=cost");
+  pages.show(listed);
+  menuOf(chips).smaller.click();
+  menuOf(chips).smaller.click();
+  assert.equal(menuOf(chips).shown.textContent, "80%");
+  assert.equal(pane.style.kept["--pagesize"], 0.8);
+
+  row()[2].click();
+  assert.equal(pane.style.kept["--pagesize"], 1);
+  row()[1].click();
+  assert.equal(pane.style.kept["--pagesize"], 0.8);
+});
+
+test("removing the last page closes an open menu", () => {
+  const {pages, chips} = page("?page=cost");
+  pages.show(listed);
+  chips.children[1].click();
+  assert.equal(chips.children[2].open, true);
+
+  pages.show([]);
+  assert.equal(chips.children[2].open, false);
+});
+
+test("the menu ends under its button, unless that would put it off the left edge", () => {
+  const {pages, chips, context} = page("?page=cost");
+  const [, button, dialog] = chips.children;
+  context.innerWidth = 1024;
+  dialog.offsetWidth = 360;
+  pages.show(listed);
+  for (const [edge, right] of [[600, "424px"], [150, "656px"]]) {
+    button.getBoundingClientRect = () => ({bottom: 80, right: edge});
+    button.click();
+    assert.equal(dialog.style.kept["--right"], right);
+  }
 });

@@ -54,18 +54,31 @@ header, form, nav.tabs { flex-shrink:0; }
 #brief { flex:0 0 var(--brief, 42%); overflow:auto; padding:8px 14px; outline:none; }
 #brief:focus { box-shadow:inset 2px 0 0 var(--accent); }
 /* A lemon's pages (lemon_pages.js): chips above the brief, and the chosen page in its place. */
-#pagechips { position:sticky; top:-8px; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:-8px -14px 8px; padding:8px 14px; background:var(--bg); border-bottom:1px solid var(--line); }
+#pagechips { position:sticky; top:-8px; z-index:1; display:flex; align-items:center; gap:4px; margin:-8px -14px 8px; padding:5px 10px; background:var(--bg); border-bottom:1px solid var(--line); }
 #pagechips[hidden] { display:none; }
-#pagechips button { font:600 12px/18px var(--sans); color:var(--muted); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
-#pagechips button.on { color:var(--accent-ink); background:var(--accent); }
-#pagechips button.page { position:relative; display:inline-flex; align-items:center; gap:5px; color:var(--text); box-shadow:inset 0 0 0 1.5px var(--accent); }
-#pagechips button.page::before { content:""; width:12px; height:12px; background:currentColor; -webkit-mask:var(--chart) center/contain no-repeat; mask:var(--chart) center/contain no-repeat; }
-#pagechips button.page.on { box-shadow:none; }
-#pagechips button.new::after { content:""; position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--bg); }
+#pagechips .row { flex:1; min-width:0; display:flex; gap:6px; padding:3px 4px; overflow-x:auto; scrollbar-width:none; }
+#pagechips button, #pagemenu .choices button { flex:none; white-space:nowrap; font:600 12px/18px var(--sans); color:var(--muted); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#pagechips button.on, #pagemenu .choices button.on { color:var(--accent-ink); background:var(--accent); }
+#pagechips button.page, #pagemenu .choices button.page { position:relative; display:inline-flex; align-items:center; gap:5px; color:var(--text); box-shadow:inset 0 0 0 1.5px var(--accent); }
+#pagechips button.page::before, #pagemenu .choices button.page::before { content:""; width:12px; height:12px; background:currentColor; -webkit-mask:var(--chart) center/contain no-repeat; mask:var(--chart) center/contain no-repeat; }
+#pagechips button.page.on, #pagemenu .choices button.page.on { color:var(--accent-ink); box-shadow:none; }
+#pagechips button.more { position:relative; min-width:40px; min-height:30px; font-size:20px; color:var(--text); background:var(--raised-hi); }
+#pagechips button.new::after, #pagemenu .choices button.new::after { content:""; position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 2px var(--bg); }
 :root { --chart:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Crect x='1' y='6' width='2.5' height='5' rx='.5'/%3E%3Crect x='4.75' y='3' width='2.5' height='8' rx='.5'/%3E%3Crect x='8.5' y='1' width='2.5' height='10' rx='.5'/%3E%3C/svg%3E"); }
-#pagechips .alone { margin-left:auto; font-size:12px; color:var(--muted); }
+/* The page menu (page_menu.js): dropped from its button, or a sheet at the foot of a phone. */
+#pagemenu { position:fixed; inset:var(--top) var(--right) auto auto; margin:0; box-sizing:border-box; min-width:240px; max-width:min(360px, 92vw); max-height:calc(100% - var(--top) - 8px); overflow-y:auto; padding:var(--s3); font:var(--t-m)/1.4 var(--sans); color:var(--text); background:var(--surface); border:1px solid var(--line); border-radius:var(--r-m); box-shadow:0 8px 24px #0006; }
+#pagemenu::backdrop { background:#0006; }
+#pagemenu .size { display:flex; align-items:center; gap:var(--s2); margin-bottom:var(--s3); }
+#pagemenu .size span { margin-right:auto; }
+#pagemenu .size button { min-width:44px; min-height:40px; font:600 var(--t-m) var(--sans); color:var(--text); background:var(--raised); border:0; border-radius:var(--r-s); cursor:pointer; }
+#pagemenu .size button:disabled { opacity:.4; }
+#pagemenu .size output { min-width:3.5em; text-align:center; font-variant-numeric:tabular-nums; }
+#pagemenu .choices { display:flex; flex-direction:column; gap:6px; }
+#pagemenu .choices button { min-height:40px; font-size:var(--t-s); text-align:left; justify-content:flex-start; }
+#pagemenu .alone { display:block; margin-top:var(--s3); color:var(--muted); font-size:var(--t-s); }
 #brief.paged:where(:not(.reading)) { display:flex; flex-direction:column; overflow:hidden; }
 #brief.paged #briefbody, #brief.paged > lemonaid-comments, #brief.paged > .briefcomments { display:none; }
+#brief:not(.paged) #pagebox { display:none; }
 /* A vault note read in the brief's place (vault_reader.js), and the button beside each link to one. */
 #brief.reading > :not(#notepane) { display:none !important; }
 .readhere { margin-left:6px; font:600 11px/16px var(--sans); color:var(--muted); background:var(--raised); border:0; border-radius:var(--r-pill); padding:1px 8px; cursor:pointer; vertical-align:baseline; }
@@ -78,7 +91,9 @@ header, form, nav.tabs { flex-shrink:0; }
 #notepane .note { overflow-wrap:anywhere; }
 #notepane .note pre { overflow:auto; }
 #notepane .said, #notepane .problem { font-size:12px; margin-bottom:8px; }
-#pageframe { flex:1; min-height:0; width:100%; border:0; border-radius:var(--r-s); background:#fff; }
+/* The page's text size (page_menu.js). */
+#pagebox { flex:1; min-height:0; position:relative; overflow:hidden; border-radius:var(--r-s); }
+#pageframe { position:absolute; top:0; left:0; width:calc(100% / var(--pagesize, 1)); height:calc(100% / var(--pagesize, 1)); transform:scale(var(--pagesize, 1)); transform-origin:0 0; border:0; background:#fff; }
 #divider { flex:0 0 6px; cursor:col-resize; background:var(--surface); box-shadow:inset 1px 0 0 var(--line), inset -1px 0 0 var(--line); touch-action:none; }
 #divider:hover, #divider.dragging { background:var(--accent); }
 #chat { flex:1; display:flex; flex-direction:column; min-width:0; }
@@ -222,12 +237,13 @@ textarea::placeholder { color:#6b7484; }
   #brief { flex:1; }
   #divider { display:none; }
   #brief > .briefcomments { display:none; }  /* the bottom bar's stands in for it */
+  #pagemenu { inset:auto 0 0 0; width:100%; max-width:100%; max-height:80%; padding-bottom:calc(var(--s3) + env(safe-area-inset-bottom)); border-radius:var(--r-l) var(--r-l) 0 0; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><button type="button" class="briefcomments" hidden>Comments</button><div id="pagechips" hidden></div><div id="briefbody"></div><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe><div id="notepane" hidden></div></section>
+<section id="brief" tabindex="-1"><button type="button" class="briefcomments" hidden>Comments</button><div id="pagechips" hidden></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <div id="question" hidden></div>
