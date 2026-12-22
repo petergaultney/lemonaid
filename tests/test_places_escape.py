@@ -23,6 +23,7 @@ def _tmux_sessions(monkeypatch, listing: str) -> None:
 
 def test_escape_target_prefers_where_you_came_from(monkeypatch):
     monkeypatch.setattr(escape.tmux.navigation, "load_back_location", lambda: ("earlier", "%1"))
+    _tmux_sessions(monkeypatch, "100 earlier\n200 newer\n")
 
     assert escape._escape_target("doomed") == "earlier"
 
@@ -30,6 +31,13 @@ def test_escape_target_prefers_where_you_came_from(monkeypatch):
 def test_escape_target_ignores_a_back_location_that_is_the_doomed_session(monkeypatch):
     monkeypatch.setattr(escape.tmux.navigation, "load_back_location", lambda: ("doomed", "%1"))
     _tmux_sessions(monkeypatch, "100 older\n200 newer\n300 doomed\n")
+
+    assert escape._escape_target("doomed") == "newer"
+
+
+def test_escape_target_ignores_a_back_location_that_is_gone(monkeypatch):
+    monkeypatch.setattr(escape.tmux.navigation, "load_back_location", lambda: ("gone", "%1"))
+    _tmux_sessions(monkeypatch, "100 older\n200 newer\n")
 
     assert escape._escape_target("doomed") == "newer"
 
@@ -296,3 +304,16 @@ def test_tossing_from_inside_an_unwatched_session_leaves_other_clients_alone(tmu
 
     assert _wait_for(lambda: "doomed" not in run("list-sessions", "-F", "#{session_name}").stdout)
     assert _client_sessions(run) == ["hq"]
+
+
+def test_a_toss_goes_ahead_when_the_back_session_is_gone(tmux_server, monkeypatch):
+    """A client with no last session is moved to a live one."""
+    run, attach, _ = tmux_server
+    monkeypatch.setattr(escape.tmux.navigation, "load_back_location", lambda: ("gone", "%1"))
+    attach("doomed")
+    assert _wait_for(lambda: _client_sessions(run) == ["doomed"])
+
+    assert teardown.toss("doomed", []) is None
+
+    assert _wait_for(lambda: "doomed" not in run("list-sessions", "-F", "#{session_name}").stdout)
+    assert _client_sessions(run) in (["hq"], ["lemon"])
