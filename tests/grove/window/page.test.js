@@ -153,6 +153,25 @@ test("the graft dialog marks the tree Enter picks, and arrows move the mark amon
   assert.deepEqual(sent, ["c:c"]);
 });
 
+test("the end dialog opens on No, arrows move between No and Yes, and Enter picks", () => {
+  const element = on => ({classList: {on, toggle(_, to) { this.on = to; }}, addEventListener() {}});
+  for (const [keys, ends] of [[["Enter"], false], [["ArrowDown", "Enter"], true], [["ArrowUp", "Enter"], true], [["ArrowDown", "ArrowUp", "Enter"], false], [["y"], true], [["ArrowDown", "Escape"], false]]) {
+    const no = element(true), yes = element(false), did = [];
+    const dialog = {style: {}, focus() {}, querySelector: which => which === "[data-no]" ? no : yes};
+    const context = {dialog, dialogOpen: () => true, closeMenus: () => did.push("closed"), edit: () => did.push("ended")};
+    vm.createContext(context);
+    vm.runInContext(`${menuJs.match(/const escaped = [^\n]*/)[0]}\n${fromMenu("confirmEnd")}`, context);
+    context.confirmEnd("end", {}, {what: "End it", lines: [], confirm: "c"});
+    let onYes = false;
+    for (const key of keys) {
+      dialog.onkeydown({key, preventDefault() {}, stopPropagation() {}});
+      if (key.startsWith("Arrow")) onYes = !onYes;
+      assert.deepEqual([no.classList.on, yes.classList.on], [!onYes, onYes], keys.join(" "));
+    }
+    assert.deepEqual(did, [ends ? "ended" : "closed"], keys.join(" "));
+  }
+});
+
 test("tab's digits build a block's number, so 1 then 2 chooses in block 12", () => {
   const shown = [];
   const block = digit => ({digit, group: `g${digit}`, trees: [{key: `t${digit}`, letter: "a", label: "a", lemons: [lemon(`c:${digit}`, digit)]}]});

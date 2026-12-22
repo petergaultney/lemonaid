@@ -99,22 +99,29 @@ function edit(action, target, answer) {
   window.pywebview.api.edit(action, target.digit, target.key, target.channel, answer).then(said);
 }
 
-// Tossing can lose unsaved work, so it lists what it ends and tosses, and asks; no is the default, and only
-// `y` or the Yes button goes ahead.
+// Tossing can lose unsaved work, so it lists what it ends and tosses, and asks; No is highlighted when it
+// opens, so `enter` alone cancels.
 function confirmEnd(action, target, info) {
   dialog.innerHTML = `<div class="title">${escaped(info.what)}</div>`
     + `<div style="max-height:50vh; overflow-y:auto; white-space:pre-wrap">${info.lines.map(escaped).join("\n")}</div>`
-    + '<div class="item on" data-no>No</div><div class="item" data-yes>Yes, end them</div><div class="hint">y to end · n, enter or esc to cancel</div>';
+    + '<div class="item on" data-no>No</div><div class="item" data-yes>Yes, end them</div><div class="hint">↑ ↓ to choose · enter to pick · y to end · n or esc to cancel</div>';
   dialog.style.display = "block";
   dialog.tabIndex = -1;
   dialog.focus();
   const yes = () => edit(action, target, info.confirm);
-  dialog.querySelector("[data-no]").addEventListener("click", closeMenus);
-  dialog.querySelector("[data-yes]").addEventListener("click", yes);
+  const no = dialog.querySelector("[data-no]"), end = dialog.querySelector("[data-yes]");
+  no.addEventListener("click", closeMenus);
+  end.addEventListener("click", yes);
+  let onYes = false;
   dialog.onkeydown = ev => {
     if (!dialogOpen()) return;
     ev.preventDefault(); ev.stopPropagation();
-    if (ev.key === "y" || ev.key === "Y") yes();
+    if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
+      onYes = !onYes;
+      no.classList.toggle("on", !onYes);
+      end.classList.toggle("on", onYes);
+    }
+    else if (ev.key === "y" || ev.key === "Y" || (ev.key === "Enter" && onYes)) yes();
     else if (["n", "N", "Enter", "Escape"].includes(ev.key)) closeMenus();
   };
 }
