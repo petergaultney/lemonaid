@@ -82,7 +82,7 @@ pane, for a thread Codex can no longer load. `lemon doctor` reports such a lemon
 pane fact `thread too big to load`, and names this command. `<lemon>` is its channel
 (`codex:<thread>`), since a lemon with no brief has no other name.
 
-The new process keeps the model and config flags of the old one, and drops its shared-daemon
+The new process keeps the model and reasoning effort of the old one, and drops its shared-daemon
 address, so the new thread runs in its own process. If the lemon has a brief, its first prompt
 is that brief's task and the brief moves to the new thread's window; the old thread's history is
 not carried over. A lemon with no brief starts with no prompt. Only Codex lemons are supported,

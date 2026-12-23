@@ -102,7 +102,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Start a new Codex thread in the same pane instead of resuming this one, with the "
         "lemon's brief if it has one. Use it when the thread is too big to load; the lemon "
-        "keeps its model and config flags, but not its old thread's history",
+        "keeps its model and reasoning effort, but not its old thread's history",
     )
     parser.add_argument("--status", metavar="OPERATION_ID")
     parser.add_argument("--json", action="store_true")

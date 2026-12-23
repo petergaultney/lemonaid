@@ -73,8 +73,6 @@ def _scope(conn: sqlite3.Connection, args: argparse.Namespace) -> list[str]:
 
 
 def _unreachable(found: facts.Facts) -> bool:
-    """Deaf, dead, parked or holding an oversized thread, with a brief that isn't done and a
-    row that isn't archived."""
     return (
         found.status != "done"
         and not found.archived

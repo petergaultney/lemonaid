@@ -73,7 +73,7 @@ def _pane(row: db.Notification, alive: bool | None) -> str | None:
     if screen is None:
         return None
 
-    if oversized.shows(screen):
+    if row.channel.startswith("codex:") and oversized.shows(screen):
         return oversized.PANE
 
     if dialog := window.dialog_in(screen):

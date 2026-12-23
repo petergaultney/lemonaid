@@ -95,6 +95,17 @@ def live_channels(conn: sqlite3.Connection) -> list[str]:
     ]
 
 
+def started_in_window(
+    conn: sqlite3.Connection, window_id: str, live_before: abc.Iterable[str]
+) -> str:
+    """The channel that started in tmux window *window_id* after *live_before*, or ""."""
+    tmux_session, tmux_window = session.window_location(window_id)
+    if not tmux_session:
+        return ""
+
+    return _first_lemon_after(conn, tmux_session, tmux_window, list(live_before))
+
+
 def attach_pending(
     conn: sqlite3.Connection,
     tmux_session: str,
