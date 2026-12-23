@@ -100,10 +100,14 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
     return placed === 2 ? range : null;
   };
 
+  // Whether anyone has typed into a comment box of the panel.
+  const writing = () => [...document.querySelectorAll("lemonaid-comments")]
+    .some(host => [...host.shadowRoot.querySelectorAll("textarea")].some(each => each.value.trim()));
+
   // Starts the panel on *within*, the rendered *note* found at *found*. *said* shows a line above
   // the note, and *changed* takes a note whose text is no longer what the page shows. Answers with a
   // function that takes the panel off.
-  return async ({within, found, note, call, channel, said, changed}) => {
+  const start = async ({within, found, note, call, channel, said, changed}) => {
     const {start} = await import(new URL("comments.js", location.href));
     let current = note;
     // The panel's id for each thread, kept across readings by window.groveThreadIds, and the
@@ -115,8 +119,6 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
         ...t, id, file: found.file, waiting: false, range: t.span && shownRange(within, current.text, t.span),
       }));
     };
-    const writing = () => [...document.querySelectorAll("lemonaid-comments")]
-      .some(host => [...host.shadowRoot.querySelectorAll("textarea")].some(each => each.value.trim()));
     const read = async seen => {
       const now = await call("vault_note", [channel, found.vault, found.file]);
       if (now.problem) throw new Error(now.problem);
@@ -169,4 +171,6 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
       openers: [...within.closest("#notepane").querySelectorAll(".notebar .comments")],
     });
   };
+  start.writing = writing;
+  return start;
 };

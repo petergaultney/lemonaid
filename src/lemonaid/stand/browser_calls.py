@@ -20,6 +20,7 @@ from . import (
     drafts,
     group_edit,
     lemon,
+    note_ticks,
     pages,
     questions,
     stops,
@@ -106,6 +107,12 @@ class WebApi(api.Api):
         at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         vaults = tuple(self._shared.config.brief.vaults)
         return vault_comments.add(channel, sent, vaults, configured.plugins(), owner, at)
+
+    def vault_tick(self, owner: str, channel: str, sent: dict) -> dict:
+        if not isinstance(sent, dict):
+            raise TypeError("a tick is an object")
+
+        return note_ticks.tick(channel, sent, self._shared.config.brief.vaults, owner)
 
     def brief_threads(self, owner: str, channel: str) -> dict:
         return brief_comments.read(channel, configured.plugins(), owner)
@@ -258,9 +265,10 @@ CALLS = frozenset(
         "usage_cached",
         "vault_note",
         "vault_comment",
+        "vault_tick",
         "vaults",
     }
 )
 AS_OWNER = frozenset(
-    {"brief_threads", "brief_comment", "vault_note", "vault_comment"}
+    {"brief_threads", "brief_comment", "vault_note", "vault_comment", "vault_tick"}
 )  # the server passes `_owner()` first
