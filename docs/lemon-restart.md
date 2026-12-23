@@ -79,8 +79,9 @@ overrides process or pane ownership checks.
 
 `lemonaid lemon restart --fresh <lemon>` starts a Codex lemon on a new thread in the same
 pane, for a thread Codex can no longer load. `lemon doctor` reports such a lemon with the
-pane fact `thread too big to load`, and names this command. `<lemon>` is its channel
-(`codex:<thread>`), since a lemon with no brief has no other name.
+pane fact `thread too big to load`, and names this command. An idle Codex lemon in that state
+is marked `oversized` in the inbox, and a lemon watching it is woken with the same command.
+`<lemon>` is its channel (`codex:<thread>`), since a lemon with no brief has no other name.
 
 The new process keeps the model and reasoning effort of the old one, and drops its shared-daemon
 address, so the new thread runs in its own process. If the lemon has a brief, its first prompt

@@ -15,9 +15,10 @@ import typing as ty
 from collections import abc
 
 from .. import handlers
+from ..lemon_facts import oversized
 from ..lemon_watchers import tty_processes
 from ..log import get_logger
-from ..messages import recipient, store
+from ..messages import autoresume_tmux, recipient, store
 from ..watch import scout_roster
 from . import db
 
@@ -25,6 +26,7 @@ _log = get_logger("inbox.presence")
 
 DEAF = "deaf"
 DEAD = "dead"
+OVERSIZED = "oversized"  # a Codex thread too big to load, so a message would not get a turn
 
 _TTL_SECONDS = 10.0
 DEAF_AFTER_SECONDS = 15.0
@@ -90,6 +92,17 @@ class Probe:
         self._background = background
         self._deaf_after = deaf_after
         self._deaf_since: dict[str, float] = {}
+        self._oversized_seen: dict[str, tuple[float, bool]] = {}
+
+    def _oversized(self, row: db.Notification, now: float) -> bool:
+        cached = self._oversized_seen.get(row.channel)
+        if cached is not None and now - cached[0] < _TTL_SECONDS:
+            return cached[1]
+
+        screen = autoresume_tmux.screen(row)
+        found = screen is not None and oversized.shows(screen)
+        self._oversized_seen[row.channel] = (now, found)
+        return found
 
     def _list(self, rows: abc.Sequence[db.Notification], now: float) -> None:
         try:
@@ -168,5 +181,11 @@ class Probe:
                     continue
             if mark := _MARKS.get(state.state):
                 found[row.channel] = mark
+            elif (
+                state.state == recipient.LISTENING
+                and row.channel.startswith("codex:")
+                and self._oversized(row, now)
+            ):
+                found[row.channel] = OVERSIZED
         self._deaf_since = deaf_since
         return found

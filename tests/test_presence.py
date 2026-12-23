@@ -244,3 +244,19 @@ def test_a_background_probe_answers_from_the_previous_listing_while_ps_runs(monk
             thread.join(5)
 
     assert _MARKS(probe, [row], ids, 1001.0) == {row.channel: "dead"}
+
+
+def test_a_codex_pane_showing_an_oversized_thread_is_flagged_and_the_read_is_cached(monkeypatch):
+    row = _row("codex:a", "ttys001", created_at=10.0)
+    screens = iter(
+        [
+            "failed to read code-mode host hello: code-mode IPC frame length 300 exceeds 256 bytes",
+            "an ordinary prompt",
+        ]
+    )
+    monkeypatch.setattr(presence.autoresume_tmux, "screen", lambda _row: next(screens))
+    probe = presence.Probe()
+
+    assert probe._oversized(row, 1000.0) is True
+    assert probe._oversized(row, 1001.0) is True
+    assert probe._oversized(row, 1000.0 + presence._TTL_SECONDS) is False

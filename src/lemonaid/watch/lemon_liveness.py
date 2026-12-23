@@ -17,10 +17,11 @@ import time
 from collections import abc
 
 from ..brief import attached, lemon, now_edit
-from ..inbox import ended
+from ..inbox import db, ended
 from ..launch.restart import state
+from ..lemon_facts import oversized
 from ..log import get_logger
-from ..messages import recipient, store
+from ..messages import autoresume_tmux, recipient, store
 from ..restore import auto
 from . import briefs_orphans, cursors, scout_roster
 
@@ -35,13 +36,21 @@ _SETTLED = frozenset({"deaf", "untouched"})
 
 @dataclasses.dataclass(frozen=True)
 class Problem:
-    kind: str  # "exited", "gone", "deaf", "unstarted" or "untouched"
+    kind: str  # "exited", "gone", "deaf", "oversized", "unstarted" or "untouched"
     stamp: str  # tells one exit from the next
     detail: str
 
     @property
     def token(self) -> str:
         return f"{self.kind}:{self.stamp}"
+
+
+def _oversized(row: db.Notification) -> bool:
+    if not row.channel.startswith("codex:"):
+        return False
+
+    screen = autoresume_tmux.screen(row)
+    return screen is not None and oversized.shows(screen)
 
 
 def _untouched(entry: attached.Attachment, status: str) -> bool:
@@ -123,6 +132,13 @@ def _problem(
     )
     if found_state.state in (recipient.DEAF, recipient.PARKED):
         return Problem("deaf", "", found_state.detail)
+
+    if found_state.state == recipient.LISTENING and _oversized(row):
+        return Problem(
+            "oversized",
+            "",
+            f"its thread is too big to load; run `lemonaid lemon restart --fresh {entry.channel}`",
+        )
 
     if found_state.state == recipient.LISTENING and _untouched(entry, status):
         return Problem(
