@@ -95,6 +95,17 @@ def live_channels(conn: sqlite3.Connection) -> list[str]:
     ]
 
 
+def all_channels(conn: sqlite3.Connection) -> list[str]:
+    """Every channel not archived, placed or not. The snapshot a lookup by terminal must exclude,
+    since a row on that terminal can exist without a tmux window."""
+    return [
+        row["channel"]
+        for row in conn.execute(
+            "SELECT DISTINCT channel FROM notifications WHERE status != 'archived' ORDER BY channel"
+        )
+    ]
+
+
 def started_in_pane(conn: sqlite3.Connection, tty: str, live_before: abc.Iterable[str]) -> str:
     """The channel that started on terminal *tty* after *live_before*, or ""."""
     live = list(live_before)

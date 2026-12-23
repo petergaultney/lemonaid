@@ -87,15 +87,17 @@ def test_fresh_prompt_points_at_the_brief(tmp_path: Path):
     assert str(brief) in fresh.prompt(brief)
 
 
-def test_started_in_pane_skips_another_pane_and_the_lemons_already_live():
+def test_started_in_pane_skips_rows_that_existed_before_even_without_a_window():
     with db.connect() as conn:
         db.add(conn, "claude:other", "", metadata={"tty": "/dev/ttys001"})
         db.add(conn, "codex:old", "", metadata={"tty": "/dev/ttys002"})
+    with db.connect() as conn:
+        before = attached.all_channels(conn)
         db.add(conn, "codex:new", "", metadata={"tty": "/dev/ttys002"})
     with db.connect() as conn:
-        assert attached.started_in_pane(conn, "/dev/ttys002", ["codex:old"]) == "codex:new"
-        assert attached.started_in_pane(conn, "/dev/ttys001", []) == ""
-        assert attached.started_in_pane(conn, "/dev/ttys002", ["codex:old", "codex:new"]) == ""
+        assert attached.started_in_pane(conn, "/dev/ttys002", before) == "codex:new"
+        assert attached.started_in_pane(conn, "/dev/ttys001", before) == ""
+        assert attached.started_in_pane(conn, "/dev/ttys002", attached.all_channels(conn)) == ""
 
 
 def test_oversized_is_found_wrapped_at_any_width():

@@ -39,7 +39,7 @@ def _execute(token: str, plan: dict) -> None:
             (plan["channel"],),
         ).fetchone():
             raise ValueError("A handoff is in progress")
-        live_before = list(brief.attached.live_channels(conn)) if plan.get("fresh") else []
+        live_before = list(brief.attached.all_channels(conn)) if plan.get("fresh") else []
     target = pane.Pane(**plan["pane"])
     pane.preserve(target)
     state.update(token, "stopping")
