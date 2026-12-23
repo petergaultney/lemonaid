@@ -1,0 +1,38 @@
+{
+  "blocks": [
+    {"digit": "1", "group": "shop", "trees": [
+      {"letter": "a", "lemons": ["a0", "a1"]},
+      {"letter": "b", "lemons": ["b0"]},
+      {"letter": ",c", "lemons": ["c0", "c1"]},
+      {"letter": "d", "lemons": ["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "d10", "d11"]}
+    ]},
+    {"digit": "2", "group": "relay", "trees": [{"letter": "a", "lemons": ["r0"]}]},
+    {"digit": "14", "group": "far", "trees": [{"letter": "a", "lemons": ["f0"]}]}
+  ],
+  "cases": [
+    {"keys": ["1", "a"], "jumps": "a0", "selects": "a0"},
+    {"keys": ["1", "b"], "jumps": "b0", "selects": "b0"},
+    {"keys": ["1", ".", "a", "1"], "jumps": "a1", "selects": "a1"},
+    {"keys": ["1", ",", "c"], "jumps": "c0", "selects": "c0"},
+    {"keys": ["1", ".", ",", "c", "1"], "jumps": "c1", "selects": "c1"},
+    {"keys": ["1", ".", "d", "9"], "jumps": "d9", "selects": "d9"},
+    {"keys": ["1", ".", "d", "0", "a"], "jumps": "d10", "selects": "d10"},
+    {"keys": ["1", ".", "d", "0", "b"], "jumps": "d11", "selects": "d11"},
+    {"keys": ["2", "a"], "jumps": "r0", "selects": "r0"},
+    {"keys": ["1", "4", "a"], "jumps": "f0", "selects": "f0"},
+    {"keys": ["1", "2", "a"], "jumps": "r0", "selects": "r0"},
+    {"keys": ["1", "$", "a"], "selects": "$a"},
+    {"keys": ["1", "$", ",", "c"], "selects": "$,c"},
+    {"keys": ["1", "z"], "jumps": null, "selects": null},
+    {"keys": ["1", "A"], "jumps": null, "selects": null},
+    {"keys": ["1", ",", "a"], "jumps": null, "selects": null},
+    {"keys": ["1", ",", "1"], "jumps": null, "selects": null},
+    {"keys": ["1", ",", ",", "c"], "selects": null},
+    {"keys": ["1", ",", ".", "a", "1"], "selects": null},
+    {"keys": ["1", ".", "b"], "jumps": null, "selects": null},
+    {"keys": ["1", ".", "z"], "jumps": null, "selects": null},
+    {"keys": ["1", ".", "1"], "jumps": null, "selects": "nothing yet"},
+    {"keys": ["1", ".", "a", "7"], "jumps": null, "selects": null},
+    {"keys": ["1", ".", "d", "0", "9"], "jumps": null, "selects": null}
+  ]
+}

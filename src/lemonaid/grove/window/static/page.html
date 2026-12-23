@@ -158,7 +158,7 @@ document.getElementById("top").addEventListener("dblclick", e => {
 });
 // Back to the whole grove with nothing under way, as it opens after a jump or once hidden.
 function wholeGrove() {
-  typed = ""; drag = press = moving = search = dot = selecting = focus = null; flipped = false;
+  typed = ""; drag = press = moving = search = pending = selecting = focus = null; flipped = false;
   hideUsage(); closeMenus(); help.style.display = "none"; goTo(null);
 }
 window.setShown = v => {
@@ -177,10 +177,10 @@ let DATA = null, view = {x: 0, y: 0, k: 8}, zoomed = null, typed = "", hits = []
 let summoned = true;
 const zoomedKey = "lemonaid-grove-zoomed";
 const keptZoom = d => { try { const z = sessionStorage.getItem(zoomedKey); return d.blocks.some(b => b.digit === z) ? z : null; } catch { return null; } };
-// A `/` search under way, {text, found, chosen}, and a `.` typed in a block toward a lemon's place, {letter, num}.
-// `spill`: the block's digit where a `,` was typed, toward the letter of a tree with a comma letter.
-let search = null, dot = null, spill = null, searchAsked = 0;  // searchAsked: the last search Python was asked for; navigating keeps its answer wanted
-// `Tab`'s select mode: {mode: "" | "." | "$", comma, partial, letter, num}, what's typed toward a choice, and the view it began in
+// A `/` search under way, {text, found, chosen}, and a tree's key under way, as `treeKey` holds it, with the
+// block's digit where it began.
+let search = null, pending = null, searchAsked = 0;  // searchAsked: the last search Python was asked for; navigating keeps its answer wanted
+// `Tab`'s select mode: `treeKey`'s state, or {partial} for a block number only begun, what's typed toward a choice, and the view it began in
 let selecting = null, selectFrom = null;
 let listMarks = [];  // what drawList drew that a click reaches, a lemon's row or a PR, in the list's own pixels
 const worst = t => RANK.find(s => t.lemons.some(l => l.status === s)) || "";
@@ -1138,12 +1138,12 @@ function status() {
   document.body.classList.toggle("selecting", !!selecting);
   if (search) where.textContent = searchLine();
   else if (selecting) where.textContent = !zoomed ? "select > a block's digit · tab leaves"
-    : selecting.comma ? `select > ${zoomed} ${selecting.mode}, · a tree's letter, for a tree past the 25th`
-    : selecting.mode === "$" ? `select > ${zoomed} $ · a tree's letter, for the whole tree`
-    : selecting.mode === "." ? `select > ${zoomed} .${selecting.letter || ""}${selecting.num || ""} · ${selecting.letter ? "the lemon's place: 1 for the second" : "a tree's letter"}`
+    : selecting.comma ? `select > ${zoomed} ${selecting.sigil || ""}, · a tree's letter, for a tree past the 25th`
+    : selecting.sigil === "$" ? `select > ${zoomed} $ · a tree's letter, for the whole tree`
+    : selecting.sigil === "." || selecting.letter ? `select > ${zoomed} .${selecting.letter || ""}${selecting.number || ""} · ${selecting.letter ? "the lemon's place: 1 for the second" : "a tree's letter"}`
     : `select > ${zoomed} · a letter for its first lemon · .s1 another · $ and a letter the whole tree · # the block · tab leaves`;
-  else if (spill) where.textContent = `> ${zoomed} ,   a tree's letter, for a tree past the 25th`;
-  else if (dot) where.textContent = `> ${zoomed} .${dot.comma ? "," : ""}${dot.letter}${dot.num}   ${dot.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
+  else if (pending?.sigil || pending?.letter) where.textContent = `> ${zoomed} .${pending.comma ? "," : ""}${pending.letter}${pending.number}   ${pending.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
+  else if (pending) where.textContent = `> ${zoomed} ,   a tree's letter, for a tree past the 25th`;
   else where.textContent = b ? `> ${b.digit} · ${b.group || b.home || (isHouse(b) ? "packhouse" : "no group")}` : "> type a block number";
   document.getElementById("legend").innerHTML = ["alert", "blocked", "running", "merge", "outside"].map(s => `<span style="color:${STATUS[s]}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
 }
@@ -1316,25 +1316,20 @@ function searchKey(e) {
   draw();
 }
 // After `.` in a block: a tree's letter, then its lemon's place, as the terminal grove's `.s1`; `.` again refits.
-function dotKey(e) {
-  const b = DATA.blocks.find(b => b.digit === zoomed), was = dot;
-  dot = null;
-  if (e.key === "Escape" || e.key === "Backspace") return status();
-  if (!was.letter) {
-    if (e.key === "," && !was.comma) { dot = {letter: "", num: "", comma: zoomed}; return status(); }
-    if (e.key === ".") { view = homeView(DATA.blocks, zoomed, screen()); keepView(); return draw(); }
-    if (e.metaKey || e.ctrlKey) return status();
-    const letter = (was.comma ? "," : "") + e.key, t = was.comma && was.comma !== zoomed ? null : b?.trees.find(t => t.letter === letter);
-    if (!t) { status(); return said("a dot takes a tree's letter"); }
-    if (t.lemons.length < 2) { status(); return said("that tree has one lemon: its letter alone jumps to it"); }
-    dot = {letter, num: ""};
-    return status();
-  }
-  const t = b?.trees.find(t => t.letter === was.letter), num = was.num + e.key, i = lemonIndex(num);
-  if (t && num === "0" && t.lemons.length > 10) { dot = {...was, num}; return status(); }
+// A key toward a tree or a lemon of the zoomed block, outside select mode; `. .` refits the view.
+function treeStep(e) {
+  const was = pending;
+  pending = null;
   status();
-  if (!t || i === null || i >= t.lemons.length) return said(`no lemon .${was.letter}${num} on this tree`);
-  jumpTo(t.lemons[i]);
+  if (e.key === "Escape" || e.key === "Backspace" || e.metaKey || e.ctrlKey || (was && was.block !== zoomed)) return;
+  if (was?.letter && e.key === ".") return said("no lemon . on this tree");  // else the next letter would open that tree again
+  if (was?.sigil === "." && e.key === ".") { view = homeView(DATA.blocks, zoomed, screen()); keepView(); return draw(); }
+
+  const b = DATA.blocks.find(b => b.digit === zoomed), read = treeKey(was || {}, e.key, lemonCounts(b), ".");
+  if (!read) return;
+  if (read.pending) { pending = {...read.pending, block: zoomed}; return status(); }
+  if (read.refused) return said(read.refused);
+  jumpTo(b.trees.find(t => t.letter === read.choice.letter).lemons[read.choice.place]);
 }
 
 function prefixTwice(e) {  // a held key's auto-repeats are not a second press
@@ -1359,7 +1354,7 @@ function onKey(e) {
   if (search) return searchKey(e);
   if (selecting) return selectKey(e);
   if (!/^[0-9]$/.test(e.key)) typed = "";  // only digits build a block's number
-  if (e.key === "Tab") { selecting = {mode: ""}; spill = dot = null; selectFrom = zoomed; return draw(); }
+  if (e.key === "Tab") { selecting = {}; pending = null; selectFrom = zoomed; return draw(); }
   if (e.key === usageKey) return usageOpen() ? hideUsage() : showUsage();
   if (usageOpen() && (e.key === "Escape" || e.key === "q" || e.key === "Backspace")) return hideUsage();
   if (isFlipKey(e)) {  // shown while held, or until pressed again, as `grove_flip` says
@@ -1369,16 +1364,7 @@ function onKey(e) {
   }
   document.getElementById("msg").textContent = "";
   if (e.key === "Escape" && (drag || moving)) { drag = press = moving = null; note(""); return draw(); }
-  if (dot) return dotKey(e);
-  if (spill) {
-    const from = spill;
-    spill = null;
-    status();
-    if (e.key === "Escape" || e.key === "Backspace" || e.metaKey || e.ctrlKey || from !== zoomed) return;
-
-    const t = DATA.blocks.find(b => b.digit === zoomed)?.trees.find(t => t.letter === "," + e.key);
-    return t ? jumpTo(t.lemons[0]) : (document.getElementById("msg").textContent = `no tree ${zoomed},${e.key}`);
-  }
+  if (pending) return treeStep(e);
   if (e.key === "Escape" || e.key === "Backspace") return back();
   if (e.key === "/") { openSearch(); return draw(); }
   if (e.key === "?") return showHelp();
@@ -1397,14 +1383,14 @@ function onKey(e) {
 
     return;
   }
-  if (e.key === "," && zoomed && DATA.blocks.find(b => b.digit === zoomed)?.trees.some(t => t.letter.startsWith(","))) { spill = zoomed; return status(); }
-  if (e.key === "." && zoomed) { dot = {letter: "", num: ""}; return status(); }
+  if (zoomed && (e.key === "." || (e.key === "," && DATA.blocks.find(b => b.digit === zoomed)?.trees.some(t => t.letter.startsWith(","))))) return treeStep(e);
   if (e.key === ".") { view = homeView(DATA.blocks, zoomed, screen()); keepView(); return draw(); }  // back to this view's fit
-  if (/^[0-9]$/.test(e.key)) { typed = (typed + e.key).slice(-2); return zoomTo(DATA.blocks.some(b => b.digit === typed) ? typed : e.key); }
-  if (zoomed && /^[a-z]$/.test(e.key) && !e.metaKey && !e.ctrlKey) {
-    const t = DATA.blocks.find(b => b.digit === zoomed)?.trees.find(t => t.letter === e.key);
-    t ? jumpTo(t.lemons[0]) : (document.getElementById("msg").textContent = `no tree ${zoomed}${e.key}`);
+  if (/^[0-9]$/.test(e.key)) {
+    const next = blockNumber(typed, e.key, DATA.blocks.map(b => b.digit));
+    typed = next.typed;
+    return zoomTo(next.block || e.key);
   }
+  if (zoomed && /^[a-zA-Z]$/.test(e.key) && !e.metaKey && !e.ctrlKey) treeStep(e);
 }
 document.addEventListener("keydown", onKey);
 cv.addEventListener("wheel", e => {
@@ -1631,7 +1617,7 @@ const watchScale = () => matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`
 watchScale();
 window.addEventListener("focus", () => {  // the mouseup of a press may have gone to another window; the summoned window keeps its view and what is under way in it
   typed = ""; drag = press = moving = null;
-  if (!summoned) search = dot = selecting = null;
+  if (!summoned) search = pending = selecting = null;
   if (DATA) draw();
 });
 </script>

@@ -11,11 +11,9 @@ choose a tree.
 import dataclasses
 from collections import abc
 
-from ..draw import lemon_list
 from ..layout.arrange import Arrangement
-from ..layout.labels import SPILL
 from ..model import Block, Lemon, Tree
-from . import choice, keys, picking
+from . import choice, keys, picking, tree_key
 
 VERBS = {
     "r": "rename",
@@ -65,24 +63,6 @@ def _back(where: keys.Where) -> keys.Where:
     if where.dot or where.comma or where.whole or where.tree or where.selected_tree:
         return _cleared(where)
     return keys.Where(selecting=True, pan=where.pan)
-
-
-def _lemon_number(where: keys.Where, key: str, tree: Tree) -> Step:
-    """The place typed after a dot and a tree's letter, as `.s1`: 1 to 9, or 0 and a letter."""
-    if key == "0" and len(tree.lemons) > 10 and not where.number:
-        return dataclasses.replace(where, number="0"), "", None
-
-    number = where.number + key
-    index = lemon_list.lemon_index(number)
-    if index is None or index >= len(tree.lemons):
-        return _cancelled(where, f"no lemon {number} on this tree")
-    return (
-        dataclasses.replace(
-            _cleared(where), selected_tree=where.tree, selected_lemon=tree.lemons[index].channel
-        ),
-        "",
-        None,
-    )
 
 
 def _neighbor(where: keys.Where, tree: Tree, lemon: Lemon, by: int) -> keys.Where:
@@ -137,41 +117,47 @@ def _searched(
     return where, "", None
 
 
-def _letter(
+def _tree_keys(
     where: keys.Where, key: str, blocks: abc.Sequence[Block], arrangement: Arrangement
 ) -> Step:
+    """A key toward a tree or a lemon of the zoomed block, with nothing chosen yet, or one that
+    starts choosing another.
+    """
     zoomed = _block(blocks, where.block)
+    lemons = keys.lemon_counts(zoomed, arrangement) if zoomed else {}
+    read = tree_key.read(keys.partial(where), key, lemons, ".$")
+    if read is None:
+        return _cancelled(where, "that key does nothing in select mode")
     if zoomed is None:
         return _cancelled(where, "type a block number first, or / to search")
-    if where.dot or where.whole:
-        tree = keys.tree_at(zoomed, arrangement, key) if key.islower() else None
-        sigil = "a dot" if where.dot else "$"
-        if tree is None:
-            return _cancelled(where, f"{sigil} takes a tree's letter")
-        if where.whole:
-            return dataclasses.replace(_cleared(where), digits="", selected_tree=key), "", None
-        if len(tree.lemons) < 2:
-            return _cancelled(where, "that tree has one lemon, chosen by its letter alone")
-        return dataclasses.replace(_cleared(where), digits="", tree=key), "", None
-    tree = keys.tree_at(zoomed, arrangement, where.tree) if where.tree else None
-    if tree and where.number:  # the letter after a place's `0`
-        return _lemon_number(where, key, tree)
-    if where.tree:
-        return _cancelled(where, "a tree's letter after a dot takes the lemon's place")
 
-    found = choice.chosen(where, blocks, arrangement)
-    if found and key == "o":
+    cleared = dataclasses.replace(_cleared(where), digits="")
+    match read:
+        case tree_key.Refused(why):
+            return _cancelled(where, why)
+        case tree_key.Partial() as typed:
+            return keys.typed_so_far(cleared, typed), "", None
+        case tree_key.Choice(letter, place):
+            tree = keys.tree_at(zoomed, arrangement, letter)
+            assert tree is not None
+            channel = "" if place is None else tree.lemons[place].channel
+            chosen = dataclasses.replace(cleared, selected_tree=letter, selected_lemon=channel)
+            return chosen, "", None
+
+
+def _verb(
+    where: keys.Where,
+    key: str,
+    blocks: abc.Sequence[Block],
+    arrangement: Arrangement,
+    found: tuple[Block, Tree, Lemon | None],
+) -> Step:
+    """A letter typed with a tree or a lemon chosen."""
+    if key == "o":
         return where, (found[2] or found[1].lemons[0]).channel, None
-    if found and key in VERBS:
+    if key in VERBS:
         return _edit(where, key, blocks, arrangement, found)
-    if found:
-        return _cancelled(where, f"{key} is none of r s a p g t c, which edit, or o, which jumps")
-    if key.isupper():
-        return _cancelled(where, "$ and a tree's letter chooses the whole tree")
-    if keys.tree_at(zoomed, arrangement, key) is None:
-        return _cancelled(where, f"no tree {key} here")
-
-    return choose_tree(where, key, blocks, arrangement), "", None
+    return _cancelled(where, f"{key} is none of r s a p g t c, which edit, or o, which jumps")
 
 
 def choose_tree(
@@ -221,46 +207,31 @@ def _choosing(
         if not any(b.digit.startswith(where.digits + key) for b in blocks):
             return _cancelled(where, f"no block {where.digits + key}")
 
-    found = choice.chosen(where, blocks, arrangement)
-    if where.comma:
-        if not (single and key.islower()):
-            return _cancelled(where, "a comma takes a tree's letter")
-        return _letter(dataclasses.replace(where, comma=False), SPILL + key, blocks, arrangement)
-    if key == "," and where.block and not where.tree and not found:
-        return dataclasses.replace(where, comma=True, digits=""), "", None
-
-    if key in ("[", "]"):
+    if key in ("[", "]") and not where.comma:
         return _renumbering(where, key, blocks, arrangement)
 
-    if key == "enter":
+    found = choice.chosen(where, blocks, arrangement)
+    if key == "enter" and not where.comma:
         if found is None:
             return _cancelled(where, "no tree or lemon to jump to")
         return where, (found[2] or found[1].lemons[0]).channel, None
-    if key in (".", "$"):
-        if not _block(blocks, where.block):
-            return _cancelled(where, "type a block number first, or / to search")
-        return (
-            dataclasses.replace(_cleared(where), dot=key == ".", whole=key == "$", digits=""),
-            "",
-            None,
-        )
     if key in ("up", "down") and found and found[2]:
         return _neighbor(where, found[1], found[2], 1 if key == "down" else -1), "", None
-
-    zoomed = _block(blocks, where.block)
-    if where.tree and zoomed and single and key.isdigit():
-        tree = keys.tree_at(zoomed, arrangement, where.tree)
-        return _lemon_number(where, key, tree) if tree else _cancelled(where, "that tree is gone")
-    if single and key.isdigit():
+    if single and key.isdigit() and not (where.tree or where.comma):
         jumped, _ = keys.step(
             _cleared(dataclasses.replace(where, selecting=False)), key, blocks, arrangement
         )
         if jumped.note:
             return _cancelled(where, jumped.note)
         return dataclasses.replace(jumped, selecting=True, pan=where.pan), "", None
-    if single and key.isalpha():
-        return _letter(where, key, blocks, arrangement)
-    return _cancelled(where, "that key does nothing in select mode")
+    if found and single and key.isalpha():
+        return _verb(where, key, blocks, arrangement, found)
+    if found and key == ",":
+        return _cancelled(where, "a comma starts a tree's letter: backspace first")
+    if where.tree and not where.number and not (key.isdigit() or key in (".", "$")):
+        return _cancelled(where, "a tree's letter after a dot takes the lemon's place")
+
+    return _tree_keys(where, key, blocks, arrangement)
 
 
 def step(

@@ -9,6 +9,50 @@ function lemonIndex(typed) {
   return null;
 }
 
+// Held to type another key, so no key of their own.
+const MODIFIERS = ["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"];
+
+// A digit typed after *typed*, toward one of the blocks numbered *digits*: what's typed now, the block
+// it names or "", whether any block's number begins with it, and whether it began afresh.
+function blockNumber(typed, key, digits) {
+  const begins = text => digits.some(d => d.startsWith(text));
+  const next = (typed + key).slice(-2), fresh = !begins(next), now = fresh ? key : next;
+  return {typed: now, block: digits.includes(now) ? now : "", begins: begins(now), fresh: fresh && typed !== ""};
+}
+
+// What a typed key makes of a tree's key under way, {sigil, comma, letter, number}, among trees of
+// `lemons[letter]` lemons, as the terminal grove's tui/tree_key.py reads it, and tests/grove/key_cases.json
+// holds both to: {pending} to type more, {choice: {letter, place}} with a null place for the whole tree,
+// {refused: why}, or null for a key that is no part of one. *sigils* are those that may start a key.
+function treeKey(pending, key, lemons, sigils) {
+  const {sigil = "", comma = false, letter = "", number = ""} = pending, single = key.length === 1;
+  const state = {sigil, comma, letter, number}, none = {sigil: "", comma: false, letter: "", number: ""};
+  if (comma) {
+    if (!/^[a-z]$/.test(key)) return {refused: "a comma takes a tree's letter"};
+    key = "," + key;
+  } else if (single && sigils.includes(key)) return {pending: {...none, sigil: key}};
+  else if (letter && (number || /^[0-9]$/.test(key))) {
+    const count = lemons[letter] || 0;
+    if (key === "0" && count > 10 && !number) return {pending: {...state, number: "0"}};
+
+    const typed = number + key, place = lemonIndex(typed);
+    if (place === null || place >= count) return {refused: `no lemon ${typed} on this tree`};
+    return {choice: {letter, place}};
+  } else if (key === "," && !letter) return {pending: {...state, comma: true}};
+
+  if (!/^,?[a-zA-Z]$/.test(key)) return sigil ? {refused: `${sigil === "." ? "a dot" : "$"} takes a tree's letter`} : null;
+  if (key !== key.toLowerCase()) return {refused: "another lemon is a dot, its tree's letter, a place"};
+  if (!(key in lemons)) return {refused: `no tree ${key}`};
+  if (sigil === ".") {
+    if (lemons[key] < 2) return {refused: "that tree has one lemon: its letter alone chooses it"};
+    return {pending: {...none, letter: key}};
+  }
+  return {choice: {letter: key, place: sigil === "$" ? null : 0}};
+}
+
+// How many lemons stand on each of a block's trees, by the tree's letter.
+const lemonCounts = block => Object.fromEntries(block.trees.map(t => [t.letter, t.lemons.length]));
+
 // The block every match of a search stands in, which the view zooms to, or "" when they're spread
 // across blocks or there are none.
 function searchBlock(found) {
@@ -28,4 +72,4 @@ function searchStep(search, key) {
   return search;
 }
 
-if (typeof module !== "undefined") module.exports = {lemonIndex, searchBlock, searchStep};
+if (typeof module !== "undefined") module.exports = {MODIFIERS, lemonIndex, blockNumber, treeKey, lemonCounts, searchBlock, searchStep};
