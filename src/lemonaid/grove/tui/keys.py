@@ -12,6 +12,7 @@ from ..draw import lemon_list
 from ..layout.arrange import Arrangement
 from ..layout.labels import SPILL
 from ..model import Block, Lemon, Tree
+from . import tree_key
 
 
 @dataclasses.dataclass(frozen=True)
@@ -110,24 +111,45 @@ def _search_step(where: Where, key: str, blocks: abc.Sequence[Block]) -> tuple[W
     return where, ""
 
 
-def _number_step(where: Where, key: str, tree: Tree) -> tuple[Where, str]:
-    if key == "0" and len(tree.lemons) > 10 and not where.number:
-        return dataclasses.replace(where, number="0"), ""
-
-    typed = where.number + key
-    index = lemon_list.lemon_index(typed)
-    if index is None or index >= len(tree.lemons):
-        return dataclasses.replace(where, number="", note=f"no lemon {typed} on this tree"), ""
-    return Where(), tree.lemons[index].channel
+def lemon_counts(block: Block, arrangement: Arrangement) -> dict[str, int]:
+    """How many lemons stand on each of *block*'s trees, by the tree's letter."""
+    return {arrangement.trees[(block.name, t.key)].letter: len(t.lemons) for t in block.trees}
 
 
-def _dotted_step(where: Where, key: str, zoomed: Block, arrangement: Arrangement) -> Where:
-    tree = tree_at(zoomed, arrangement, key)
-    if tree is None:
-        return dataclasses.replace(where, dot=False, note="a dot takes a tree's letter")
-    if len(tree.lemons) < 2:
-        return dataclasses.replace(where, dot=False, note="that tree has one lemon")
-    return dataclasses.replace(where, dot=False, tree=key, number="")
+def partial(where: Where) -> tree_key.Partial:
+    """The tree's key under way in *where*."""
+    sigil = "." if where.dot else "$" if where.whole else ""
+    return tree_key.Partial(sigil, where.comma, where.tree, where.number)
+
+
+def typed_so_far(where: Where, typed: tree_key.Partial) -> Where:
+    return dataclasses.replace(
+        where,
+        dot=typed.sigil == ".",
+        whole=typed.sigil == "$",
+        comma=typed.comma,
+        tree=typed.letter,
+        number=typed.number,
+    )
+
+
+def _tree_step(
+    where: Where, key: str, zoomed: Block, arrangement: Arrangement
+) -> tuple[Where, str]:
+    if key == "." and where.comma:  # a jump keeps its comma: `,.a1` is `.,a1`
+        return dataclasses.replace(where, dot=True, tree="", number="", digits=""), ""
+
+    match tree_key.read(partial(where), key, lemon_counts(zoomed, arrangement), "."):
+        case tree_key.Choice(letter, place):
+            tree = tree_at(zoomed, arrangement, letter)
+            assert tree is not None and place is not None  # jumping has no `$`
+            return Where(), tree.lemons[place].channel
+        case tree_key.Refused(why):
+            return dataclasses.replace(where, dot=False, comma=False, number="", note=why), ""
+        case tree_key.Partial() as typed:
+            return dataclasses.replace(typed_so_far(where, typed), digits=""), ""
+
+    return where, ""
 
 
 def step(
@@ -150,28 +172,11 @@ def step(
         return Where(pan=where.pan), ""
 
     zoomed = _block(blocks, where.block)
-    if key == ".":
-        if not zoomed:
-            return dataclasses.replace(where, note="type a block number first, or / to search"), ""
-        return dataclasses.replace(where, dot=True, tree="", number="", digits=""), ""
-
-    if key == "," and zoomed and not where.tree and not where.comma:
-        return dataclasses.replace(where, comma=True, digits=""), ""
-
-    if where.comma:
-        where = dataclasses.replace(where, comma=False)
-        if not (len(key) == 1 and key.islower()):
-            return dataclasses.replace(where, dot=False, note="a comma takes a tree's letter"), ""
-
-        key = SPILL + key
-
-    if where.dot and zoomed:
-        return _dotted_step(where, key, zoomed, arrangement), ""
-
-    if key.isdigit() and len(key) == 1:
-        if zoomed and where.tree:
-            tree = tree_at(zoomed, arrangement, where.tree)
-            return _number_step(where, key, tree) if tree else (Where(), "")
+    if (
+        key.isdigit()
+        and len(key) == 1
+        and not (where.dot or where.comma or (zoomed and where.tree))
+    ):
         typed = where.digits + key
         if not any(b.digit.startswith(typed) for b in blocks):
             typed = key
@@ -181,24 +186,10 @@ def step(
             return dataclasses.replace(where, digits=typed), ""
         return dataclasses.replace(where, digits="", note=f"no block {typed}"), ""
 
-    if where.number and zoomed and len(key) == 1:  # the letter after a lemon's `0`
-        tree = tree_at(zoomed, arrangement, where.tree)
-        return _number_step(where, key, tree) if tree else (Where(), "")
-
-    if (len(key) == 1 and key.isalpha()) or key.startswith(SPILL):
-        if not zoomed:
-            return dataclasses.replace(where, note="type a block number first, or / to search"), ""
-        if key.isupper():
-            return dataclasses.replace(
-                where, note="another lemon is a dot, its tree's letter, a place"
-            ), ""
-
-        tree = tree_at(zoomed, arrangement, key)
-        if tree is None:
-            return dataclasses.replace(
-                where, note=f"no tree {key} in {zoomed.name or 'no group'}"
-            ), ""
-        return Where(), tree.lemons[0].channel
+    if zoomed:
+        return _tree_step(where, key, zoomed, arrangement)
+    if key == "." or (len(key) == 1 and key.isalpha()) or (len(key) == 2 and key[0] == SPILL):
+        return dataclasses.replace(where, note="type a block number first, or / to search"), ""
 
     return where, ""
 

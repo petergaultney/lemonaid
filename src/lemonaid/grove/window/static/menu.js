@@ -61,51 +61,40 @@ function menuBeside(target, on) {
   showMenu(r.left + (h ? h.x + Math.min(h.w, 60) : 40), r.top + (h ? h.y + h.h : 40), target);
 }
 function selectKey(e) {
-  if (["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"].includes(e.key)) return;  // held to type `$` or `#`
+  if (MODIFIERS.includes(e.key)) return;
   const cancel = why => { selecting = null; draw(); said(`${why}: selection cancelled`); };
-  const was = selecting, b = zoomed && DATA.blocks.find(b => b.digit === zoomed);
-  if (!/^[0-9]$/.test(e.key) || was.letter) typed = "";  // only digits build a block's number
+  const was = selecting, b = zoomed && DATA.blocks.find(b => b.digit === zoomed), digit = /^[0-9]$/.test(e.key);
+  if (!digit || was.letter) typed = "";  // only digits build a block's number
   if (e.key === "Tab" || e.key === "Escape") { selecting = null; return draw(); }
   // Alt may be how a layout types `#` or `$`, but with anything else it is a shortcut.
   if (e.metaKey || e.ctrlKey || (e.altKey && !/^[^a-z0-9]$/i.test(e.key))) return cancel("select mode takes no shortcuts");
   if (e.key === "Backspace") {  // a choice under way, then back to the view select mode began in, then out of it
-    if (was.mode || was.comma || was.partial) selecting = {mode: ""};
+    if (was.sigil || was.comma || was.letter || was.partial) selecting = {};
     else if (zoomed !== selectFrom) goTo(selectFrom);
     else selecting = null;
     return draw();
   }
-  if (was.partial && !/^[0-9]$/.test(e.key)) return cancel(`no block ${was.partial}`);  // else it would pick from the block still shown
-  if (/^[0-9]$/.test(e.key) && !was.letter && !was.comma) {  // a block's number, as the page's own keys build one: 1 then 2 is block 12
-    selecting = {mode: ""}; typed = (typed + e.key).slice(-2);
-    const begins = DATA.blocks.some(b => b.digit.startsWith(typed));
-    if (!begins && was.partial) return cancel(`no block ${typed}`);
-    if (!begins) typed = e.key;
-    if (DATA.blocks.some(b => b.digit === typed)) return zoomTo(typed);
-    if (!DATA.blocks.some(b => b.digit.startsWith(typed))) return cancel(`no block ${typed}`);
-    selecting = {mode: "", partial: typed};
+  if (was.partial && !digit) return cancel(`no block ${was.partial}`);  // else it would pick from the block still shown
+  if (digit && !was.letter && !was.comma) {
+    const next = blockNumber(typed, e.key, DATA.blocks.map(b => b.digit));
+    if (!next.begins || (next.fresh && was.partial)) return cancel(`no block ${next.fresh ? was.partial + e.key : next.typed}`);
+    typed = next.typed;
+    if (next.block) { selecting = {}; return zoomTo(next.block); }
+    selecting = {partial: typed};
     return status();
   }
   if (!b) return cancel("type a block's digit first");
 
-  selecting = {mode: ""};
-  if (!was.comma) {
-    if (e.key === "#" && (b.group || b.home)) return menuBeside({digit: b.digit, key: "", channel: "", title: b.group || b.home, block: true, home: !b.group}, () => false);
-    if (e.key === "$" || e.key === ".") { selecting = {mode: e.key}; return status(); }
-    if (e.key === "," && !was.letter) { selecting = {mode: was.mode, comma: true}; return status(); }
-  }
-  const letter = was.letter || (was.comma ? "," : "") + e.key, t = b.trees.find(t => t.letter === letter);
-  if (!t) return cancel(`no tree ${b.digit}${letter}`);
-  if (was.mode === "$") return menuBeside({digit: b.digit, key: t.key, channel: "", title: `${b.digit}${t.letter} ${t.label}`}, h => h.tree === t && !h.lemon);
-  if (was.mode === "." && !was.letter) {
-    if (t.lemons.length < 2) return cancel("that tree has one lemon, chosen by its letter alone");
-    selecting = {mode: ".", letter, num: ""};
-    return status();
-  }
-  const num = (was.num || "") + e.key, i = was.letter ? lemonIndex(num) : 0;
-  if (was.letter && num === "0" && t.lemons.length > 10) { selecting = {...was, num}; return status(); }
-  if (i === null || i >= t.lemons.length) return cancel(`no lemon .${t.letter}${num} on this tree`);
-  const l = t.lemons[i];
+  selecting = {};
+  if (e.key === "#" && !was.comma && (b.group || b.home)) return menuBeside({digit: b.digit, key: "", channel: "", title: b.group || b.home, block: true, home: !b.group}, () => false);
+  if (was.letter && !was.number && !digit && ![".", "$"].includes(e.key)) return cancel("a tree's letter after a dot takes the lemon's place");
+  const read = treeKey(was, e.key, lemonCounts(b), ".$");
+  if (!read) return cancel("that key does nothing in select mode");
+  if (read.refused) return cancel(read.refused);
+  if (read.pending) { selecting = read.pending; return status(); }
+  const t = b.trees.find(t => t.letter === read.choice.letter), l = read.choice.place === null ? null : t.lemons[read.choice.place];
   status();
+  if (!l) return menuBeside({digit: b.digit, key: t.key, channel: "", title: `${b.digit}${t.letter} ${t.label}`}, h => h.tree === t && !h.lemon);
   menuBeside({digit: b.digit, key: t.key, channel: l.channel, title: l.name || l.session}, h => h.lemon === l);
 }
 

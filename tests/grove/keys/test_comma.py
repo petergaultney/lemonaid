@@ -60,3 +60,10 @@ def test_a_comma_is_the_groves_only_in_a_block_with_comma_trees():
 def test_a_comma_with_no_block_zoomed_says_so():
     assert step(Where(), ",", BLOCKS, ARRANGEMENT)[0].comma is False
     assert keys.Where().comma is False
+
+
+def test_a_dot_after_a_comma_keeps_the_comma():
+    last = TREES[-1]
+    letter = _letter(last.key)[1]
+    assert press("1", ",", ".", letter, "1")[1] == "codex:last2"
+    assert press("1", ",", ".", "a")[1] == ""  # not the single-letter tree

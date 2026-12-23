@@ -78,7 +78,7 @@ function choosing() {
     {key: "bee", letter: "b", label: "bee", lemons: [lemon("c:3", "three")]},
   ]};
   const context = {
-    selecting: {mode: ""}, zoomed: "2", typed: "", DATA: {blocks: [block]}, module: undefined,
+    selecting: {}, zoomed: "2", typed: "", DATA: {blocks: [block]}, module: undefined,
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, zoomTo: () => {},
     menuBeside: target => shown.push(target),
   };
@@ -146,14 +146,14 @@ test("tab's choosing takes no shortcut, though Alt may type its symbols", () => 
   for (const event of [{key: "a", altKey: true}, {key: "a", ctrlKey: true}, {key: "Backspace", ctrlKey: true}, {key: "Backspace", altKey: true}]) {
     const {context, shown} = choosing();
 
-    vm.runInContext(`selecting = {mode: "", comma: true}; selectKey(${JSON.stringify(event)})`, context);
+    vm.runInContext(`selecting = {comma: true}; selectKey(${JSON.stringify(event)})`, context);
     assert.equal(context.selecting, null, JSON.stringify(event));
     assert.deepEqual(shown, []);
   }
 
   const {context} = choosing();
   vm.runInContext(`selectKey({key: "$", altKey: true})`, context);
-  assert.equal(context.selecting.mode, "$");
+  assert.equal(context.selecting.sigil, "$");
 });
 
 test("a block's menu recolors it and changes its number, block 0's gives back its home group's, and a lemon's or a tree's does neither, and a lemon can be ended alone or with its tree", () => {
@@ -234,7 +234,7 @@ test("tab's digits build a block's number, so 1 then 2 chooses in block 12", () 
   const shown = [];
   const block = digit => ({digit, group: `g${digit}`, trees: [{key: `t${digit}`, letter: "a", label: "a", lemons: [lemon(`c:${digit}`, digit)]}]});
   const context = {
-    selecting: {mode: ""}, zoomed: null, typed: "", DATA: {blocks: [block("1"), block("2"), block("12")]}, module: undefined,
+    selecting: {}, zoomed: null, typed: "", DATA: {blocks: [block("1"), block("2"), block("12")]}, module: undefined,
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, menuBeside: target => shown.push(target),
   };
   context.zoomTo = d => { context.zoomed = d; };
@@ -249,10 +249,10 @@ test("tab's digits build a block's number, so 1 then 2 chooses in block 12", () 
 
 test("backspace in select mode backs out to where it began, then leaves it", () => {
   for (const [from, path] of [[null, [null, "leave"]], ["2", ["leave"]], ["1", ["1", "leave"]]]) {
-    const context = {selecting: {mode: ""}, selectFrom: from, zoomed: "2", DATA: {blocks: [{digit: "1"}, {digit: "2"}]}, draw: () => {}};
+    const context = {selecting: {}, selectFrom: from, zoomed: "2", DATA: {blocks: [{digit: "1"}, {digit: "2"}]}, draw: () => {}};
     context.goTo = d => { context.zoomed = d; };
     vm.createContext(context);
-    vm.runInContext(fromMenu("selectKey"), context);
+    vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
     const seen = [];
     for (let i = 0; i < path.length; i++) {
       vm.runInContext("selectKey({key: 'Backspace'})", context);
@@ -266,7 +266,7 @@ test("a block number backed out of with backspace doesn't begin the next one", (
   const shown = [];
   const block = digit => ({digit, group: `g${digit}`, trees: [{key: `t${digit}`, letter: "a", label: "a", lemons: [lemon(`c:${digit}`, digit)]}]});
   const context = {
-    selecting: {mode: ""}, selectFrom: null, zoomed: null, typed: "", DATA: {blocks: [block("1"), block("2"), block("12")]}, module: undefined,
+    selecting: {}, selectFrom: null, zoomed: null, typed: "", DATA: {blocks: [block("1"), block("2"), block("12")]}, module: undefined,
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, menuBeside: target => shown.push(target),
   };
   context.zoomTo = context.goTo = d => { context.zoomed = d; };
@@ -688,7 +688,7 @@ test("a refresh that moves the zoomed block leaves select mode, so a half-made c
   const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
-    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, summoned: false, selecting: {mode: "", comma: true}, typed: "",
+    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, summoned: false, selecting: {comma: true}, typed: "",
     drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object,
     window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], open: [], named: []})}}},
   };
