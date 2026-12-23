@@ -4,9 +4,23 @@ import re
 
 PANE = "thread too big to load"
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
-_OVERSIZED = re.compile(
-    r"failed to read code-mode host hello:\s+code-mode IPC frame length\s+\d+\s+exceeds\s+\d+\s+bytes"
+_WORDS = (
+    "failed",
+    "to",
+    "read",
+    "code-mode",
+    "host",
+    "hello:",
+    "code-mode",
+    "IPC",
+    "frame",
+    "length",
+    r"\d+",
+    "exceeds",
+    r"\d+",
+    "bytes",
 )
+_OVERSIZED = re.compile(r"\s+".join(_WORDS))
 
 
 def shows(screen: str) -> bool:

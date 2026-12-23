@@ -95,15 +95,23 @@ def live_channels(conn: sqlite3.Connection) -> list[str]:
     ]
 
 
-def started_in_window(
-    conn: sqlite3.Connection, window_id: str, live_before: abc.Iterable[str]
-) -> str:
-    """The channel that started in tmux window *window_id* after *live_before*, or ""."""
-    tmux_session, tmux_window = session.window_location(window_id)
-    if not tmux_session:
-        return ""
-
-    return _first_lemon_after(conn, tmux_session, tmux_window, list(live_before))
+def started_in_pane(conn: sqlite3.Connection, tty: str, live_before: abc.Iterable[str]) -> str:
+    """The channel that started on terminal *tty* after *live_before*, or ""."""
+    live = list(live_before)
+    row = conn.execute(
+        f"""
+        SELECT channel FROM notifications
+        WHERE json_extract(metadata, '$.tty') = ?
+          AND channel LIKE 'codex:%'
+          AND status != 'archived'
+          AND channel NOT IN ({",".join("?" * len(live))})
+          AND channel NOT IN (SELECT channel FROM session_briefs)
+          AND channel NOT LIKE ? || '%'
+        ORDER BY id LIMIT 1
+        """,
+        (tty, *live, marks.PREFIX),
+    ).fetchone()
+    return row["channel"] if row else ""
 
 
 def attach_pending(

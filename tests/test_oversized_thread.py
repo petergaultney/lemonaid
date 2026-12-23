@@ -1,3 +1,4 @@
+import textwrap
 from pathlib import Path
 
 from lemonaid.brief import attached
@@ -86,17 +87,18 @@ def test_fresh_prompt_points_at_the_brief(tmp_path: Path):
     assert str(brief) in fresh.prompt(brief)
 
 
-def test_started_in_window_finds_the_new_channel_not_one_that_was_live(monkeypatch):
-    monkeypatch.setattr(attached.session, "window_location", lambda window_id: ("work", "2"))
+def test_started_in_pane_skips_another_pane_and_the_lemons_already_live():
     with db.connect() as conn:
-        db.add(conn, "codex:old", "", metadata={"tmux_session": "work", "tmux_window": "2"})
-        db.add(conn, "codex:new", "", metadata={"tmux_session": "work", "tmux_window": "2"})
+        db.add(conn, "claude:other", "", metadata={"tty": "/dev/ttys001"})
+        db.add(conn, "codex:old", "", metadata={"tty": "/dev/ttys002"})
+        db.add(conn, "codex:new", "", metadata={"tty": "/dev/ttys002"})
     with db.connect() as conn:
-        assert attached.started_in_window(conn, "@5", ["codex:old"]) == "codex:new"
-        assert attached.started_in_window(conn, "@5", ["codex:old", "codex:new"]) == ""
+        assert attached.started_in_pane(conn, "/dev/ttys002", ["codex:old"]) == "codex:new"
+        assert attached.started_in_pane(conn, "/dev/ttys001", []) == ""
+        assert attached.started_in_pane(conn, "/dev/ttys002", ["codex:old", "codex:new"]) == ""
 
 
-def test_started_in_window_is_empty_when_the_window_is_gone(monkeypatch):
-    monkeypatch.setattr(attached.session, "window_location", lambda window_id: ("", ""))
-    with db.connect() as conn:
-        assert attached.started_in_window(conn, "@5", []) == ""
+def test_oversized_is_found_wrapped_at_any_width():
+    for width in range(20, 90):
+        wrapped = textwrap.fill(_ERROR, width=width, break_on_hyphens=False)
+        assert oversized.shows(wrapped), width

@@ -87,11 +87,11 @@ def _execute(token: str, plan: dict) -> None:
 
 
 def _await_fresh(replacement: pane.Pane, live_before: list[str]) -> str:
-    """The channel of the new thread once it has a row in the replacement's window."""
+    """The channel of the new thread once it has a row on the replacement's terminal."""
     deadline = time.monotonic() + 15
     while not pane.check(replacement).dead and time.monotonic() < deadline:
         with db.connect() as conn:
-            if channel := brief.attached.started_in_window(conn, replacement.window, live_before):
+            if channel := brief.attached.started_in_pane(conn, replacement.tty, live_before):
                 return channel
 
         time.sleep(0.1)
