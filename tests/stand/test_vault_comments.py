@@ -260,13 +260,13 @@ def test_a_plugin_that_writes_refuses_a_note_saved_after_the_stand_checked_it(
 ):
     brief.write_text(_LINK)
     note = vault / "Plans" / "launch.md"
-    checked = vault_comments._unchanged
+    checked = vault_comments.unchanged
 
     def then_saved(*args):
         checked(*args)
         note.write_text(note.read_text() + "saved elsewhere\n")
 
-    monkeypatch.setattr(vault_comments, "_unchanged", then_saved)
+    monkeypatch.setattr(vault_comments, "unchanged", then_saved)
 
     assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
         "problem": "the comment wasn't added: fake: the file changed"
@@ -289,14 +289,14 @@ def test_a_plugin_that_writes_refuses_a_note_replaced_after_the_stand_checked_it
 ):
     brief.write_text(_LINK)
     note = vault / "Plans" / "launch.md"
-    checked = vault_comments._unchanged
+    checked = vault_comments.unchanged
 
     def then_replaced(*args):
         checked(*args)
         (vault / "Plans" / "copy.md").write_text(note.read_text())
         (vault / "Plans" / "copy.md").replace(note)  # the same text, another file
 
-    monkeypatch.setattr(vault_comments, "_unchanged", then_replaced)
+    monkeypatch.setattr(vault_comments, "unchanged", then_replaced)
 
     assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
         "problem": "the comment wasn't added: fake: not the file you read"

@@ -89,6 +89,12 @@ header, form, nav.tabs { flex-shrink:0; }
 #notepane .notemeta { font-size:12px; color:var(--muted); margin-bottom:8px; overflow-wrap:anywhere; }
 #notepane .note { overflow-wrap:anywhere; }
 #notepane .note pre { overflow:auto; }
+#notepane .note li:has(> .tick:first-child) { list-style:none; margin-left:-1.3em; }
+#notepane .tick { display:inline-block; width:1.1em; margin-right:.2em; color:var(--muted); }
+#notepane .tick::before { content:"\2610"; }
+#notepane .tick[aria-checked="true"]::before { content:"\2611"; }
+#notepane .tick.live { color:var(--accent); cursor:pointer; }
+#notepane .tick.busy { opacity:.5; cursor:progress; }
 #notepane .said, #notepane .problem { font-size:12px; margin-bottom:8px; }
 /* The page's text size (page_menu.js). */
 #pagebox { flex:1; min-height:0; position:relative; overflow:hidden; border-radius:var(--r-s); }

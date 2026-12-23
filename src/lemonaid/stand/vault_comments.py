@@ -23,7 +23,7 @@ from ..plugins.command import Plugin
 from ..watch import subscriptions
 from . import note_spans, thread_replies, vault_notes
 
-_lock = threading.Lock()  # one comment written at a time
+lock = threading.Lock()  # one write to a note at a time
 
 
 def author(owner: str, confirmed: object) -> str | None:
@@ -41,7 +41,7 @@ def watched(brief: str, path: Path, roots: tuple[Path, ...]) -> bool:
     )
 
 
-class _Found(ty.NamedTuple):
+class Found(ty.NamedTuple):
     folder: int  # the caller closes it
     text: str
     identity: tuple[
@@ -49,29 +49,29 @@ class _Found(ty.NamedTuple):
     ]  # the folder's device and inode, the file's device and inode
 
 
-def _found(root: Path, file: str) -> _Found:
+def found(root: Path, file: str) -> Found:
     """The note *file* under *root* as it is now, walked from *root* again."""
     at = vault_notes.folder(root, file)
     try:
         name = file.rsplit("/", 1)[-1]
         read = vault_notes.opened(at, name)
         where = os.fstat(at)
-        return _Found(at, read.text, (where.st_dev, where.st_ino, *read.file))
+        return Found(at, read.text, (where.st_dev, where.st_ino, *read.file))
     except BaseException:
         os.close(at)
         raise
 
 
-def _unchanged(root: Path, file: str, was: _Found) -> None:
+def unchanged(root: Path, file: str, was: Found) -> None:
     """Raises ValueError unless *file* under *root* is still the same file, in the same folder, with
     the same text as *was*."""
-    now = _found(root, file)
+    now = found(root, file)
     os.close(now.folder)
     if now.identity != was.identity or now.text != was.text:
         raise ValueError("the note changed while the comment was being added")
 
 
-def _replace(root: Path, file: str, was: _Found, text: str) -> None:
+def replace(root: Path, file: str, was: Found, text: str) -> None:
     """*text* in place of the note *file*, which *was* found unchanged; the new file is staged
     beside it and renamed over it only after a last check."""
     name = file.rsplit("/", 1)[-1]
@@ -84,14 +84,14 @@ def _replace(root: Path, file: str, was: _Found, text: str) -> None:
             out.write(text.encode("utf-8"))
             out.flush()
             os.fsync(out.fileno())
-        _unchanged(root, file, was)
+        unchanged(root, file, was)
         os.replace(staged, name, src_dir_fd=was.folder, dst_dir_fd=was.folder)
     except BaseException:
         os.unlink(staged, dir_fd=was.folder)
         raise
 
 
-def _checked(root: Path, read: _Found) -> tuple[tuple[str, str], ...]:
+def _checked(root: Path, read: Found) -> tuple[tuple[str, str], ...]:
     """What names the note the stand checked, for a plugin that writes it (`write-comment` in
     docs/doc-plugins.md)."""
     return (
@@ -101,13 +101,13 @@ def _checked(root: Path, read: _Found) -> tuple[tuple[str, str], ...]:
     )
 
 
-def _write(root: Path, file: str, read: _Found, text: str | None) -> None:
+def _write(root: Path, file: str, read: Found, text: str | None) -> None:
     """*text*, a plugin's answer, in place of the note, unless the plugin wrote it itself (None)."""
     if text is None:
         return
 
-    _unchanged(root, file, read)
-    _replace(root, file, read, text)
+    unchanged(root, file, read)
+    replace(root, file, read, text)
 
 
 def _added(
@@ -119,7 +119,7 @@ def _added(
     at: str,
 ) -> str:
     """Why the comment didn't go in, or ""."""
-    read = _found(root, note.file)
+    read = found(root, note.file)
     try:
         if vault_notes.digest(read.text) != sent.get("digest"):
             return "the note changed since you opened it: open it again and select the passage"
@@ -127,7 +127,7 @@ def _added(
         path = root / note.file
         if thread := sent.get("thread"):
             plugin, key = thread_replies.found(plugins, path, read.text, thread)
-            _unchanged(root, note.file, read)
+            unchanged(root, note.file, read)
             _write(
                 root,
                 note.file,
@@ -150,7 +150,7 @@ def _added(
         if isinstance(where, str):
             return where
 
-        _unchanged(root, note.file, read)
+        unchanged(root, note.file, read)
         _write(
             root,
             note.file,
@@ -190,7 +190,7 @@ def add(
         return {"problem": "write the comment first"}
 
     try:
-        with _lock:
+        with lock:
             problem = _added(root, asked, plugins, signed, sent, at)
     except write.Unconfirmed as error:
         problem = (

@@ -5,6 +5,7 @@
 // browser, and Back returns to the brief or the chat message it was opened from. With a document
 // plugin set up, the note's comments show in the pages' comment panel (vault_comments.js), where the
 // stand's owner reads every thread, replies, and selects a passage to comment on it as themselves.
+// A task item (`- [ ]`) shows as a box the owner can tick in the note's file (stand/note_ticks.py).
 window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}) => {
   let allowed = new Set();
   let from = null;  // where the reader was opened from, while it is open
@@ -55,6 +56,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
   // Raw HTML in a note shows as text, and an image as its description, so a note loads nothing.
   const parser = window.marked && new window.marked.Marked({gfm: true}).use({renderer: {
     html: html => escape(typeof html === "string" ? html : html.text),
+    checkbox: checked => `<span class="tick" role="checkbox" aria-checked="${Boolean(checked)}" tabindex="0"></span>`,
     image: (href, title, text) => escape(`[image: ${(typeof href === "object" ? href.text : text) || "no description"}]`),
   }});
   const rendered = text => parser && window.DOMPurify
@@ -74,6 +76,93 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
     const wanted = simple(text);
     return [...reader.querySelectorAll(".note h1, .note h2, .note h3, .note h4, .note h5, .note h6")]
       .find(h => simple(h.textContent) === wanted) || null;
+  };
+  const TASK = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\](?=[ \t\r]|$)/;
+  // The box each task line of *source* draws, found by flipping that line's mark and seeing which
+  // one box of the rendering changes: a task line drawn as no box (in a code fence) or as a box
+  // more than one line moves (never, but it is not trusted) maps to none. Returns the task lines,
+  // and for each box its index among them.
+  const boxesOf = source => {
+    const states = text => {
+      const shown = document.createElement("div");
+      shown.innerHTML = rendered(text);
+      return [...shown.querySelectorAll(".tick")].map(box => box.getAttribute("aria-checked"));
+    };
+    const raw = source.split("\n"), at = raw.flatMap((line, i) => TASK.test(line) ? [i] : []);
+    const base = states(source), found = new Map(), twice = new Set();
+    at.forEach((i, rank) => {
+      const flipped = raw.slice();
+      flipped[i] = flipped[i].replace(/\[[ xX]\]/, mark => mark === "[ ]" ? "[x]" : "[ ]");
+      const now = states(flipped.join("\n"));
+      const changed = now.length === base.length ? now.flatMap((state, j) => state !== base[j] ? [j] : []) : [];
+      if (changed.length !== 1) return;
+
+      if (found.has(changed[0])) twice.add(changed[0]);
+      found.set(changed[0], rank);
+    });
+    for (const j of twice) found.delete(j);
+    return {lines: at.map(i => raw[i]), found};
+  };
+  // Makes the boxes tickable that are drawn for a task line the file will also find, so a box the
+  // page can't match to a line stays as drawn.
+  const ticking = (found, note) => {
+    const boxes = [...reader.querySelectorAll(".note .tick")];
+    const {lines, found: lineOf} = boxesOf(withoutFrontmatter(note.text));
+    if (!note.author || !lineOf.size) return;
+
+    const mine = asked;
+    boxes.forEach((box, j) => { if (lineOf.has(j)) { box.classList.add("live"); box.dataset.n = lineOf.get(j); } });
+    const say = text => {
+      const line = reader.querySelector(".notemeta + .said");
+      if (line) { line.textContent = text; line.hidden = !text; }
+    };
+    const reread = async (said, box, checked) => {
+      const top = pane.scrollTop;
+      let now;
+      try {
+        now = await call("vault_note", [channel, found.vault, found.file]);
+      } catch (error) {
+        now = {problem: String(error)};
+      }
+      if (mine !== asked || !from) return;
+
+      if (comments.writing()) {
+        box.classList.remove("busy");
+        if (!said) box.setAttribute("aria-checked", String(checked));
+        say(said || "ticked; the note will refresh when you send or clear your comment");
+        return;
+      }
+
+      unpanel();
+      draw(found, now, said);
+      pane.scrollTop = top;
+    };
+    const press = async box => {
+      if (box.classList.contains("busy")) return;
+
+      if (comments.writing()) { say("send or clear your comment first: ticking a box reads the note again"); return; }
+
+      box.classList.add("busy");
+      const n = Number(box.dataset.n), checked = box.getAttribute("aria-checked") !== "true";
+      let answer;
+      try {
+        answer = await call("vault_tick", [channel, {
+          vault: found.vault, file: found.file, digest: note.digest, n, of: lines.length, line: lines[n], checked, confirmed: note.author,
+        }]);
+      } catch (error) {
+        answer = {problem: String(error)};
+      }
+      await reread(answer.problem || "", box, checked);
+    };
+    const within = reader.querySelector(".note");
+    within.addEventListener("click", event => {
+      const box = event.target.closest && event.target.closest(".tick.live");
+      if (box) press(box);
+    });
+    within.addEventListener("keydown", event => {
+      const box = event.target.closest && event.target.closest(".tick.live");
+      if (box && (event.key === " " || event.key === "Enter")) { event.preventDefault(); press(box); }
+    });
   };
   const comments = window.groveNoteComments({rendered, withoutFrontmatter});
   const unpanel = () => { stop?.(); stop = null; };
@@ -102,6 +191,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
           + `<div class="said" hidden></div><div class="note">${rendered(withoutFrontmatter(note.text))}</div>`);
     reader.querySelector(".back").addEventListener("click", () => history.back());
     if (note.comments && !note.problem) panel(found, note);
+    if (!note.problem) ticking(found, note);
     const at = heading(found.heading);
     if (at) at.scrollIntoView({block: "start"});
     else pane.scrollTop = 0;
