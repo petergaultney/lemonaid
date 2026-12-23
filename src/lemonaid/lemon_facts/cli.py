@@ -21,7 +21,7 @@ from ..log import get_logger
 from ..messages import recipient
 from ..stalls import cli as stalls_cli
 from ..watch import briefs_orphans, registry
-from . import facts
+from . import facts, oversized
 
 _log = get_logger("lemon_facts.cli")
 
@@ -73,11 +73,15 @@ def _scope(conn: sqlite3.Connection, args: argparse.Namespace) -> list[str]:
 
 
 def _unreachable(found: facts.Facts) -> bool:
-    """Deaf, dead or parked, with a brief that isn't done and a row that isn't archived."""
+    """Deaf, dead, parked or holding an oversized thread, with a brief that isn't done and a
+    row that isn't archived."""
     return (
         found.status != "done"
         and not found.archived
-        and found.state in (recipient.DEAF, recipient.DEAD, recipient.PARKED)
+        and (
+            found.state in (recipient.DEAF, recipient.DEAD, recipient.PARKED)
+            or found.pane == oversized.PANE
+        )
     )
 
 
@@ -104,6 +108,11 @@ def _line(found: facts.Facts, now: float) -> str:
             f"Status: {found.status or '-'}",
             f"{found.state}: {found.state_detail}",
             *([f"pane: {found.pane}"] if found.pane else []),
+            *(
+                [f"restart it with `lemonaid lemon restart --fresh {found.channel}`"]
+                if found.pane == oversized.PANE
+                else []
+            ),
             exited,
             f"active {_ago(found.last_activity, now)}",
             f"waiters {len(found.waiters_running)} running, {len(found.waiters_listed)} listed",

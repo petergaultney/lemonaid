@@ -75,6 +75,20 @@ Draft text and arbitrary keystrokes are not inspected or preserved. Avoid typing
 or starting tools during restart. `--force` permits an interrupted turn but never
 overrides process or pane ownership checks.
 
+## Fresh thread
+
+`lemonaid lemon restart --fresh <lemon>` starts a Codex lemon on a new thread in the same
+pane, for a thread Codex can no longer load. `lemon doctor` reports such a lemon with the
+pane fact `thread too big to load`, and names this command. `<lemon>` is its channel
+(`codex:<thread>`), since a lemon with no brief has no other name.
+
+The new process keeps the model and config flags of the old one, and drops its shared-daemon
+address, so the new thread runs in its own process. If the lemon has a brief, its first prompt
+is that brief's task and the brief moves to the new thread's window; the old thread's history is
+not carried over. A lemon with no brief starts with no prompt. Only Codex lemons are supported,
+and `--fresh` cannot be combined with `--onto-daemon`. The same checks as a resume apply, and
+`--force` is needed for a turn that is still running.
+
 ## Stop, start and failures
 
 A short reservation drains message delivery and excludes competing resume and

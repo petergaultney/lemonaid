@@ -11,14 +11,21 @@ from . import coordinator, planning, state
 
 
 def start(
-    lemon: str, force: bool, onto_daemon: bool, dry_run: bool = False, interactive: bool = False
+    lemon: str,
+    force: bool,
+    onto_daemon: bool,
+    dry_run: bool = False,
+    interactive: bool = False,
+    fresh_thread: bool = False,
 ) -> dict:
     """The restart operation started for *lemon*, as `--status` reports it.
 
     Raises LookupError, ValueError or OSError when it can't be planned or started.
     """
     with db.connect() as conn:
-        plan = planning.build(conn, lemon, load_config(), force, onto_daemon, interactive)
+        plan = planning.build(
+            conn, lemon, load_config(), force, onto_daemon, interactive, fresh_thread
+        )
     if dry_run:
         return {"phase": "dry-run", "plan": plan}
 
@@ -39,12 +46,19 @@ def _cmd(args: argparse.Namespace) -> None:
         else:
             if not args.lemon:
                 raise ValueError("Name one lemon, or use --status OPERATION_ID")
-            result = start(args.lemon, args.force, args.onto_daemon, args.dry_run, args.interactive)
+            result = start(
+                args.lemon,
+                args.force,
+                args.onto_daemon,
+                args.dry_run,
+                args.interactive,
+                args.fresh,
+            )
         result["resume_command"] = result["plan"]["line"]
         if args.json:
             print(json.dumps(result, indent=2))
         else:
-            print(f"{result['plan']['lemon_id']}: {result['phase']}")
+            print(f"{result['plan']['lemon_id'] or result['plan']['channel']}: {result['phase']}")
             if token := result.get("token"):
                 print(f"lemonaid lemon restart --status {token}")
             if result.get("error"):
@@ -57,7 +71,8 @@ def _cmd(args: argparse.Namespace) -> None:
 
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
-        "restart", help="Stop and resume one lemon in the same tmux pane"
+        "restart",
+        help="Stop and resume one lemon in the same tmux pane, or with --fresh, start it on a new thread",
     )
     parser.add_argument("lemon", nargs="?")
     parser.add_argument(
@@ -81,6 +96,13 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="With --onto-daemon, go ahead in a folder Codex's config has no trust entry "
         "for; its new terminal may stop at Codex's folder-trust prompt for you to answer",
+    )
+    parser.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Start a new Codex thread in the same pane instead of resuming this one, with the "
+        "lemon's brief if it has one. Use it when the thread is too big to load; the lemon "
+        "keeps its model and config flags, but not its old thread's history",
     )
     parser.add_argument("--status", metavar="OPERATION_ID")
     parser.add_argument("--json", action="store_true")

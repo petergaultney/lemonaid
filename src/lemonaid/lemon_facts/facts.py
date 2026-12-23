@@ -18,6 +18,7 @@ from ..lemon_watchers import owners
 from ..log import get_logger
 from ..messages import autoresume_tmux, recipient, resume_log, store
 from ..watch import registry, scout_roster
+from . import oversized
 
 _log = get_logger("lemon_facts")
 
@@ -71,6 +72,9 @@ def _pane(row: db.Notification, alive: bool | None) -> str | None:
     screen = autoresume_tmux.screen(row)
     if screen is None:
         return None
+
+    if oversized.shows(screen):
+        return oversized.PANE
 
     if dialog := window.dialog_in(screen):
         return f"dialog: {dialog}"

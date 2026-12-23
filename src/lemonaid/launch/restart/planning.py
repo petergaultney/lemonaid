@@ -15,7 +15,7 @@ from ...messages import recipient
 from ...restore import carried, launch
 from ...watch import registry
 from .. import command, hosted
-from . import native, pane, process, state
+from . import fresh, native, pane, process, state
 
 PROMPT = (
     "You were just restarted in the same native session. Keep your existing task and brief. "
@@ -86,6 +86,26 @@ def _flags(harness: str, argv: list[str], onto_daemon: bool) -> list[str]:
     return [*kept, "--remote", daemon.SCHEME]
 
 
+class _Subject(ty.NamedTuple):
+    channel: str
+    brief: Path | None
+    row: db.Notification | None
+
+
+def _subject(conn, target: str, fresh_thread: bool) -> _Subject:
+    """The attached lemon *target* names, or with *fresh_thread*, the lemon on channel *target*
+    even when it has no brief."""
+    try:
+        attached = lemon.attachment(conn, target, claim_pending=False)
+    except LookupError:
+        if not fresh_thread:
+            raise
+
+        return _Subject(target, None, db.get_by_channel(conn, target, unread_only=False))
+
+    return _Subject(attached.channel, attached.path, attached.notification)
+
+
 def build(
     conn,
     target: str,
@@ -93,34 +113,46 @@ def build(
     force: bool = False,
     onto_daemon: bool = False,
     interactive: bool = False,
+    fresh_thread: bool = False,
 ) -> dict:
-    attached = lemon.attachment(conn, target, claim_pending=False)
-    row = attached.notification
+    subject = _subject(conn, target, fresh_thread)
+    row = subject.row
     if row is None or row.is_archived:
         raise ValueError(
-            state.inspection(attached.channel) or "The lemon has no live row; use lemon resume"
+            state.inspection(subject.channel) or "The lemon has no live row; use lemon resume"
         )
-    if row.channel.partition(":")[0] not in ("claude", "codex"):
+    harness = row.channel.partition(":")[0]
+    if harness not in ("claude", "codex"):
         raise ValueError("Restart supports Claude and Codex sessions")
+    if fresh_thread and harness != "codex":
+        raise ValueError("A fresh restart supports Codex lemons only")
+    if fresh_thread and onto_daemon:
+        raise ValueError("--fresh starts a new thread, so it cannot also join the shared daemon")
     idle(row, force)
     target_pane, source, root, lineage = owned(row)
     argv = launch_args.argv(source.pid)
     if reason := command.unclaimable(shlex.join(argv)):
         raise ValueError(reason)
-    harness = row.channel.partition(":")[0]
-    planned = launch.launch(
-        row,
-        config,
-        PROMPT + (QUIET if row.is_read else ""),
-        dedicated=True,
-        flags=_flags(harness, argv, onto_daemon),
-    )
-    if planned is None or not planned.prompted or planned.cwd != target_pane.cwd:
-        raise ValueError(
-            "The configured resume command cannot resume here with restart instructions"
+    if fresh_thread:
+        line, environment = fresh.line(
+            argv, Path(target_pane.cwd), fresh.prompt(subject.brief), config
         )
-    if onto_daemon:
-        hosted.require_trust(planned.line, Path(planned.cwd), interactive)
+        cwd = target_pane.cwd
+    else:
+        planned = launch.launch(
+            row,
+            config,
+            PROMPT + (QUIET if row.is_read else ""),
+            dedicated=True,
+            flags=_flags(harness, argv, onto_daemon),
+        )
+        if planned is None or not planned.prompted or planned.cwd != target_pane.cwd:
+            raise ValueError(
+                "The configured resume command cannot resume here with restart instructions"
+            )
+        if onto_daemon:
+            hosted.require_trust(planned.line, Path(planned.cwd), interactive)
+        line, environment, cwd = planned.line, planned.environment, planned.cwd
     caller = process.ancestry(os.getpid())
     own_chain = caller[: caller.index(source)] if source in caller else []
     waiters = registry.mine(row.channel)
@@ -132,15 +164,17 @@ def build(
         raise ValueError("Unrelated jobs share the terminal")
     return {
         "channel": row.channel,
-        "lemon_id": identity.from_path(attached.path),
+        "lemon_id": identity.from_path(subject.brief) if subject.brief else "",
+        "brief": str(subject.brief or ""),
         "pane": dataclasses.asdict(target_pane),
         "source": dataclasses.asdict(source),
         "root": dataclasses.asdict(root),
-        "line": planned.line,
-        "environment": planned.environment,
-        "cwd": planned.cwd,
+        "line": line,
+        "environment": environment,
+        "cwd": cwd,
         "force": force,
         "onto_daemon": onto_daemon,
         "interactive": interactive,
+        "fresh": fresh_thread,
         "exit_option": pane.exit_option(target_pane),
     }

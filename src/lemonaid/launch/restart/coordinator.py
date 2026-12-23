@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from ... import brief
 from ...config import load_config
 from ...inbox import db
 from ...watch import registry, stopping
@@ -25,6 +26,7 @@ def _execute(token: str, plan: dict) -> None:
             plan["force"],
             plan.get("onto_daemon", False),
             plan.get("interactive", False),
+            plan.get("fresh", False),
         )
         if any(
             current[k] != plan[k] for k in ("source", "pane", "line", "environment", "lemon_id")
@@ -37,6 +39,7 @@ def _execute(token: str, plan: dict) -> None:
             (plan["channel"],),
         ).fetchone():
             raise ValueError("A handoff is in progress")
+        live_before = list(brief.attached.live_channels(conn)) if plan["fresh"] else []
     target = pane.Pane(**plan["pane"])
     pane.preserve(target)
     state.update(token, "stopping")
@@ -64,15 +67,36 @@ def _execute(token: str, plan: dict) -> None:
         )
         conn.commit()
     state.update(token, "starting", replacement=dataclasses.asdict(replacement))
+    if plan["fresh"]:
+        _hand_brief(plan, replacement, live_before)
     # A fresh process observation prevents autoresume racing native CLI startup.
     # This checks ownership only; settings, tools and watcher readiness belong to the harness.
+    # A fresh thread has no channel yet, so its first hook names the channel instead.
     deadline = time.monotonic() + 15
-    while not native.resumed(plan["channel"], plan["source"], replacement.pid):
+    while not plan["fresh"] and not native.resumed(
+        plan["channel"], plan["source"], replacement.pid
+    ):
         if pane.check(replacement).dead or time.monotonic() >= deadline:
             raise TimeoutError("Resume process did not register; inspect the retained pane")
         time.sleep(0.1)
     pane.restore(replacement, plan["exit_option"])
     state.update(token, "started", replacement=dataclasses.asdict(replacement))
+
+
+def _hand_brief(plan: dict, replacement: pane.Pane, live_before: list[str]) -> None:
+    """Attach the plan's brief to the first new lemon in the replacement's window."""
+    if not plan["brief"]:
+        return
+
+    with db.connect() as conn:
+        brief.attached.attach_pending(
+            conn,
+            "",
+            "",
+            Path(plan["brief"]),
+            live_before,
+            tmux_window_id=replacement.window,
+        )
 
 
 def run(token: str) -> None:
