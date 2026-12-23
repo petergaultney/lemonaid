@@ -62,6 +62,7 @@ def _execute(token: str, plan: dict) -> None:
         )
     state.update(token, "starting", replacement=dataclasses.asdict(replacement))
     if plan.get("fresh"):
+        _await_codex(replacement)
         channel = ""
         if plan["brief"]:
             channel = _await_fresh(replacement, live_before)
@@ -86,6 +87,17 @@ def _execute(token: str, plan: dict) -> None:
         time.sleep(0.1)
     pane.restore(replacement, plan["exit_option"])
     state.update(token, "started", replacement=dataclasses.asdict(replacement))
+
+
+def _await_codex(replacement: pane.Pane) -> None:
+    """Wait until a Codex process runs on the replacement's terminal; a shell alone does not count."""
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if any(Path(found.executable).name == "codex" for found in process.on_tty(replacement.tty)):
+            return
+
+        time.sleep(0.1)
+    raise TimeoutError("No Codex process started in the pane; inspect the retained pane")
 
 
 def _await_fresh(replacement: pane.Pane, live_before: list[str]) -> str:

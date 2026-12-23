@@ -85,7 +85,8 @@ pane fact `thread too big to load`, and names this command. `<lemon>` is its cha
 The new process keeps the model and reasoning effort of the old one, and drops its shared-daemon
 address, so the new thread runs in its own process. If the lemon has a brief, its first prompt
 is that brief's task and the brief moves to the new thread's window; the old thread's history is
-not carried over. A lemon with no brief starts with no prompt. Only Codex lemons are supported,
+not carried over. A lemon with no brief starts with no prompt, so it reports success once a Codex
+process runs on the pane's terminal; it has no inbox row until it gets a turn. Only Codex lemons are supported,
 and `--fresh` cannot be combined with `--onto-daemon`. The same checks as a resume apply, and
 `--force` is needed for a turn that is still running.
 
