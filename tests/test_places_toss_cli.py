@@ -284,6 +284,7 @@ def test_json_reports_what_closed(monkeypatch, tmp_path, capsys):
         "session": "work",
         "released": ["feat"],
         "kept": [],
+        "left_running": [],
         "error": None,
         "place": "feat",
         "closed_windows": ["@1", "@2"],
@@ -667,4 +668,29 @@ def test_a_refused_toss_is_audited_with_its_reason(monkeypatch):
                 "who": {},
             },
         )
+    ]
+
+
+def test_a_former_holder_is_named_before_and_after_the_answer(monkeypatch, tmp_path, capsys):
+    doomed = _target("work", [_place(tmp_path, "feat")])
+    tossed = _resolves_to(monkeypatch, doomed)
+    monkeypatch.setattr(
+        toss_cli.former_lemons,
+        "find",
+        lambda doomed: [toss_cli.former_lemons.Former("codex:old", "old", "other", "Ada.work")],
+    )
+    prompts = []
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or "y")
+
+    toss_cli.cmd_toss(_args())
+
+    assert prompts == ["close it and release the directories? [y/N] "]
+    assert "old (codex:old) in session 'other' held Ada.work's brief" in capsys.readouterr().err
+
+    toss_cli.cmd_toss(_args(yes=True, json=True))
+
+    assert len(tossed) == 2
+    assert json.loads(capsys.readouterr().out)["left_running"] == [
+        "old (codex:old) in session 'other' held Ada.work's brief before and is still running;"
+        " the toss leaves it"
     ]

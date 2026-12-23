@@ -5,7 +5,7 @@ import sys
 import typing as ty
 from pathlib import Path
 
-from . import escape, ownership, target, teardown, toss_warning, windows
+from . import escape, former_lemons, ownership, target, teardown, toss_warning, windows
 
 
 class Preview(ty.NamedTuple):
@@ -58,6 +58,7 @@ def build(
                 f"{name} ({state}) is awaiting action and will leave the inbox"
                 for name, state in toss_warning.affected(doomed)
             ),
+            *former_lemons.lines(former_lemons.find(doomed)),
             *(
                 f"client {client} is attached to {doomed.session!r} and would move to {dest!r}"
                 for client, dest in moves

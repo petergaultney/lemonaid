@@ -634,8 +634,14 @@ happened:
 
 ```json
 {"session": "feat/base", "released": ["feat/base"], "kept": [], "error": null,
- "place": "feat/base", "closed_windows": ["@1", "@2", "@4"], "session_closed": true}
+ "place": "feat/base", "closed_windows": ["@1", "@2", "@4"], "session_closed": true,
+ "left_running": []}
 ```
+
+`left_running` names each session that still runs and held the brief of a lemon this toss ends
+before that lemon did, with its tmux session. The toss leaves those running, and a preview
+lists them in `warnings`. Tell your user about them rather than ending one yourself: it may
+be a conversation they still use.
 
 If `<key>` names no existing or listed place but exactly names a tmux session,
 `toss` closes that session only. Its panes must occupy no listed managed place.

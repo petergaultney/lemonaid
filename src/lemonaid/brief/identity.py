@@ -77,6 +77,13 @@ def known(conn: sqlite3.Connection) -> frozenset[str]:
     )
 
 
+def recorded(conn: sqlite3.Connection, path: Path) -> str:
+    """*path*'s Lemon-ID as *conn* records it, or "", without reading the file."""
+    row = conn.execute("SELECT lemon_id FROM lemon_identities WHERE path = ?", (str(path),))
+    found = row.fetchone()
+    return found["lemon_id"] if found else ""
+
+
 def read(text: str) -> str:
     header = frontmatter.legacy(text).split("\n## ", 1)[0]
     lines = [line for line in header.splitlines() if line.startswith(("Brief-ID:", "Lemon-ID:"))]

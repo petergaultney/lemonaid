@@ -187,7 +187,8 @@ def _repoint(conn: sqlite3.Connection, old: Path, new: Path) -> None:
     if old == new:
         return
 
-    conn.execute("UPDATE lemon_identities SET path = ? WHERE path = ?", (str(new), str(old)))
+    for table in ("lemon_identities", "brief_former_holders"):
+        conn.execute(f"UPDATE {table} SET path = ? WHERE path = ?", (str(new), str(old)))
     for table in ("brief_status_since", "brief_needs_since"):
         if conn.execute(f"SELECT 1 FROM {table} WHERE path = ?", (str(old),)).fetchone():
             conn.execute(f"DELETE FROM {table} WHERE path = ?", (str(new),))

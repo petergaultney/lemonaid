@@ -7,11 +7,13 @@ session has no place and its directory work was not inspected.
 import argparse
 import json
 import sys
+from collections import abc
 from pathlib import Path
 
 from ..config import load_config
 from . import (
     audit,
+    former_lemons,
     ownership,
     self_install,
     target,
@@ -96,8 +98,10 @@ def _prompt(doomed: target.TossTarget, default_yes: bool) -> str:
     return f"release it? {choice}"
 
 
-def _confirmed(doomed: target.TossTarget, concerns: dict[Path, list[str]]) -> bool:
-    for line in _describe(doomed, concerns):
+def _confirmed(
+    doomed: target.TossTarget, concerns: dict[Path, list[str]], left: abc.Sequence[str] = ()
+) -> bool:
+    for line in [*_describe(doomed, concerns), *(f"  {line}" for line in left)]:
         print(line, file=sys.stderr)
 
     lemons = toss_warning.affected(doomed)
@@ -105,6 +109,7 @@ def _confirmed(doomed: target.TossTarget, concerns: dict[Path, list[str]]) -> bo
     default_yes = not (
         any(concerns.values())
         or lemons
+        or left
         or doomed.kept
         or doomed.partial
         or doomed.left_open
@@ -192,7 +197,9 @@ def cmd_toss(args: argparse.Namespace) -> None:
         print("Pass --force to tear it down anyway.", file=sys.stderr)
         sys.exit(1)
 
-    if not args.yes and not _confirmed(doomed, concerns):
+    # Found now: once the teardown starts, their brief is in the attic.
+    left = former_lemons.lines(former_lemons.find(doomed))
+    if not args.yes and not _confirmed(doomed, concerns, left):
         _audit(args, doomed, "declined")
         print("Nothing was torn down.", file=sys.stderr)
         sys.exit(1)
@@ -212,6 +219,7 @@ def cmd_toss(args: argparse.Namespace) -> None:
                     "session": doomed.session,
                     "released": [p.key for p in doomed.places],
                     "kept": list(doomed.kept),
+                    "left_running": left,
                     "error": error,
                     "place": doomed.place.key if doomed.place else None,
                     "closed_windows": doomed.closing if not error else [],
@@ -223,7 +231,7 @@ def cmd_toss(args: argparse.Namespace) -> None:
         print(error, file=sys.stderr)
 
     if args.yes and not args.json:
-        for note in doomed.kept:
+        for note in [*doomed.kept, *left]:
             print(note, file=sys.stderr)
 
     if error:

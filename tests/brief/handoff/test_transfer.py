@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from lemonaid.brief import attached
+from lemonaid.brief import attached, former
 from lemonaid.brief.handoff import state as handoff_state
 from lemonaid.brief.handoff import transfer as handoff_transfer
 from lemonaid.inbox import db, pins
@@ -32,6 +32,7 @@ def test_transfer_and_resume_keep_each_backend_session(setup):
     db.snooze(conn, db.get_by_channel(conn, "claude:old", unread_only=False).id, time.time() + 300)
     handoff_transfer.transfer(conn, row["token"])
     handoff_transfer.transfer(conn, row["token"])
+    assert former.of(conn, [str(path)]) == [("claude:old", str(path))]
 
     old = db.get_by_channel(conn, "claude:old", unread_only=False)
     new = db.get_by_channel(conn, "codex:new", unread_only=False)
@@ -48,6 +49,7 @@ def test_transfer_and_resume_keep_each_backend_session(setup):
         conn, channel="claude:old", message="Resumed", metadata={"session_id": "old"}
     )
     assert handoff_transfer.reclaim(conn, "claude:old")
+    assert former.of(conn, [str(path)]) == [("codex:new", str(path))]
     assert attached.by_channel(conn, ["claude:old"])["claude:old"] == path
     assert pins.pinned_positions(conn) == {"claude:old": 10.0}
     assert db.get_by_channel(conn, "codex:new", unread_only=False).status != "archived"

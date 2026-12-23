@@ -5,6 +5,7 @@ import sqlite3
 import time
 
 from ...inbox import db, ended
+from .. import former
 from . import state as handoff_state
 
 
@@ -58,6 +59,7 @@ def move(conn: sqlite3.Connection, path: str, source: str, target: str, reason: 
         "UPDATE session_briefs SET channel = ?, attached_at = ? WHERE path = ?",
         (target, time.time(), path),
     )
+    former.took_over(conn, target, source, path)
     db.archive_channel(
         conn,
         source,
@@ -133,6 +135,7 @@ def reclaim(conn: sqlite3.Connection, channel: str) -> bool:
             "UPDATE session_briefs SET channel = ?, attached_at = ? WHERE path = ?",
             (channel, time.time(), known["path"]),
         )
+        former.took_over(conn, channel, holder["channel"], known["path"])
         conn.commit()
     except BaseException:
         conn.rollback()

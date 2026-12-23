@@ -24,7 +24,7 @@ from pathlib import Path
 from .. import launch_token
 from ..bookmark import marks
 from ..inbox import db, ended, pins
-from . import pending_gate, session
+from . import former, pending_gate, session
 
 _PENDING_DAYS = 15
 
@@ -57,6 +57,7 @@ def attach(conn: sqlite3.Connection, channel: str, path: Path) -> str:
         "INSERT OR REPLACE INTO session_briefs (channel, path, attached_at) VALUES (?, ?, ?)",
         (channel, str(path), time.time()),
     )
+    former.took_over(conn, channel, previous["channel"] if previous else "", str(path))
     conn.commit()
     if not previous:
         return ""

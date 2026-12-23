@@ -215,6 +215,15 @@ panes consistently occupy the same managed place. Otherwise the directories stay
 A failed process inspection refuses teardown rather than treating it as an
 empty workspace.
 
+### Former holders of a brief
+
+A brief moves when a new session takes it over, and the session it left may still run, in
+a tmux session the toss doesn't close. When the toss ends a brief's holder, it names each
+such former holder that still runs and holds no other brief, with its tmux session, and
+leaves it running: it may be a conversation you still use. The dry run lists them as
+warnings, the confirmation then defaults to no, and a real toss repeats them (`left_running`
+in JSON). Only moves made since lemonaid began recording them are known.
+
 ### Optional directory cleanup
 
 Associated directories come from the session's pane paths and its name, matched
