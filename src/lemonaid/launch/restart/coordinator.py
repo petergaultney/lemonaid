@@ -60,20 +60,22 @@ def _execute(token: str, plan: dict) -> None:
         raise ValueError(
             "Resume command exited; inspect the retained pane and saved resume command"
         )
+    state.update(token, "starting", replacement=dataclasses.asdict(replacement))
+    if plan.get("fresh"):
+        channel = ""
+        if plan["brief"]:
+            channel = _await_fresh(replacement, live_before)
+            _hand_brief(plan["brief"], channel)
+        pane.restore(replacement, plan["exit_option"])
+        state.update(token, "started", replacement=dataclasses.asdict(replacement), channel=channel)
+        return
+
     with db.connect() as conn:
         conn.execute(
             "UPDATE notifications SET metadata = json_patch(metadata, ?) WHERE channel = ?",
             (json.dumps({"tty": replacement.tty}), plan["channel"]),
         )
         conn.commit()
-    state.update(token, "starting", replacement=dataclasses.asdict(replacement))
-    if plan.get("fresh"):
-        channel = _await_fresh(replacement, live_before)
-        if plan["brief"]:
-            _hand_brief(plan["brief"], channel)
-        pane.restore(replacement, plan["exit_option"])
-        state.update(token, "started", replacement=dataclasses.asdict(replacement), channel=channel)
-        return
 
     # A fresh process observation prevents autoresume racing native CLI startup.
     # This checks ownership only; settings, tools and watcher readiness belong to the harness.
