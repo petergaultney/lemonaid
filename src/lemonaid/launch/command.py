@@ -14,7 +14,7 @@ from pathlib import Path
 from ..config import TmuxSessionConfig
 from ..front_end.tmux import navigation
 from ..inbox import db
-from . import hosted
+from . import hosted, wrapper
 
 PROMPT_VARIABLE = "LEMONAID_PROMPT"
 
@@ -63,10 +63,11 @@ def _is_codex(words: list[str]) -> bool:
     return bool(words) and Path(words[0]).name == "codex"
 
 
-def is_claude(line: str) -> bool:
-    """Whether *line* starts Claude Code."""
+def is_claude(line: str, directory: Path) -> bool:
+    """Whether *line*, run in *directory*, starts Claude Code, itself or through a script
+    that becomes it."""
     try:
-        return _is_claude(shlex.split(line)[:1])
+        return _is_claude(shlex.split(line)[:1], directory)
     except ValueError:
         return False
 
@@ -81,16 +82,18 @@ def passes(line: str, flag: str) -> bool:
     return any(w == flag or w.startswith(f"{flag}=") for w in words)
 
 
-def _is_claude(words: list[str]) -> bool:
-    return bool(words) and Path(words[0]).name == "claude"
+def _is_claude(words: list[str], directory: Path) -> bool:
+    return bool(words) and (
+        Path(words[0]).name == "claude" or wrapper.becomes(words[0], "claude", directory)
+    )
 
 
-def prompt_needs_separator(line: str) -> bool:
+def prompt_needs_separator(line: str, directory: Path) -> bool:
     """Whether a prompt appended to *line* needs `--` before it: *line* is one
-    command, its program is `claude`, and it passes no `--` yet. After `--`,
+    command, its program is Claude, and it passes no `--` yet. After `--`,
     Claude reads the prompt as the prompt, never as the value of a flag with an
     optional value before it."""
-    return _is_simple(line) and is_claude(line) and not passes(line, "--")
+    return _is_simple(line) and is_claude(line, directory) and not passes(line, "--")
 
 
 def _names_session(words: list[str]) -> bool:
@@ -151,10 +154,11 @@ def harness_line(
     program = lexer.get_token() or ""
     spelling = line.strip()[: lexer.instream.tell()].rstrip()
     rest = lexer.instream.read()
-    if _is_claude([program]) and claude_flags:
+    claude = _is_claude([program], directory)
+    if claude and claude_flags:
         rest = f"{shlex.join(claude_flags)} {rest}".strip()
         line = f"{spelling} {rest}"
-    if title and _is_claude([program]) and not _names_session(shlex.split(rest)):
+    if title and claude and not _names_session(shlex.split(rest)):
         line = f"{spelling} --name {shlex.quote(title)} {rest}".strip()
 
     if _is_codex([program]):
@@ -179,5 +183,5 @@ def harness_line(
     # harness's own children never see it. A compound line (`a && b`) would only
     # have its first command wrapped, so it is left as is.
     wrapped = f"env -u {PROMPT_VARIABLE} {line}" if _is_simple(line) else line
-    separator = " --" if prompt_needs_separator(line) else ""
+    separator = " --" if prompt_needs_separator(line, directory) else ""
     return f'{wrapped}{separator} "${PROMPT_VARIABLE}"', {PROMPT_VARIABLE: prompt}

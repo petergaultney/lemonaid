@@ -35,6 +35,21 @@ def test_a_claude_packages_lemon_gets_its_packages_and_skips_the_classic_docs(tm
 
 
 @pytest.mark.usefixtures("root")
+def test_a_script_that_becomes_claude_gets_claude_s_packages(tmp_path):
+    doc(tmp_path / "docs", "packages/own.md", {"package-for": [{"harness": "claude"}]})
+    doc(tmp_path / "docs", "own.md", {"package": "own"}, "Only for Claude.\n")
+    wrapper = tmp_path / "my-agent"
+    wrapper.write_text('#!/bin/sh\nsetup && exec claude "$@"\n')
+    wrapper.chmod(0o755)
+
+    started = _prepare(tmp_path, line=f"{wrapper} --model opus")
+
+    text = _start_text(started)
+    assert text.count("Write plainly.") == 1 and text.count("Only for Claude.") == 1
+    assert "--settings" in started.claude_flags
+
+
+@pytest.mark.usefixtures("root")
 def test_a_codex_packages_lemon_gets_only_its_mode(tmp_path):
     assert _prepare(tmp_path, claude=False) == launch.Launch({mode.ENV: "packages"})
 

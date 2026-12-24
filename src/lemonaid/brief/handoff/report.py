@@ -43,7 +43,9 @@ def build(row) -> dict:
             Path(row["source_command"]),
             writable=command.codex_writable_roots(load_config().tmux_session),
         )
-        separator = "-- " if command.prompt_needs_separator(typed) else ""
+        separator = (
+            "-- " if command.prompt_needs_separator(typed, Path(row["source_command"])) else ""
+        )
         report["start_command"] = (
             f"cd {shlex.quote(row['source_command'])} && "
             f"export LEMONAID_HANDOFF_TOKEN={shlex.quote(row['token'])} && "

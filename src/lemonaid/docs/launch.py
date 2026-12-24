@@ -42,14 +42,17 @@ class Kin:
     parent: str = ""  # Lemon-ID
 
 
-def _harness(line: str) -> str:
-    """The harness *line* starts, by its executable's name; "" for another."""
+def _harness(line: str, directory: Path) -> str:
+    """The harness *line* starts in *directory*; "" for another."""
+    if command.is_claude(line, directory):
+        return "claude"
+
     try:
         name = Path(shlex.split(line)[0]).name if line.strip() else ""
     except ValueError:
         return ""
 
-    return name if name in ("claude", "codex") else ""
+    return name if name == "codex" else ""
 
 
 def _lemon(kin: Kin, directory: Path, config: Config, harness: str) -> lemons.Lemon:
@@ -108,7 +111,7 @@ def prepare(wanted: str, directory: Path, kin: Kin, config: Config, line: str) -
     """
     wanted = wanted or brief_mode(kin.brief)
     chosen, warning = wanted or config.docs.mode, ""
-    claude = command.is_claude(line)
+    claude = command.is_claude(line, directory)
     if not config.docs.roots:
         if chosen == "packages":
             chosen, warning = _fallback(wanted, "[docs] roots is not set")
@@ -116,7 +119,7 @@ def prepare(wanted: str, directory: Path, kin: Kin, config: Config, line: str) -
 
     try:
         docs = index.build(config.docs.roots, paths.index())
-        lemon = _lemon(kin, directory, config, _harness(line))
+        lemon = _lemon(kin, directory, config, _harness(line, directory))
         names = lemons.packages(docs, lemon, scoped_only=chosen == "classic")
         if chosen == "packages" and not names:
             chosen, warning = _fallback(wanted, "no package is for this lemon")

@@ -156,7 +156,8 @@ def test_a_claude_line_gets_its_docs_flags_and_others_do_not():
 
     assert claude == f"claude {' '.join(flags)} --model opus"
     assert "--append-system-prompt-file" not in codex
-    assert command.is_claude("claude -p") and not command.is_claude("codex")
+    assert command.is_claude("claude -p", Path("/w"))
+    assert not command.is_claude("codex", Path("/w"))
 
 
 def test_a_terminal_on_the_daemon_is_given_no_writable_roots_or_trust_which_it_ignores():
