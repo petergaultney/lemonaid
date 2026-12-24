@@ -244,18 +244,20 @@ and the question keys work on it unchanged. A `## Questions` entry for the same 
 | `D` | Ask the lemon for more detail |
 | `t` | Start a thread with a question for the lemon: type one line, Enter sends it, Escape cancels |
 | `v` | Go to each of the brief's threads in turn |
+| `R` | Reply in the thread `v` went to |
 | `z` | Collapse or open the thread `v` went to; a click on any thread's question does the same |
 | `X` | Delete that thread for good, after you confirm |
 
-An answer goes to the brief's lemon the way `lemonaid tell` sends it, as
+An answer to a need that a thread asks goes into [that thread](briefs.md#threads-in-a-brief). Any
+other goes to the brief's lemon the way `lemonaid tell` sends it, as
 `Answer to <label>: <text>`, from your `$USER`. When the brief's Status is `blocked`,
 `alert`, `merge` or `approve`, the answer ends with a line naming what else is under `Needs`, so the
 lemon remembers to update its Status. More detail sends
 `More detail needed on <label>: rewrite that entry in ## Questions`. Neither needs tmux,
 and a lemon not running yet gets them when it starts. A line along the bottom of the view
-names the keys that apply. They are set by `question_previous`, `question_next`, `answer`,
-`answer_yes`, `more_detail`, `new_thread`, `next_thread`, `fold_thread` and `delete_thread`, each one
-key (see [Keys given by name](#keys-given-by-name)).
+names the keys that apply, only a thread's own once `v` has gone to one. They are set by `question_previous`, `question_next`, `answer`,
+`answer_yes`, `more_detail`, `new_thread`, `next_thread`, `reply_thread`, `fold_thread` and
+`delete_thread`, each one key (see [Keys given by name](#keys-given-by-name)).
 
 See [threads in a brief](briefs.md#threads-in-a-brief). In a view of several briefs, `t` starts one with the lemon whose brief is at the top of the view.
 
@@ -381,6 +383,7 @@ answer_yes = "Y"  # in a brief view, send "Yes, approved" immediately
 more_detail = "D"  # in a brief view, ask for more detail on it
 new_thread = "t"  # in a brief view, start a thread with a question for the lemon
 next_thread = "v"  # in a brief view, go to the next thread
+reply_thread = "R"  # in a brief view, reply in that thread
 fold_thread = "z"  # in a brief view, collapse or open that thread
 delete_thread = "X"  # in a brief view, delete that thread, after you confirm
 jump_by_number = true  # a digit starts a grove key, as 5s
@@ -397,7 +400,7 @@ select = "o"
 ### Keys given by name
 
 `brief_key`, `group_key`, `dialog_accept`, `move_pin_up`, `move_pin_down`, `first`, `last`, `question_previous`, `question_next`, `answer`,
-`answer_yes`, `more_detail`, `new_thread`, `next_thread`, `fold_thread` and `delete_thread` name one key each, written the way Textual writes it - `"tab"`,
+`answer_yes`, `more_detail`, `new_thread`, `next_thread`, `reply_thread`, `fold_thread` and `delete_thread` name one key each, written the way Textual writes it - `"tab"`,
 `"shift+up"`, `"ctrl+k"`, `"K"` - or as the character itself (`"("` is
 `"left_parenthesis"`). They are the exception to the rule below: their value is a single key
 name, not a set of one-character alternatives. Set any of them to `""` to leave it unbound.

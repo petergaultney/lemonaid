@@ -63,15 +63,32 @@ The server's limit resets every 30 seconds.
 
 Your name is the first of [`[brief] responsible_parties`](config.md), else your account's. The `###` line is the start of your question, cut to 70 characters.
 
-The lemon's turn doesn't end until each question has an answer, where its harness lets lemonaid hold it:
+Under each thread the views say whose move it is: *No answer yet* while the lemon owes a reply, and *Waiting for you* when it asked you something.
 
-| Harness | While a question has no answer |
+- **Reply** with `R` in a terminal brief view, once `v` has gone to the thread, or the *Reply* button on a page. That opens a collapsed thread, and the lemon owes a reply again.
+- **A lemon can start a thread too,** with `lemonaid brief ask`. A bullet under `### Needs` points to it, such as `- T5: Merge #12 now?`, and answering that bullet with `a` replies in the thread. The lemon's turn can end while it waits for you.
+- **A lemon can settle a thread** that needs nothing more from it, such as a remark that wasn't a question. The thread collapses and says *Settled*, with the lemon's reason, and stays until you delete it. Your next reply opens it again.
+- **From chat:** start a message with `t:` and a space, as in `t: why 30 seconds?`. It reaches the lemon as you typed it, and lemonaid also saves it as a thread and tells the lemon to reply there. This needs [lemonaid's hooks](for-lemons.md) in Claude Code or Codex, on the stand's message box too. OpenClaw and OpenCode don't have it.
+
+The brief says how a thread stands in lines above its first turn:
+
+```markdown
+### T1: Why does the retry wait 30 seconds?
+
+_Collapsed_
+
+_Settled (2026-12-24 15:10): a remark, not a question_
+```
+
+The lemon's turn doesn't end while a thread waits for its reply, where its harness lets lemonaid hold it:
+
+| Harness | While a thread waits for the lemon |
 |---|---|
 | Claude Code, Codex | The Stop hook sends the lemon back, up to five times in one turn. Its next turn is held again. |
 | OpenClaw | The turn is sent back once. |
-| OpenCode | Nothing holds the turn: the lemon has the message, and the question shows as unanswered. |
+| OpenCode | Nothing holds the turn: the lemon has the message, and the thread shows *No answer yet*. |
 
-Answers show as Markdown. `v`, or the *Threads* button on a page, goes to them. Collapse a thread once you have read it, with `z` or a click. The brief keeps that, so it is collapsed everywhere, until the lemon writes in it again. `X`, or *Delete* beside a thread on a page, removes it all for good. Deleting a thread with no answer tells the lemon it is withdrawn.
+Answers show as Markdown. `v`, or the *Threads* button on a page, goes to them. Collapse a thread once you have read it, with `z` or a click. The brief keeps that, so it is collapsed everywhere, until either of you writes in it again. `X`, or *Delete* beside a thread on a page, removes it all for good. Deleting a thread one of you still waits on tells the lemon it is withdrawn.
 
 ## Editing a brief
 

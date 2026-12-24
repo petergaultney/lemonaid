@@ -200,7 +200,11 @@ def _section(
         tail,
         parsed.needs_label,
         parsed.needs,
-        questions.items(parsed.needs, explained, linked_asks.reader(vaults, configured.plugins())),
+        questions.items(
+            parsed.needs,
+            {**{threads.label(e.number): "" for e in asked if e.asks}, **explained},
+            linked_asks.reader(vaults, configured.plugins()),
+        ),
         questions.unmatched(parsed.needs, explained),
         project.label(roots, lemon.place, lemon.cwd, parts.area) if lemon else parts.area,
         lemon_id=_lemon_id(text),
@@ -451,7 +455,7 @@ def _asked(section: Section) -> str:
                     [
                         f"**T{e.number}: {e.question}**",
                         *(f"**{turn.who}** ({turn.at}):\n\n{turn.text}" for turn in e.turns),
-                        *(["_No answer yet._"] if e.waiting else []),
+                        *([f"_{note}_"] if (note := threads.note(e)) else []),
                     ]
                 )
                 for e in section.asked

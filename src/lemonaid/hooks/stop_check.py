@@ -48,9 +48,10 @@ _BROKEN = (
 )
 
 _UNANSWERED = (
-    "Your user started this from your brief view, and {brief} has no answer yet:\n{questions}\n"
-    "Write each answer with `lemonaid brief reply --self <number> -` (Markdown on stdin), then"
-    " end your turn. If you can't answer yet, write what you know and what you are waiting for."
+    "Your user said this in a thread in {brief}, and it has no reply yet:\n{questions}\n"
+    "Write each reply with `lemonaid brief reply --self <number> -` (Markdown on stdin), then end"
+    " your turn. If you can't answer yet, write what you know and what you are waiting for. If one"
+    ' needs no reply, run `lemonaid brief settle --self <number> "<why>"` instead.'
 )
 
 
