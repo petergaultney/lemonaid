@@ -164,6 +164,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
       if (box && (event.key === " " || event.key === "Enter")) { event.preventDefault(); press(box); }
     });
   };
+  const colorCode = window.groveCodeColors();
   const comments = window.groveNoteComments({rendered, withoutFrontmatter});
   const unpanel = () => { stop?.(); stop = null; };
   const panel = async (found, note) => {
@@ -195,6 +196,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
           + `${note.comments_shown ? " · its comments couldn't be hidden" : ""}`
           + `${note.comments ? " · select a passage to comment on it" : ""}</div>`
           + `<div class="said" hidden></div><div class="note">${rendered(withoutFrontmatter(note.text))}</div>`);
+    colorCode(reader);
     reader.querySelector(".back").addEventListener("click", () => history.back());
     if (note.comments && !note.problem) panel(found, note);
     if (!note.problem) ticking(found, note);
