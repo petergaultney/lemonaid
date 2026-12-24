@@ -60,7 +60,7 @@ harness = "claude-patched"
 args = ["--remote-control"]
 ```
 
-A preset's `harness` is one executable, so it cannot hold the `&&` itself. A wrapper is not recognized as Claude by `brief handoff --to` or by lemonaid's automatic `--name`; see the limits in [the configuration reference](config.md#independent-session-shapes-and-lemon-presets).
+A preset's `harness` is one executable, so it cannot hold the `&&` itself. Lemonaid starts a wrapper that ends in `exec claude "$@"` as it starts `claude`, except that `brief handoff --to` does not recognize it; see [the configuration reference](config.md#independent-session-shapes-and-lemon-presets).
 
 ## Technical details
 
