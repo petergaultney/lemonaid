@@ -1,10 +1,14 @@
-// The pages' comment panel (pages/comments/comments.js) on a lemon's brief, its comments kept in the
-// brief file (stand/brief_comments.py). A passage goes to the stand, and comes back on a thread, as
-// the block of the drawn brief it is in (a paragraph, bullet, heading, cell or code
+// The pages' comment panel (pages/comments/comments.js) on a lemon's brief, its comments kept in
+// the brief file (stand/brief_comments.py). A passage goes to the stand, and comes back on a
+// thread, as the block of the drawn brief it is in (a paragraph, bullet, heading, cell or code
 // block) by that block's text, and where in that text it starts and ends, each run of whitespace
-// counted as one space (stand/brief_passages.py). A new comment also carries the brief its
-// words were selected in, *shown()*, so the stand refuses it if the lemon has another since. The cards lemonaid draws itself (pre.drawn) and the page's own buttons are no part of the file, so they hold no passage.
-window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
+// counted as one space (stand/brief_passages.py). A new comment also carries what its words were
+// selected in, from *shown()*: the brief, and the note's section when a Needs bullet draws them
+// from one (stand/brief_asks.py), so the stand refuses it if they are in another by then. A comment
+// on a note's words goes into that note, and *say* tells the reader when no lemon watches it. The
+// cards lemonaid draws itself (pre.drawn) and the page's own buttons are no part of the file, so
+// they hold no passage.
+window.groveBriefComments = async ({within, call, channel, drawn, shown, say}) => {
   const first = await call("brief_threads", [channel]);
   if (first.problem || !first.comments) return () => {};
 
@@ -91,13 +95,14 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
   const answered = id => ({brief: current.brief, thread: keys.get(id)?.id});
   const ask = async (sent, seen) => {
     if (!sent) return seen ? poll(seen) : {stamp: stamp(), threads: threads()};
-    if (sent.unplaced) throw new Error("select words within one paragraph, bullet, cell or code block that the brief has only once, not in the cards lemonaid draws");
+    if (sent.unplaced) throw new Error("select words within one paragraph, bullet, cell or code block that the brief has only once, not in the cards lemonaid draws: if they come from a linked note, open that note with 'read here' and comment there");
     if (sent.thread && !keys.has(sent.thread)) throw new Error("that thread is gone from the brief");
 
-    const to = sent.thread ? sent.since || answered(sent.thread) : {brief: sent.brief, where: sent.where};
+    const to = sent.thread ? sent.since || answered(sent.thread) : {brief: sent.brief, source: sent.source, where: sent.where};
     const answer = await call("brief_comment", [channel, {...to, body: sent.body, confirmed: sent.name}]);
     if (answer.problem) throw new Error(answer.problem);
 
+    say(answer.watched === false ? "nothing watches the note that part of the brief comes from, so no lemon will see your comment" : "");
     try {
       return await poll("");
     } catch {
@@ -108,7 +113,9 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
     file: "brief", pass: "owner", name: first.author, within, ask,
     place: range => {
       const where = selected(range);
-      return where ? {where, brief: shown(), quote: range.toString()} : {quote: range.toString(), unplaced: true};
+      const {brief, notes} = shown(), quote = range.toString();  // no *notes*: the brief changed as it was drawn
+      const from = where && notes?.find(note => note.blocks.includes(where.block));
+      return where && notes ? {where, brief, source: from ? from.id : "", quote} : {quote, unplaced: true};
     },
     begin: thread => thread && answered(thread),  // the thread as it was at the first keystroke
     whole: "The whole brief", settle: false, named: true,

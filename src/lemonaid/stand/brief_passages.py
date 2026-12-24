@@ -20,6 +20,10 @@ from markdown_it import token as md_token
 from ..brief import frontmatter
 
 _PARSER = markdown_it.MarkdownIt("commonmark").enable(["table", "strikethrough"])  # as drawn
+_NOTE = 'if it comes from a linked note, open that note with "read here" and comment there'
+MISSING = f"that passage isn't in the brief as it is now: select it again, or {_NOTE}"
+REPEATED = f"the brief shows that passage's text more than once, so the stand can't tell which you mean: {_NOTE}"
+_TASK = re.compile(r"\[[ xX]\]\s")  # a bullet's checkbox, which the page draws as no text
 _UNSHOWN = re.compile(r"(?:\s|<wbr>|<!--.*?-->)*", re.DOTALL)  # such as a plugin's markers
 _MARKS = ("\ue000", "\ue001")  # private use: no Markdown means anything by them
 
@@ -75,6 +79,19 @@ def _pieces(
             at = _past(text, str(child.attrs.get("src", "")), at, end)
 
 
+def _untasked(pieces: tuple[_Piece, ...]) -> tuple[_Piece, ...]:
+    """A bullet's *pieces* without the checkbox it starts with, if it has one."""
+    box = _TASK.match(pieces[0].shown) if pieces else None
+    if box is None:
+        return pieces
+
+    first = pieces[0]
+    return (
+        _Piece(first.shown[box.end() :], None if first.at is None else first.at + box.end()),
+        *pieces[1:],
+    )
+
+
 def _code(token: md_token.Token, text: str, start: int, end: int) -> _Block:
     """The code block *token*, from *start* to *end* of the file, a piece for each line."""
     in_file = list(re.finditer(r"[^\n]*\n?", text[start:end]))[token.type == "fence" :]
@@ -91,14 +108,17 @@ def _blocks(text: str) -> abc.Iterator[_Block]:
     """Each block of the brief after its frontmatter, as the page shows its text."""
     lines = [0, *(m.end() for m in re.finditer("\n", text))]
     after = len(text) - len(frontmatter.split(text)[1])
-    for token in _PARSER.parse(text):
+    tokens = _PARSER.parse(text)
+    for i, token in enumerate(tokens):
         if not token.map or lines[token.map[0]] < after:
             continue
 
         start = lines[token.map[0]]
         end = lines[token.map[1]] if token.map[1] < len(lines) else len(text)
         if token.type == "inline":
-            yield _Block(tuple(_pieces(token.children or (), text, start, end)))
+            pieces = tuple(_pieces(token.children or (), text, start, end))
+            in_bullet = i > 1 and tokens[i - 2].type == "list_item_open"
+            yield _Block(_untasked(pieces) if in_bullet else pieces)
         elif token.type in ("fence", "code_block"):
             yield _code(token, text, start, end)
 
@@ -113,6 +133,11 @@ def _collapsed(raw: str) -> tuple[str, list[int]]:
         for i in ([word.start() - 1] if n else []) + list(range(word.start(), word.end()))
     ]
     return " ".join(w.group() for w in words), where
+
+
+def blocks(text: str) -> list[str]:
+    """The text of each block of *text*, as a passage names it (`Shown.block`)."""
+    return [_collapsed(each.raw)[0] for each in _blocks(text)]
 
 
 def _in_file(block: _Block, raw_at: int) -> int | None:
@@ -189,9 +214,9 @@ def span(text: str, asked: Shown) -> tuple[int, int] | str:
     """The span of the file *text* the page shows as *asked*, or why there is no one such span."""
     found = [b for b in _blocks(text) if _collapsed(b.raw)[0] == asked.block]
     if not found:
-        return "that passage isn't in the brief as it is now: select it again"
+        return MISSING
     if len(found) > 1:
-        return "the brief has that passage's text more than once, so the stand can't tell which you mean"
+        return REPEATED
 
     collapsed, where = _collapsed(found[0].raw)
     if not 0 <= asked.start < asked.end <= len(collapsed):

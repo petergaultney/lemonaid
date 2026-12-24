@@ -14,6 +14,7 @@ from pathlib import Path
 from .. import conversation, groups
 from ..brief import attached, family, identity, pr, render, target
 from ..config import Config
+from ..doc_plugins import configured
 from ..front_end import interface, location, openclaw_chat, pick, reach
 from ..grove import model
 from ..grove.draw import colors
@@ -23,7 +24,16 @@ from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
-from . import attachments, brief_page, drafts, questions, sent_attachments, status_line, vault_notes
+from . import (
+    attachments,
+    brief_asks,
+    brief_page,
+    drafts,
+    questions,
+    sent_attachments,
+    status_line,
+    vault_notes,
+)
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
@@ -112,7 +122,7 @@ def _brief(
 ) -> tuple[str, dict, render.Section | None]:
     """(path, parts, its lemon's section) of *row*'s brief as the inbox's brief pane draws it
     (`brief_page`), with the digest of the text it was drawn from, or "" when the file changed
-    while it was drawn. Without one, the parts are the card the inbox draws for a lemon with no
+    while it was drawn, and what in it is from other notes (`brief_asks.drawn`). Without one, the parts are the card the inbox draws for a lemon with no
     brief, and the path and section are empty."""
     now = time.time()
     with db.connect() as conn:
@@ -127,6 +137,7 @@ def _brief(
         )
 
     before = _digest(path)
+    vaults = tuple(config.brief.vaults)
     shown = family.added(
         render.view(
             target.for_notification(row, found),
@@ -139,7 +150,12 @@ def _brief(
     )
     own = shown.sections[0] if shown.sections else None
     drawn = brief_page.drawn(shown, now, config.brief.vaults, width)
-    return str(path), {**drawn, "digest": before if before == _digest(path) else ""}, own
+    notes = brief_asks.drawn(vault_notes.brief_text(row.channel), vaults, configured.plugins())
+    return (
+        str(path),
+        {**drawn, "digest": before if before == _digest(path) else "", "notes": notes},
+        own,
+    )
 
 
 def _pages(brief: str) -> list[dict]:

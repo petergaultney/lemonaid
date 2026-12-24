@@ -27,16 +27,17 @@ const within = {contains: () => true, querySelectorAll: () => [block], closest: 
 const range = {startContainer: words, endContainer: words, comparePoint: () => 0, toString: () => "Run tests"};
 const thread = (id, ...bodies) => ({id, plugin: "fake", span: null, comments: bodies.map(body => ({author: "Ada", at: "1", body}))});
 
-let sent, now, brief, panel;
+let sent, now, brief, notes, panel;
 beforeEach(async () => {
   sent = [];
   brief = "/a.md";
+  notes = [];
   now = {comments: true, author: "Ada", brief: "/a.md", digest: "1", threads: [thread("first", "why?")]};
   const call = async (name, args) => {
     if (name === "brief_comment") sent.push(args[1]);
     return name === "brief_comment" ? {} : now;
   };
-  panel = await window.groveBriefComments({within, call, channel: "c", drawn: () => 1, shown: () => brief});
+  panel = await window.groveBriefComments({within, call, channel: "c", drawn: () => 1, shown: () => ({brief, notes}), say: () => {}});
 });
 
 test("a comment goes to the brief its words were selected in, whatever is drawn by the time it is typed", async () => {
@@ -45,7 +46,21 @@ test("a comment goes to the brief its words were selected in, whatever is drawn 
   now = {...now, brief: "/b.md", digest: "2"};
   await panel.ask({...placed, since: panel.begin(undefined), body: "ok", name: "Ada"});
 
-  assert.deepStrictEqual(sent, [{brief: "/a.md", where: {block: "Run tests", start: 0, end: 9}, body: "ok", confirmed: "Ada"}]);
+  assert.deepStrictEqual(sent, [{brief: "/a.md", source: "", where: {block: "Run tests", start: 0, end: 9}, body: "ok", confirmed: "Ada"}]);
+});
+
+test("a comment on words drawn from a note says which section they were in, whatever is drawn later", async () => {
+  notes = [{id: "v/a.md#Pick", blocks: ["Other"]}, {id: "v/b.md#Pick", blocks: ["Run tests"]}];
+  const placed = panel.place(range);
+  notes = [];
+  await panel.ask({...placed, body: "ok", name: "Ada"});
+
+  assert.strictEqual(sent[0].source, "v/b.md#Pick");
+});
+
+test("nothing is placed in a brief that changed as it was drawn", () => {
+  notes = null;
+  assert.ok(panel.place(range).unplaced);
 });
 
 test("a reply answers the thread as it was when it was begun, though a poll has shown it changed", async () => {

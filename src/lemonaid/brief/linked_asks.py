@@ -21,37 +21,52 @@ def heading_of(link: str) -> str:
 
 
 def _lines(text: str) -> abc.Iterator[tuple[str, re.Match[str] | None]]:
-    """Each line, with its heading match; a line in a code block is never a heading."""
+    """Each line with its line end, and its heading match; a line in a code block is never a
+    heading."""
     fence = ""  # the opening mark of the code block we are in
-    for line in text.splitlines():
+    for whole in text.splitlines(keepends=True):
+        line = whole.rstrip("\r\n")
         mark = _FENCE.match(line)
         if mark and not fence:
             fence = mark["mark"]
         elif mark and mark["mark"][0] == fence[0] and len(mark["mark"]) >= len(fence):
             fence = ""
-        yield line, None if fence or mark else _HEADING.fullmatch(invisible.removed(line))
+        yield whole, None if fence or mark else _HEADING.fullmatch(invisible.removed(line))
 
 
 def headings(text: str) -> list[str]:
     return [found["text"] for _, found in _lines(text) if found]
 
 
-def section(text: str, heading: str) -> str | None:
-    """The body under the first heading named *heading* (case ignored), or None when absent."""
-    body: list[str] | None = None
-    level = 0
+def span(text: str, heading: str) -> tuple[int, int] | None:
+    """Where the body under the first heading named *heading* (case ignored) is, or None when
+    absent."""
+    start: int | None = None
+    at = level = 0
     for line, found in _lines(text):
-        if body is None:
-            if found and found["text"].casefold() == heading.casefold():
-                body, level = [], len(found["hashes"])
-            continue
+        if start is not None and found and len(found["hashes"]) <= level:
+            return start, at
 
-        if found and len(found["hashes"]) <= level:
-            break
+        at += len(line)
+        if start is None and found and found["text"].casefold() == heading.casefold():
+            start, level = at, len(found["hashes"])
 
-        body.append(line)
+    return None if start is None else (start, at)
 
-    return None if body is None else "\n".join(body).strip()
+
+def section(text: str, heading: str) -> str | None:
+    """The body `span` finds, or None when absent."""
+    found = span(text, heading)
+    return None if found is None else text[slice(*found)].strip()
+
+
+def named(bullet: str, vaults: abc.Collection[Path]) -> abc.Iterator[tuple[Path, str]]:
+    """The Markdown file and heading of each link in *bullet* to a heading, in order."""
+    for match in doc_table.LINK.finditer(bullet):
+        heading = heading_of(match["url"])
+        path = doc_table.path_of(match[0], vaults)
+        if heading and path and path.suffix == ".md":
+            yield path, heading
 
 
 def reader(vaults: abc.Collection[Path], plugins: Plugins) -> abc.Callable[[str], str | None]:
@@ -59,12 +74,7 @@ def reader(vaults: abc.Collection[Path], plugins: Plugins) -> abc.Callable[[str]
     The section is read without comments; if a plugin fails, with them."""
 
     def read(bullet: str) -> str | None:
-        for match in doc_table.LINK.finditer(bullet):
-            heading = heading_of(match["url"])
-            path = doc_table.path_of(match[0], vaults)
-            if not heading or not path or path.suffix != ".md":
-                continue
-
+        for path, heading in named(bullet, vaults):
             try:
                 found = section(path.read_text(), heading)
             except OSError:

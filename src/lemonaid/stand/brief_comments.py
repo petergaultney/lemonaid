@@ -5,7 +5,8 @@ Only the stand's owner reads or writes them. The stand comments only on the brie
 lemon the page asks about, found again on every request and once more inside the write lock: the
 page never names a file. A new comment's passage is the one the page shows where it was selected
 (brief_passages), and the comment goes in only if the brief as it is now has the block it is in,
-once. As on a vault note, it is signed with the owner's name.
+once. Words the brief's page draws from a note a Needs bullet links to are commented on in that note
+(brief_asks). As on a vault note, a comment is signed with the owner's name.
 """
 
 import os
@@ -19,7 +20,15 @@ from ..doc_plugins import document, write
 from ..inbox import db
 from ..plugins import running
 from ..plugins.command import Plugin
-from . import brief_passages, note_threads, thread_replies, vault_comments, vault_notes
+from . import (
+    brief_asks,
+    brief_passages,
+    note_rebase,
+    note_threads,
+    thread_replies,
+    vault_comments,
+    vault_notes,
+)
 
 NO_BRIEF = "this lemon has no brief"
 NOT_OWNER = "only the stand's owner can comment on a brief, from a paired browser"
@@ -36,9 +45,10 @@ def _where(text: str, span: tuple[int, int] | None) -> dict:
     return shown._asdict() if shown else {}
 
 
-def read(channel: str, plugins: abc.Sequence[Plugin], owner: str) -> dict:
-    """The brief's comment threads, each with where the page shows its passage, the digest of the
-    text they were read from, and the name a comment is signed with."""
+def read(channel: str, plugins: abc.Sequence[Plugin], owner: str, roots: tuple[Path, ...]) -> dict:
+    """The comment threads of the brief, and of the sections of notes under *roots* drawn in it,
+    each with where the page shows its passage, the digest of the texts they were read from, and
+    the name a comment is signed with."""
     if not owner:
         return {"problem": NOT_OWNER}
 
@@ -51,6 +61,7 @@ def read(channel: str, plugins: abc.Sequence[Plugin], owner: str) -> dict:
     except (OSError, UnicodeDecodeError) as error:
         return {"problem": f"can't read the brief: {error}"}
 
+    asks = brief_asks.asks(channel, text, roots, plugins) if plugins else []
     found = [
         note_threads.Located(r.plugin, t, None)
         for r in document.threads(plugins, path, text, ())
@@ -60,11 +71,12 @@ def read(channel: str, plugins: abc.Sequence[Plugin], owner: str) -> dict:
         "comments": bool(plugins),
         "author": owner,
         "brief": str(path),
-        "digest": vault_notes.digest(text),
+        "digest": "-".join([vault_notes.digest(text), *(ask.read["digest"] for ask in asks)]),
         "threads": [
             {**shown, "span": None, "where": _where(text, each.thread.span)}
             for shown, each in zip(note_threads.for_page(found), found, strict=True)
-        ],
+        ]
+        + brief_asks.threads(asks),
     }
 
 
@@ -117,10 +129,50 @@ def _added(channel: str, plugins: abc.Sequence[Plugin], signed: str, sent: dict,
     return ""
 
 
-def add(channel: str, sent: dict, plugins: abc.Sequence[Plugin], owner: str, at: str) -> dict:
-    """*sent* is the browser's: the `brief` path it drew, `where` the page shows the passage selected (brief_passages.Shown) or the `thread` a reply answers, the
-    comment's `body`, and the name it `confirmed` the comment is from. *owner* is the name to sign
-    with, and *at* is the time now."""
+def _in_note(
+    channel: str, sent: dict, plugins: abc.Sequence[Plugin], roots: tuple[Path, ...]
+) -> dict | str | None:
+    """For a comment on what the page draws from a note, what says to vault_comments.add where it
+    goes, or why that can't be told; None for any other."""
+    path = _brief(channel)
+    if path is None or str(path) != sent.get("brief"):
+        return None
+
+    text = path.read_text(encoding="utf-8")
+    asks = brief_asks.asks(channel, text, roots, plugins)
+    if thread := sent.get("thread"):
+        return brief_asks.replied(asks, thread)
+
+    asked = _asked(sent)
+    if isinstance(asked, str):
+        return asked
+
+    found: list[tuple[str, dict | None]] = [*brief_asks.passages(asks, asked)]
+    if brief_passages.span(text, asked) != brief_passages.MISSING:
+        found.append(("", None))
+    if not found:
+        return None
+    if len(found) > 1:
+        return brief_passages.REPEATED
+
+    [(source, where)] = found
+    return where if source == sent.get("source", "") else brief_passages.MISSING
+
+
+def add(
+    channel: str,
+    sent: dict,
+    plugins: abc.Sequence[Plugin],
+    owner: str,
+    at: str,
+    roots: tuple[Path, ...],
+) -> dict:
+    """*sent* is the browser's: the `brief` path it drew; `where` the page shows the passage
+    selected (brief_passages.Shown) and the `source` it was selected in, "" for the brief itself or
+    the id of a note's section (brief_asks.drawn), or the `thread` a reply answers; the comment's
+    `body`; and the name it `confirmed` the comment is from. *owner* is the name to sign with, *at*
+    is the time now, and *roots* are the vaults with the notes a brief may draw from. The answer
+    says whether the brief has the note `watched`, for a comment that went in one."""
     signed = vault_comments.author(owner, sent.get("confirmed"))
     if signed is None:
         return {"problem": NOT_OWNER}
@@ -128,6 +180,14 @@ def add(channel: str, sent: dict, plugins: abc.Sequence[Plugin], owner: str, at:
         return {"problem": "write the comment first"}
 
     try:
+        in_note = _in_note(channel, sent, plugins, roots)
+        if isinstance(in_note, dict):
+            said = {"body": sent["body"], "confirmed": sent["confirmed"]}
+            answer = vault_comments.add(channel, {**in_note, **said}, roots, plugins, owner, at)
+            return {"problem": note_rebase.CHANGED} if "moved" in answer else answer
+        if in_note:
+            return {"problem": in_note}
+
         with _lock:
             problem = _added(channel, plugins, signed, sent, at)
     except write.Unconfirmed as error:
