@@ -1,7 +1,7 @@
 // The grove window's label layout (src/lemonaid/grove/window/static/layout.js), run by `node --test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {carriedView, crownShape, homeView, layOut, treeBox, treeScale} = require("../../../src/lemonaid/grove/window/static/layout.js");
+const {carriedView, crownShape, homeView, layOut, newestFresh, treeBox, treeScale} = require("../../../src/lemonaid/grove/window/static/layout.js");
 
 const SCREEN = {W: 1600, H: 900, CW: 8, RH: 16, YS: 2};
 const lemon = (status, name) => ({status, name, session: name, age: "3m ago", working: false});
@@ -115,4 +115,11 @@ test("a view carried to a window of another size keeps its middle and how far pa
   assert.equal(carried.k, 16);
   const middle = (v, s) => [v.x + s.W / 2 / v.k, v.y + s.H / 2 / (v.k * YS)];
   assert.deepEqual(middle(carried, now), middle(kept, then));
+});
+
+test("a tree's border takes the age color of its newest lemon, passing over a bookmarked terminal", () => {
+  const at = (updated, fresh, bookmark = false) => ({updated, fresh, bookmark});
+
+  assert.equal(newestFresh({lemons: [at(10, "#2b4170"), at(30, "#5fd38a"), at(20, "#22a6b3"), at(40, "#d8f25a", true)]}), "#5fd38a");
+  assert.equal(newestFresh({lemons: [at(40, "#d8f25a", true)]}), "");
 });

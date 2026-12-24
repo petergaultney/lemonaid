@@ -858,7 +858,7 @@ function otherPage(l, x, right, y) {
   txt(age, right - CW * age.length, y, bubble ? l.fresh_ink : l.fresh_text || "#9aa3ad", bubble ? l.fresh : null, 600);
 }
 function drawList(b, t, x, y, w, parts) {
-  const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), pad = listPad(RH), edge = mix(b.color || "#8b949e", BG, 0.25);
+  const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), pad = listPad(RH), edge = newestFresh(t) || mix(b.color || "#8b949e", BG, 0.25);
   ctx.fillStyle = "rgba(13,17,23,0.95)"; ctx.fillRect(x, y, bw, h);
   const bottom = y + RH + pad + t.lemons.length * RH + pad;
   frame(x + CW / 2 - 1, y + CW / 2 - 1, bw - CW + 2, bottom - y - CW / 2 + 2, edge, 2);
