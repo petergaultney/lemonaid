@@ -1,12 +1,13 @@
 """Where a passage the brief pane shows is in the brief file.
 
 The pane draws the brief's sections in its own order, so the page can't say where in the file a
-selection is. It says instead which block it is in, a paragraph, bullet, heading or cell, by the
-block's text, and where in that text it starts and ends, with each run of whitespace counted as one
-space. A block is found in the file by that text, and a passage in it only within its plain text:
-never in code, a link's target, markup or a comment, and never in a block the brief has twice.
-Each answer is checked by marking it in the file and reading the marks back where the page shows
-them.
+selection is. It says instead which block it is in, a paragraph, bullet, heading, cell or code
+block, by the block's text, and where in that text it starts and ends, with each run of whitespace
+counted as one space. A block is found in the file by that text, and a passage in it only within the
+text shown: never in a link's target, markup or a comment, and never in a block the brief has twice.
+An answer in prose is checked by marking it in the file and reading the marks back where the page
+shows them. A code block's lines are in the file as shown, so there it needs no marks, which could
+stop a fence being one.
 """
 
 import re
@@ -19,16 +20,18 @@ from markdown_it import token as md_token
 from ..brief import frontmatter
 
 _PARSER = markdown_it.MarkdownIt("commonmark").enable(["table", "strikethrough"])  # as drawn
+_UNSHOWN = re.compile(r"(?:\s|<wbr>|<!--.*?-->)*", re.DOTALL)  # such as a plugin's markers
 _MARKS = ("\ue000", "\ue001")  # private use: no Markdown means anything by them
 
 
 class _Piece(ty.NamedTuple):
     shown: str
-    at: int | None  # where *shown* starts in the file, when it is plain text found there
+    at: int | None  # where *shown* starts in the file, when it is found there as shown
 
 
 class _Block(ty.NamedTuple):
     pieces: tuple[_Piece, ...]
+    code: tuple[int, int] | None = None  # a code block's span in the file, with its fences
 
     @property
     def raw(self) -> str:
@@ -58,8 +61,10 @@ def _pieces(
         elif child.type in ("softbreak", "hardbreak"):
             yield _Piece("\n", None)
         elif child.type == "code_inline":
-            yield _Piece(child.content, None)
-            at = _past(text, child.content, at, end)
+            opened = _past(text, child.markup, at, end)
+            where = text.find(child.content, opened, end)
+            yield _Piece(child.content, where if where >= 0 else None)
+            at = _past(text, child.markup, _past(text, child.content, opened, end), end)
         elif child.type == "html_inline":
             at = _past(text, child.content, at, end)
         elif child.type == "link_open":
@@ -70,16 +75,32 @@ def _pieces(
             at = _past(text, str(child.attrs.get("src", "")), at, end)
 
 
+def _code(token: md_token.Token, text: str, start: int, end: int) -> _Block:
+    """The code block *token*, from *start* to *end* of the file, a piece for each line."""
+    in_file = list(re.finditer(r"[^\n]*\n?", text[start:end]))[token.type == "fence" :]
+    pieces = []
+    for shown_line, line in zip(token.content.splitlines(keepends=True), in_file, strict=False):
+        # what a list or quote around the block puts before each line isn't shown
+        prefix = len(line.group()) - len(shown_line)
+        found = prefix >= 0 and line.group().endswith(shown_line)
+        pieces.append(_Piece(shown_line, start + line.start() + prefix if found else None))
+    return _Block(tuple(pieces), (start, end))
+
+
 def _blocks(text: str) -> abc.Iterator[_Block]:
-    """Each block of the brief's prose after its frontmatter, as the page shows its text."""
+    """Each block of the brief after its frontmatter, as the page shows its text."""
     lines = [0, *(m.end() for m in re.finditer("\n", text))]
     after = len(text) - len(frontmatter.split(text)[1])
     for token in _PARSER.parse(text):
-        if token.type != "inline" or not token.map or lines[token.map[0]] < after:
+        if not token.map or lines[token.map[0]] < after:
             continue
 
+        start = lines[token.map[0]]
         end = lines[token.map[1]] if token.map[1] < len(lines) else len(text)
-        yield _Block(tuple(_pieces(token.children or (), text, lines[token.map[0]], end)))
+        if token.type == "inline":
+            yield _Block(tuple(_pieces(token.children or (), text, start, end)))
+        elif token.type in ("fence", "code_block"):
+            yield _code(token, text, start, end)
 
 
 def _collapsed(raw: str) -> tuple[str, list[int]]:
@@ -95,7 +116,7 @@ def _collapsed(raw: str) -> tuple[str, list[int]]:
 
 
 def _in_file(block: _Block, raw_at: int) -> int | None:
-    """Where in the file the character at *raw_at* of *block*'s text is, if it is plain text."""
+    """Where in the file the character at *raw_at* of *block*'s text is, if it is found there."""
     passed = 0
     for piece in block.pieces:
         if raw_at < passed + len(piece.shown):
@@ -109,11 +130,40 @@ def _marked(text: str, span: tuple[int, int]) -> str:
     return text[:start] + _MARKS[0] + text[start:end] + _MARKS[1] + text[end:]
 
 
+def _in_code(text: str, span: tuple[int, int]) -> Shown | None:
+    """The passage *span*, if it is in one code block, or takes in the block and around it only
+    its fences and what the page doesn't show."""
+    start, end = span
+    for block in _blocks(text):
+        if block.code is None or end <= block.code[0] or block.code[1] <= start:
+            continue
+
+        around = text[start : block.code[0]], text[block.code[1] : end]
+        if not all(_UNSHOWN.fullmatch(each) for each in around):
+            return None
+
+        collapsed, where = _collapsed(block.raw)
+        in_file = [
+            None if piece.at is None else piece.at + i
+            for piece in block.pieces
+            for i in range(len(piece.shown))
+        ]
+        within = [
+            i
+            for i, at in enumerate(in_file[w] for w in where)
+            if at is not None and start <= at < end
+        ]
+        return Shown(collapsed, within[0], within[-1] + 1) if within else None
+    return None
+
+
 def shown(text: str, span: tuple[int, int]) -> Shown | None:
     """The passage *span* of the file *text* as the page shows it, if all of it is in one block's
-    plain text."""
+    text."""
     if not 0 <= span[0] < span[1] <= len(text):
         return None
+    if found := _in_code(text, span):
+        return found
 
     for block in _blocks(_marked(text, span)):
         raw = block.raw
@@ -139,9 +189,9 @@ def span(text: str, asked: Shown) -> tuple[int, int] | str:
     """The span of the file *text* the page shows as *asked*, or why there is no one such span."""
     found = [b for b in _blocks(text) if _collapsed(b.raw)[0] == asked.block]
     if not found:
-        return "that line isn't in the brief as it is now: select words of a paragraph or bullet"
+        return "that passage isn't in the brief as it is now: select it again"
     if len(found) > 1:
-        return "the brief has that line more than once, so the stand can't tell which you mean"
+        return "the brief has that passage's text more than once, so the stand can't tell which you mean"
 
     collapsed, where = _collapsed(found[0].raw)
     if not 0 <= asked.start < asked.end <= len(collapsed):
@@ -149,6 +199,6 @@ def span(text: str, asked: Shown) -> tuple[int, int] | str:
 
     start, last = _in_file(found[0], where[asked.start]), _in_file(found[0], where[asked.end - 1])
     if start is None or last is None or shown(text, (start, last + 1)) != asked:
-        return "start and end the selection on plain words, not on code or a link's address"
+        return "that passage can't be placed in the brief: select a little more or less of it"
 
     return start, last + 1

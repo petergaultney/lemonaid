@@ -340,7 +340,8 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     draft.dataset.id = about?.id || "";
     const anchor = about && Object.fromEntries(["quote", "prefix", "suffix", "start", "end"].map(k => [k, about[k]]));
     const range = about && engine.getRange(about.id);
-    const made = box("Write a comment", "Comment", (body, key) => ({do: "comment", body, key, file, anchor: anchor || null, ...(range ? place(range) : {})}));
+    const placed = range ? place(range) : {};  // now: a redraw while the comment is written empties the range
+    const made = box("Write a comment", "Comment", (body, key) => ({do: "comment", body, key, file, anchor: anchor || null, ...placed}));
     const cancel = el("button", {type: "button", className: "plain", textContent: "Cancel"});
     cancel.addEventListener("click", discard);
     made.addEventListener("sent", discard);

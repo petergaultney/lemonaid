@@ -1,17 +1,15 @@
 // The pages' comment panel (pages/comments/comments.js) on a lemon's brief, its comments kept in the
 // brief file (stand/brief_comments.py). A passage goes to the stand, and comes back on a thread, as
-// the block of the drawn brief it is in (a paragraph, bullet, heading or cell) by that block's text,
-// and where in that text it starts and ends, each run of whitespace counted as one space
-// (stand/brief_passages.py). A new comment also carries the brief and digest of the drawing it was
-// begun on, so the stand refuses it if the brief has changed since, and a redraw meanwhile leaves
-// the selection on nodes no longer in the page, which places nothing. The cards lemonaid draws
-// itself (pre.drawn) and the page's own buttons are no part of the file, so they hold no passage.
+// the block of the drawn brief it is in (a paragraph, bullet, heading, cell or code
+// block) by that block's text, and where in that text it starts and ends, each run of whitespace
+// counted as one space (stand/brief_passages.py). A new comment also carries the brief its
+// words were selected in, *shown()*, so the stand refuses it if the lemon has another since. The cards lemonaid draws itself (pre.drawn) and the page's own buttons are no part of the file, so they hold no passage.
 window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
   const first = await call("brief_threads", [channel]);
   if (first.problem || !first.comments) return () => {};
 
   const {start} = await import(new URL("comments.js", location.href));
-  const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, td, th, div";
+  const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, td, th, pre, div";
   const element = node => node.nodeType === 1 ? node : node.parentElement;
   const added = node => Boolean(element(node)?.closest("pre.drawn, button, summary"));
   const blockOf = node => {
@@ -63,7 +61,12 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
   // when that isn't within the text of one block the page draws only once.
   const selected = range => {
     const block = blockOf(range.startContainer);
-    if (!block || block !== blockOf(range.endContainer) || added(range.startContainer) || added(range.endContainer)) return null;
+    if (!block || added(range.startContainer)) return null;
+    if (block !== blockOf(range.endContainer)) {  // as when a triple click ends at the start of the next block
+      const past = range.cloneRange();
+      past.setStartAfter(block);
+      if (block.contains(range.endContainer) || past.toString().trim()) return null;
+    }
 
     const {text, chars, where} = read(block);
     const inside = chars.map((char, n) => char !== " " && range.comparePoint(where[n][0], where[n][1]) >= 0
@@ -85,16 +88,14 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
     current = now;
     return stamp() === seen ? {stamp: seen} : {stamp: stamp(), threads: threads()};
   };
+  const answered = id => ({brief: current.brief, thread: keys.get(id)?.id});
   const ask = async (sent, seen) => {
     if (!sent) return seen ? poll(seen) : {stamp: stamp(), threads: threads()};
-    if (sent.unplaced) throw new Error("select words within one paragraph, bullet or cell that the brief has only once, not in the cards lemonaid draws");
+    if (sent.unplaced) throw new Error("select words within one paragraph, bullet, cell or code block that the brief has only once, not in the cards lemonaid draws");
     if (sent.thread && !keys.has(sent.thread)) throw new Error("that thread is gone from the brief");
 
-    const at = sent.since || (sent.thread ? {brief: current.brief, digest: current.digest} : shown());
-    if (!at?.digest) throw new Error("the brief changed while it was drawn: select the passage again");
-
-    const where = sent.thread ? {thread: keys.get(sent.thread).id} : {where: sent.where};
-    const answer = await call("brief_comment", [channel, {brief: at.brief, digest: at.digest, ...where, body: sent.body, confirmed: sent.name}]);
+    const to = sent.thread ? sent.since || answered(sent.thread) : {brief: sent.brief, where: sent.where};
+    const answer = await call("brief_comment", [channel, {...to, body: sent.body, confirmed: sent.name}]);
     if (answer.problem) throw new Error(answer.problem);
 
     try {
@@ -107,9 +108,9 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown}) => {
     file: "brief", pass: "owner", name: first.author, within, ask,
     place: range => {
       const where = selected(range);
-      return where ? {where, quote: range.toString()} : {quote: range.toString(), unplaced: true};
+      return where ? {where, brief: shown(), quote: range.toString()} : {quote: range.toString(), unplaced: true};
     },
-    begin: thread => thread ? {brief: current.brief, digest: current.digest} : shown(),  // from the first keystroke
+    begin: thread => thread && answered(thread),  // the thread as it was at the first keystroke
     whole: "The whole brief", settle: false, named: true,
     lift: () => { const bar = document.querySelector("nav.tabs").getBoundingClientRect(); return bar.height ? innerHeight - bar.top : 0; },  // a phone's bottom bar stays usable
     holder: within.closest("#brief"),  // hidden with the brief, as on a phone's chat tab

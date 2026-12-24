@@ -579,7 +579,7 @@ const showView = v => {
     briefDraws += 1;
     briefThreads.show(v.brief);
     if (!briefPanel && v.brief && (v.brief.sections || v.brief.fallback)) {
-      briefPanel = window.groveBriefComments({within: $("briefbody"), call, channel, drawn: () => briefDraws, shown: () => ({brief: shownView.brief_path, digest: shownView.brief.digest})});  // brief_comments.js
+      briefPanel = window.groveBriefComments({within: $("briefbody"), call, channel, drawn: () => briefDraws, shown: () => shownView.brief_path});  // brief_comments.js
     }
   }
   lemonPages.show(v.pages);

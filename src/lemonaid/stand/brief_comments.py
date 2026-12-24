@@ -4,8 +4,8 @@ as marj, so the lemon watching its own brief wakes for them.
 Only the stand's owner reads or writes them. The stand comments only on the brief attached to the
 lemon the page asks about, found again on every request and once more inside the write lock: the
 page never names a file. A new comment's passage is the one the page shows where it was selected
-(brief_passages), and the comment goes in only if the brief still holds the text the page drew it
-from. As on a vault note, it is signed with the owner's name.
+(brief_passages), and the comment goes in only if the brief as it is now has the block it is in,
+once. As on a vault note, it is signed with the owner's name.
 """
 
 import os
@@ -102,9 +102,6 @@ def _added(channel: str, plugins: abc.Sequence[Plugin], signed: str, sent: dict,
         return "the lemon has another brief now: read it again"
 
     text = path.read_text(encoding="utf-8")
-    if vault_notes.digest(text) != sent.get("digest"):
-        return "the brief changed since you read it: select the passage again"
-
     if thread := sent.get("thread"):
         plugin, key = thread_replies.found(plugins, path, text, thread)
         written = thread_replies.reply(plugin, key, path, text, signed, sent["body"], at)
@@ -121,8 +118,7 @@ def _added(channel: str, plugins: abc.Sequence[Plugin], signed: str, sent: dict,
 
 
 def add(channel: str, sent: dict, plugins: abc.Sequence[Plugin], owner: str, at: str) -> dict:
-    """*sent* is the browser's: the `brief` path and `digest` of the brief it drew, `where` the
-    page shows the passage selected (brief_passages.Shown) or the `thread` a reply answers, the
+    """*sent* is the browser's: the `brief` path it drew, `where` the page shows the passage selected (brief_passages.Shown) or the `thread` a reply answers, the
     comment's `body`, and the name it `confirmed` the comment is from. *owner* is the name to sign
     with, and *at* is the time now."""
     signed = vault_comments.author(owner, sent.get("confirmed"))
