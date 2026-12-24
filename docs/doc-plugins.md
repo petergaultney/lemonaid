@@ -86,6 +86,7 @@ note Reply by appending a block after the thread's last one.
 | `lemon` | After a `comment`: a lemon wrote it. |
 | `body <line>` | After a `comment`: one line of it. |
 | `resolved` | Optional. The thread is resolved. |
+| `resolvable` | Optional. The plugin resolves this thread when asked ([`comment`](#comment-optional) with `resolves`), so the stand offers it. |
 | `note <line>` | Anywhere: a line shown ahead of this plugin's new threads in a wake, such as how to answer them. |
 | `incomplete` | Anywhere: the plugin could not read every thread, so a thread missing from this reading may still be there. |
 
@@ -108,6 +109,8 @@ text 1234
 ```
 
 `start` and `end` are the selected passage, as code-point offsets into the text, end exclusive. A reply has `re <thread key>` in their place, where the key is one the plugin gave in `threads`. `at` is the time in UTC, and each `body` line is one line of the comment. Answer with the whole new text of the document. lemonaid writes it in place of the file, only if the file hasn't changed since the person read it, so the plugin never writes the file itself, unless it has `write-comment`. Answer `error` with a sentence the person can act on when you can't add it there, such as a range that splits a comment; the page shows it and keeps their draft. A plugin without this operation answers `error unknown operation comment`, and the stand asks the next one; when none has it, the page says so and keeps the draft.
+
+A person resolving a thread is the same request with `author`, `resolves <thread key>` and `at`, and no range or `body`. Answer with the document's text with that thread resolved, or with an `error` when it has changed since. The stand sends this only for a thread the plugin marked `resolvable`.
 
 ### `write-comment` (optional)
 

@@ -99,10 +99,10 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown, say}) =
     if (sent.thread && !keys.has(sent.thread)) throw new Error("that thread is gone from the brief");
 
     const to = sent.thread ? sent.since || answered(sent.thread) : {brief: sent.brief, source: sent.source, where: sent.where};
-    const answer = await call("brief_comment", [channel, {...to, body: sent.body, confirmed: sent.name}]);
+    const answer = await call("brief_comment", [channel, {...to, ...(sent.do === "resolve" ? {resolve: true} : {body: sent.body}), confirmed: sent.name}]);
     if (answer.problem) throw new Error(answer.problem);
 
-    say(answer.watched === false ? "nothing watches the note that part of the brief comes from, so no lemon will see your comment" : "");
+    say(answer.watched === false && sent.do !== "resolve" ? "nothing watches the note that part of the brief comes from, so no lemon will see your comment" : "");
     try {
       return await poll("");
     } catch {
@@ -118,7 +118,7 @@ window.groveBriefComments = async ({within, call, channel, drawn, shown, say}) =
       return where && notes ? {where, brief, source: from ? from.id : "", quote} : {quote, unplaced: true};
     },
     begin: thread => thread && answered(thread),  // the thread as it was at the first keystroke
-    whole: "The whole brief", settle: false, named: true,
+    whole: "The whole brief", settle: thread => thread.resolvable, named: true,
     lift: () => { const bar = document.querySelector("nav.tabs").getBoundingClientRect(); return bar.height ? innerHeight - bar.top : 0; },  // a phone's bottom bar stays usable
     holder: within.closest("#brief"),  // hidden with the brief, as on a phone's chat tab
     openers: [...document.querySelectorAll("button.briefcomments")],  // lemon.html: atop the brief, and a phone's bottom bar

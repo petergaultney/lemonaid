@@ -6,7 +6,8 @@ never answers, --deaf never reads a request, and --echo-env NAME answers every r
 Its `comment` puts `%% <author>: <body>` on a line of its own after the line the range starts on, or
 at the end for a reply, and refuses a range outside the text. With --writes it also has
 `write-comment`, which writes the comment into the file itself, and refuses when the file doesn't
-hold the text it was sent; --write-then-exit exits after writing, without answering.
+hold the text it was sent; --write-then-exit exits after writing, without answering. With --resolves
+its threads are `resolvable`, and a `comment` that `resolves` one ends its line with ` (resolved)`.
 """
 
 import hashlib
@@ -29,16 +30,32 @@ def threads(text: str, names: set[str]) -> str:
 
         rest = line[3:]
         author = rest.partition(":")[0]
-        lines += [f"thread fake-{hashlib.sha1(rest.encode()).hexdigest()[:12]}", f"last {author}"]
+        lines += [f"thread {key(rest)}", f"last {author}"]
         lines += [] if author in names else ["waiting"]
         lines.append(f"text {rest}")
+        if "--resolves" in flags:
+            lines.append("resolved" if rest.endswith(" (resolved)") else "resolvable")
     lines += [f"note {note}"] if note else []
     lines += ["incomplete"] if "--incomplete" in flags else []
     return "".join(f"{line}\n" for line in lines)
 
 
+def key(rest: str) -> str:
+    return f"fake-{hashlib.sha1(rest.encode()).hexdigest()[:12]}"
+
+
+def resolved(text: str, thread: str) -> str:
+    return "\n".join(
+        f"{line} (resolved)" if line.startswith("%% ") and key(line[3:]) == thread else line
+        for line in text.split("\n")
+    )
+
+
 def comment(text: str, fields: list[tuple[str, str]]) -> str:
     asked = dict(fields)
+    if "resolves" in asked:
+        return resolved(text, asked["resolves"])
+
     said = " ".join(value for name, value in fields if name == "body")
     line = f"%% {asked['author']}: {said}\n"
     if "re" in asked:

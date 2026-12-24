@@ -26,7 +26,7 @@ def _fresh_plugins():
     processes._failed_at.clear()
 
 
-def _add(path, owner="Ada", roots=(), **changed):
+def _add(path, owner="Ada", roots=(), plugins=(FAKE,), **changed):
     sent = {
         "brief": str(path),
         "where": _WHERE,
@@ -34,7 +34,7 @@ def _add(path, owner="Ada", roots=(), **changed):
         "confirmed": "Ada",
         **changed,
     }
-    return brief_comments.add(CHANNEL, sent, (FAKE,), owner, "2026-12-18T20:00:00Z", roots)
+    return brief_comments.add(CHANNEL, sent, plugins, owner, "2026-12-18T20:00:00Z", roots)
 
 
 def test_a_comment_goes_into_the_brief_after_the_passage(brief):
@@ -283,3 +283,30 @@ def test_a_line_both_the_brief_and_a_linked_question_have_is_refused(brief, vaul
 def test_a_note_outside_the_vaults_takes_no_comment(brief, vault, note, tmp_path):
     assert _add(brief, roots=(tmp_path / "other",), where=_OPTION, source=_SOURCE)["problem"]
     assert note.read_text() == _NOTE
+
+
+def test_a_brief_s_thread_is_resolved_and_then_reads_so(brief):
+    brief.write_text(_BRIEF + "%% Bo: why?\n")
+    plugins = (fake("--resolves"),)
+    [thread] = brief_comments.read(CHANNEL, plugins, "Ada", ())["threads"]
+    assert (thread["resolved"], thread["resolvable"]) == (False, True)
+
+    resolving = {"thread": thread["id"], "where": None, "body": None, "resolve": True}
+    assert _add(brief, plugins=plugins, **resolving) == {}
+
+    assert brief.read_text() == _BRIEF + "%% Bo: why? (resolved)\n"
+    [thread] = brief_comments.read(CHANNEL, plugins, "Ada", ())["threads"]
+    assert (thread["resolved"], thread["resolvable"]) == (True, False)
+
+
+def test_a_thread_on_a_linked_question_is_resolved_in_its_note(brief, vault, note, monkeypatch):
+    note.write_text(_NOTE + "%% Bo: why?\n")
+    _threads_on(monkeypatch, note, _NOTE, "Pass a directory")
+    plugins = (fake("--resolves"),)
+    [thread] = brief_comments.read(CHANNEL, plugins, "Ada", (vault,))["threads"]
+
+    resolving = {"thread": thread["id"], "where": None, "body": None, "resolve": True}
+    assert "problem" not in _add(brief, roots=(vault,), plugins=plugins, **resolving)
+
+    assert note.read_text() == _NOTE + "%% Bo: why? (resolved)\n"
+    assert brief.read_text() == _ASKING

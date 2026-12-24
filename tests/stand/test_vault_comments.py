@@ -182,7 +182,7 @@ def test_without_a_plugin_that_writes_comments_the_note_is_left_alone(vault, bri
 
     for plugins in ((), (fake("--no-comment"),)):
         assert _add(vault, _sent(vault), plugins=plugins) == {
-            "problem": "the comment wasn't added: no document plugin here writes comments"
+            "problem": "the note wasn't changed: no document plugin here writes comments"
         }
     assert (vault / "Plans" / "launch.md").read_text() == before
 
@@ -193,7 +193,7 @@ def test_a_plugin_that_fails_leaves_the_note_and_says_why(vault, brief):
 
     found = _add(vault, _sent(vault), plugins=(fake("--crash"), FAKE))
 
-    assert found["problem"].startswith("the comment may or may not be in the note (fake exited")
+    assert found["problem"].startswith("it may or may not be in the note (fake exited")
     assert (vault / "Plans" / "launch.md").read_text() == before
 
 
@@ -243,6 +243,40 @@ def test_a_reply_goes_to_a_thread_a_plugin_reports_in_the_note(vault, brief, plu
     assert note.read_text().endswith("%% Bo: Why?\n%% Ada: Because.\n")
 
 
+@pytest.mark.parametrize("flags", [("--resolves",), ("--resolves", "--writes")])
+def test_a_thread_is_resolved_without_a_comment(vault, brief, flags):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    was = note.read_text() + "%% Bo: Why?\n"
+    note.write_text(was)
+    sent = _sent(vault, thread=_bos_thread("fake"), resolve=True, body=None)
+
+    assert "problem" not in _add(vault, sent, plugins=(fake(*flags),))
+    assert note.read_text() == was.replace("Why?", "Why? (resolved)")
+
+
+def test_a_thread_its_plugin_doesnt_offer_to_resolve_is_left_open(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    was = note.read_text() + "%% Bo: Why?\n"
+    note.write_text(was)
+    sent = _sent(vault, thread=_bos_thread("fake"), resolve=True, body=None)
+
+    assert "can't be resolved here" in _add(vault, sent)["problem"]
+    assert note.read_text() == was
+
+
+def test_a_thread_with_more_in_it_than_was_read_is_not_resolved(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    was = note.read_text() + "%% Bo: Why? And when?\n"
+    note.write_text(was)
+    sent = _sent(vault, thread=_bos_thread("fake"), resolve=True, body=None)
+
+    assert "open it again" in _add(vault, sent, plugins=(fake("--resolves"),))["problem"]
+    assert note.read_text() == was
+
+
 @pytest.mark.parametrize("thread", ["fake:fake-0123", "marj:" + "a" * 12, "fake", 7])
 def test_a_reply_to_a_thread_the_note_doesnt_have_now_is_refused(vault, brief, thread):
     brief.write_text(_LINK)
@@ -253,7 +287,7 @@ def test_a_reply_to_a_thread_the_note_doesnt_have_now_is_refused(vault, brief, t
     answer = _add(vault, _sent(vault, thread=thread, body="Because."))
 
     assert answer == {
-        "problem": "can't add it to the note: that thread isn't in the file as it is now: open it again"
+        "problem": "can't change the note: that thread isn't in the file as it is now: open it again"
     }
     assert note.read_text() == was
 
@@ -271,7 +305,7 @@ def test_a_reply_in_a_thread_of_a_plugin_that_doesnt_write_says_so(vault, brief)
     )
 
     assert answer == {
-        "problem": "the comment wasn't added: fake doesn't write comments: reply in Obsidian"
+        "problem": "the note wasn't changed: fake doesn't write comments: reply in Obsidian"
     }
     assert note.read_text() == was
 
@@ -306,7 +340,7 @@ def test_a_plugin_that_writes_refuses_a_note_saved_after_the_stand_checked_it(
     monkeypatch.setattr(vault_comments, "unchanged", then_saved)
 
     assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
-        "problem": "the comment wasn't added: fake: the file changed"
+        "problem": "the note wasn't changed: fake: the file changed"
     }
     assert "%% Ada" not in note.read_text()
 
@@ -317,7 +351,7 @@ def test_a_plugin_that_wrote_but_didnt_say_so_leaves_the_reader_to_check(vault, 
 
     answer = _add(vault, _sent(vault), plugins=(fake("--writes", "--write-then-exit"), FAKE))
 
-    assert answer["problem"].startswith("the comment may or may not be in the note (fake exited")
+    assert answer["problem"].startswith("it may or may not be in the note (fake exited")
     assert note.read_text().count("%% Ada: Is that so?") == 1
 
 
@@ -336,7 +370,7 @@ def test_a_plugin_that_writes_refuses_a_note_replaced_after_the_stand_checked_it
     monkeypatch.setattr(vault_comments, "unchanged", then_replaced)
 
     assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
-        "problem": "the comment wasn't added: fake: not the file you read"
+        "problem": "the note wasn't changed: fake: not the file you read"
     }
     assert "%% Ada" not in note.read_text()
 
@@ -358,6 +392,6 @@ def test_a_note_replaced_while_the_stand_first_reads_it_is_refused(vault, brief,
     monkeypatch.setattr(vault_notes, "opened", read_then_replaced)
 
     assert _add(vault, _sent(vault), plugins=(fake("--writes"),)) == {
-        "problem": "can't add it to the note: the note changed while the comment was being added"
+        "problem": "can't change the note: the note changed while the comment was being added"
     }
     assert "%% Ada" not in note.read_text()

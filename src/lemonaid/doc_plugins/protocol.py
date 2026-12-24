@@ -32,6 +32,7 @@ class Thread:
     span: tuple[int, int] | None = None  # the passage it marks, in code points of the text read
     comments: tuple[Said, ...] = ()  # every comment, in order; () when the plugin doesn't say
     resolved: bool = False
+    resolvable: bool = False  # the plugin resolves it when asked
 
 
 @dataclasses.dataclass(frozen=True)
@@ -71,10 +72,11 @@ def _thread(fields: abc.Mapping[str, list[str]], key: str, said: list[Said]) -> 
         _span(fields.get("span", [])),
         tuple(said),
         "resolved" in fields,
+        "resolvable" in fields,
     )
 
 
-_THREAD_FIELDS = ("last", "waiting", "gist", "text", "span", "resolved")
+_THREAD_FIELDS = ("last", "waiting", "gist", "text", "span", "resolved", "resolvable")
 _COMMENT_FIELDS = ("at", "lemon", "body")
 
 

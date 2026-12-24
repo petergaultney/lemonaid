@@ -114,9 +114,9 @@ def _added(channel: str, plugins: abc.Sequence[Plugin], signed: str, sent: dict,
         return "the lemon has another brief now: read it again"
 
     text = path.read_text(encoding="utf-8")
-    if thread := sent.get("thread"):
-        plugin, key = thread_replies.found(plugins, path, text, thread)
-        written = thread_replies.reply(plugin, key, path, text, signed, sent["body"], at)
+    if sent.get("thread"):
+        plugin, key = thread_replies.found(plugins, path, text, sent)
+        written = thread_replies.reply(plugin, key, path, text, signed, sent, at)
     else:
         asked = _asked(sent)
         where = asked if isinstance(asked, str) else brief_passages.span(text, asked)
@@ -170,19 +170,19 @@ def add(
     """*sent* is the browser's: the `brief` path it drew; `where` the page shows the passage
     selected (brief_passages.Shown) and the `source` it was selected in, "" for the brief itself or
     the id of a note's section (brief_asks.drawn), or the `thread` a reply answers; the comment's
-    `body`; and the name it `confirmed` the comment is from. *owner* is the name to sign with, *at*
+    `body`, or `resolve` to resolve that thread; and the name it `confirmed` the comment is from. *owner* is the name to sign with, *at*
     is the time now, and *roots* are the vaults with the notes a brief may draw from. The answer
     says whether the brief has the note `watched`, for a comment that went in one."""
     signed = vault_comments.author(owner, sent.get("confirmed"))
     if signed is None:
         return {"problem": NOT_OWNER}
-    if not isinstance(sent.get("body"), str) or not sent["body"].strip():
+    if thread_replies.unsaid(sent):
         return {"problem": "write the comment first"}
 
     try:
         in_note = _in_note(channel, sent, plugins, roots)
         if isinstance(in_note, dict):
-            said = {"body": sent["body"], "confirmed": sent["confirmed"]}
+            said = {k: sent[k] for k in ("body", "resolve", "confirmed") if k in sent}
             answer = vault_comments.add(channel, {**in_note, **said}, roots, plugins, owner, at)
             return {"problem": note_rebase.CHANGED} if "moved" in answer else answer
         if in_note:
@@ -191,9 +191,11 @@ def add(
         with _lock:
             problem = _added(channel, plugins, signed, sent, at)
     except write.Unconfirmed as error:
-        problem = f"the comment may or may not be in the brief ({error}): read it again before you send it again"
+        problem = (
+            f"it may or may not be in the brief ({error}): read it again before you send it again"
+        )
     except running.Failed as error:
-        problem = f"the comment wasn't added: {error}"
+        problem = f"the brief wasn't changed: {error}"
     except (OSError, ValueError, UnicodeDecodeError) as error:
-        problem = f"can't add it to the brief: {error}"
+        problem = f"can't change the brief: {error}"
     return {"problem": problem} if problem else {}

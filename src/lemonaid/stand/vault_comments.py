@@ -150,15 +150,15 @@ def _added(
     read = found(root, note.file)
     try:
         path = root / note.file
-        if thread := sent.get("thread"):
-            plugin, key = thread_replies.found(plugins, path, read.text, thread)
+        if sent.get("thread"):
+            plugin, key = thread_replies.found(plugins, path, read.text, sent)
             unchanged(root, note.file, read)
             _write(
                 root,
                 note.file,
                 read,
                 thread_replies.reply(
-                    plugin, key, path, read.text, signed, sent["body"], at, _checked(root, read)
+                    plugin, key, path, read.text, signed, sent, at, _checked(root, read)
                 ),
             )
             return ""
@@ -202,7 +202,7 @@ def add(
 ) -> dict:
     """*sent* is the browser's: `vault` and `file`, the text of the note it showed
     (`read`), the `start` and `end` in that of the passage selected, or for a reply the `thread` it
-    answers, the comment's `body`, and the name it `confirmed` the comment is from. *plugins* take comments out of a note's text as the page
+    answers, the comment's `body` (or `resolve`, to resolve that thread), and the name it `confirmed` the comment is from. *plugins* take comments out of a note's text as the page
     shows it, and the first with a `comment` operation writes this one. *owner* is the name to sign with (`author`), and *at* is the time now."""
     asked = vault_notes.note(sent.get("vault"), sent.get("file"))
     root = vault_notes.root_of(asked.vault, roots) if asked else None
@@ -214,7 +214,7 @@ def add(
         return {
             "problem": "only the stand's owner can comment on a vault note, from a paired browser"
         }
-    if not isinstance(sent.get("body"), str) or not sent["body"].strip():
+    if thread_replies.unsaid(sent):
         return {"problem": "write the comment first"}
 
     try:
@@ -222,13 +222,13 @@ def add(
             problem = _added(root, asked, plugins, signed, sent, at)
     except write.Unconfirmed as error:
         problem = (
-            f"the comment may or may not be in the note ({error}): open the note, or the editor"
+            f"it may or may not be in the note ({error}): open the note, or the editor"
             " that has it open, before you send it again"
         )
     except running.Failed as error:
-        problem = f"the comment wasn't added: {error}"
+        problem = f"the note wasn't changed: {error}"
     except (OSError, ValueError, UnicodeDecodeError) as error:
-        problem = f"can't add it to the note: {error}"
+        problem = f"can't change the note: {error}"
     if isinstance(problem, _Moved):
         return {"moved": problem._asdict()}
     if problem:
