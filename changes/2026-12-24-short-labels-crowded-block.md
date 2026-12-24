@@ -12,3 +12,4 @@
 
 - **The mark on a lemon left unread for hours is legible in the grove window,** where it was dark blue on black.
 - **A tree's eleventh lemon and later ones show the keys that jump to them in the grove window,** `.s0a` rather than `.s10`, which jumped to the second lemon.
+- **A tree in the grove can stand two rows closer to its block's bottom edge.** A drag there was refused while several rows of empty ground still showed under the tree's box in the grove window. In the terminal grove a tag may now hang just past the edge.

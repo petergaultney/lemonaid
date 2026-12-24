@@ -114,7 +114,7 @@ Drag with the mouse to rearrange the grove. It's saved when you let go, and `esc
 
 - **In the grove view, drag a block to move it.** Its trees move with it.
 - **Drag a block's edge or corner to resize it.** Its trees stay where they stand on the ground, but for those the moving edge would cut off, which it pushes back onto the block.
-- **Zoomed into a block, drag a tree to move it** within its block. It stays wherever its trunk and the tag it stands on are on the block's ground, its crown is within the block's sides (it may rise above the top), and it isn't on another tree; anywhere else turns red, naming the edge or the tree in the way. The packhouse's bays stay in order.
+- **Zoomed into a block, drag a tree to move it** within its block. It stays wherever its trunk and the bottom of its crown are on the block's ground, its crown is within the block's sides (it may rise above the top), and it isn't on another tree; anywhere else turns red, naming the edge or the tree in the way. The packhouse's bays stay in order.
 - **Zoomed into a block, drag a bare tree to move it, or off its block's ground to clear it.** A cleared bare tree's spot and letter are forgotten at once, as they otherwise are after 30 days; if its session comes back, it stands afresh.
 
 The prompt line says what you're moving, or why it can't go there. A block can't go onto another block's ground, a road or the stream, or past the grove's top or left edge, and a block can't be made too small for its trees to stand in without standing on each other. A tree can't go onto another tree or past its block's edge. A bare tree can't go onto a tree.
