@@ -181,7 +181,7 @@ def test_only_html_being_shown_gets_the_script(ask):
     fetched = ask("GET", _page_at(), headers={**_ELSEWHERE, "Sec-Fetch-Dest": "empty"})[1]
     assert fetched == b"<p>The quick brown fox</p>"
     assert ask("GET", _page_at("data.json"))[1] == b"{}"
-    for script in ("comments.js", "penciled.js"):
+    for script in ("comments.js", "pass_prefix.js", "penciled.js"):
         response, _ = ask("GET", _page_at(f"_lemonaid/{script}"))
         assert response.status == 200 and response.getheader("Access-Control-Allow-Origin") == "*"
 
