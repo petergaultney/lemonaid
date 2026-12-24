@@ -189,6 +189,11 @@ class KeybindingsConfig:
     answer: str = "a"  # Type an answer, sent to the lemon with `lemonaid tell`
     answer_yes: str = "Y"  # Immediately answer the selected question "Yes, approved"
     more_detail: str = "D"  # Ask the lemon to rewrite the selected question
+    # In a brief view, your own questions to the lemon, answered in its brief.
+    ask: str = "t"  # Type a new question
+    next_answer: str = "v"  # Go to the brief's Q&A, then to each next question in it
+    fold_answer: str = "z"  # Collapse or open the question `next_answer` went to
+    delete_answer: str = "X"  # Delete that question and its answer, after you confirm
     # Digits 1-9 then 0 switch to that row of the list, counting from the top.
     jump_by_number: bool = True
     up_down: str = ""  # 2-char string: up, down (e.g., "kj" for vim)

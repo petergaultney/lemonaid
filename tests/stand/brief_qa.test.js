@@ -1,0 +1,103 @@
+// The questions asked from a lemon's brief (src/lemonaid/stand/brief_qa.js), run by `node --test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/brief_qa.js"), "utf8");
+
+const element = (found = {}) => {
+  const heard = {}, classes = new Set();
+  return {
+    hidden: false, value: "", textContent: "", dataset: {},
+    classList: {add: c => classes.add(c), contains: c => classes.has(c)},
+    querySelector: each => found[each],
+    addEventListener: (kind, run) => { heard[kind] = run; },
+    focus() {},
+    fire: (kind, event = {}) => heard[kind]({preventDefault() {}, ...event}),
+  };
+};
+
+const page = (reply = async () => "") => {
+  const box = element(), send = element(), cancel = element(), said = element();
+  const form = element({textarea: box, "button.go": send, "button.quiet": cancel});
+  const ask = element(), go = element(), within = element(), sent = [];
+  const bar = element({"button.ask": ask, "button.qa": go, form, ".said": said});
+  let changes = 0, now = 0;
+  const context = {Date: {now: () => now}};
+  context.window = context;
+  vm.runInNewContext(script, context);
+  const show = context.groveBriefQa({
+    bar, within, changed: () => { changes += 1; },
+    call: async (name, args) => { sent.push([name, ...args]); return reply(); },
+  });
+  return {ask, bar, box, form, go, said, sent, show, within, changes: () => changes, wait: ms => { now += ms; }};
+};
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+test("Enter asks what is typed, and the box closes empty once it went", async () => {
+  const p = page();
+  p.ask.fire("click");
+  p.box.value = "Why?";
+  p.box.fire("keydown", {key: "Enter"});
+  await settled();
+
+  assert.deepEqual(p.sent, [["ask", "Why?"]]);
+  assert.deepEqual([p.box.value, p.form.hidden, p.changes()], ["", true, 1]);
+});
+
+test("a refused question stays in the box, with why", async () => {
+  const p = page(async () => "this lemon has no brief");
+  p.box.value = "Why?";
+  p.form.fire("submit");
+  await settled();
+
+  assert.deepEqual([p.box.value, p.said.textContent, p.changes()], ["Why?", "this lemon has no brief", 0]);
+});
+
+test("what you type while a question is sent stays in the box", async () => {
+  let answer;
+  const p = page(() => new Promise(resolve => { answer = resolve; }));
+  p.ask.fire("click");
+  p.box.value = "Why?";
+  p.form.fire("submit");
+  p.box.value = "Why? And when?";
+  answer("");
+  await settled();
+
+  assert.deepEqual([p.box.value, p.form.hidden, p.changes()], ["Why? And when?", false, 1]);
+});
+
+const clicked = (entry, on) => ({target: {closest: each => ({".qa-entry": entry, [on.is]: on.element})[each] || null}});
+
+test("deleting takes a second tap, and a double tap is one", async () => {
+  const p = page(), entry = {...element(), dataset: {number: "3", question: "Why?"}};
+  const button = clicked(entry, {is: ".qa-delete", element: element()});
+  p.within.fire("click", button);
+  p.wait(100);
+  p.within.fire("click", button);
+  assert.deepEqual(p.sent, []);
+
+  p.wait(500);
+  p.within.fire("click", button);
+  await settled();
+  assert.deepEqual(p.sent, [["delete_question", 3, "Why?"]]);
+});
+
+test("a tap on an open answer's question collapses it", async () => {
+  const p = page(), entry = {...element(), open: true, dataset: {number: "1", question: "Why?"}};
+  p.within.fire("click", clicked(entry, {is: "summary", element: element()}));
+  await settled();
+
+  assert.deepEqual(p.sent, [["fold_question", 1, "Why?", true]]);
+});
+
+test("the bar counts the questions still waiting, and hides without a brief", () => {
+  const p = page();
+  p.show({sections: [{askable: true, asked: [{answer: "x"}, {answer: ""}]}]});
+  assert.deepEqual([p.bar.hidden, p.go.textContent], [false, "Q&A 2 \u00b7 1 waiting"]);
+
+  p.show({sections: [{askable: false}]});
+  assert.deepEqual([p.bar.hidden, p.go.hidden], [true, true]);
+});

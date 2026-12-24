@@ -242,6 +242,10 @@ and the question keys work on it unchanged. A `## Questions` entry for the same 
 | `a` | Answer it: type one line, Enter sends it, Escape cancels |
 | `Y` | Send `Yes, approved` for the selected question immediately |
 | `D` | Ask the lemon for more detail |
+| `t` | Ask the lemon a question of your own: type one line, Enter sends it, Escape cancels |
+| `v` | Go to the brief's Q&A, then to each next question in it |
+| `z` | Collapse or open the question `v` went to; a click on any question does the same |
+| `X` | Delete that question and its answer for good, after you confirm |
 
 An answer goes to the brief's lemon the way `lemonaid tell` sends it, as
 `Answer to <label>: <text>`, from your `$USER`. When the brief's Status is `blocked`,
@@ -249,9 +253,13 @@ An answer goes to the brief's lemon the way `lemonaid tell` sends it, as
 lemon remembers to update its Status. More detail sends
 `More detail needed on <label>: rewrite that entry in ## Questions`. Neither needs tmux,
 and a lemon not running yet gets them when it starts. A line along the bottom of the view
-names the keys whenever the brief has questions. The five are set by `question_previous`,
-`question_next`, `answer`, `answer_yes` and `more_detail`, each one key (see
-[Keys given by name](#keys-given-by-name)).
+names the keys that apply. They are set by `question_previous`, `question_next`, `answer`,
+`answer_yes`, `more_detail`, `ask`, `next_answer`, `fold_answer` and `delete_answer`, each one
+key (see [Keys given by name](#keys-given-by-name)).
+
+What `t` asks, and where the answer goes, is in
+[asking a lemon from its brief](briefs.md#asking-a-lemon-from-its-brief). In a view of several
+briefs, it asks the lemon whose brief is at the top of the view.
 
 Press `q` or `Escape` to close the popup. `lemonaid brief
 show <session> --popup` uses the same sidebar-or-popup behavior from any pane, and can be bound to a tmux key (see [tmux.md](tmux.md#brief-view)). The popup has a yellow border and uses 90% of the
@@ -373,6 +381,10 @@ question_next = "]"  # in a brief view, the next question
 answer = "a"  # in a brief view, answer the selected question
 answer_yes = "Y"  # in a brief view, send "Yes, approved" immediately
 more_detail = "D"  # in a brief view, ask for more detail on it
+ask = "t"  # in a brief view, ask the lemon a question of your own
+next_answer = "v"  # in a brief view, go to the next question in the Q&A
+fold_answer = "z"  # in a brief view, collapse or open that question's answer
+delete_answer = "X"  # in a brief view, delete that question, after you confirm
 jump_by_number = true  # a digit starts a grove key, as 5s
 up_down = ""  # arrow key alternatives (see below)
 ```
@@ -387,7 +399,7 @@ select = "o"
 ### Keys given by name
 
 `brief_key`, `group_key`, `dialog_accept`, `move_pin_up`, `move_pin_down`, `first`, `last`, `question_previous`, `question_next`, `answer`,
-`answer_yes` and `more_detail` name one key each, written the way Textual writes it - `"tab"`,
+`answer_yes`, `more_detail`, `ask`, `next_answer`, `fold_answer` and `delete_answer` name one key each, written the way Textual writes it - `"tab"`,
 `"shift+up"`, `"ctrl+k"`, `"K"` - or as the character itself (`"("` is
 `"left_parenthesis"`). They are the exception to the rule below: their value is a single key
 name, not a set of one-character alternatives. Set any of them to `""` to leave it unbound.

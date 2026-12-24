@@ -141,6 +141,11 @@ TOPICS = (
         ("Showing a brief, and Questions",),
     ),
     Topic(
+        "answer",
+        "answer a question your user asked from your brief view (`## Q&A`)",
+        ("Answering your user's questions",),
+    ),
+    Topic(
         "child-briefs",
         "write the brief for a lemon you'll start, or for a reviewer; templates",
         ("Child briefs",),

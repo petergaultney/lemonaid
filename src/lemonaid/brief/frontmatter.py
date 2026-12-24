@@ -29,6 +29,7 @@ FIELDS = (
     ("po box", "po-box"),
     ("name words", "name-words"),
     ("docs mode", "docs-mode"),
+    ("questions asked", "questions-asked"),
 )
 _LABELS = {
     "brief-id": "Brief-ID",
@@ -41,9 +42,11 @@ _LABELS = {
     "po-box": "PO box",
     "name-words": "Name words",
     "docs-mode": "Docs mode",
+    "questions-asked": "Questions asked",
 }
 _HEADER = re.compile(
     r"(?P<label>Brief-ID|Lemon-ID|Status|Parent|Output-Doc|Area|Groups|Hidden|PO box|Name words|Docs mode"
+    r"|Questions asked"
     r"|type|created):(?P<value>.*)",
     re.IGNORECASE,
 )

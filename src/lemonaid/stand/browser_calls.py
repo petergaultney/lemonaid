@@ -3,15 +3,17 @@ where a browser on another machine can't do what the window does, and those of a
 
 import time
 from collections import abc
+from pathlib import Path
 
 from ..bookmark import marks
-from ..brief import pr
+from ..brief import attached, pr
 from ..doc_plugins import configured
 from ..grove.draw import bars
 from ..grove.tui import frame
 from ..grove.window import api, edits
 from ..harness import askers
 from ..inbox import db, pins
+from ..messages import ask
 from . import (
     attachments,
     brief_comments,
@@ -28,6 +30,11 @@ from . import (
     vault_notes,
 )
 from .push import calls as push_calls
+
+
+def _brief(channel: str) -> Path | None:
+    with db.connect() as conn:
+        return attached.by_channel(conn, [channel]).get(channel)
 
 
 class WebApi(api.Api):
@@ -145,6 +152,23 @@ class WebApi(api.Api):
     def answer(self, channel: str, asked: str, answers: abc.Sequence[dict]) -> str:
         return questions.answer(channel, askers.of(channel), asked, answers)
 
+    def ask(self, channel: str, question: str) -> str:
+        """Ask the lemon *question* in its brief; "" once asked, else why not."""
+        path = _brief(channel)
+        return ask.ask(path, str(question)) if path else brief_comments.NO_BRIEF
+
+    def fold_question(self, channel: str, number: int, question: str, collapsed: bool) -> str:
+        path = _brief(channel)
+        if path is None:
+            return brief_comments.NO_BRIEF
+        return ask.fold(path, int(number), str(question), bool(collapsed))
+
+    def delete_question(self, channel: str, number: int, question: str) -> str:
+        path = _brief(channel)
+        if path is None:
+            return brief_comments.NO_BRIEF
+        return ask.delete(path, int(number), str(question))
+
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
 
@@ -220,6 +244,7 @@ class WebApi(api.Api):
 CALLS = frozenset(
     {
         "answer",
+        "ask",
         "attach",
         "attention",
         "block_refusal",
@@ -228,10 +253,12 @@ CALLS = frozenset(
         "clear_draft",
         "commands",
         "data",
+        "delete_question",
         "detach",
         "draft",
         "edit",
         "edit_info",
+        "fold_question",
         "group_edit",
         "group_edit_info",
         "jump",

@@ -1,6 +1,9 @@
 """Stop hook: require the unified watcher for subscribed briefs in every harness,
-catch broken brief edits before the turn ends, and check the lemon's final message
-against `[rules] patterns` (`rules/end_of_turn.py`).
+catch broken brief edits and its user's unanswered questions before the turn ends, and check
+the lemon's final message against `[rules] patterns` (`rules/end_of_turn.py`).
+
+A turn is sent back once for all of these, and again for unanswered questions alone, up to
+`question_holds.LIMIT` times.
 """
 
 import json
@@ -23,7 +26,7 @@ from ..watch import (
     wait_requirements,
     wait_state,
 )
-from . import session_brief
+from . import question_holds, session_brief
 
 _log = get_logger("hooks.stop_check")
 
@@ -41,6 +44,12 @@ ARM = {
 _BROKEN = (
     "`lemonaid brief check --self` finds {brief} broken:\n{problems}\n"
     "Fix it (the `lemonaid brief bullet` and `brief pr` verbs keep the layout), then end your turn."
+)
+
+_UNANSWERED = (
+    "Your user asked you this from your brief view, and {brief} has no answer yet:\n{questions}\n"
+    "Write each answer with `lemonaid brief answer --self <number> -` (Markdown on stdin), then"
+    " end your turn. If you can't answer yet, write what you know and what you are waiting for."
 )
 
 
@@ -81,6 +90,15 @@ def _missing_waiter(
     return f"{why}No unified watcher is armed for {lemon_id or path.name}. Stop separate waiters with `lemonaid watch stop --self --keep-subscriptions` first. {ARM[harness]} Then end your turn."
 
 
+def _unanswered(path: Path, text: str) -> str:
+    waiting = brief.qa.unanswered(text)
+    if not waiting:
+        return ""
+
+    listed = "\n".join(f"- Q{entry.number}: {entry.question}" for entry in waiting)
+    return _UNANSWERED.format(brief=path.name, questions=listed)
+
+
 def _broken(path: Path, text: str) -> str:
     with db.connect() as conn:
         problems = brief.check.problems(conn, path, text)
@@ -91,6 +109,24 @@ def _broken(path: Path, text: str) -> str:
     return _BROKEN.format(brief=path.name, problems=listed)
 
 
+def _handing_off(path: Path, data: dict, harness: str) -> bool:
+    try:
+        channel = session_brief.channel(harness, data.get("session_id"))
+    except UnidentifiedSession:
+        channel = ""
+    with db.connect() as conn:
+        return bool(handoff_state.pending_source(conn, path, channel, time.time()))
+
+
+def questions_owed(data: dict, harness: str) -> str:
+    """The reason to block this Stop until the user's questions are answered, or ""."""
+    path = session_brief.attached(data, harness)
+    if path is None or not (reason := _unanswered(path, path.read_text())):
+        return ""
+
+    return "" if _handing_off(path, data, harness) else reason
+
+
 def reason_to_block(data: dict, grace: float, harness: str = "claude") -> str:
     """The reason to block this Stop, or "" to let it through."""
     path = session_brief.attached(data, harness)
@@ -98,13 +134,7 @@ def reason_to_block(data: dict, grace: float, harness: str = "claude") -> str:
         return ""
 
     text = path.read_text()
-    try:
-        channel = session_brief.channel(harness, data.get("session_id"))
-    except UnidentifiedSession:
-        channel = ""
-    with db.connect() as conn:
-        handing_off = handoff_state.pending_source(conn, path, channel, time.time())
-
+    handing_off = _handing_off(path, data, harness)
     return "\n\n".join(
         reason
         for reason in (
@@ -120,10 +150,18 @@ def reason_to_block(data: dict, grace: float, harness: str = "claude") -> str:
                     data.get("cwd") or "",
                 )
             ),
+            "" if handing_off else _unanswered(path, text),
             _broken(path, text),
         )
         if reason
     )
+
+
+def _block(session_id: str, reason: str, owed: str) -> None:
+    if owed:
+        question_holds.add(session_id)
+    _log.info("blocked a stop for %s: %s", session_id, reason)
+    print(json.dumps({"decision": "block", "reason": reason}))
 
 
 def handle(stdin_data: str | None = None, grace: float = 3.0, harness: str = "claude") -> None:
@@ -131,6 +169,14 @@ def handle(stdin_data: str | None = None, grace: float = 3.0, harness: str = "cl
         data = json.loads(stdin_data if stdin_data is not None else sys.stdin.read() or "{}")
     except json.JSONDecodeError:
         data = {}
+
+    session_id = str(data.get("session_id") or "")
+    owed = questions_owed(data, harness)
+    if not data.get("stop_hook_active"):
+        question_holds.clear(session_id)
+    elif owed and question_holds.count(session_id) < question_holds.LIMIT:
+        _block(session_id, owed, owed)
+        return
 
     reason = "\n\n".join(
         reason
@@ -144,8 +190,7 @@ def handle(stdin_data: str | None = None, grace: float = 3.0, harness: str = "cl
         return
 
     if data.get("stop_hook_active"):
-        _log.warning("letting %s stop after one block: %s", data.get("session_id"), reason)
+        _log.warning("letting %s stop after a block: %s", session_id, reason)
         return
 
-    _log.info("blocked a stop for %s: %s", data.get("session_id"), reason)
-    print(json.dumps({"decision": "block", "reason": reason}))
+    _block(session_id, reason, owed)

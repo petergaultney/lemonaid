@@ -41,6 +41,22 @@ With [`[tui] brief_status = true`](config.md#tui), each inbox card is coloured b
 
 The name half of a Lemon-ID (`SkullHen` in `SkullHen.billing-retries`) is bold wherever IDs are listed. `[tui] brief_names_in_inbox = true` also shows it after the session name.
 
+## Asking a lemon from its brief
+
+Type a question to a lemon while you read its brief, and it answers in the brief. Press `t` in a terminal brief view, or *Ask a question* atop the brief on a [lemon's page](stand.md).
+
+Lemonaid adds the question to the brief's `## Q&A`, where it shows as unanswered, and sends it to the lemon's mailbox. A question is one line: line breaks become spaces.
+
+The lemon's turn doesn't end until each question has an answer, where its harness lets lemonaid hold it:
+
+| Harness | While a question has no answer |
+|---|---|
+| Claude Code, Codex | The Stop hook sends the lemon back, up to five times in one turn. Its next turn is held again. |
+| OpenClaw | The turn is sent back once. |
+| OpenCode | Nothing holds the turn: the lemon has the message, and the question shows as unanswered. |
+
+Answers show as Markdown. `v`, or the *Q&A* button on a page, goes to them. Collapse an answer once you have read it, with `z` or a click. The brief keeps that, so it is collapsed everywhere, until the lemon answers again. `X`, or *delete* under an answer, removes the question and its answer for good. Deleting a question with no answer tells the lemon it is withdrawn.
+
 ## Editing a brief
 
 `e` in `lma`, or `lemonaid brief edit <lemon>`, opens a lemon's brief in your editor, from the inbox or from the brief you are reading.

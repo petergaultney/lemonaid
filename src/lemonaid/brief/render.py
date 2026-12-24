@@ -24,6 +24,7 @@ from . import (
     now,
     pr,
     project,
+    qa,
     questions,
     status,
     store,
@@ -107,6 +108,7 @@ class Section:
     lemon_id: str = ""
     party: str = ""  # who an `outside` brief waits on
     compact: bool = False  # one of a session's later lemons, drawn in fewer lines
+    asked: tuple[qa.Entry, ...] = ()  # what its user asked it, answered or not
     # The rest are filled in by `family.added`.
     parent: str = ""  # its parent's Lemon-ID
     parent_name: str = ""  # its parent's session name, when lemonaid knows it
@@ -170,7 +172,8 @@ def _section(
     vaults: abc.Collection[Path],
     summary: SummaryPolicy,
 ) -> Section:
-    text = invisible.removed(brief.text)
+    asked = qa.entries(brief.text)
+    text = invisible.removed(qa.without(brief.text))
     parts = status.split(text)
     parsed = now.parse(parts.now)
     explained = questions.entries(parts.questions)
@@ -205,6 +208,7 @@ def _section(
         summary=parts.summary,
         summary_open=parts.status in summary.open,
         summary_long=len(parts.summary) >= summary.long_chars,
+        asked=asked,
     )
 
 
@@ -432,6 +436,23 @@ def identity_lines(section: Section) -> list[str]:
     ]
 
 
+def _asked(section: Section) -> str:
+    if not section.asked:
+        return ""
+
+    return "\n\n".join(
+        [
+            f"**{qa.HEADING}:**",
+            *(
+                f"**Q{e.number}: {e.question}** (collapsed)"
+                if e.collapsed
+                else f"**Q{e.number}: {e.question}** ({e.asked})\n\n{e.answer or '*No answer yet.*'}"
+                for e in section.asked
+            ),
+        ]
+    )
+
+
 def _markdown_section(section: Section, in_session: bool, expanded: bool) -> str:
     prs = ", ".join(" ".join(part for part in pair if part) for pair in section.prs)
     return "\n\n".join(
@@ -463,6 +484,7 @@ def _markdown_section(section: Section, in_session: bool, expanded: bool) -> str
             needs(section, expanded),
             section.body,
             _children(section),
+            _asked(section),
             section.tail,
         )
         if part

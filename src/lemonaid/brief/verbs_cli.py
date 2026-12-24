@@ -29,6 +29,7 @@ from . import (
     now_edit,
     pr,
     pr_table,
+    qa,
     question_prune,
     status_guide,
     store,
@@ -85,9 +86,18 @@ def edit(
 def edited(
     args: argparse.Namespace, change: abc.Callable[[str], str], *, convert: bool = False
 ) -> None:
+    """Make a lemon's own edit, which may not lose a question its user is waiting on."""
+
+    def kept(before: str) -> str:
+        after = change(before)
+        if lost := qa.dropped(before, after):
+            raise ValueError("Refused: " + "; ".join(lost))
+
+        return after
+
     path, error = command.own_brief(args)
     if path:
-        error = edit(path, change, convert=convert)
+        error = edit(path, kept, convert=convert)
     command.finish(args, {"path": str(path) if path else None}, error, str(path))
 
 
