@@ -141,6 +141,11 @@ TOPICS = (
         ("Showing a brief, and Questions",),
     ),
     Topic(
+        "reply",
+        "reply in a thread your user started from your brief view (`## Threads`)",
+        ("Replying in your user's threads",),
+    ),
+    Topic(
         "child-briefs",
         "write the brief for a lemon you'll start, or for a reviewer; templates",
         ("Child briefs",),

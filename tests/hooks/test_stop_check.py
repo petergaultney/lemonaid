@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from lemonaid import brief
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.brief.handoff import state as handoff_state
@@ -18,7 +19,7 @@ from lemonaid.harness.claude import install_hooks
 from lemonaid.hooks import stop_check
 from lemonaid.inbox import db
 from lemonaid.lineage import links
-from lemonaid.messages import cli, store, waiter
+from lemonaid.messages import cli, store, user_threads, waiter
 from lemonaid.rules import end_of_turn, patterns, snapshot
 from lemonaid.watch import children_waiter, registry
 from tests.rules import shared
@@ -354,3 +355,51 @@ def test_the_waiter_check_still_runs_when_a_pattern_runs_out_of_time(monkeypatch
     assert blocked is not None
     assert "No unified watcher is armed" in blocked["reason"]
     assert "matches `reviewer-ask`" not in blocked["reason"]
+
+
+def test_a_question_without_an_answer_holds_the_turn_even_when_done(capsys):
+    _briefed(status="done")
+    path = brief_store.briefs_dir() / "lemon.md"
+    assert user_threads.start(path, "Why 30 seconds?") == ""
+
+    blocked = _stop(capsys)
+
+    assert blocked is not None
+    assert "- T1: Why 30 seconds?" in blocked["reason"]
+    assert "lemonaid brief reply --self" in blocked["reason"]
+
+    path.write_text(
+        brief.threads.replied(
+            path.read_text(), 1, "Its limit resets then.", "MotorHoe", dt.datetime.now()
+        )
+    )
+    assert _stop(capsys) is None
+
+
+def test_a_held_turn_is_told_what_its_user_last_said_in_full(capsys):
+    _briefed(status="done")
+    path = brief_store.briefs_dir() / "lemon.md"
+    user_threads.start(path, "Why?")
+    text = path.read_text()
+    [asked] = brief.threads.entries(text)
+    now = dt.datetime.now()
+    text = brief.threads.replied(text, 1, "Its limit.", "MotorHoe", now)
+    last = "Some background first. " * 5 + "\n\nWhich option?"
+    path.write_text(brief.threads.replied(text, 1, last, asked.turns[0].who, now))
+
+    blocked = _stop(capsys)
+
+    assert blocked is not None
+    assert "- T1: Some background first." in blocked["reason"]
+    assert "\n\n  Which option?\n" in blocked["reason"]
+
+
+def test_an_unanswered_thread_holds_one_turn_five_times_and_the_next_again(capsys):
+    mailbox = _briefed()
+    user_threads.start(brief_store.briefs_dir() / "lemon.md", "Why?")
+
+    with waiter.armed(mailbox):
+        held = [_stop(capsys, stop_hook_active=n > 0) is not None for n in range(7)]
+
+        assert held == [True] * 5 + [False] * 2
+        assert _stop(capsys) is not None

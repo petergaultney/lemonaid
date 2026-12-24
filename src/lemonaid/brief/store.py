@@ -181,12 +181,13 @@ def _replace(path: Path, text: str, *, unless_changed_from: str | None = None) -
         with os.fdopen(fd, "w") as f:
             f.write(text)
         os.chmod(temp, path.stat().st_mode & 0o7777)
-        if unless_changed_from is not None and path.read_text() != unless_changed_from:
-            Path(temp).unlink(missing_ok=True)
-            return False
+        with home.guard.replacing():
+            if unless_changed_from is not None and path.read_text() != unless_changed_from:
+                Path(temp).unlink(missing_ok=True)
+                return False
 
-        os.replace(temp, path)
-        return True
+            os.replace(temp, path)
+            return True
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise
@@ -213,8 +214,8 @@ def edit(
 
     The brief is often open in an editor. The new text is written to a temp file
     first and the brief is compared with what *change* saw just before the
-    rename, so only a save between that comparison and the rename is lost;
-    the edits here touch one section, so re-applying them to the newer text
+    rename, under a lock every edit here takes, so only another program's save
+    between that comparison and the rename is lost; the edits here touch one section, so re-applying them to the newer text
     keeps both.
 
     *change* sees the brief with header lines (see `frontmatter`), and its result

@@ -47,6 +47,15 @@ def operation() -> abc.Iterator[None]:
         yield
 
 
+@contextlib.contextmanager
+def replacing() -> abc.Iterator[None]:
+    """Hold a second lock alone while comparing a brief with what an edit read and replacing it,
+    so that of two edits made at once, the later one sees the earlier one's text."""
+    with _lock_file().with_name("replace.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def drain() -> None:
     """Wait until every write that started before the pause has finished."""
     with _lock_file().open("a") as lock:

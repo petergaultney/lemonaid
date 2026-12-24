@@ -152,7 +152,7 @@ def test_yes_answers_the_selected_popup_question_without_an_answer_box():
     ]
 
 
-def test_without_questions_the_keys_do_nothing_and_no_hint_shows():
+def test_without_questions_the_answer_keys_do_nothing_and_no_hint_names_them():
     path, inbox = _attached_brief("# Old\n\nStatus: blocked\n\n## Now\n\n- Needs you: pick one\n")
 
     async def run() -> None:
@@ -162,7 +162,8 @@ def test_without_questions_the_keys_do_nothing_and_no_hint_shows():
             await pilot.press("]", "D", "a", "Y")
             await pilot.pause()
             assert not isinstance(app.screen, AnswerScreen)
-            assert not app.query(".brief-question-keys")
+            hint = app.query_one(".brief-question-keys")
+            assert str(hint.render()) == "t start a thread"
 
     asyncio.run(run())
 
