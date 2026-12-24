@@ -132,6 +132,7 @@ def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
         (
             "attach.js",
             "sent.js",
+            "sent_files.js",
             "landmarks.js",
             "readnews.js",
             "slash.js",

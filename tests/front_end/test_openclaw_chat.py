@@ -174,12 +174,31 @@ def test_prompt_does_not_restore_an_archived_session(monkeypatch):
     assert [method for method, _ in calls] == ["chat.send"]
 
 
+def test_each_file_hears_the_key_of_the_send_it_goes_in(tmp_path, monkeypatch):
+    (tmp_path / "a.png").write_bytes(b"png")
+    heard, asked = [], []
+    monkeypatch.setattr(
+        openclaw_chat.gateway, "call", lambda cli, method, params, *a, **k: asked.append(params)
+    )
+
+    class Told(_File):
+        def sent(self, key: str, position: int) -> None:
+            heard.append((key, position))
+
+    files = [Told("a.png", "image/png", tmp_path / "a.png")] * 2
+
+    assert openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files) == ""
+
+    key = asked[0]["idempotencyKey"]
+    assert heard == [(key, 0), (key, 1)]
+
+
 def test_typed_text_goes_with_its_files_as_chat_send_takes_them(tmp_path, monkeypatch):
     image, doc = tmp_path / "a.png", tmp_path / "b.pdf"
     image.write_bytes(b"png")
     doc.write_bytes(b"pdf")
     sent = []
-    monkeypatch.setattr(openclaw_chat, "send_restoring", lambda *args: sent.append(args) or "")
+    monkeypatch.setattr(openclaw_chat, "send_restoring", lambda *args: sent.append(args[:3]) or "")
     files = [_File("a.png", "image/png", image), _File("b.pdf", "application/pdf", doc)]
 
     assert openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files) == ""
@@ -205,3 +224,6 @@ class _File(ty.NamedTuple):
     name: str
     mime: str
     path: Path
+
+    def sent(self, key: str, position: int) -> None:
+        pass
