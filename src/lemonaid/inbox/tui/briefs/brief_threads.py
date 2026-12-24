@@ -34,6 +34,7 @@ def hint(kb: KeybindingsConfig, available: abc.Sequence[Place], current: Place |
         for part in (
             kb.new_thread and f"{kb.new_thread} start a thread",
             kb.next_thread and available and f"{kb.next_thread} threads ({len(available)})",
+            kb.reply_thread and current in available and f"{kb.reply_thread} reply",
             kb.fold_thread and current in available and f"{kb.fold_thread} collapse",
             kb.delete_thread and current in available and f"{kb.delete_thread} delete",
         )
@@ -81,9 +82,13 @@ class Entry(Collapsible):
             *(
                 widget
                 for turn, text in zip(entry.turns, said, strict=True)
-                for widget in _turn(turn, text, turn.who == entry.turns[0].who)
+                for widget in _turn(turn, text, not turn.lemon)
             ),
-            *([Static("No answer yet", classes="brief-unanswered")] if entry.waiting else []),
+            *(
+                [Static(Content(note), classes="brief-unanswered")]
+                if (note := threads.note(entry))
+                else []
+            ),
             title=Content(f"T{entry.number}: {entry.question}"),  # a str would be read as markup
             collapsed=entry.collapsed,
         )
@@ -124,7 +129,8 @@ class DeleteScreen(ModalScreen[bool]):
         self._entry = entry
 
     def compose(self) -> ComposeResult:
-        what = "tell the lemon it is withdrawn" if self._entry.waiting else "its answer"
+        open_still = self._entry.waiting or self._entry.asks
+        what = "tell the lemon it is withdrawn" if open_still else "all that was said in it"
         with Vertical():
             yield Label(
                 f"Delete T{self._entry.number} and {what}? {self._entry.question}", markup=False

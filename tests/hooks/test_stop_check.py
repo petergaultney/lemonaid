@@ -370,9 +370,29 @@ def test_a_question_without_an_answer_holds_the_turn_even_when_done(capsys):
 
     path.write_text(
         brief.threads.replied(
-            path.read_text(), 1, "Its limit resets then.", "MotorHoe", dt.datetime.now()
+            path.read_text(), 1, "Its limit resets then.", "lemon", dt.datetime.now()
         )
     )
+    assert _stop(capsys) is None
+
+
+def test_a_settled_thread_and_one_the_lemon_started_hold_nothing(capsys):
+    _briefed(status="done")
+    path = brief_store.briefs_dir() / "lemon.md"
+    user_threads.start(path, "Just so you know.")
+    blocked = _stop(capsys)
+    assert blocked is not None
+    assert "lemonaid brief settle --self" in blocked["reason"]
+
+    now = dt.datetime.now()
+    text = brief.threads.settled(path.read_text(), 1, "a note", now)
+    path.write_text(text)
+    assert _stop(capsys) is None
+
+    asked = brief.verbs_cli.edit(
+        path, lambda text: brief.threads.started(text, "Merge?", "lemon", now)[0]
+    )
+    assert asked == ""
     assert _stop(capsys) is None
 
 
@@ -383,7 +403,7 @@ def test_a_held_turn_is_told_what_its_user_last_said_in_full(capsys):
     text = path.read_text()
     [asked] = brief.threads.entries(text)
     now = dt.datetime.now()
-    text = brief.threads.replied(text, 1, "Its limit.", "MotorHoe", now)
+    text = brief.threads.replied(text, 1, "Its limit.", "lemon", now)
     last = "Some background first. " * 5 + "\n\nWhich option?"
     path.write_text(brief.threads.replied(text, 1, last, asked.turns[0].who, now))
 

@@ -91,6 +91,7 @@ def _brief(kb: "KeybindingsConfig") -> dict[str, abc.Iterable[str]]:
         "more_detail": [kb.more_detail],
         "new_thread": [kb.new_thread],
         "next_thread": [kb.next_thread],
+        "reply_thread": [kb.reply_thread],
         "fold_thread": [kb.fold_thread],
         "delete_thread": [kb.delete_thread],
     }
@@ -100,7 +101,13 @@ def of_threads(kb: "KeybindingsConfig") -> dict[str, str]:
     """The brief view's keys for a user's threads, by action, each spelled as a browser has it."""
     return {
         action: _name(getattr(kb, action))
-        for action in ("new_thread", "next_thread", "fold_thread", "delete_thread")
+        for action in (
+            "new_thread",
+            "next_thread",
+            "reply_thread",
+            "fold_thread",
+            "delete_thread",
+        )
     }
 
 

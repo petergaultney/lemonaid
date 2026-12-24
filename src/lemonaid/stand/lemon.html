@@ -59,21 +59,26 @@ body.brief-tab:not(:has(#brief.reading, #brief.paged)) nav.tabs .briefcomments:n
 #keylist td { border:0; padding:2px 0; }
 .thread-entry.current { background:var(--surface); }
 #askbar { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:6px; }
-#askbar[hidden], #askbar form[hidden] { display:none; }
-#briefbar button { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#askbar[hidden], .threadform[hidden] { display:none; }
+#briefbar button, .threadform button { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
 #briefbar .briefcomments { margin-left:auto; }
-#askbar form { flex:1 0 100%; padding:0; }
-#askbar textarea { font-size:16px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:var(--r-m); padding:7px 10px; }
-#askbar .act { display:flex; align-items:center; gap:8px; }
-#askbar button.go { color:var(--accent-ink); background:var(--accent); }
-#askbar .said:empty { display:none; }
-#askbar .said { flex-basis:100%; color:#f2c14e; font-size:12px; }
+.threadform { flex:1 0 100%; padding:0; }
+.thread-entry .threadform { padding:0 8px 8px 0; }
+.threadform textarea { font-size:16px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:var(--r-m); padding:7px 10px; }
+.threadform .act { display:flex; align-items:center; gap:8px; }
+#briefbar button.go, .threadform button.go { color:var(--accent-ink); background:var(--accent); }
+.threadform + .said:empty { display:none; }
+.threadform + .said { display:block; flex-basis:100%; color:#f2c14e; font-size:12px; }
 #brief section.threads, .thread-entry, .thread-entry summary { scroll-margin-top:44px; }
 .thread-entry { margin:0 0 10px; padding:0 0 0 12px; border-left:3px solid var(--accent); font-size:var(--t-m); overflow-wrap:anywhere; }
 .thread-entry summary { cursor:pointer; font-weight:600; color:var(--text); }
 .thread-delete { float:right; margin:0 0 4px 10px; padding:3px 11px; background:none; border:1px solid var(--danger); border-radius:var(--r-pill); color:var(--danger); font:600 12px/18px var(--sans); cursor:pointer; }
 .thread-delete.armed { background:var(--danger); color:#fff; }
 .thread-entry.waiting { border-left-color:var(--faint); }
+.thread-entry.asks { border-left-color:#ffd60a; }
+.thread-reply { margin:4px 0 6px; padding:3px 11px; background:none; border:1px solid var(--faint); border-radius:var(--r-pill); color:var(--text-2); font:600 12px/18px var(--sans); cursor:pointer; }
+.thread-entry.current { box-shadow:0 0 0 2px var(--accent); border-radius:var(--r-s); }
+.thread-entry:has(> .threadform:not([hidden])) > .thread-reply { display:none; }
 .thread-entry .unanswered { color:var(--muted); font-style:italic; }
 .thread-entry[open] > summary { margin-bottom:6px; }
 .thread-entry[open] > summary .title { display:none; }  /* the first turn says it in full */
@@ -294,7 +299,7 @@ textarea::placeholder { color:#6b7484; }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button><button type="button" class="keys" title="this page's keys (?)" aria-label="this page's keys">?</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
+<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form class="threadform" hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button><button type="button" class="keys" title="this page's keys (?)" aria-label="this page's keys">?</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
 <div id="keylist" hidden></div>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
@@ -476,8 +481,8 @@ const clean = html => window.DOMPurify
   : escape(new DOMParser().parseFromString(html, "text/html").body.textContent);
 const drawn = (html, kind = "") => `<pre class="drawn ${kind}">${clean(html)}</pre>`;
 const drawTurn = t => `<div class="turn${t.yours ? " yours" : ""}"><div class="who"><b>${escape(t.yours ? "you" : t.who)}</b> ${escape(t.at)}</div><div class="said-here">${rich(t.text, t.yours)}</div></div>`;
-const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
-  + `${e.turns.map(drawTurn).join("")}${e.waiting ? '<div class="unanswered">No answer yet</div>' : ""}</details>`;
+const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}${e.asks ? " asks" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
+  + `${e.turns.map(drawTurn).join("")}${e.note ? `<div class="unanswered">${escape(e.note)}</div>` : ""}<button type="button" class="thread-reply">Reply</button></details>`;
 const drawSection = s => [
   drawn(s.card),
   s.summary ? `<details class="summary"${s.summary_open ? " open" : ""}><summary>${escape(s.summary_title)}</summary>${rich(s.summary)}</details>` : "",
@@ -574,6 +579,7 @@ const showView = v => {
   if (Boolean(v.working) !== working) { working = Boolean(v.working); if (lastTalk) showTalk(lastTalk); }
   const brief = JSON.stringify(v.brief);
   if (brief !== shownBrief) {
+    briefThreads.hold();
     shownBrief = brief;
     $("briefbody").innerHTML = drawBrief(v.brief);
     briefDraws += 1;
@@ -867,7 +873,7 @@ const onBrief = act => () => { if (!$("brief").getClientRects().length) briefThr
 window.groveBriefKeys({  // brief_keys.js
   keys: window.groveThreadKeys, stand: window.groveKeys, panel: $("keylist"), button: document.querySelector("#briefbar .keys"), escape,
   can: () => !$("askbar").hidden && !$("brief").matches(".paged, .reading"),  // a page or a note covers the brief
-  actions: {new_thread: onBrief(briefThreads.start), next_thread: onBrief(briefThreads.next), fold_thread: onBrief(briefThreads.fold), delete_thread: onBrief(briefThreads.remove)},
+  actions: {new_thread: onBrief(briefThreads.start), next_thread: onBrief(briefThreads.next), reply_thread: onBrief(briefThreads.reply), fold_thread: onBrief(briefThreads.fold), delete_thread: onBrief(briefThreads.remove)},
 });
 // The brief's share of the width, dragged on the divider and kept in this browser.
 const sizeKey = "lemonaid-brief-width";

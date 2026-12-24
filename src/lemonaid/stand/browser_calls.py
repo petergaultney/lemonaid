@@ -162,6 +162,12 @@ class WebApi(api.Api):
         path = _brief(channel)
         return user_threads.start(path, str(question)) if path else brief_comments.NO_BRIEF
 
+    def reply_thread(self, channel: str, number: int, question: str, said: str) -> str:
+        path = _brief(channel)
+        if path is None:
+            return brief_comments.NO_BRIEF
+        return user_threads.reply(path, int(number), str(question), str(said))
+
     def fold_thread(self, channel: str, number: int, question: str, collapsed: bool) -> str:
         path = _brief(channel)
         if path is None:
@@ -284,6 +290,7 @@ CALLS = frozenset(
         "push_unsubscribe",
         "read",
         "reframe",
+        "reply_thread",
         "say",
         "search",
         "start_thread",

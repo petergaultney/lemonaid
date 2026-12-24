@@ -12,7 +12,7 @@ from pathlib import Path
 from rich import console, terminal_theme
 from rich.text import Text
 
-from ..brief import links, render
+from ..brief import links, render, threads
 from ..inbox.tui.briefs import brief_detail
 
 WIDTH = 80  # characters, when the page doesn't say how wide its brief pane is
@@ -56,13 +56,15 @@ def _section(
                 "turns": [
                     {
                         "who": turn.who,
-                        "yours": turn.who == entry.turns[0].who,
+                        "yours": not turn.lemon,
                         "at": turn.at,
                         "text": marked(turn.text),
                     }
                     for turn in entry.turns
                 ],
                 "waiting": entry.waiting,
+                "asks": entry.asks,
+                "note": threads.note(entry),
                 "collapsed": entry.collapsed,
             }
             for entry in section.asked

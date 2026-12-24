@@ -122,5 +122,5 @@ def test_the_lemon_page_takes_the_configured_thread_keys():
     bound = keys.of_threads(KeybindingsConfig(new_thread="left_parenthesis", next_thread=""))
     page = pages.served(stand_config.StandConfig(), pages.Grove(), bound)["lemon"][0].decode()
 
-    assert '"new_thread": "(", "next_thread": "", "fold_thread": "z"' in page
+    assert '"new_thread": "(", "next_thread": "", "reply_thread": "R", "fold_thread": "z"' in page
     assert page.index("window.groveThreadKeys = ") < page.index("window.groveThreadKeys,")

@@ -1361,22 +1361,31 @@ leaves it. A lemon working in a subdirectory finds the place's `.z/`, but a `.z/
 in a lemon's working directory outside it, belongs to other work, so a place without a `.z/` of its
 own has no brief.
 
-### Replying in your user's threads
+### Threads with your user
 
-Your user can start a thread with you while reading your brief, by typing a question. It arrives in
-your mailbox and stands in your brief's `## Threads`, the reverse of `## Questions`:
+Your brief's `## Threads` holds conversations between you and your user, each a `### T<number>`. Either
+of you starts one: your user from their brief view, or by starting a chat message with `t:`, and you
+with `brief ask`:
 
 ```bash
-lemonaid brief reply --self 3 -            # reply in T3, Markdown on stdin
-lemonaid brief reply --self 3 "Because."   # or as an argument
+lemonaid brief ask --self -                # start a thread, Markdown on stdin
+lemonaid brief reply --self 3 -            # reply in T3; a short reply can be an argument instead
+lemonaid brief settle --self 3 "a remark"  # T3 needs nothing more from you; the reason is optional
 ```
 
-Your reply goes last in the thread, under your name and the time. To add to what you said, reply again.
-A heading in it becomes a bold line, so it can't split the brief; a reply that leaves a code fence or HTML comment open is refused.
-The Stop hook sends your turn back while a question has no answer, up to five times. If you can't
-answer yet, say what you know and what you are waiting for, and reply again later. The edit verbs
-refuse to remove a thread you haven't answered; your user deletes the ones they are done with.
-PRs an answer links are not watched.
+- **`brief ask`** also adds a bullet under `### Needs`, such as `- T5: Merge #12 now?`, that points your
+  user to the thread. It doesn't set your Status, so set `blocked` yourself if you can't go on. Your
+  turn can end while the thread waits for them. Their reply comes to your mailbox.
+- **`brief reply`** adds your words last, under your name and the time. To add to what you said, reply
+  again. A heading in it becomes a bold line, so it can't split the brief; a reply that leaves a code
+  fence or HTML comment open is refused.
+- **`brief settle`** collapses the thread and removes its `Needs` bullet. Use it for a message that
+  needs no reply, or once a thread you started is answered. Your user's next reply opens it again.
+
+While your user has the last word in a thread, the Stop hook sends your turn back, up to five times.
+If you can't answer yet, say what you know and what you are waiting for, and reply again later. The
+edit verbs refuse to remove such a thread; your user deletes the ones they are done with. PRs a
+thread links are not watched.
 
 ## Tasks
 
