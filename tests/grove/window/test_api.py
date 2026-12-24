@@ -29,7 +29,6 @@ def test_before_the_first_load_the_page_gets_no_grove_and_no_drop_is_taken():
     page_api, calls = _api()
 
     assert page_api.data() is None
-    assert page_api.refusal("1", "s", 3, 3) == "the grove is loading"
     assert page_api.block_refusal("1", [], 1, 0) == "the grove is loading"
     assert page_api.reframe("1", [], 1, 0) == "the grove is loading"
     assert page_api.plant("1", "s", 3, 3) == "the grove is loading"

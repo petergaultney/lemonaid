@@ -32,7 +32,7 @@ Aim = tuple[int, int] | Plot
 def _aim(grove: Grove, drag: Drag) -> Aim:
     if drag.tree:
         was = grove.arrangement.trees[(drag.block.name, drag.tree)]
-        return was.cx + drag.moved[0], was.cy + drag.moved[1]
+        return round(was.cx) + drag.moved[0], round(was.cy) + drag.moved[1]
     if drag.open >= 0:
         return _plot(grove.arrangement.open[drag.open], drag)
     return _plot(grove.arrangement.plots[drag.block.name], drag)

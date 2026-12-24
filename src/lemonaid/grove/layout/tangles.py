@@ -49,13 +49,6 @@ def refusal(block: Block, arrangement: arrange.Arrangement, key: str) -> str:
     return footing.refusal(tree, plot, s.cx, s.cy) or in_the_way(block, arrangement, key)
 
 
-def refusal_at(block: Block, arrangement: arrange.Arrangement, key: str, x: int, y: int) -> str:
-    """`refusal` for tree *key* moved to (*x*, *y*) in its plot, as a drag previews a drop."""
-    standing = arrangement.trees[(block.name, key)]
-    moved = {**arrangement.trees, (block.name, key): dataclasses.replace(standing, cx=x, cy=y)}
-    return refusal(block, dataclasses.replace(arrangement, trees=moved), key)
-
-
 def spot_key(spots: dict[str, Any], tree: Tree) -> str:
     """The key *tree*'s saved spot is under: a lead tree stands at its block's lead spot."""
     return lead_spot.KEY if tree.lead and lead_spot.KEY in spots else tree.key
@@ -71,7 +64,7 @@ def check(
     stand anywhere but that spot, or where `refusal` turns it down, or if *after* would tangle a
     tree that *before* left clear, or push a tree whose spot didn't change from it, or leave one
     that stood on its block's ground off the block's new shape. The packhouse, which stands its bays
-    in order, isn't checked.
+    in order, isn't checked, and a spot chosen in the window only for being on its block's ground.
     """
     blocks = tuple(blocks)
     was, now = arrange.arrange(blocks, before)[0], arrange.arrange(blocks, after)[0]
@@ -91,7 +84,11 @@ def check(
             if moved and "x" in spot:
                 asked = dataclasses.replace(s, cx=spot["x"], cy=spot["y"])
                 stood = dataclasses.replace(now, trees={**now.trees, (block.name, tree.key): asked})
-                problem = refusal(block, stood, tree.key)
+                if spot.get("window"):
+                    on_block = ground.inside(plot, plot.x + spot["x"], plot.y + spot["y"])
+                    problem = "" if on_block else "its trunk would be off the block"
+                else:
+                    problem = refusal(block, stood, tree.key)
                 if not problem and (s.cx, s.cy) != (asked.cx, asked.cy):
                     problem = "the grove would move it from there"
                 if problem:

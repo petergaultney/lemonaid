@@ -97,16 +97,12 @@ class Api:
         """Put the window back over the terminal, for this set of displays."""
         self._stick()
 
-    def refusal(self, digit: str, key: str, x: int, y: int) -> str:
-        grove = self._shared.grove
-        return data.refusal(grove, digit, key, int(x), int(y)) if grove else "the grove is loading"
-
-    def plant(self, digit: str, key: str, x: int, y: int) -> str:
+    def plant(self, digit: str, key: str, x: float, y: float) -> str:
         grove = self._shared.grove
         if grove is None:
             return "the grove is loading"
 
-        problem = data.plant(grove, digit, key, int(x), int(y))
+        problem = data.plant(grove, digit, key, float(x), float(y))
         if not problem:
             self._refresh()
         return problem

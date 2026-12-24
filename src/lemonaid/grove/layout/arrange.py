@@ -21,8 +21,8 @@ _STUMP_NAMED_FOR = 2 * 3600  # a stump shows its tree's name, and a few dead lea
 class Stump(NamedTuple):
     """A free spot, where a tree whose session ended stood."""
 
-    cx: int
-    cy: int
+    cx: float
+    cy: float
     gone_since: float
     label: str  # the name of the tree that stood there while it's recent, else ""
     key: str  # that tree's key, which its saved spot is kept under
@@ -117,12 +117,12 @@ def _toward_middle(plot: Plot, saved: dict[str, Any]) -> tuple[float, float] | N
 
 def _off(w: int, h: int, spot: dict[str, Any]) -> bool:
     """Whether a tree's spot reaches past a *w* by *h* plot, but for a crown rising above it: the
-    ground placement gave it, or, for a spot saved without one, its middle.
+    ground placement gave it, or, for a spot saved without one or chosen in the window, its middle.
     """
     if "x" not in spot:
         return True  # waiting to stand afresh
-    if "w" not in spot:
-        return not (0 <= spot["x"] <= w and 0 <= spot["y"] <= h)
+    if "w" not in spot or spot.get("window"):
+        return not (-0.5 <= spot["x"] <= w and -0.5 <= spot["y"] <= h)  # as `ground.inside` starts
 
     x, y = spot["x"] - spot["w"] // 2, spot["y"] - spot["top"]
     return x < 0 or spot["y"] < 0 or x + spot["w"] > w or y + spot["h"] > h

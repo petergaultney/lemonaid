@@ -6,6 +6,7 @@ doesn't move moves with its block. The proposal's roads and stream are left out.
 
 import copy
 import itertools
+import math
 from collections import abc
 from typing import Any, NamedTuple
 
@@ -67,9 +68,17 @@ def _replant(changed: dict[str, Any], proposed: dict[str, Any], group: str) -> N
         if spot.get("gone_since") or "x" not in spot:
             continue
 
-        if any(isinstance(spot.get(c), bool) or not isinstance(spot.get(c), int) for c in "xy"):
-            raise edit.EditError(f"{_name(group)}: tree {key!r} needs whole-number x and y")
+        if any(
+            isinstance(spot.get(c), bool)
+            or not isinstance(spot.get(c), int | float)
+            or not math.isfinite(spot[c])
+            for c in "xy"
+        ):
+            raise edit.EditError(f"{_name(group)}: tree {key!r} needs numbers for x and y")
         live.update(x=spot["x"], y=spot["y"])
+        live.pop("window", None)
+        if spot.get("window") is True:  # not planted in the proposal since the window chose it
+            live["window"] = True
 
 
 def apply(saved: dict[str, Any], proposed: dict[str, Any], blocks: abc.Iterable[Block]) -> Applied:

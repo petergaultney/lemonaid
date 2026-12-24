@@ -1,7 +1,6 @@
 """What the grove window shows, and the gardening it asks for of its blocks, trees and bare trees.
 
-Reads the live grove without saving anything; only a dropped tree writes the layout, through
-the same rule `lemonaid grove plant` follows.
+Reads the live grove without saving anything; only a drop writes the layout.
 """
 
 from collections import abc
@@ -10,8 +9,8 @@ from ...config import Config
 from ...inbox import watcher_service
 from ...lemon_watchers.common import detect_terminal_switch_source
 from .. import as_json
-from ..draw import bars, tree_stats
-from ..layout import arrange, edit, landmarks, state, tangles
+from ..draw import bars, ground, tree_stats
+from ..layout import arrange, edit, landmarks, state
 from ..model import Block
 from ..source import live
 from ..tui import drop, frame, garden, keys
@@ -64,40 +63,25 @@ def search(grove: Grove, text: str) -> list[dict]:
     ]
 
 
-def refusal(grove: Grove, digit: str, key: str, x: int, y: int) -> str:
-    """Why tree *key* of block *digit* can't stand at (*x*, *y*) in its plot, or "": the spot itself,
-    then everything saving it checks, such as a lead tree standing nearest the packhouse, judged on a
-    copy of the layout the window drew."""
+def plant(grove: Grove, digit: str, key: str, x: float, y: float) -> str:
+    """Stand the tree at (*x*, *y*) in the live layout; returns why it didn't, or "". The page has
+    judged the spot by the trees it draws (footing.js), so only what any grove needs of a spot is
+    checked here."""
     block = next((b for b in grove.blocks if b.digit == digit), None)
-    if block is None or not any(t.key == key for t in block.trees):
+    tree = next((t for t in block.trees if t.key == key), None) if block else None
+    if block is None or tree is None:
         return "that tree is gone"
     if grove.arrangement.plots[block.name].texture == "house":
         return "the packhouse's bays stay in order"
 
-    problem = tangles.refusal_at(block, grove.arrangement, key, x, y)
-    if problem:
-        return problem
-
-    try:
-        tangles.plant(grove.blocks, grove.saved, block, {key: (x, y)})
-    except edit.EditError as error:
-        return str(error)
-    return ""
-
-
-def plant(grove: Grove, digit: str, key: str, x: int, y: int) -> str:
-    """Stand the tree at (*x*, *y*) in the live layout; returns why it didn't, or ""."""
-    problem = refusal(grove, digit, key, x, y)
-    if problem:
-        return problem
-
-    block = next(b for b in grove.blocks if b.digit == digit)
-
     def stand(saved: dict) -> dict:
         # The window reads without saving, so a tree no grove has saved yet has a spot only once
         # the saved layout is arranged with today's blocks, here, under the layout's lock.
-        laid_out = arrange.arrange(grove.blocks, landmarks.as_drawn(saved, grove.saved))[1]
-        return tangles.plant(grove.blocks, laid_out, block, {key: (x, y)})
+        found, laid_out = arrange.arrange(grove.blocks, landmarks.as_drawn(saved, grove.saved))
+        plot = found.plots[block.name]
+        if not ground.inside(plot, plot.x + x, plot.y + y):
+            raise edit.EditError("its trunk would be off the block")
+        return edit.place_tree(laid_out, block.name, key, tree.lead, x, y, by_window=True)
 
     try:
         state.update(stand)
