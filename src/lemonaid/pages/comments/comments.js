@@ -1,6 +1,7 @@
 // Comments on a lemon's page (docs/pages.md#comments). The stand adds this script to each HTML file
 // it serves, with who is reading in the script element's data. It draws in a shadow root of its
 // own, and marks text with the browser's highlights, so the page's elements stay as they were.
+import {passPrefix} from "./pass_prefix.js";
 import {t as annotate} from "./penciled.js";
 
 const POLL_MS = 4000;
@@ -135,6 +136,7 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
   };
   lifted();
   const root = host.attachShadow({mode: "open"});
+  root.addEventListener("keydown", passPrefix);  // the stop below would keep it from the window
   for (const type of ["keydown", "keyup", "keypress", "input", "paste", "pointerdown", "mousedown", "click", "wheel"])
     root.addEventListener(type, event => event.stopPropagation());  // the page's shortcuts stay its own
   // The stand (lemon_pages.js) holds back a new version of the page while there is unsent text here,

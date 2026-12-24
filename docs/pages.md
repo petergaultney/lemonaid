@@ -7,7 +7,7 @@ A lemon can build you a web app and put it where its brief is: on its page in th
 - a tool, such as a calculator, a planner or a simulator you can turn the knobs on;
 - an interface to the lemon itself: a form, a checklist to tick through, a choice among drafts, whose answers the page saves and the lemon is woken to read.
 
-The lemon can replace a page as often as it likes. A view with comments shows a "new version" bar with a Reload button (or Shift+R, while the page has focus) at the top of the page (above the Comments button on a phone), and reloading keeps where you were scrolled to. Inside the stand, a view without comments loads the new version by itself; a page opened alone without comments has to be reloaded by hand.
+The lemon can replace a page as often as it likes. A view with comments shows a "new version" bar with a Reload button (or Shift+R, while the page has focus) at the top of the page (above the Comments button on a phone), and reloading keeps where you were scrolled to. Inside the stand, a view without comments loads the new version by itself; a page opened alone without comments has to be reloaded by hand. The stand's [prefix key](stand.md) still works with the focus in a page.
 
 ## Making one
 

@@ -25,6 +25,7 @@ _FILES = {
 }
 _COMMENTS = (
     "comments.js",
+    "pass_prefix.js",
     "penciled.js",
 )  # the pages' comment panel, which the vault reader starts on a note
 _MANIFEST = "manifest.webmanifest"  # what a phone installs the grove as

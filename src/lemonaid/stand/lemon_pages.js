@@ -31,6 +31,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     else tab.removeAttribute("data-pages");
     tab.classList.toggle("fresh", pages.some(fresh));
   };
+  const drop = () => window.grovePassedKeys?.drop();  // the page that pressed the prefix may never send its next key
   const address = page => `p/${page.token}/?v=${page.changed}`;  // a new `changed` is a replaced page: load it again
   const showing = page => said.version ?? frame.getAttribute("src")?.split("?v=")[1];  // the version the document says it drew, since the server serves the newest for any ?v=
   const look = () => {
@@ -59,10 +60,12 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
   const listen = made => made.addEventListener("load", () => {
     if (made !== frame || made.getAttribute("src") === null) return;
 
+    drop();
     clearTimeout(silence);
     mute = false;
     silence = setTimeout(() => settle(() => { mute = true; plain = !heard; said = {}; }), SILENT_MS);
     made.contentWindow.postMessage({lemonaidAsks: true}, "*");
+    if (window.grovePassedKeys) made.contentWindow.postMessage({lemonaidPrefix: window.grovePassedKeys.prefix}, "*");
     if (back) made.contentWindow.postMessage({lemonaidScroll: back}, "*");
     back = null;
     const sheet = (() => { try { return Number(localStorage.getItem(SHEET)); } catch { return 0; } })();
@@ -84,6 +87,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
       else {  // changing a loaded frame's src adds a back-history entry; a new frame's first load doesn't
         const next = frame.cloneNode(false);
         next.setAttribute("src", src);
+        drop();
         frame.replaceWith(next);
         frame = next;
         listen(frame);
@@ -104,6 +108,9 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     frame.contentWindow.postMessage({lemonaidReloadKey: true}, "*");
   });
   window.addEventListener("message", event => {
+    const passed = event.source === frame.contentWindow && document.activeElement === frame && event.data?.lemonaidKey;  // only a focused page has keys to pass
+    if (passed && typeof passed.key === "string") window.grovePassedKeys?.take({key: passed.key, ctrlKey: passed.ctrlKey === true});
+    if (event.source === frame.contentWindow && event.data?.lemonaidKeyDrop) drop();
     const again = event.source === frame.contentWindow && event.data?.lemonaidReload;
     if (again && again.root === true && /^\d+$/.test(String(again.version)) && frame.getAttribute("src")?.startsWith(`p/${again.page}/`)) {
       back = Array.isArray(again.scroll) ? again.scroll.map(Number) : null;
@@ -164,6 +171,7 @@ window.grovePages = (channel, pane, chips, firstFrame, tab, opened) => {
     reveal();
     pane.classList.toggle("paged", Boolean(page));
     frame.hidden = !page;
+    if (!page) drop();
     mark();
     if (!page) return;
 

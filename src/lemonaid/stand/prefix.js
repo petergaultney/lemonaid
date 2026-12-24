@@ -70,8 +70,8 @@
     const native = "groveNative" in window ? window.groveNative : window.pywebview && window.pywebview.api;
     if (!(native && native.next_grove && await native.next_grove())) window.grovePick();
   };
-  let armed = false;
-  document.addEventListener("keydown", event => {
+  let armed = false, framed = false;  // framed: it was a lemon page's key that armed it
+  const take = event => {
     if (event.isComposing || ["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
     if (!armed && !is(event, p)) return;
 
@@ -85,5 +85,16 @@
     else if (is(event, typed) && !p.ctrl) typeIn(prefix);
     else if (is(event, toBrief)) document.dispatchEvent(new CustomEvent("grove-brief"));
     else if (event.key === "g" && !event.ctrlKey) switchGroves();
-  }, true);
+  };
+  document.addEventListener("keydown", event => { framed = false; take(event); }, true);
+  // For a lemon's page in a frame (lemon_pages.js). Its keys are handed to this handler alone, not
+  // dispatched as events, so a page can't press any other key of the stand's.
+  window.grovePassedKeys = {
+    prefix: p,
+    take: ({key, ctrlKey}) => {
+      take({key, ctrlKey, preventDefault() {}, stopImmediatePropagation() {}});
+      framed = armed;
+    },
+    drop: () => { if (framed) armed = framed = false; },  // a prefix pressed in the stand itself stays
+  };
 })();

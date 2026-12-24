@@ -17,6 +17,7 @@ from . import log, readers, threads, told
 PATH = f"{store.RESERVED}/comments"
 SCRIPT = f"{store.RESERVED}/comments.js"
 ANCHORS = f"{store.RESERVED}/penciled.js"
+KEYS = f"{store.RESERVED}/pass_prefix.js"
 COMMENTED = frozenset({".html", ".htm"})
 
 _MAX_SENT = 128 * 1024

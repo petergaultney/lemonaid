@@ -98,3 +98,30 @@ test("the grove goes back to the brief tab a lemon was last showing", () => {
 
   assert.equal(context.location.href, "http://h/lemon?channel=claude%3Aabc&tab=brief");
 });
+
+test("a lemon page's keys act as the stand's own", async () => {
+  const calls = [];
+  let keydown = null;
+  const context = {
+    location: {pathname: "/lemon", search: ""}, localStorage: {getItem: () => null, setItem: () => {}},
+    document: {addEventListener: (kind, run) => { if (kind === "keydown") keydown = run; }, referrer: ""},
+    groveKeys: {prefix: "`", home: "prefix", literal: "h", brief: "b"},
+    grovePick: () => calls.push("picker"),
+  };
+  context.window = context;
+  vm.runInNewContext(prefix, context);
+  context.grovePassedKeys.take({key: "g", ctrlKey: false});  // not armed
+  context.grovePassedKeys.take({key: "`", ctrlKey: false});
+  context.grovePassedKeys.take({key: "g", ctrlKey: false});
+  context.grovePassedKeys.take({key: "`", ctrlKey: false});
+  context.grovePassedKeys.drop();
+  context.grovePassedKeys.take({key: "g", ctrlKey: false});
+
+  // The stand's own prefix is not a page's to drop.
+  const press = key => keydown({key, ctrlKey: false, preventDefault() {}, stopImmediatePropagation() {}});
+  press("`");
+  context.grovePassedKeys.drop();
+  press("g");
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(calls, ["picker", "picker"]);
+});

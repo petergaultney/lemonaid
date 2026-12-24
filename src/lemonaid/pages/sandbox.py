@@ -24,6 +24,7 @@ _OWN = {
     f"{store.RESERVED}/page.js": (__package__, "page.js"),
     web.SCRIPT: (web.__package__, "comments.js"),
     web.ANCHORS: (web.__package__, "penciled.js"),
+    web.KEYS: (web.__package__, "pass_prefix.js"),
 }
 _STATE = f"{store.RESERVED}/state/"
 _CORS = {"Access-Control-Allow-Origin": "null"}  # a sandboxed page's origin, for its store

@@ -440,3 +440,35 @@ test("Shift+R in the stand is passed to the page's frame, unless it is typing or
   press({tagName: "DIV"});
   assert.equal(heard.filter(m => m.lemonaidReloadKey).length, 1);
 });
+
+test("only the shown page hands the stand its keys, and never as events of the stand's own", () => {
+  const {pages, live, context, heard} = page("?page=cost");
+  const taken = [];
+  context.grovePassedKeys = {prefix: {ctrl: false, key: "`"}, take: key => taken.push(key), drop: () => taken.push("drop")};
+  pages.show(listed);
+  heard.message({source: {}, data: {lemonaidKey: {key: "`", ctrlKey: false}}});
+  heard.message({source: live().contentWindow, data: {lemonaidKey: {key: "`", ctrlKey: false}}});  // not focused
+  context.document.activeElement = live();
+  heard.message({source: live().contentWindow, data: {lemonaidKey: {key: "`", ctrlKey: false}}});
+  context.document.activeElement = null;
+  heard.message({source: live().contentWindow, data: {lemonaidKeyDrop: true}});
+  assert.equal(JSON.stringify(taken), JSON.stringify([{key: "`", ctrlKey: false}, "drop"]));
+});
+
+test("a page that is replaced, reloads or is taken away leaves no prefix pending", () => {
+  const {pages, live, context, waited} = page("?page=cost");
+  let drops = 0;
+  context.grovePassedKeys = {prefix: {ctrl: false, key: "`"}, drop: () => { drops += 1; }};
+  pages.show(listed);
+  live().loaded();
+  waited();  // it has no comments, so a new version is loaded at once
+  const before = drops;
+  pages.show([{...listed[0], changed: "6", latest: "6"}, listed[1]]);
+  assert.equal(drops, before + 1);
+
+  live().loaded();  // as when a document reloads itself in its frame
+  assert.equal(drops, before + 2);
+
+  pages.show([]);
+  assert.equal(drops, before + 3);
+});
