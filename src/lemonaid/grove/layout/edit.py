@@ -135,9 +135,18 @@ def reframe(saved: dict[str, Any], group: str, x: int, y: int, w: int, h: int) -
 
 
 def place_tree(
-    saved: dict[str, Any], group: str, key: str, lead: bool, x: int, y: int
+    saved: dict[str, Any],
+    group: str,
+    key: str,
+    lead: bool,
+    x: float,
+    y: float,
+    by_window: bool = False,
 ) -> dict[str, Any]:
-    """Stand tree *key* at (*x*, *y*) in its plot; a *lead* tree's spot is the block's lead spot."""
+    """Stand tree *key* at (*x*, *y*) in its plot; a *lead* tree's spot is the block's lead spot.
+    *by_window* marks a spot the grove window chose by the trees it draws, which the layout keeps
+    however close the terminal grove's bigger footprints say it is.
+    """
     changed = copy.deepcopy(saved)
     spots = changed["trees"].get(group, {})
     spot = spots.get(lead_spot.KEY) if lead and lead_spot.KEY in spots else spots.get(key)
@@ -145,6 +154,9 @@ def place_tree(
         raise EditError(f"No spot for tree {key!r} in {group or 'no group'}")
 
     spot.update(x=x, y=y)
+    spot.pop("window", None)
+    if by_window:
+        spot["window"] = True
     return changed
 
 

@@ -253,7 +253,6 @@ CALLS = frozenset(
         "push_unsubscribe",
         "read",
         "reframe",
-        "refusal",
         "say",
         "search",
         "stop",

@@ -4,8 +4,9 @@ from pathlib import Path
 import pytest
 
 from lemonaid.config import load_config
-from lemonaid.grove.layout import state
+from lemonaid.grove.layout import state, tangles
 from lemonaid.grove.source import blocks, inputs, live
+from lemonaid.grove.tui import drop, garden, tree_nudge
 from lemonaid.grove.window import data
 from tests.grove.shared import block, plot_data, stream_saved, tree
 
@@ -38,20 +39,114 @@ def test_a_dropped_tree_is_saved_where_it_was_dropped(monkeypatch):
     s = state.load()["trees"]["a"]["s"]
     x, y = s["x"] + 2, s["y"]
 
-    assert data.refusal(grove, "1", "s", x, y) == ""
     assert data.plant(grove, "1", "s", x, y) == ""
     assert (state.load()["trees"]["a"]["s"]["x"], state.load()["trees"]["a"]["s"]["y"]) == (x, y)
 
 
-def test_a_tree_dropped_on_another_or_off_its_block_is_refused_and_not_saved(monkeypatch):
+def test_a_tree_dropped_off_its_block_is_refused_and_not_saved(monkeypatch):
     grove = _grove(monkeypatch)
     before = state.load()
-    s = before["trees"]["a"]["s"]
 
-    assert "stands there" in data.plant(grove, "1", "t", s["x"], s["y"])
-    assert data.refusal(grove, "1", "t", 500, 3)
-    assert data.refusal(grove, "9", "t", 3, 3) == "that tree is gone"
+    assert "off the block" in data.plant(grove, "1", "t", 500, 3)
+    assert data.plant(grove, "9", "t", 3, 3) == "that tree is gone"
     assert state.load() == before
+
+
+def _spots(grove):
+    return {key: (s.cx, s.cy) for (_, key), s in grove.arrangement.trees.items()}
+
+
+def test_trees_dropped_closer_than_the_terminal_grove_stands_them_stay_there(monkeypatch):
+    grove = _grove(monkeypatch)
+    block_a = grove.blocks[0]
+
+    assert data.plant(grove, "1", "s", 20.25, 6.5) == ""
+    assert data.plant(data.load(load_config()), "1", "t", 21.5, 6.75) == ""
+    placed = data.load(load_config())
+    assert tangles.tangled(block_a, placed.arrangement)  # by the terminal grove's own measure
+    wanted = {"s": (20.25, 6.5), "t": (21.5, 6.75)}
+    assert _spots(placed) == wanted
+    assert _spots(live.fresh(load_config(), None)) == wanted  # an open terminal grove saves too
+    assert _spots(data.load(load_config())) == wanted
+
+
+def test_a_tree_the_window_placed_keeps_its_neighbor_in_place(monkeypatch):
+    grove = _grove(monkeypatch)
+    x, y = _spots(grove)["t"]
+
+    assert data.plant(grove, "1", "s", x + 0.75, y) == ""
+    assert _spots(live.fresh(load_config(), None)) == {"s": (x + 0.75, y), "t": (x, y)}
+
+
+def _shows(monkeypatch, *trees):
+    """The grove window's view of one 40 by 10 block of *trees*, with no packhouse."""
+    monkeypatch.setattr(blocks, "blocks", lambda *_args, **_kw: (block("a", "1", *trees),))
+    Path(os.environ["LEMONAID_CONFIG"]).write_text("[tui]\ngrove_packhouse = false\n")
+    if not state.path().exists():
+        state.save(
+            {"version": state.VERSION} | stream_saved({"a": plot_data(2, 2, 40, 10, seed=0)})
+        )
+    return live.fresh(load_config(), None)
+
+
+@pytest.mark.parametrize("spot", [(20, -0.25), (1.25, 7.75), (37, 6)])
+def test_a_tree_dropped_at_its_blocks_edge_stays_there(monkeypatch, spot):
+    assert data.plant(_shows(monkeypatch, tree("t")), "1", "t", *spot) == ""
+
+    assert _spots(_shows(monkeypatch, tree("t"))) == {"t": spot}
+    assert _spots(data.load(load_config())) == {"t": spot}
+
+
+def test_a_blocks_first_lead_leaves_a_tree_the_window_placed(monkeypatch):
+    assert data.plant(_shows(monkeypatch, tree("t")), "1", "t", 37, 6) == ""
+
+    after = _spots(_shows(monkeypatch, tree("t"), tree("head", lead=True)))
+    assert after["t"] == (37, 6) and after["head"] != (37, 6)
+    assert "window" not in state.load()["trees"]["a"][":lead"]
+
+
+@pytest.mark.parametrize("key,stays", [("right", False), ("shift+up", False), ("left", True)])
+def test_an_arrow_moves_a_tree_out_of_a_corner_the_terminal_grove_would_refuse(
+    monkeypatch, key, stays
+):
+    assert data.plant(_shows(monkeypatch, tree("t")), "1", "t", 1.25, 7.75) == ""
+
+    grove = _shows(monkeypatch, tree("t"))
+    drag, problem = tree_nudge.nudged(
+        grove, tree_nudge.start(grove, "1", "t"), tree_nudge.step(key)
+    )
+    assert bool(problem) == stays
+    if stays:
+        return
+
+    state.update(drop.drop(grove, drag))
+    x, y = 1 + drag.moved[0], 8 + drag.moved[1]
+    assert _spots(_shows(monkeypatch, tree("t"))) == {"t": (x, y)}
+    assert x > 1 and y < 8
+
+
+def test_the_terminal_grove_moves_a_tree_the_window_placed_by_its_own_rule(monkeypatch):
+    grove = _grove(monkeypatch)
+    assert data.plant(grove, "1", "s", 20.25, 6.5) == ""
+
+    grove = live.fresh(load_config(), None)
+    drag = garden.Drag(grove.blocks[0], "s", frozenset(), (0, 0), (1.0, 1.0), moved=(2, 0))
+    assert drop.refused(grove, drag) == ""
+    state.update(drop.drop(grove, drag))
+    spot = state.load()["trees"]["a"]["s"]
+    assert (spot["x"], spot["y"]) == (22, 6) and "window" not in spot
+
+
+def test_a_block_resized_around_a_tree_the_window_placed_keeps_it_on_its_ground(monkeypatch):
+    grove = _grove(monkeypatch)
+    assert data.plant(grove, "1", "s", 3.25, 6.5) == ""  # its crown past the block's left edge
+
+    grove = data.load(load_config())
+    assert data.reframe(grove, "1", ["left"], 1, 0) == ""
+    assert _spots(data.load(load_config()))["s"] == (2.25, 6.5)
+    moved = data.load(load_config())
+    assert data.reframe(moved, "1", ["left"], 4, 0) == ""
+    assert _spots(data.load(load_config()))["s"][0] > 0
 
 
 def test_the_window_shows_what_grove_show_json_prints_with_colors_leads_and_landmarks(monkeypatch):
@@ -130,7 +225,6 @@ def test_a_tree_no_grove_has_saved_yet_can_be_dropped(monkeypatch):
     x, y = standing.cx + 2, standing.cy
 
     assert "s" not in state.load()["trees"].get("a", {})
-    assert data.refusal(grove, "1", "s", x, y) == ""
     assert data.plant(grove, "1", "s", x, y) == ""
     assert (state.load()["trees"]["a"]["s"]["x"], state.load()["trees"]["a"]["s"]["y"]) == (x, y)
 
@@ -189,7 +283,6 @@ def test_a_lead_tree_can_be_moved_farther_from_the_packhouse(
     head = grove.arrangement.trees[("west", "head")]
     away = (head.cx - 30, head.cy)  # the packhouse is to the east
 
-    assert data.refusal(grove, "1", "head", *away) == ""
     assert data.plant(grove, "1", "head", *away) == ""
     lead = data.load(load_config()).arrangement.trees[("west", "head")]
     assert (lead.cx, lead.cy) == away

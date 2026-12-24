@@ -8,7 +8,9 @@ from ..model import Tree
 from . import new_spots, placement
 
 
-def footprint(tree: Tree, label: str, letter: str, size: float, x: int, y: int) -> placement.Rect:
+def footprint(
+    tree: Tree, label: str, letter: str, size: float, x: float, y: float
+) -> placement.Rect:
     """The ground a tree standing at (*x*, *y*) covers, crown and tag."""
     shape = trees.shape(dataclasses.replace(tree, label=label), letter, size)
     width = new_spots.units_wide(shape)

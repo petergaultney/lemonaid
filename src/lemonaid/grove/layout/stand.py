@@ -15,8 +15,8 @@ _FORGET_SPOTS_AFTER = 30 * 86400
 
 @dataclasses.dataclass(frozen=True)
 class Standing:
-    cx: int  # the crown's center, relative to the plot
-    cy: int
+    cx: float  # the crown's center, relative to the plot; whole units but where the window put it
+    cy: float
     letter: str  # `l` while the tree holds the group's lead
     label: str
     size: float  # 1 for a grown tree in a roomy block
@@ -90,6 +90,7 @@ def _untangle(
         (t, room.footprint(t, short[t.key], "x", sizes.SMALLEST, at["x"], at["y"]))
         for t in oldest_first
         for at in [lead_spot.standing_at(t, spots)]
+        if not at.get("window")  # chosen by the trees the window draws, not by these footprints
     ):
         letter = spots[tree.key]["letter"]
         others = {k: v for k, v in spots.items() if k != tree.key}

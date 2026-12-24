@@ -72,7 +72,8 @@ def reserve(
     toward: tuple[float, float],
 ) -> None:
     """Set the lead spot, once: free ground nearest the packhouse, or, when another tree stands
-    nearer, that tree's spot, the tree moving to fresh ground and keeping its letter.
+    nearer, that tree's spot, the tree moving to fresh ground and keeping its letter. A tree the
+    window placed is never moved for it.
     """
     free = _free(lead, short[lead.key], drawn[lead.key], plot, spots, toward)
 
@@ -84,7 +85,11 @@ def reserve(
     )
 
     nearer = min(
-        (t for t in block.trees if not t.lead and away(spots[t.key]) < away(free)),
+        (
+            t
+            for t in block.trees
+            if not t.lead and not spots[t.key].get("window") and away(spots[t.key]) < away(free)
+        ),
         key=lambda t: away(spots[t.key]),
         default=None,
     )

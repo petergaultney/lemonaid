@@ -106,3 +106,33 @@ def test_a_rounder_plot_cannot_leave_an_unmoved_tree_off_its_ground():
 
     with pytest.raises(edit.EditError, match="^a: tree t.s trunk would be off"):
         proposal.apply(saved, proposed, _BLOCKS)
+
+
+def test_a_tree_the_window_placed_keeps_its_spot_until_the_proposal_plants_it():
+    saved = edit.place_tree(_saved(), "a", "t", False, 20.25, 6.5, by_window=True)
+    saved = edit.place_tree(saved, "a", "u", False, 21.5, 6.5, by_window=True)
+    proposed = copy.deepcopy(saved)
+
+    applied = proposal.apply(saved, proposed, _BLOCKS).layout
+    assert (_spot(applied, "a", "t"), _spot(applied, "a", "u")) == ((20.25, 6.5), (21.5, 6.5))
+
+    planted = edit.place_tree(proposed, "a", "t", False, 21, 6)
+    with pytest.raises(edit.EditError, match="stands there"):
+        proposal.apply(saved, planted, _BLOCKS)
+
+
+def test_a_tree_spot_that_is_no_number_is_refused():
+    proposed = _proposed()
+    proposed["trees"]["a"]["t"]["x"] = float("nan")
+
+    with pytest.raises(edit.EditError, match="needs numbers"):
+        proposal.apply(_saved(), proposed, _BLOCKS)
+
+
+def test_a_window_spot_edited_off_its_block_in_the_proposal_is_refused():
+    saved = edit.place_tree(_saved(), "a", "t", False, 20.25, 6.5, by_window=True)
+    proposed = copy.deepcopy(saved)
+    proposed["trees"]["a"]["t"]["x"] = 500
+
+    with pytest.raises(edit.EditError, match="off the block"):
+        proposal.apply(saved, proposed, _BLOCKS)
