@@ -7,11 +7,11 @@ so they never count.
 
 import re
 
+from ..hooks import session_brief
 from ..log import get_logger
-from ..messages import user_threads
-from . import session_brief
+from . import user
 
-_log = get_logger("hooks.chat_threads")
+_log = get_logger("threads.chat")
 
 _THREAD = re.compile(r"\s*t:\s+(?P<said>\S.*)", re.IGNORECASE | re.DOTALL)
 
@@ -24,9 +24,7 @@ def note(data: dict, harness: str) -> str:
         return ""
 
     path = session_brief.attached(data, harness)
-    number, problem = (
-        user_threads.added(path, asked["said"].strip()) if path else (0, "you have no brief")
-    )
+    number, problem = user.added(path, asked["said"].strip()) if path else (0, "you have no brief")
     if problem:
         _log.warning("did not save a chat message as a thread: %s", problem)
         return (
@@ -35,6 +33,6 @@ def note(data: dict, harness: str) -> str:
         )
 
     return (
-        f"lemonaid saved this message in your brief as T{number}. {user_threads.how(number)}"
+        f"lemonaid saved this message in your brief as T{number}. {user.how(number)}"
         " In chat, give only the short version."
     )

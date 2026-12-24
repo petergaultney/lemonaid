@@ -4,9 +4,10 @@ import datetime
 
 import pytest
 
-from lemonaid.brief import identity, names, reroll, store, threads
+from lemonaid.brief import identity, names, reroll, store
 from lemonaid.config import get_config_path
 from lemonaid.inbox import db
+from lemonaid.threads import editing, reading
 
 
 def _name_command(command: str) -> None:
@@ -120,14 +121,14 @@ def test_a_reroll_refuses_a_name_whose_old_order_id_is_taken():
 def test_a_renamed_lemon_keeps_its_own_turns_in_its_threads():
     now = datetime.datetime(2026, 12, 24, 14, 50)
     path = store.create("A lemon", datetime.date(2026, 12, 24))
-    name = threads.lemon_name(path.read_text())
-    store.edit(path, lambda text: threads.started(text, f"Ask {name}?", "Ada", now)[0])
-    store.edit(path, lambda text: threads.replied(text, 1, "Yes.", name, now))
+    name = reading.lemon_name(path.read_text())
+    store.edit(path, lambda text: editing.started(text, f"Ask {name}?", "Ada", now)[0])
+    store.edit(path, lambda text: editing.replied(text, 1, "Yes.", name, now))
 
     with db.connect() as conn:
         reroll.reroll(conn, path, "MotorHoe")
 
-    [entry] = threads.entries(path.read_text())
+    [entry] = reading.entries(path.read_text())
     assert [(t.who, t.lemon) for t in entry.turns] == [("Ada", False), ("MotorHoe", True)]
-    assert entry.question == f"Ask {name}?"
+    assert entry.title == f"Ask {name}?"
     assert not entry.waiting

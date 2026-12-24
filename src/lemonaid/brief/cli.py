@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import lemonaid.tasks.briefs.ensure_cli
+import lemonaid.threads.cli
 
 from ..config import load_config
 from ..inbox import db, emoji
@@ -28,7 +29,6 @@ from . import (
     pr,
     render,
     reparent_cli,
-    reply_cli,
     session,
     sidebar,
     statuses_cli,
@@ -261,7 +261,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     show_parser.set_defaults(func=cmd_show)
 
-    reply_cli.add_parsers(brief_subparsers)
+    lemonaid.threads.cli.add_parsers(brief_subparsers)
     docs_cli.add_parser(brief_subparsers)
     lemons_cli.add_parser(brief_subparsers)
     statuses_cli.add_parser(brief_subparsers)

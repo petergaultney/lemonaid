@@ -4,10 +4,10 @@ import asyncio
 
 from textual.widgets import Input, Markdown
 
-from lemonaid.brief import threads
 from lemonaid.inbox.tui.briefs import brief_threads
 from lemonaid.inbox.tui.briefs.brief_questions import AnswerScreen
 from lemonaid.inbox.tui.briefs.brief_view import BriefView
+from lemonaid.threads import reading
 
 from .test_brief_question_keys import _attached_brief, _messages, _popup
 
@@ -34,7 +34,7 @@ def test_a_typed_question_goes_into_the_brief_and_to_the_lemon():
 
     asyncio.run(run())
 
-    assert [e.question for e in threads.unanswered(path.read_text())] == ["Why [30] seconds?"]
+    assert [e.title for e in reading.unanswered(path.read_text())] == ["Why [30] seconds?"]
     [message] = _messages(inbox)
     assert message.startswith("T1, a thread from your brief view: Why [30] seconds?")
     assert "lemonaid brief reply --self 1 -" in message
@@ -53,7 +53,7 @@ def test_escape_asks_nothing():
 
     asyncio.run(run())
 
-    assert threads.entries(path.read_text()) == ()
+    assert reading.entries(path.read_text()) == ()
     assert _messages(inbox) == []
 
 
@@ -106,18 +106,18 @@ def test_an_answer_is_collapsed_in_the_brief_and_deleted_once_confirmed():
 
             await pilot.press("v", "z")
             await pilot.pause()
-            assert [e.collapsed for e in threads.entries(path.read_text())] == [True, False]
+            assert [e.collapsed for e in reading.entries(path.read_text())] == [True, False]
             app.query_one(BriefView).update_brief(app._found)
             await pilot.pause()
             assert [e.collapsed for e in app.query(brief_threads.Entry)] == [True, False]
 
             await pilot.press("X", "escape")
             await pilot.pause()
-            assert len(threads.entries(path.read_text())) == 2
+            assert len(reading.entries(path.read_text())) == 2
 
             await pilot.press("X", "enter")
             await pilot.pause()
-            assert [e.number for e in threads.entries(path.read_text())] == [2]
+            assert [e.number for e in reading.entries(path.read_text())] == [2]
             app.query_one(BriefView).update_brief(app._found)
             await pilot.pause()
             await pilot.press("v", "X", "enter")
@@ -142,7 +142,7 @@ def test_a_thread_still_waiting_for_an_answer_is_kept_collapsed_too():
 
     asyncio.run(run())
 
-    [entry] = threads.entries(path.read_text())
+    [entry] = reading.entries(path.read_text())
     assert entry.collapsed
     assert entry.waiting
 
@@ -167,7 +167,7 @@ def test_a_reply_goes_into_the_thread_the_key_went_to():
 
     asyncio.run(run())
 
-    [entry] = threads.entries(path.read_text())
+    [entry] = reading.entries(path.read_text())
     assert [turn.text for turn in entry.turns] == ["Why?", "Because.", "Since when?"]
     assert entry.waiting
     [message] = _messages(inbox)
@@ -193,7 +193,7 @@ def test_answering_a_need_that_a_thread_asks_replies_in_the_thread():
 
     asyncio.run(run())
 
-    [entry] = threads.entries(path.read_text())
+    [entry] = reading.entries(path.read_text())
     assert [turn.text for turn in entry.turns] == ["Merge #12?", "Yes, go"]
     [message] = _messages(inbox)
     assert "Answer to" not in message

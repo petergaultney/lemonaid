@@ -10,11 +10,11 @@ window.groveBriefThreads = ({bar, within, call, changed}) => {
   const ARMED = "Delete for good?", ARMED_MS = 5000;  // how long the question stays asked
   const ASK = {title: send.textContent, hint: box.placeholder};  // the form as it starts a thread
   let typing = null;  // before a redraw: the ends of what is selected in the box, if it has the focus
-  let sending = false, armedAt = 0, expiry = 0, current = null, replying = null;  // current: the `data-question` and number the keys went to
+  let sending = false, armedAt = 0, expiry = 0, current = null, replying = null;  // current: the `data-title` and number the keys went to
   const drafts = new Map(), place = to => JSON.stringify(to);  // what is typed for each thread, and for a new one
   // *to*: the number and title of the thread to reply in, or null to start one
   const put = () => {
-    const entry = replying && !form.hidden && entries().find(each => place([Number(each.dataset.number), each.dataset.question]) === place(replying));
+    const entry = replying && !form.hidden && entries().find(each => place([Number(each.dataset.number), each.dataset.title]) === place(replying));
     if (entry) entry.open = true;
     (entry || bar).append(form, said);
   };
@@ -68,7 +68,7 @@ window.groveBriefThreads = ({bar, within, call, changed}) => {
     submit();
   });
   const entries = () => [...within.querySelectorAll(".thread-entry")];
-  const same = entry => current && entry.dataset.number === current.number && entry.dataset.question === current.question;
+  const same = entry => current && entry.dataset.number === current.number && entry.dataset.title === current.title;
   const marked = () => {
     for (const entry of entries()) entry.classList.toggle("current", Boolean(same(entry)));
     return entries().find(same);
@@ -84,8 +84,8 @@ window.groveBriefThreads = ({bar, within, call, changed}) => {
     const all = entries();
     if (!all.length) return;
 
-    const {number, question} = all[(all.findIndex(same) + 1) % all.length].dataset;
-    current = {number, question};
+    const {number, title} = all[(all.findIndex(same) + 1) % all.length].dataset;
+    current = {number, title};
     marked().scrollIntoView({block: "start"});
   };
   const remove = () => {
@@ -100,11 +100,11 @@ window.groveBriefThreads = ({bar, within, call, changed}) => {
     const entry = event.target.closest(".thread-entry");
     if (!entry) return;
 
-    const asked = [Number(entry.dataset.number), entry.dataset.question];
+    const asked = [Number(entry.dataset.number), entry.dataset.title];
     if (event.target.closest(".thread-reply")) {
-      const {number, question} = entry.dataset;
+      const {number, title} = entry.dataset;
       disarm();
-      current = {number, question};
+      current = {number, title};
       marked();
       return shown(true, asked);
     }

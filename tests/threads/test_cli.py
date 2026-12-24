@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.brief import command, reply_cli, threads
+from lemonaid.brief import command
+from lemonaid.threads import cli, reading
 
 _BRIEF = """\
 # Ship it
@@ -32,7 +33,7 @@ def brief(tmp_path, monkeypatch) -> Path:
 
 def _run(*argv: str) -> None:
     parser = argparse.ArgumentParser()
-    reply_cli.add_parsers(parser.add_subparsers())
+    cli.add_parsers(parser.add_subparsers())
     args = parser.parse_args(argv)
     args.func(args)
 
@@ -41,7 +42,7 @@ def test_a_thread_the_lemon_starts_is_pointed_to_from_needs(brief):
     _run("ask", "--self", "Merge #12 now?\n\n- CI is **green**")
 
     text = brief.read_text()
-    [entry] = threads.entries(text)
+    [entry] = reading.entries(text)
     assert (entry.turns[0].who, entry.asks) == ("MotorHoe", True)
     assert "### Needs Ada\n\n- approve the plan\n- T1: Merge #12 now?\n" in text
 
@@ -52,7 +53,7 @@ def test_settling_takes_the_thread_out_of_needs_and_keeps_it(brief):
     _run("settle", "--self", "1", "CI answered it")
 
     text = brief.read_text()
-    [entry] = threads.entries(text)
+    [entry] = reading.entries(text)
     assert [turn.text for turn in entry.turns] == ["Merge #12 now?", "Never mind."]
     assert entry.settled and entry.settled.reason == "CI answered it"
     assert "T1:" not in text.split("## Goal")[0].split("## Threads")[0]
@@ -84,7 +85,7 @@ def test_a_thread_never_takes_the_label_of_a_question(brief):
     brief.write_text(_BUDGET)
     _run("ask", "--self", "Merge?")
 
-    assert [entry.number for entry in threads.entries(brief.read_text())] == [2]
+    assert [entry.number for entry in reading.entries(brief.read_text())] == [2]
 
 
 def test_settling_leaves_a_question_that_shares_the_threads_label(brief):
@@ -93,6 +94,6 @@ def test_settling_leaves_a_question_that_shares_the_threads_label(brief):
     _run("settle", "--self", "1")
 
     text = brief.read_text()
-    assert threads.entries(text)[0].settled
+    assert reading.entries(text)[0].settled
     assert "- T1: Pick a budget" in text
     assert "- **Context:** two quotes." in text
