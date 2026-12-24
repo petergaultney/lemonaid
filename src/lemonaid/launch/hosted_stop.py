@@ -56,9 +56,9 @@ def stop(threads: abc.Mapping[str, str]) -> list[str]:
             held = daemon.interrupt(address, thread)
         except daemon.Unreachable as error:
             _log.warning("could not stop thread %s on the Codex daemon: %s", thread, error)
-            lines.append(f"left its thread {thread} on the Codex daemon: {error}")
+            lines.append(f"left its Codex thread {thread} on the Codex daemon: {error}")
             continue
 
         if held:
-            lines.append(f"interrupted its thread {thread} on the Codex daemon")
+            lines.append(f"interrupted its Codex thread {thread} on the Codex daemon")
     return lines

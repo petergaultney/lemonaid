@@ -45,10 +45,10 @@ def cmd_interrupt(args: argparse.Namespace) -> None:
     try:
         held = daemon.interrupt(args.address, args.thread)
     except daemon.Unreachable as error:
-        print(f"left thread {args.thread} on the Codex daemon: {error}", file=sys.stderr)
+        print(f"left Codex thread {args.thread} on the Codex daemon: {error}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"{'interrupted' if held else 'the Codex daemon holds no'} thread {args.thread}")
+    print(f"{'interrupted' if held else 'the Codex daemon holds no'} Codex thread {args.thread}")
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -119,7 +119,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
 
     interrupt_parser = codex_subparsers.add_parser(
         "interrupt",
-        help="Interrupt any turn a thread runs on Codex's shared daemon, which then unloads it",
+        help="Interrupt any turn a Codex thread runs on Codex's shared daemon, which then unloads it",
     )
     interrupt_parser.add_argument("thread")
     interrupt_parser.add_argument(

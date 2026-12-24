@@ -69,6 +69,6 @@ def test_each_thread_the_daemon_held_is_reported_interrupted(monkeypatch):
     lines = hosted_stop.stop({"held": "unix://", "unloaded": "unix://", "gone": "unix://"})
     assert asked == [("unix://", "held"), ("unix://", "unloaded"), ("unix://", "gone")]
     assert lines == [
-        "interrupted its thread held on the Codex daemon",
-        "left its thread gone on the Codex daemon: no answer",
+        "interrupted its Codex thread held on the Codex daemon",
+        "left its Codex thread gone on the Codex daemon: no answer",
     ]

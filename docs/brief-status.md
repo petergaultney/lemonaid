@@ -38,7 +38,7 @@ A brief without a manual status is shown as one of:
 |---|---|
 | `active` | the lemon is mid-turn |
 | `idle` | the lemon is between turns and will read a message sent to it |
-| `deaf` | a lemon is between turns with no mailbox waiter armed, Claude Code moved its conversation to a background job, or Codex has held its messages for a minute on an idle thread |
+| `deaf` | a lemon is between turns with no mailbox waiter armed, Claude Code moved its conversation to a background job, or Codex has held its messages for a minute on an idle Codex thread |
 | `dead` | no harness is running on the terminal the lemon last reported from |
 
 The inbox confirms a missing harness with the same recipient check used by

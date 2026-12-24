@@ -209,7 +209,7 @@ def test_each_harness_gets_its_own_attached_brief_guidance(homes):
     assert "`lemonaid watch --self --push`" in claude
     assert "pushes each batch into your session" in claude
     assert "run `lemonaid watch --self --push` with escalated permissions" in codex
-    assert "queues each batch into your thread" in codex
+    assert "queues each batch into your Codex thread" in codex
     assert "pushes each batch into your session" not in codex
 
 

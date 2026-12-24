@@ -178,7 +178,7 @@ Repeatable `--lemon-arg=TOKEN` is also available before the separator. Use the e
 
 `lemon presets show` prints the resolved shape, zero-based lemon slot, window commands and environment, including Codex startup overrides. `--directory` sets the directory used to resolve those overrides. Both start commands accept `--dry-run` to inspect the same resolution without acquiring a directory, attaching a brief or querying tmux. Their previews use the current directory, explicitly marked in the output; use `presets show --directory` to inspect another directory. A brief's default prompt is included without attaching it.
 
-A Codex preset that passes `--remote unix://` runs its lemon on Codex's shared daemon, where the Codex app can join its thread and reply to it; see [Lemons on Codex's shared daemon](codex.md#lemons-on-codexs-shared-daemon). Other Codex presets keep `--no-daemon`.
+A Codex preset that passes `--remote unix://` runs its lemon on Codex's shared daemon, where the Codex app can join its Codex thread and reply to it; see [Lemons on Codex's shared daemon](codex.md#lemons-on-codexs-shared-daemon). Other Codex presets keep `--no-daemon`.
 
 ```toml
 [launch.presets.codex-hosted]

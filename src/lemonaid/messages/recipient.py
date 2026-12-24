@@ -214,7 +214,7 @@ def classify(
 
     if turns.mid_turn(row, now):
         detail = (
-            "the delivery service queues messages into its thread"
+            "the delivery service queues messages into its Codex thread"
             if channel.startswith("codex:")
             else "it reads its mailbox when this turn ends"
         )
