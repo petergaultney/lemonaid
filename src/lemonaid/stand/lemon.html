@@ -481,7 +481,7 @@ const clean = html => window.DOMPurify
   : escape(new DOMParser().parseFromString(html, "text/html").body.textContent);
 const drawn = (html, kind = "") => `<pre class="drawn ${kind}">${clean(html)}</pre>`;
 const drawTurn = t => `<div class="turn${t.yours ? " yours" : ""}"><div class="who"><b>${escape(t.yours ? "you" : t.who)}</b> ${escape(t.at)}</div><div class="said-here">${rich(t.text, t.yours)}</div></div>`;
-const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}${e.asks ? " asks" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
+const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}${e.asks ? " asks" : ""}" data-number="${e.number}" data-title="${escape(e.title)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.title)}</span></summary>`
   + `${e.turns.map(drawTurn).join("")}${e.note ? `<div class="unanswered">${escape(e.note)}</div>` : ""}<button type="button" class="thread-reply">Reply</button></details>`;
 const drawSection = s => [
   drawn(s.card),

@@ -3,16 +3,15 @@ catch broken brief edits and its user's unanswered threads before the turn ends,
 the lemon's final message against `[rules] patterns` (`rules/end_of_turn.py`).
 
 A turn is sent back once for all of these, and again for unanswered threads alone, up to
-`thread_holds.LIMIT` times.
+`threads.holds.LIMIT` times.
 """
 
 import json
 import sys
-import textwrap
 import time
 from pathlib import Path
 
-from .. import brief
+from .. import brief, threads
 from ..brief.handoff import state as handoff_state
 from ..inbox import db
 from ..inbox.channel import UnidentifiedSession
@@ -27,7 +26,7 @@ from ..watch import (
     wait_requirements,
     wait_state,
 )
-from . import session_brief, thread_holds
+from . import session_brief
 
 _log = get_logger("hooks.stop_check")
 
@@ -45,13 +44,6 @@ ARM = {
 _BROKEN = (
     "`lemonaid brief check --self` finds {brief} broken:\n{problems}\n"
     "Fix it (the `lemonaid brief bullet` and `brief pr` verbs keep the layout), then end your turn."
-)
-
-_UNANSWERED = (
-    "Your user said this in a thread in {brief}, and it has no reply yet:\n{questions}\n"
-    "Write each reply with `lemonaid brief reply --self <number> -` (Markdown on stdin), then end"
-    " your turn. If you can't answer yet, write what you know and what you are waiting for. If one"
-    ' needs no reply, run `lemonaid brief settle --self <number> "<why>"` instead.'
 )
 
 
@@ -92,18 +84,6 @@ def _missing_waiter(
     return f"{why}No unified watcher is armed for {lemon_id or path.name}. Stop separate waiters with `lemonaid watch stop --self --keep-subscriptions` first. {ARM[harness]} Then end your turn."
 
 
-def _unanswered(path: Path, text: str) -> str:
-    waiting = brief.threads.unanswered(text)
-    if not waiting:
-        return ""
-
-    listed = "\n".join(
-        textwrap.indent(f"- T{entry.number}: {entry.turns[-1].text}", "  ").removeprefix("  ")
-        for entry in waiting
-    )
-    return _UNANSWERED.format(brief=path.name, questions=listed)
-
-
 def _broken(path: Path, text: str) -> str:
     with db.connect() as conn:
         problems = brief.check.problems(conn, path, text)
@@ -126,7 +106,7 @@ def _handing_off(path: Path, data: dict, harness: str) -> bool:
 def questions_owed(data: dict, harness: str) -> str:
     """The reason to block this Stop until the user's questions are answered, or ""."""
     path = session_brief.attached(data, harness)
-    if path is None or not (reason := _unanswered(path, path.read_text())):
+    if path is None or not (reason := threads.holds.owed(path.name, path.read_text())):
         return ""
 
     return "" if _handing_off(path, data, harness) else reason
@@ -155,7 +135,7 @@ def reason_to_block(data: dict, grace: float, harness: str = "claude") -> str:
                     data.get("cwd") or "",
                 )
             ),
-            "" if handing_off else _unanswered(path, text),
+            "" if handing_off else threads.holds.owed(path.name, text),
             _broken(path, text),
         )
         if reason
@@ -164,7 +144,7 @@ def reason_to_block(data: dict, grace: float, harness: str = "claude") -> str:
 
 def _block(session_id: str, reason: str, owed: str) -> None:
     if owed:
-        thread_holds.add(session_id)
+        threads.holds.add(session_id)
     _log.info("blocked a stop for %s: %s", session_id, reason)
     print(json.dumps({"decision": "block", "reason": reason}))
 
@@ -178,8 +158,8 @@ def handle(stdin_data: str | None = None, grace: float = 3.0, harness: str = "cl
     session_id = str(data.get("session_id") or "")
     owed = questions_owed(data, harness)
     if not data.get("stop_hook_active"):
-        thread_holds.clear(session_id)
-    elif owed and thread_holds.count(session_id) < thread_holds.LIMIT:
+        threads.holds.clear(session_id)
+    elif owed and threads.holds.count(session_id) < threads.holds.LIMIT:
         _block(session_id, owed, owed)
         return
 

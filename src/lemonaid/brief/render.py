@@ -14,6 +14,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
+from .. import threads
 from ..config import PlaceRoot
 from ..doc_plugins import configured
 from . import (
@@ -29,7 +30,6 @@ from . import (
     status,
     store,
     target,
-    threads,
 )
 
 _GENERIC_TITLE_PREFIX = re.compile(r"^brief:\s*", re.IGNORECASE)
@@ -109,7 +109,7 @@ class Section:
     lemon_id: str = ""
     party: str = ""  # who an `outside` brief waits on
     compact: bool = False  # one of a session's later lemons, drawn in fewer lines
-    asked: tuple[threads.Entry, ...] = ()  # what its user asked it, answered or not
+    asked: tuple["threads.record.Entry", ...] = ()  # its threads
     # The rest are filled in by `family.added`.
     parent: str = ""  # its parent's Lemon-ID
     parent_name: str = ""  # its parent's session name, when lemonaid knows it
@@ -173,8 +173,8 @@ def _section(
     vaults: abc.Collection[Path],
     summary: SummaryPolicy,
 ) -> Section:
-    asked = threads.entries(brief.text)
-    text = invisible.removed(threads.without(frontmatter.legacy(brief.text)))
+    asked = threads.reading.entries(brief.text)
+    text = invisible.removed(threads.reading.without(frontmatter.legacy(brief.text)))
     parts = status.split(text)
     parsed = now.parse(parts.now)
     explained = questions.entries(parts.questions)
@@ -202,7 +202,7 @@ def _section(
         parsed.needs,
         questions.items(
             parsed.needs,
-            {**{threads.label(e.number): "" for e in asked if e.asks}, **explained},
+            {**{threads.record.label(e.number): "" for e in asked if e.asks}, **explained},
             linked_asks.reader(vaults, configured.plugins()),
         ),
         questions.unmatched(parsed.needs, explained),
@@ -447,15 +447,15 @@ def _asked(section: Section) -> str:
 
     return "\n\n".join(
         [
-            f"**{threads.HEADING}:**",
+            f"**{threads.reading.HEADING}:**",
             *(
-                f"**T{e.number}: {e.question}** (collapsed)"
+                f"**T{e.number}: {e.title}** (collapsed)"
                 if e.collapsed
                 else "\n\n".join(
                     [
-                        f"**T{e.number}: {e.question}**",
+                        f"**T{e.number}: {e.title}**",
                         *(f"**{turn.who}** ({turn.at}):\n\n{turn.text}" for turn in e.turns),
-                        *([f"_{note}_"] if (note := threads.note(e)) else []),
+                        *([f"_{note}_"] if (note := threads.record.note(e)) else []),
                     ]
                 )
                 for e in section.asked

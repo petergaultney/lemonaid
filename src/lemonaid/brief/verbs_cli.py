@@ -13,7 +13,7 @@ import sys
 from collections import abc
 from pathlib import Path
 
-from .. import config, obsidian, status_registry
+from .. import config, obsidian, status_registry, threads
 from ..config import load_config
 from ..inbox import db
 from ..tasks.briefs import completion, subject_hints
@@ -32,7 +32,6 @@ from . import (
     question_prune,
     status_guide,
     store,
-    threads,
     watching_cli,
 )
 
@@ -90,7 +89,7 @@ def edited(
 
     def kept(before: str) -> str:
         after = change(before)
-        if lost := threads.dropped(before, after):
+        if lost := threads.editing.dropped(before, after):
             raise ValueError("Refused: " + "; ".join(lost))
 
         return after

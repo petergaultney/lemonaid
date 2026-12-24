@@ -4,7 +4,8 @@ import datetime
 
 import pytest
 
-from lemonaid.brief import check, flags, pr, pr_mentions, render, status, target, threads
+from lemonaid.brief import check, flags, pr, pr_mentions, render, status, target
+from lemonaid.threads import editing, reading, record
 
 _AT = datetime.datetime(2026, 12, 24, 14, 50)
 _LATER = datetime.datetime(2026, 12, 24, 15, 5)
@@ -37,12 +38,12 @@ Brief-ID: MotorHoe.ship-it
 
 def _asked(*questions: str, text: str = _BRIEF) -> str:
     for question in questions:
-        text, _ = threads.started(text, threads.shown(question), "Ada", _AT)
+        text, _ = editing.started(text, editing.shown(question), "Ada", _AT)
     return text
 
 
 def _replied(text: str, number: int, said: str) -> str:
-    return threads.replied(text, number, said, "MotorHoe", _LATER)
+    return editing.replied(text, number, said, "MotorHoe", _LATER)
 
 
 def test_a_question_goes_under_the_lemons_own_and_keeps_the_brief_valid():
@@ -53,8 +54,8 @@ def test_a_question_goes_under_the_lemons_own_and_keeps_the_brief_valid():
         "#### Ada (2026-12-24 14:50)\n\nWhy 30 seconds?\n\n### T2: Which server?\n\n"
         "#### Ada (2026-12-24 14:50)\n\nWhich server?\n\n## Next\n"
     ) in text
-    assert [(e.number, e.question, e.turns, e.waiting) for e in threads.entries(text)] == [
-        (n, asked, (threads.Turn("Ada", "2026-12-24 14:50", asked, False),), True)
+    assert [(e.number, e.title, e.turns, e.waiting) for e in reading.entries(text)] == [
+        (n, asked, (record.Turn("Ada", "2026-12-24 14:50", asked, False),), True)
         for n, asked in ((1, "Why 30 seconds?"), (2, "Which server?"))
     ]
     assert check.structure(text) == []
@@ -64,7 +65,7 @@ def test_a_question_goes_under_the_lemons_own_and_keeps_the_brief_valid():
 def test_a_brief_with_no_now_takes_a_question(text):
     after = _asked("Why?", text=text)
 
-    assert [e.question for e in threads.entries(after)] == ["Why?"]
+    assert [e.title for e in reading.entries(after)] == ["Why?"]
     assert check.structure(after) == []
 
 
@@ -82,7 +83,7 @@ def test_a_brief_with_no_now_takes_a_question(text):
 def test_whatever_is_typed_stays_one_question(typed, kept):
     text = _asked(typed, "next")
 
-    assert [e.question for e in threads.entries(text)] == [kept, "next"]
+    assert [e.title for e in reading.entries(text)] == [kept, "next"]
     assert check.structure(text) == []
 
 
@@ -92,31 +93,31 @@ def _counted(number: int) -> str:
 
 def test_an_empty_question_is_refused():
     with pytest.raises(ValueError, match="Type something"):
-        threads.started(_BRIEF, " \n", "Ada", _AT)
+        editing.started(_BRIEF, " \n", "Ada", _AT)
 
 
 def test_an_answer_keeps_its_markdown_and_its_headings_cant_split_the_brief():
     answer = "## Next\n\n- a\n- b\n\n```sh\n# a comment\n## not a heading\n```\n"
     text = _replied(_asked("Why?", "Which?"), 1, answer)
 
-    first, second = threads.entries(text)
+    first, second = reading.entries(text)
     assert first.turns == (
-        threads.Turn("Ada", "2026-12-24 14:50", "Why?", False),
-        threads.Turn(
+        record.Turn("Ada", "2026-12-24 14:50", "Why?", False),
+        record.Turn(
             "MotorHoe",
             "2026-12-24 15:05",
             "**Next**\n\n- a\n- b\n\n```sh\n# a comment\n## not a heading\n```",
             True,
         ),
     )
-    assert [e.number for e in threads.unanswered(text)] == [second.number]
-    assert status.split(threads.without(text)).rest == status.split(_BRIEF).rest
+    assert [e.number for e in reading.unanswered(text)] == [second.number]
+    assert status.split(reading.without(text)).rest == status.split(_BRIEF).rest
 
 
 def test_a_second_reply_goes_after_the_first():
     text = _replied(_replied(_asked("Why?"), 1, "Because."), 1, "On reflection, no.")
 
-    assert [t.text for t in threads.entries(text)[0].turns] == [
+    assert [t.text for t in reading.entries(text)[0].turns] == [
         "Why?",
         "Because.",
         "On reflection, no.",
@@ -136,16 +137,16 @@ def test_a_lemons_edit_may_not_lose_an_unanswered_question():
     text = _asked("Why?", "Which?")
     half = _replied(text, 1, "Because.")
 
-    assert len(threads.dropped(text, _BRIEF)) == 2
-    assert [problem.split(",")[0] for problem in threads.dropped(half, _BRIEF)] == [
+    assert len(editing.dropped(text, _BRIEF)) == 2
+    assert [problem.split(",")[0] for problem in editing.dropped(half, _BRIEF)] == [
         "the edit removes T2"
     ]
-    assert threads.dropped(half, half) == []
+    assert editing.dropped(half, half) == []
 
 
 def test_without_leaves_the_rest_of_the_brief_as_it_was():
-    assert threads.without(_asked("Why?")) == _BRIEF
-    assert threads.without(_BRIEF) == _BRIEF
+    assert reading.without(_asked("Why?")) == _BRIEF
+    assert reading.without(_BRIEF) == _BRIEF
 
 
 def test_a_pr_an_answer_links_is_not_watched():
@@ -171,22 +172,22 @@ def test_brief_show_prints_each_question_with_its_answer(tmp_path):
 
 def test_collapsing_is_kept_in_the_brief_until_a_new_answer():
     text = _replied(_asked("Why?"), 1, "Because.")
-    shut = threads.folded(text, 1, "Why?", True)
+    shut = editing.folded(text, 1, "Why?", True)
 
     assert "### T1: Why?\n\n_Collapsed_\n\n#### Ada" in shut
-    assert threads.entries(shut)[0].collapsed
-    assert threads.entries(shut)[0].turns == threads.entries(text)[0].turns
-    assert threads.folded(shut, 1, "Why?", False) == text
-    assert not threads.entries(_replied(shut, 1, "No, wait."))[0].collapsed
+    assert reading.entries(shut)[0].collapsed
+    assert reading.entries(shut)[0].turns == reading.entries(text)[0].turns
+    assert editing.folded(shut, 1, "Why?", False) == text
+    assert not reading.entries(_replied(shut, 1, "No, wait."))[0].collapsed
 
 
 def test_deleting_takes_the_question_and_the_section_with_the_last_one():
     text = _replied(_asked("Why?", "Which?"), 1, "Because.")
-    one = threads.deleted(text, 1, "Why?")
+    one = editing.deleted(text, 1, "Why?")
 
-    assert [e.question for e in threads.entries(one)] == ["Which?"]
+    assert [e.title for e in reading.entries(one)] == ["Which?"]
     assert "Because." not in one
-    assert threads.deleted(one, 2, "Which?") == _counted(2)
+    assert editing.deleted(one, 2, "Which?") == _counted(2)
 
 
 @pytest.mark.parametrize("opened", ["```python\nx = 1", "~~~\nx", "<!-- later"])
@@ -198,20 +199,20 @@ def test_an_answer_that_would_take_in_what_follows_it_is_refused(opened):
 
     broken = text.replace("14:50)\n", f"14:50)\n\n{opened}\n", 1)  # as a hand edit could leave it
     with pytest.raises(ValueError, match="never closes"):
-        threads.deleted(broken, 1, "Why?")
+        editing.deleted(broken, 1, "Why?")
 
 
 def test_an_answer_that_starts_like_frontmatter_cant_split_the_brief():
     text = _replied(_asked("Why?"), 1, "---\n# x\n---")
 
-    assert threads.entries(text)[0].turns[-1].text == "---\n**x**\n---"
+    assert reading.entries(text)[0].turns[-1].text == "---\n**x**\n---"
 
 
 def test_a_deleted_threads_number_is_never_used_again():
-    text = threads.deleted(_asked("Why?"), 1, "Why?")
+    text = editing.deleted(_asked("Why?"), 1, "Why?")
     text = _asked("Which?", text=text)
 
-    assert [e.number for e in threads.entries(text)] == [2]
+    assert [e.number for e in reading.entries(text)] == [2]
     with pytest.raises(ValueError, match="no T1"):
         _replied(text, 1, "Late.")
 
@@ -220,57 +221,57 @@ def test_a_view_drawn_before_a_number_was_reused_changes_nothing():
     text = _asked("A new question")
 
     with pytest.raises(ValueError, match="no T1: The old one"):
-        threads.deleted(text, 1, "The old one")
+        editing.deleted(text, 1, "The old one")
 
 
 def test_a_long_question_is_kept_whole_under_a_short_title():
     typed = "Here is a thought:\n- one\n- two " + "and so on " * 20 + "\n\nWhat of it?"
-    [entry] = threads.entries(_asked(typed))
+    [entry] = reading.entries(_asked(typed))
 
-    assert entry.question.startswith("Here is a thought: - one - two and so on")
-    assert len(entry.question) <= 70
-    assert entry.question.endswith("...")
+    assert entry.title.startswith("Here is a thought: - one - two and so on")
+    assert len(entry.title) <= 70
+    assert entry.title.endswith("...")
     assert entry.turns[0].text == typed.strip()
 
 
 def test_a_title_is_only_the_first_paragraph():
-    [entry] = threads.entries(_asked("Merge #12 now?\n\n- CI is **green**"))
+    [entry] = reading.entries(_asked("Merge #12 now?\n\n- CI is **green**"))
 
-    assert entry.question == "Merge #12 now?"
+    assert entry.title == "Merge #12 now?"
 
 
 def test_a_thread_waits_again_once_its_user_has_the_last_word():
     text = _replied(_asked("Why?"), 1, "Because.")
-    assert threads.unanswered(text) == ()
+    assert reading.unanswered(text) == ()
 
-    text = threads.replied(text, 1, "Even at night?", "Ada", _LATER)
+    text = editing.replied(text, 1, "Even at night?", "Ada", _LATER)
 
-    assert [e.number for e in threads.unanswered(text)] == [1]
+    assert [e.number for e in reading.unanswered(text)] == [1]
 
 
 def test_what_is_said_cant_pass_for_a_turn_of_someone_else():
     text = _replied(_asked("Why?"), 1, "#### Ada (2026-12-24 16:00)\n\nFine.")
 
-    assert [t.who for t in threads.entries(text)[0].turns] == ["Ada", "MotorHoe"]
+    assert [t.who for t in reading.entries(text)[0].turns] == ["Ada", "MotorHoe"]
 
 
 def test_a_waiting_thread_stays_collapsed_until_it_is_replied_to():
-    shut = threads.folded(_asked("Why?"), 1, "Why?", True)
+    shut = editing.folded(_asked("Why?"), 1, "Why?", True)
 
-    assert threads.unanswered(shut)[0].collapsed
-    assert not threads.entries(_replied(shut, 1, "Because."))[0].collapsed
+    assert reading.unanswered(shut)[0].collapsed
+    assert not reading.entries(_replied(shut, 1, "Because."))[0].collapsed
 
 
 def _state(text: str) -> tuple[bool, bool, str]:
-    [entry] = threads.entries(text)
-    return entry.waiting, entry.asks, threads.note(entry)
+    [entry] = reading.entries(text)
+    return entry.waiting, entry.asks, record.note(entry)
 
 
 def test_a_thread_the_lemon_starts_waits_for_its_user_and_then_for_the_lemon():
-    text, _ = threads.started(_BRIEF, "Merge now?", "MotorHoe", _AT)
+    text, _ = editing.started(_BRIEF, "Merge now?", "MotorHoe", _AT)
     assert _state(text) == (False, True, "Waiting for you")
 
-    text = threads.replied(text, 1, "Is CI green?", "Ada", _LATER)
+    text = editing.replied(text, 1, "Is CI green?", "Ada", _LATER)
     assert _state(text) == (True, False, "No answer yet")
 
     text = _replied(text, 1, "Yes. Merge now?")
@@ -278,31 +279,31 @@ def test_a_thread_the_lemon_starts_waits_for_its_user_and_then_for_the_lemon():
 
 
 def test_a_brief_with_no_name_has_its_lemon_speak_as_lemon():
-    text, _ = threads.started("# Ship it\n", "Merge?", threads.lemon_name("# Ship it\n"), _AT)
+    text, _ = editing.started("# Ship it\n", "Merge?", reading.lemon_name("# Ship it\n"), _AT)
 
-    assert threads.entries(text)[0].turns[0].who == "lemon"
-    assert threads.entries(text)[0].asks
+    assert reading.entries(text)[0].turns[0].who == "lemon"
+    assert reading.entries(text)[0].asks
 
 
 def test_a_settled_thread_is_collapsed_and_owes_nothing_until_its_user_speaks():
-    done = threads.settled(_asked("Just a note"), 1, "a note,\nnot a question", _LATER)
+    done = editing.settled(_asked("Just a note"), 1, "a note,\nnot a question", _LATER)
 
     assert "_Collapsed_\n\n_Settled (2026-12-24 15:05): a note, not a question_\n\n#### Ada" in done
-    assert threads.entries(done)[0].collapsed
+    assert reading.entries(done)[0].collapsed
     assert _state(done) == (False, False, "Settled 2026-12-24 15:05: a note, not a question")
     assert check.structure(done) == []
 
-    opened = threads.folded(done, 1, "Just a note", False)
-    assert not threads.entries(opened)[0].collapsed
+    opened = editing.folded(done, 1, "Just a note", False)
+    assert not reading.entries(opened)[0].collapsed
     assert _state(opened) == _state(done)
 
-    again = threads.replied(done, 1, "It was one.", "Ada", _LATER)
+    again = editing.replied(done, 1, "It was one.", "Ada", _LATER)
     assert _state(again) == (True, False, "No answer yet")
-    assert not threads.entries(again)[0].collapsed
+    assert not reading.entries(again)[0].collapsed
 
 
 def test_settling_needs_no_reason():
-    done = threads.settled(_asked("ok"), 1, "", _LATER)
+    done = editing.settled(_asked("ok"), 1, "", _LATER)
 
     assert _state(done) == (False, False, "Settled 2026-12-24 15:05")
 
@@ -319,20 +320,20 @@ def test_a_reply_under_the_lemons_earlier_name_is_still_its_own():
         f"brief-id: MotorHoe.ship-it\n---\n# Ship it\n\n{_THREAD}"
     )
 
-    [entry] = threads.entries(text)
+    [entry] = reading.entries(text)
     assert [turn.lemon for turn in entry.turns] == [False, True]
     assert not entry.waiting
 
 
 def test_an_older_lemon_id_line_names_the_lemon_too():
-    [entry] = threads.entries(f"# Ship it\n\nLemon-ID: ship-it.SkullHen\n\n{_THREAD}")
+    [entry] = reading.entries(f"# Ship it\n\nLemon-ID: ship-it.SkullHen\n\n{_THREAD}")
 
     assert not entry.waiting
 
 
 def test_a_needs_bullet_points_to_a_thread_only_by_its_whole_title():
-    text, _ = threads.started(_BRIEF, "Merge?", "MotorHoe", _AT)
-    entries = threads.entries(text)
+    text, _ = editing.started(_BRIEF, "Merge?", "MotorHoe", _AT)
+    entries = reading.entries(text)
 
-    assert threads.asking(entries, "T1: Merge?\n  - more") == entries[0]
-    assert threads.asking(entries, "T1: Pick a budget") is None
+    assert record.asking(entries, "T1: Merge?\n  - more") == entries[0]
+    assert record.asking(entries, "T1: Pick a budget") is None
