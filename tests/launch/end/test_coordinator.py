@@ -114,4 +114,4 @@ def test_a_hosted_lemon_s_thread_is_interrupted_on_the_daemon_once_the_rest_is_d
 
     assert asked == [(daemon.SCHEME, "t1")]
     assert done_lines[-2].startswith("archived its brief to ")
-    assert done_lines[-1] == "interrupted its thread t1 on the Codex daemon"
+    assert done_lines[-1] == "interrupted its Codex thread t1 on the Codex daemon"

@@ -236,5 +236,7 @@ def wait_unloaded(address: str, thread: str, timeout: float) -> None:
                 return
 
         if time.monotonic() >= deadline:
-            raise Unreachable(f"the Codex daemon still holds thread {thread} after {timeout:.0f}s")
+            raise Unreachable(
+                f"the Codex daemon still holds Codex thread {thread} after {timeout:.0f}s"
+            )
         time.sleep(_POLL_SECONDS)

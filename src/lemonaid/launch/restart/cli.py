@@ -74,7 +74,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--onto-daemon",
         action="store_true",
         help="Resume a Codex lemon on Codex's shared daemon (--remote unix://) instead of "
-        "its own --no-daemon process, so the Codex app can join its thread",
+        "its own --no-daemon process, so the Codex app can join its Codex thread",
     )
     parser.add_argument(
         "--interactive",

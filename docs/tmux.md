@@ -950,14 +950,14 @@ lived in it.
 3. Test manually: `tmux switch-client -t %5` (replace %5 with actual pane ID)
 
 The inbox repairs saved Codex locations in the background at startup and every
-ten seconds when the Codex process running the thread is in one live terminal.
+ten seconds when the Codex process running the Codex thread is in one live terminal.
 Codex clicks use the recorded pane identity and tmux directly, without process
 scans or location repair. Without a recorded pane or usable TTY, a Codex click
 is refused; cwd alone cannot identify it. Other backends keep their existing
 process-aware directory fallback. Until background repair corrects an old row,
 clicks and the attention marker trust its saved pane and TTY. An author and reviewer sharing a directory are repaired by
 their separate threads, preserving names, messages, read state and timestamps.
-Notifications for a thread Codex doesn't know, including automatic recaps, are
+Notifications for a Codex thread that Codex doesn't know, including automatic recaps, are
 ignored before they can create a row. Linked windows count as one physical pane.
 Unavailable process information or ambiguous ownership leaves saved rows unchanged.
 

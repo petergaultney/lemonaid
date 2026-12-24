@@ -103,7 +103,7 @@ def start_params(words: abc.Sequence[str], directory: Path) -> dict[str, ty.Any]
             params |= {"sandbox": "danger-full-access", "approvalPolicy": "never"}
         elif flag not in _TERMINAL_ONLY:
             raise ValueError(
-                f"{flag!r} can't be passed to a thread on Codex's shared daemon; "
+                f"{flag!r} can't be passed to a Codex thread on Codex's shared daemon; "
                 "remove it from the lemon's line"
             )
     return {**params, **({"config": config} if config else {})}

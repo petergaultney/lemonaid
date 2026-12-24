@@ -84,12 +84,12 @@ and ends with an error if the brief moves to another channel or is detached.
 | State | Meaning | Exit |
 |---|---|---|
 | `listening` | A Codex or Claude lemon whose mailbox waiter is armed | 0 |
-| `mid-turn` | A Codex lemon with an active turn (the delivery service queues the message into its thread), or a Claude lemon whose Stop hook will arm its waiter when the turn ends | 0 |
+| `mid-turn` | A Codex lemon with an active turn (the delivery service queues the message into its Codex thread), or a Claude lemon whose Stop hook will arm its waiter when the turn ends | 0 |
 | `not started` | The brief is attached to a lemon that hasn't started yet; it reads its mailbox when it does | 0 |
 | `unknown` | A harness other than Claude or Codex, which lemonaid can't check | 0 |
 | `asking` | A Claude lemon stopped mid-turn at a question for its user, such as a permission prompt | 1 |
 | `deaf` | A Claude or Codex lemon that is idle with no mailbox waiter | 1 |
-| `parked` | A Claude lemon whose conversation Claude Code moved to a background job, for example after a Left Arrow on an empty prompt opened its agents view. Its pane still takes a pushed message, but runs no turn. Or a Codex lemon whose messages Codex has held for a minute on an idle thread and started no turn from, for example after an Esc interrupt | 1 |
+| `parked` | A Claude lemon whose conversation Claude Code moved to a background job, for example after a Left Arrow on an empty prompt opened its agents view. Its pane still takes a pushed message, but runs no turn. Or a Codex lemon whose messages Codex has held for a minute on an idle Codex thread and started no turn from, for example after an Esc interrupt | 1 |
 | `dead` | No harness runs on the terminal the lemon last reported, or its row is archived and the terminal is unknown | 1 |
 
 A `dead` or `deaf` lemon's message stays in its mailbox, so it reads it once it is resumed or rearms its waiter. Unless it finished its work, `tell` brings it back first:

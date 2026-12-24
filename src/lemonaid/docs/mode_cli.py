@@ -17,7 +17,7 @@ _TAKES_EFFECT = {
     "claude": "when it is next resumed through lemonaid (lemon resume, the inbox, or"
     " `lemonaid claude --resume`). Until then it keeps the docs it started with, since"
     " Claude can't unload its system prompt or CLAUDE.md mid-session.",
-    "codex": "at its next compaction or resume. A /clear starts a new thread in the mode"
+    "codex": "at its next compaction or resume. A /clear starts a new Codex thread in the mode"
     " it was launched with.",
 }
 
