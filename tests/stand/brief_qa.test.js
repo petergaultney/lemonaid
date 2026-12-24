@@ -13,6 +13,7 @@ const element = (found = {}) => {
     hidden: false, value: "", textContent: "", dataset: {},
     classList: {add: c => classes.add(c), contains: c => classes.has(c)},
     querySelector: each => found[each],
+    querySelectorAll: () => [],
     addEventListener: (kind, run) => { heard[kind] = run; },
     focus() {},
     fire: (kind, event = {}) => heard[kind]({preventDefault() {}, ...event}),
@@ -28,7 +29,7 @@ const page = (reply = async () => "") => {
   const context = {Date: {now: () => now}};
   context.window = context;
   vm.runInNewContext(script, context);
-  const show = context.groveBriefQa({
+  const {show} = context.groveBriefQa({
     bar, within, changed: () => { changes += 1; },
     call: async (name, args) => { sent.push([name, ...args]); return reply(); },
   });

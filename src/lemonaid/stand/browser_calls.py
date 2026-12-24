@@ -5,6 +5,7 @@ import time
 from collections import abc
 from pathlib import Path
 
+from .. import keys
 from ..bookmark import marks
 from ..brief import attached, pr
 from ..doc_plugins import configured
@@ -55,7 +56,11 @@ class WebApi(api.Api):
         problem = super().name_grove(name, color)
         if not problem:
             self._served.update(
-                pages.served(self._shared.config.stand, pages.grove_of(self._shared.named))
+                pages.served(
+                    self._shared.config.stand,
+                    pages.grove_of(self._shared.named),
+                    keys.of_answers(self._shared.config.tui.keybindings),
+                )
             )
         return problem
 
