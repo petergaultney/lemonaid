@@ -47,7 +47,34 @@ nav.tabs .briefcomments.answered, #notepane .notebar .comments.answered { box-sh
 nav.tabs .stop:not([hidden]) ~ .briefcomments { margin-left:0; }
 body.chat-tab nav.tabs .briefcomments, body:has(#brief.reading, #brief.paged) nav.tabs .briefcomments { display:none; }
 body.brief-tab:not(:has(#brief.reading, #brief.paged)) nav.tabs .briefcomments:not([hidden]) ~ .send { display:none; }
-#brief > .briefcomments { position:sticky; top:0; display:block; z-index:2; margin:0 0 6px auto; box-shadow:0 0 0 4px var(--bg); font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+/* Atop the brief: starting a thread and going to them (user_threads.js), then its comments. */
+#briefbar { position:sticky; top:-8px; z-index:1; display:flex; align-items:flex-start; gap:6px; margin:-8px -14px 6px; padding:6px 14px; background:var(--bg); }
+#briefbar:not(:has(> .briefcomments:not([hidden]), > #askbar:not([hidden]))) { display:none; }
+#pagechips:not([hidden]) ~ #briefbar { top:28px; margin-top:0; }
+#askbar { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:6px; }
+#askbar[hidden], #askbar form[hidden] { display:none; }
+#briefbar button { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#briefbar .briefcomments { margin-left:auto; }
+#askbar form { flex:1 0 100%; padding:0; }
+#askbar textarea { font-size:16px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:var(--r-m); padding:7px 10px; }
+#askbar .act { display:flex; align-items:center; gap:8px; }
+#askbar button.go { color:var(--accent-ink); background:var(--accent); }
+#askbar .said:empty { display:none; }
+#askbar .said { flex-basis:100%; color:#f2c14e; font-size:12px; }
+#brief section.threads, .thread-entry { scroll-margin-top:44px; }
+.thread-entry { margin:0 0 10px; padding:0 0 0 12px; border-left:3px solid var(--accent); font-size:var(--t-m); overflow-wrap:anywhere; }
+.thread-entry summary { cursor:pointer; font-weight:600; color:var(--text); }
+.thread-delete { margin:2px 0 4px; padding:2px 0; background:none; border:0; color:var(--muted); font:inherit; font-size:var(--t-xs); cursor:pointer; }
+.thread-delete.armed { color:var(--danger); font-weight:600; }
+.thread-entry.waiting { border-left-color:var(--faint); }
+.thread-entry .unanswered { color:var(--muted); font-style:italic; }
+.thread-entry[open] > summary { margin-bottom:6px; }
+.thread-entry[open] > summary .title { display:none; }  /* the first turn says it in full */
+.turn { clear:both; margin:0 0 10px; }
+.turn .who { color:var(--muted); font-size:var(--t-xs); margin-bottom:3px; }
+.turn .who b { color:var(--accent); font-size:var(--t-s); margin-right:4px; }
+.turn.yours .who b { color:var(--text); }
+.turn.yours .said-here { background:var(--raised); border-radius:var(--r-m); padding:6px 12px; }
 main { flex:1; display:flex; min-height:0; }
 header, form, nav.tabs { flex-shrink:0; }
 #brief { flex:0 0 var(--brief, 42%); overflow:auto; padding:8px 14px; outline:none; }
@@ -76,7 +103,7 @@ header, form, nav.tabs { flex-shrink:0; }
 #pagemenu .choices button { min-height:40px; font-size:var(--t-s); text-align:left; justify-content:flex-start; }
 #pagemenu .alone { display:block; margin-top:var(--s3); color:var(--muted); font-size:var(--t-s); }
 #brief.paged:where(:not(.reading)) { display:flex; flex-direction:column; overflow:hidden; }
-#brief.paged #briefbody, #brief.paged > lemonaid-comments, #brief.paged > .briefcomments { display:none; }
+#brief.paged #briefbody, #brief.paged > lemonaid-comments, #brief.paged > #briefbar { display:none; }
 #brief:not(.paged) #pagebox { display:none; }
 /* A vault note read in the brief's place (vault_reader.js), and the button beside each link to one. */
 #brief.reading > :not(#notepane) { display:none !important; }
@@ -253,14 +280,14 @@ textarea::placeholder { color:#6b7484; }
   #statusline { display:none; }
   #brief { flex:1; }
   #divider { display:none; }
-  #brief > .briefcomments { display:none; }  /* the bottom bar's stands in for it */
+  #briefbar .briefcomments { display:none; }  /* the bottom bar's stands in for it */
   #pagemenu { inset:auto 0 0 0; width:100%; max-width:100%; max-height:80%; padding-bottom:calc(var(--s3) + env(safe-area-inset-bottom)); border-radius:var(--r-l) var(--r-l) 0 0; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><button type="button" class="briefcomments" hidden>Comments</button><div id="pagechips" hidden></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
+<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <div id="question" hidden></div>
@@ -440,12 +467,16 @@ const clean = html => window.DOMPurify
   ? DOMPurify.sanitize(html, {SANITIZE_NAMED_PROPS: true, ALLOWED_URI_REGEXP: /^(?:https?|mailto|obsidian):/i})
   : escape(new DOMParser().parseFromString(html, "text/html").body.textContent);
 const drawn = (html, kind = "") => `<pre class="drawn ${kind}">${clean(html)}</pre>`;
+const drawTurn = t => `<div class="turn${t.yours ? " yours" : ""}"><div class="who"><b>${escape(t.yours ? "you" : t.who)}</b> ${escape(t.at)}</div><div class="said-here">${rich(t.text, t.yours)}</div></div>`;
+const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
+  + `${e.turns.map(drawTurn).join("")}${e.waiting ? '<div class="unanswered">No answer yet</div>' : ""}<button type="button" class="thread-delete">delete</button></details>`;
 const drawSection = s => [
   drawn(s.card),
   s.summary ? `<details class="summary"${s.summary_open ? " open" : ""}><summary>${escape(s.summary_title)}</summary>${rich(s.summary)}</details>` : "",
   s.needs ? `<div class="needs${s.held ? " held" : ""}">${rich(s.needs)}</div>` : "",
   s.body ? rich(s.body) : "",
   s.children ? drawn(s.children) : "",
+  s.asked && s.asked.length ? `<section class="threads"><h2>Threads</h2>${s.asked.map(drawAsked).join("")}</section>` : "",
   s.tail ? rich(s.tail) : "",
 ].join("");
 const drawBrief = b => {
@@ -538,6 +569,7 @@ const showView = v => {
     shownBrief = brief;
     $("briefbody").innerHTML = drawBrief(v.brief);
     briefDraws += 1;
+    showAsked(v.brief);
     if (!briefPanel && v.brief && (v.brief.sections || v.brief.fallback)) {
       briefPanel = window.groveBriefComments({within: $("briefbody"), call, channel, drawn: () => briefDraws, shown: () => ({brief: shownView.brief_path, digest: shownView.brief.digest})});  // brief_comments.js
     }
@@ -545,6 +577,7 @@ const showView = v => {
   lemonPages.show(v.pages);
   notes.allow(v.notes);
 };
+const showAsked = window.groveBriefThreads({bar: $("askbar"), within: $("briefbody"), call: (name, args) => call(name, [channel, ...args]), changed: () => refresh()});  // user_threads.js
 const showQuestion = window.groveQuestion($("question"), (id, answers) => call("answer", [channel, id, answers]));  // question.js
 const statusLine = window.groveStatusLine($("statusline"));  // status_line.js
 const showDraft = text => {
@@ -852,8 +885,10 @@ const listen = () => {
 };
 // What this phone kept of the lemon's page, drawn while the page asks for what changed (talks.js).
 const keptView = window.groveTalks.keptView(channel);
-if (keptView) showView(keptView);
-else $("name").textContent = window.groveTalks.keptName(channel);
+if (!keptView) $("name").textContent = window.groveTalks.keptName(channel);
+else try { showView(keptView); } catch (e) {
+  console.error("Not drawn: the view kept by another version of this page", e);
+}
 const kept = window.groveTalks.kept(channel);
 if (kept) { talkAt = window.groveTalks.keptAt(channel); showTalk(kept); }
 // Drawing a lemon's conversation while in view reads its news up to the report it answers: the inbox marks it read, and its notification goes (sw.js).

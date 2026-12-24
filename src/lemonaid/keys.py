@@ -89,6 +89,10 @@ def _brief(kb: "KeybindingsConfig") -> dict[str, abc.Iterable[str]]:
         "answer": [kb.answer],
         "answer_yes": [kb.answer_yes],
         "more_detail": [kb.more_detail],
+        "new_thread": [kb.new_thread],
+        "next_thread": [kb.next_thread],
+        "fold_thread": [kb.fold_thread],
+        "delete_thread": [kb.delete_thread],
     }
 
 

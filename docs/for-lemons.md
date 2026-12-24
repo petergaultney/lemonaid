@@ -780,7 +780,7 @@ name-words:
 - `type` is always `Brief`. `created.at` is when `brief new` made it; `created.by` is the WordyBin of the lemon that ran it, or the new brief's own name for a lemon making its own brief. A brief converted from header lines takes the date in its filename.
 - `responsible-parties` names who asked for the work: a child copies its parent's list, and a top-level brief takes `[brief] responsible_parties`, else the account's full name.
 - `contributors` starts with the creator; each lemon whose `lemonaid brief` verb changes the brief is added once. A brief's older `edited-by` key is read the same way and renamed `contributors` when a verb next changes the brief.
-- `brief-id`, `parent`, `status`, `area`, `output-doc`, `groups`, `hidden`, `po-box`, `name-words` and `docs-mode` are what the `Brief-ID:`, `Parent:`, `Status:`, `Area:`, `Output-Doc:`, `Groups:`, `Hidden: yes`, `PO box: yes`, `Name words:` and `Docs mode:` header lines used to say. Only the keys with a value are written. `parent` holds the parent's Brief-ID alone. `docs-mode` (`classic` or `packages`) is the docs mode the lemon starts in when no `--docs` is given; set it in a child's brief before starting the child.
+- `brief-id`, `parent`, `status`, `area`, `output-doc`, `groups`, `hidden`, `po-box`, `name-words`, `docs-mode` and `threads-started` are what the `Brief-ID:`, `Parent:`, `Status:`, `Area:`, `Output-Doc:`, `Groups:`, `Hidden: yes`, `PO box: yes`, `Name words:`, `Docs mode:` and `Threads started:` header lines used to say. Only the keys with a value are written. `parent` holds the parent's Brief-ID alone. `docs-mode` (`classic` or `packages`) is the docs mode the lemon starts in when no `--docs` is given; set it in a child's brief before starting the child. `threads-started` counts the user's questions, so that a deleted question's number is never used again; leave it alone.
 - Change them with the verbs (`brief status`, `brief hide`, `group ...`, `brief now` for `Parent:` and `Area:`), or edit the block by hand and run `lemonaid brief check`. Don't add header lines to a brief that has a block: `check` reports them, and the block's value wins.
 - Briefs made before this keep their header lines and work as before. The first time a verb changes one, its header lines move into a new block; `lemonaid brief migrate --self` (or `--all`) does it on purpose. Registering an old brief's Brief-ID doesn't convert it.
 - Any other key, a comment, or a person's formatting in the block is left as written.
@@ -1360,6 +1360,23 @@ it; `--help` gives the order it looks in. The session's directory is the place, 
 leaves it. A lemon working in a subdirectory finds the place's `.z/`, but a `.z/` above the place, or
 in a lemon's working directory outside it, belongs to other work, so a place without a `.z/` of its
 own has no brief.
+
+### Replying in your user's threads
+
+Your user can start a thread with you while reading your brief, by typing a question. It arrives in
+your mailbox and stands in your brief's `## Threads`, the reverse of `## Questions`:
+
+```bash
+lemonaid brief reply --self 3 -            # reply in T3, Markdown on stdin
+lemonaid brief reply --self 3 "Because."   # or as an argument
+```
+
+Your reply goes last in the thread, under your name and the time. To add to what you said, reply again.
+A heading in it becomes a bold line, so it can't split the brief; a reply that leaves a code fence or HTML comment open is refused.
+The Stop hook sends your turn back while a question has no answer, up to five times. If you can't
+answer yet, say what you know and what you are waiting for, and reply again later. The edit verbs
+refuse to remove a thread you haven't answered; your user deletes the ones they are done with.
+PRs an answer links are not watched.
 
 ## Tasks
 

@@ -31,6 +31,7 @@ ORDER = (
     "po-box",
     "name-words",
     "docs-mode",
+    "threads-started",
 )
 _PARENT = re.compile(r"(?P<id>\S+?)(?:\s+\([^)]*\))?(?:,\s*\d{4}-\d{2}-\d{2})?")
 _DATE_PREFIX = re.compile(r"(\d{4}-\d{2}-\d{2})-")
@@ -73,6 +74,9 @@ def _value(key: str, shown: str) -> object:
 
     if key in ("hidden", "po-box"):
         return True if shown.lower() in ("yes", "true") else None
+
+    if key == "threads-started":
+        return int(shown) if shown.isdecimal() else None
 
     if key == "parent":
         return parent_id(shown) or None

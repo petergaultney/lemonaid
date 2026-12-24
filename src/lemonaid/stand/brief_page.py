@@ -49,6 +49,25 @@ def _section(
         "held": bool(section.held),
         "body": marked(section.body),
         "children": _html(brief_detail.children(section), width) if section.children else "",
+        "asked": [
+            {
+                "number": entry.number,
+                "question": entry.question,
+                "turns": [
+                    {
+                        "who": turn.who,
+                        "yours": turn.who == entry.turns[0].who,
+                        "at": turn.at,
+                        "text": marked(turn.text),
+                    }
+                    for turn in entry.turns
+                ],
+                "waiting": entry.waiting,
+                "collapsed": entry.collapsed,
+            }
+            for entry in section.asked
+        ],
+        "askable": bool(section.path),
         "tail": marked(section.tail),
     }
 

@@ -140,6 +140,7 @@ def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
             "lemon_pages.js",
             "thread_ids.js",
             "brief_comments.js",
+            "user_threads.js",
             "vault_comments.js",
             "vault_reader.js",
             "question.js",

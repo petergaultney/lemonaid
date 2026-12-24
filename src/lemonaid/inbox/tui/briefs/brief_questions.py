@@ -70,7 +70,7 @@ def send(path: Path, body: str) -> str:
 
 
 class AnswerScreen(ModalScreen[str | None]):
-    """A one-line answer to a question; None on cancel."""
+    """One line typed for a lemon, an answer or a question; None on cancel."""
 
     CSS = """
     AnswerScreen {
@@ -104,15 +104,15 @@ class AnswerScreen(ModalScreen[str | None]):
 
     BINDINGS = [("escape", "cancel", "Cancel")]
 
-    def __init__(self, label: str, lemon: str) -> None:
+    def __init__(self, title: str, placeholder: str) -> None:
         super().__init__()
-        self._label = label
-        self._lemon = lemon
+        self._title = title
+        self._placeholder = placeholder
 
     def compose(self) -> ComposeResult:
         with Vertical():
-            yield Label(f"Answer {self._lemon}: {self._label}", markup=False)
-            yield Input(placeholder="Your answer", id="answer-input")
+            yield Label(self._title, markup=False)
+            yield Input(placeholder=self._placeholder, id="answer-input")
             yield Label("Enter to send, Escape to cancel", classes="hint")
 
     def on_mount(self) -> None:

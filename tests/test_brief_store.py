@@ -1,7 +1,9 @@
 """Brief files: where they go, and the two edits a worker makes to one."""
 
+import concurrent.futures
 import datetime
 import os
+import threading
 
 import pytest
 
@@ -344,3 +346,32 @@ def test_an_edit_changes_a_brief_that_ends_in_a_comment_delimiter_mid_line(tmp_p
     store.edit(path, lambda t: now_edit.replace_progress(t, "new"), migrate=False)
 
     assert path.read_text() == f"# Task\n\n## Now\n\nnew\n\n## Later\n\n{ending}"
+
+
+def test_two_edits_made_at_once_are_both_kept(tmp_path, monkeypatch):
+    path = tmp_path / "brief.md"
+    path.write_text(_BRIEF)
+    both_read = threading.Barrier(2)
+    reads = threading.local()
+
+    def adding(line: str):
+        def change(text: str) -> str:
+            if not getattr(reads, "done", False):
+                reads.done = True
+                both_read.wait(timeout=5)
+            return text.replace("- Starting.\n", f"- Starting.\n- {line}\n")
+
+        return change
+
+    replace = os.replace
+
+    def slowly(source, target):
+        threading.Event().wait(0.05)  # wide enough for the other edit to compare meanwhile
+        replace(source, target)
+
+    monkeypatch.setattr(store.os, "replace", slowly)
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        for done in [pool.submit(store.edit, path, adding(line)) for line in ("asked", "answered")]:
+            done.result(timeout=10)
+
+    assert "- asked\n" in path.read_text() and "- answered\n" in path.read_text()

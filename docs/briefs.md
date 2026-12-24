@@ -41,6 +41,38 @@ With [`[tui] brief_status = true`](config.md#tui), each inbox card is coloured b
 
 The name half of a Lemon-ID (`SkullHen` in `SkullHen.billing-retries`) is bold wherever IDs are listed. `[tui] brief_names_in_inbox = true` also shows it after the session name.
 
+## Threads in a brief
+
+Type a question to a lemon while you read its brief, and it answers in the brief. That starts a thread: press `t` in a terminal brief view, or *Start a thread* atop the brief on a [lemon's page](stand.md).
+
+Lemonaid adds the thread to the brief's `## Threads`, where the question shows as unanswered, and sends it to the lemon's mailbox. Each side's words stand under a line saying who wrote them and when, and the views set yours apart from the lemon's:
+
+```markdown
+## Threads
+
+### T1: Why does the retry wait 30 seconds?
+
+#### Ada (2026-12-24 14:50)
+
+Why does the retry wait 30 seconds?
+
+#### MotorHoe (2026-12-24 14:58)
+
+The server's limit resets every 30 seconds.
+```
+
+Your name is the first of [`[brief] responsible_parties`](config.md), else your account's. The `###` line is the start of your question, cut to 70 characters.
+
+The lemon's turn doesn't end until each question has an answer, where its harness lets lemonaid hold it:
+
+| Harness | While a question has no answer |
+|---|---|
+| Claude Code, Codex | The Stop hook sends the lemon back, up to five times in one turn. Its next turn is held again. |
+| OpenClaw | The turn is sent back once. |
+| OpenCode | Nothing holds the turn: the lemon has the message, and the question shows as unanswered. |
+
+Answers show as Markdown. `v`, or the *Threads* button on a page, goes to them. Collapse a thread once you have read it, with `z` or a click. The brief keeps that, so it is collapsed everywhere, until the lemon writes in it again. `X`, or *delete* under a thread on a page, removes it all for good. Deleting a thread with no answer tells the lemon it is withdrawn.
+
 ## Editing a brief
 
 `e` in `lma`, or `lemonaid brief edit <lemon>`, opens a lemon's brief in your editor, from the inbox or from the brief you are reading.
