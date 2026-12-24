@@ -1,7 +1,8 @@
 // The web grove's prefix key (`[stand]` in lemonaid's config): the prefix and then the home key (the
 // prefix again, by default) go back to the grove from anywhere, a text box included; the prefix and
 // then the literal key type the prefix; the prefix and then the brief key focus a lemon's brief, on
-// a page that has one. Any other key after the prefix is dropped. On the grove itself, the home key
+// a page that has one. A lemon's page takes any other key after the prefix (brief_keys.js), but
+// only `?` from a page in its frame. On the grove itself, the home key
 // goes back to the lemon last shown, as closing the grove window does. A phone's list of groups
 // is the grove: a group's list goes up to the groups, and the groups to the last lemon. A phone's
 // home button (the lemonaid icon) does what the keys do. The prefix and then `g` switches groves:
@@ -85,6 +86,9 @@
     else if (is(event, typed) && !p.ctrl) typeIn(prefix);
     else if (is(event, toBrief)) document.dispatchEvent(new CustomEvent("grove-brief"));
     else if (event.key === "g" && !event.ctrlKey) switchGroves();
+    else if (!framed || event.key === "?") document.dispatchEvent(new CustomEvent("grove-prefixed", {detail: {
+      key: event.key, ctrlKey: event.ctrlKey, altKey: Boolean(event.altKey), shiftKey: Boolean(event.shiftKey), metaKey: Boolean(event.metaKey),
+    }}));
   };
   document.addEventListener("keydown", event => { framed = false; take(event); }, true);
   // For a lemon's page in a frame (lemon_pages.js). Its keys are handed to this handler alone, not
@@ -92,6 +96,7 @@
   window.grovePassedKeys = {
     prefix: p,
     take: ({key, ctrlKey}) => {
+      framed = true;
       take({key, ctrlKey, preventDefault() {}, stopImmediatePropagation() {}});
       framed = armed;
     },

@@ -18,7 +18,7 @@ import time
 import urllib.parse
 from collections import abc
 
-from .. import grove_name
+from .. import grove_name, keys
 from ..brief import pr
 from ..config import Config
 from ..grove.window import api, data
@@ -347,7 +347,13 @@ def _reload(
         named = grove_name.current()
         if named != shared.named:
             shared.named = named
-            served.update(pages.served(shared.config.stand, pages.grove_of(named)))
+            served.update(
+                pages.served(
+                    shared.config.stand,
+                    pages.grove_of(named),
+                    keys.of_threads(shared.config.tui.keybindings),
+                )
+            )
         seen.saw(data.shown(shared.grove) | {"named": dataclasses.asdict(named)})
         told.saw(shared.grove)
     except Exception:  # a refresh thread's top: log it and keep the last grove
@@ -379,7 +385,9 @@ def serve(
     gateway.hold()
     shared, seen = api.Shared(config), changes.Changes()
     told_phones = pusher.Pusher(pushable)
-    served = pages.served(config.stand, pages.grove_of(shared.named))
+    served = pages.served(
+        config.stand, pages.grove_of(shared.named), keys.of_threads(config.tui.keybindings)
+    )
     _reload(shared, seen, told_phones, served)
     nothing = lambda: None  # noqa: E731
     calls = browser_calls.WebApi(

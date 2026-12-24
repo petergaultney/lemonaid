@@ -125,3 +125,30 @@ test("a lemon page's keys act as the stand's own", async () => {
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(calls, ["picker", "picker"]);
 });
+
+test("a lemon's page gets the other keys after the prefix, but from its frame only ?", () => {
+  const got = [];
+  let keydown = null;
+  const context = {
+    location: {pathname: "/lemon", search: ""}, localStorage: {getItem: () => null, setItem: () => {}},
+    document: {
+      addEventListener: (kind, run) => { if (kind === "keydown") keydown = run; }, referrer: "",
+      dispatchEvent: event => got.push(event.detail.key),
+    },
+    CustomEvent: class { constructor(kind, {detail} = {}) { this.detail = detail; } },
+    groveKeys: {prefix: "`", home: "prefix", literal: "h", brief: "b"},
+  };
+  context.window = context;
+  vm.runInNewContext(prefix, context);
+  const press = key => keydown({key, ctrlKey: false, preventDefault() {}, stopImmediatePropagation() {}});
+  const framed = key => context.grovePassedKeys.take({key, ctrlKey: false});
+  press("`");
+  press("t");
+  for (const first of [press, framed]) {
+    first("`");
+    framed("X");
+  }
+  framed("`");
+  framed("?");
+  assert.deepEqual(got, ["t", "?"]);
+});

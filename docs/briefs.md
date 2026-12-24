@@ -71,7 +71,7 @@ The lemon's turn doesn't end until each question has an answer, where its harnes
 | OpenClaw | The turn is sent back once. |
 | OpenCode | Nothing holds the turn: the lemon has the message, and the question shows as unanswered. |
 
-Answers show as Markdown. `v`, or the *Threads* button on a page, goes to them. Collapse a thread once you have read it, with `z` or a click. The brief keeps that, so it is collapsed everywhere, until the lemon writes in it again. `X`, or *delete* under a thread on a page, removes it all for good. Deleting a thread with no answer tells the lemon it is withdrawn.
+Answers show as Markdown. `v`, or the *Threads* button on a page, goes to them. Collapse a thread once you have read it, with `z` or a click. The brief keeps that, so it is collapsed everywhere, until the lemon writes in it again. `X`, or *Delete* beside a thread on a page, removes it all for good. Deleting a thread with no answer tells the lemon it is withdrawn.
 
 ## Editing a brief
 

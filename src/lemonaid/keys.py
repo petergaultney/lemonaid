@@ -96,6 +96,14 @@ def _brief(kb: "KeybindingsConfig") -> dict[str, abc.Iterable[str]]:
     }
 
 
+def of_threads(kb: "KeybindingsConfig") -> dict[str, str]:
+    """The brief view's keys for a user's threads, by action, each spelled as a browser has it."""
+    return {
+        action: _name(getattr(kb, action))
+        for action in ("new_thread", "next_thread", "fold_thread", "delete_thread")
+    }
+
+
 def _conflicts(view: str, actions: abc.Mapping[str, abc.Iterable[str]]) -> abc.Iterator[str]:
     bound: dict[str, list[str]] = {}
     for action, keys in actions.items():
