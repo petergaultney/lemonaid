@@ -46,9 +46,9 @@ function rowTexts(t, {lemon: l, place, folded}) {
   return [
     place && [lemonKey(t.letter, place), STATUS[l.status] || "#c9d1d9", 800],
     ...(flipped ? [] : [
-      l.unread && ["◉", l.fresh || "#f2d94e", 800],
       place && l.emoji && [l.emoji, TEXT, 500],
       place && [shortName(l), l.hidden ? "#9aa3ad" : TEXT, 700],
+      place && l.unread && ["◉", unreadColor(l), 800],  // the main lemon's is by its name, in the title
       isNamed(l) && [shownStatus(l, STATUS_COLS), STATUS[l.status], 700],
       [(l.brief_id || "").slice(0, 10), "#7c8696", 500],
       [(l.context || "").slice(-4), contextColor(l), 600],
@@ -61,19 +61,21 @@ function rowTexts(t, {lemon: l, place, folded}) {
 // (*room*). The other page fills that room, or a list's if it is larger.
 function shortBox(t, room, parts) {
   const rows = shortRows(t, unfolded === "all" || unfolded === t.letter).map(row => ({row, texts: rowTexts(t, row)}));
-  const text = Math.max(parts.key.length + parts.body.length, ...rows.map(({texts}) => texts.reduce((sum, [text]) => sum + text.length + 1, 0))) + 2;
+  const title = parts.key.length + parts.body.length + (t.lemons[0].unread && !flipped ? 3.5 : 1);
+  const text = BOX_IN + Math.max(title, ...rows.map(({texts}) => texts.reduce((sum, [text]) => sum + text.length + 1, 1.5)));
   return {rows, cols: flipped ? Math.max(Math.round(room), text, LIST_COLS) : text};
 }
 function drawShort(b, t, {rows, cols}, parts) {
-  const h = shortHeight(rows, RH);
-  ctx.fillStyle = "rgba(13,17,23,0.92)"; ctx.fillRect(0, 0, cols * CW, h);
-  frame(0, CW / 2, cols * CW, h - CW / 2, boxEdge(b, t), 2);
-  drawTag(b, t, CW, 0, parts);
+  const h = shortHeight(rows, RH), main = t.lemons[0];
+  drawBox(0, 0, cols * CW, h, boxEdge(b, t));
+  drawTag(b, t, CW * BOX_IN, 0, parts);  // over the border
+  const after = CW * (BOX_IN + parts.key.length + parts.body.length);
+  if (main.unread && !flipped) titleTxt("◉", after + CW, 0, unreadColor(main), null, 800);
   rows.forEach(({row: {lemon: l}, texts}, i) => {
-    const y = RH * (i + 1) + 1;
-    let at = 1.5;
+    const y = RH * (i + 1);
+    let at = BOX_IN + 1;  // under the key's letter
     listMarks.push({x: 0, y, w: cols * CW, h: RH, lemon: l});
     texts.forEach(([text, color, weight]) => { txt(text, CW * at, y, color, null, weight); at += text.length + 1; });
-    if (flipped) otherPage(l, CW * at, (cols - 1) * CW, y);
+    if (flipped) otherPage(l, CW * at, (cols - 1.5) * CW, y);
   });
 }

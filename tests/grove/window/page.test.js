@@ -8,7 +8,6 @@ const vm = require("node:vm");
 
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const keys = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/keys.js"), "utf8");
-const {shownKey} = require("../../../src/lemonaid/grove/window/static/layout.js");
 const {lemonKey} = require("../../../src/lemonaid/grove/window/static/keys.js");
 const source = name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 
@@ -358,37 +357,71 @@ test("a toast goes after its time, and a newer one gets its own time", () => {
   assert.equal(box.style.display, "none");
 });
 
-function listing() {
+function listing(more = {}, real = []) {
   const painted = [];
   const context = {
-    CW: 8, RH: 16, BG: "#0d1117", TEXT: "#e6ebf2", STATUS: {done: "#6f9fe0"}, ASKS: [], flipped: false, listMarks: [],
-    ctx: {fillRect: () => {}}, listHeight: () => 52, listPad: () => 2, mix: a => a, frame: () => {}, boxEdge: () => "", drawTag: () => {},
-    lemonKey, shownKey, txt: (text, _x, _y, color) => painted.push([text, color]),
+    CW: 8, RH: 16, BG: "#0d1117", TEXT: "#e6ebf2", STATUS: {done: "#6f9fe0", blocked: "#ffd60a"}, ASKS: ["blocked"], flipped: false, listMarks: [],
+    ctx: {fillRect: () => {}}, listHeight: () => 52, BOX_IN: 1, drawBox: () => {}, mix: a => a, frame: () => {}, boxEdge: () => "", unreadColor: l => l.fresh_text, shownStatus: l => l.status,
+    drawTag: (_b, _t, x, y, parts) => painted.push([parts.key + parts.body, "", x, y]), otherPage: (l, x, _right, y) => painted.push(["other page", "", x, y]),
+    lemonKey, txt: (text, x, y, color) => painted.push([text, color, x, y]), ...more,
   };
   vm.createContext(context);
-  vm.runInContext(source("drawList"), context);
-  return {draw: (t, w = 480) => context.drawList({color: ""}, t, 0, 0, w, {key: ` ${t.letter} `, body: ""}), painted};
+  vm.runInContext([page.match(/^const rowEnd = .*$/m)[0], ...[...real, "listTitle", "titleTxt", "listColumns", "drawList"].map(source)].join("\n"), context);
+  const draw = (t, w = 480) => context.drawList({color: ""}, t, 0, 0, w, context.listTitle(t, {key: ` ${t.letter} `, body: ` ${t.label} `}, w / 8));
+  return {draw, painted, marks: context.listMarks};
 }
 
-test("each lemon's key in a tree's list takes its status's color, as the terminal grove's does", () => {
-  const {draw, painted} = listing();
-  const lemons = [{status: "", age: "8m", name: "browser grove"}, {status: "done", age: "22h", name: "Review"}];
-
-  draw({key: "grove/richer-rendering", letter: "r", lemons});
-  const color = key => painted.find(([text]) => text === key)[1];
-  assert.equal(color(".r1"), "#6f9fe0");
-  assert.equal(color("r"), "#c9d1d9");
+test("a list's top line stops only behind its title row's text", () => {
+  const gaps = [], {draw} = listing({ctx: {fillRect: (x, _y, w, h) => h === 4 && gaps.push([x, w])}});
+  const lemon = {name: "Ada", status: "blocked", brief_id: "FirBark", context: "7%"};
+  draw({letter: "a", label: "Ada", lemons: [lemon, {...lemon, name: "Bea"}]});
+  const right = 480 - 12;
+  assert.deepEqual(gaps, [[right - 200 - 4, 8 * 8], [right - 128 - 4, 8 * 8], [right - 16 - 4, 3 * 8]]);
 });
 
-test("a list names its tree's key, unless it is its chat lemon's channel", () => {
-  const room = "openclaw:agent:main:matrix:channel:!r00mA1b2:grove.example";
-  const {draw, painted} = listing();
+test("a list's title row is its main lemon's, and each other lemon's key takes its status's color", () => {
+  const {draw, painted, marks} = listing();
+  const main = {status: "blocked", name: "billing browser grove", brief_id: "RiverOak", context: "40%", unread: true, fresh_text: "#7a8eb1"}, other = {status: "done", name: "Review", brief_id: "MossFern", context: "12%"};
 
-  draw({key: "grove/richer-rendering", letter: "r", lemons: [{status: "", age: "8m", name: "browser grove"}]});
-  draw({key: room, letter: "g", lemons: [{status: "", age: "8m", name: "garden", channel: room}]}, 4000);
-  const texts = painted.map(([text]) => text.trim());
-  assert.ok(texts.includes("grove/richer-rendering"));
-  assert.ok(!texts.some(text => text.includes("openclaw:")));
+  draw({key: "grove/richer-rendering", letter: "r", label: "browser grove", lemons: [main, other]});
+  const row = y => painted.filter(p => p[3] === y).map(([text]) => text);
+  assert.deepEqual(row(0), [" r  browser grove ", "◉", "blocked", "RiverOak", "40%"]);
+  assert.deepEqual(row(16), [".r1", "Review", "MossFern", "12%"]);
+  assert.equal(painted.find(([text]) => text === ".r1")[1], "#6f9fe0");
+  assert.ok(!painted.some(([text]) => text.includes("richer-rendering")));
+  assert.deepEqual(marks.map(m => [m.lemon, m.x, m.y]), [[main, 8 + 8 * 18, 0], [other, 4, 16]]);  // the title itself stays the tree's
+});
+
+test("a list's rows share its title's columns", () => {
+  const {draw, painted} = listing(), row = {status: "blocked", brief_id: "RiverOak", context: "40%"};
+
+  draw({key: "k", letter: ",a", label: "billing", lemons: [{...row, name: "billing"}, {...row, name: "Review"}, {...row, name: "Retry", emoji: "*"}]});
+  const xs = text => painted.filter(p => p[0] === text).map(p => p[2]), [title, , , , key, name] = painted;
+  assert.equal(key[2], title[2]);
+  assert.equal(name[2], title[2] + 8 * (title[0].length - " billing ".length + 1));  // under the title's name, past its padding
+  assert.equal(xs("*")[0], name[2]);
+  for (const text of ["blocked", "RiverOak", "40%"]) assert.equal(new Set(xs(text)).size, 1, text);
+});
+
+test("a long title is cut before the rest of its row, on either page", () => {
+  for (const flipped of [false, true]) for (const unread of [false, true]) for (const status of ["", "blocked"]) for (const w of [320, 432, 576]) {
+    const {draw, painted} = listing({flipped});
+    draw({key: "k", letter: "r", label: "retry the whole billing export ".repeat(3), lemons: [{status, unread, name: "main", brief_id: "RiverOak", context: "100%"}]}, w);
+
+    const [title, ...rest] = painted, end = title[2] + title[0].length * 8;
+    assert.ok(title[0].endsWith("… "));
+    assert.ok(rest.every(([, , x]) => x >= end), JSON.stringify({flipped, unread, status, w}));
+  }
+});
+
+test("a long title leaves every PR link of its row on the flipped page", () => {
+  const prs = [["7291", "https://example.org/7291"], ["7302", "https://example.org/7302"]];
+  for (const unread of [false, true]) for (const w of [320, 432, 576]) {
+    const {draw, marks} = listing({flipped: true, BRANCH: "", otherPage: undefined}, ["otherPage"]);
+    draw({key: "k", letter: "r", label: "retry the whole billing export ".repeat(3), lemons: [{status: "", unread, name: "main", prs, branch: "billing/retry", model: "Sonnet 5.6", age: "4m ago"}]}, w);
+
+    assert.deepEqual(marks.filter(m => m.url).map(m => m.url), prs.map(([, url]) => url), JSON.stringify({unread, w}));
+  }
 });
 
 test("esc and backspace back out of a block, then go back to the terminal rather than closing", () => {

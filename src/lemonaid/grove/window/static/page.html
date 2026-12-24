@@ -836,55 +836,78 @@ function drawTag(b, t, x, y, parts) {
   txt(parts.body, x + parts.key.length * CW, y, fill ? "#0b0e13" : TEXT, fill || TAG, 700);
 }
 
-// A tree's lemon list as the terminal draws it (lemon_list.py): its tag is the list's title, set in
-// the top border and followed by the place key; a row per lemon: key, dot, name, status, Brief-ID, context use.
-// The border runs half a column inside the box on every side, the title set over its top line;
-// inside it, a column of room across, and a pad below the title and below the last row.
 // A row's other page, as the terminal's (draw/lemon_pages.py, `where_and_when`): its PRs and branch,
 // then its model and how long since it reported, between *x* and *right*.
 const BRANCH = "#d16ad8";
-function otherPage(l, x, right, y) {
+function otherPage(l, x, right, y, put = txt) {
   const model = right - CW * 16, room = Math.floor((model - x) / CW) - 1;  // a column short of the model
   let at = 0;
   for (const [number, url] of l.prs || []) {
     if (at + number.length + 2 > room) break;
-    txt(`#${number}`, x + CW * at, y, TEXT, null, 800);
+    put(`#${number}`, x + CW * at, y, TEXT, null, 800);
     if (url) listMarks.push({x: x + CW * at, y, w: CW * (number.length + 1), h: RH, lemon: l, url});
     at += number.length + 2;
   }
   const where = l.jump_problem ? "no jump" : (l.branch || "").split("/").pop() || (l.cwd || "").split("/").pop();
   const left = room - at;
-  txt(where.length > left ? where.slice(0, Math.max(0, left - 1)) + "…" : where, x + CW * at, y, l.jump_problem ? "#e5534b" : BRANCH, null, 600);
-  txt((l.model || "").slice(0, 10), model, y, "#9aa3ad", null, 600);
+  put(where.length > left ? where.slice(0, Math.max(0, left - 1)) + "…" : where, x + CW * at, y, l.jump_problem ? "#e5534b" : BRANCH, null, 600);
+  put((l.model || "").slice(0, 10), model, y, "#9aa3ad", null, 600);
   const age = l.age.replace(" ago", "");
   const bubble = l.unread && l.fresh;
-  txt(age, right - CW * age.length, y, bubble ? l.fresh_ink : l.fresh_text || "#9aa3ad", bubble ? l.fresh : null, 600);
+  put(age, right - CW * age.length, y, bubble ? l.fresh_ink : l.fresh_text || "#9aa3ad", bubble ? l.fresh : null, 600);
 }
+const unreadColor = l => l.fresh_text || "#f2d94e";  // by how long ago it reported, as its age is colored
 const boxEdge = (b, t) => newestFresh(t) || mix(b.color || "#8b949e", BG, 0.25);  // the border of a list or short label
+function drawBox(x, y, w, h, edge) {
+  ctx.fillStyle = "rgba(13,17,23,0.95)"; ctx.fillRect(x, y, w, h);
+  frame(x + CW / 2 - 1, y + CW / 2 - 1, w - CW + 2, h - Math.round(RH / 4) - CW / 2 + 2, edge, 2);
+}
+// Text in a box's title row at *y*: the box's top line stops only behind the text itself.
+function titleTxt(s, x, y, color, bg, weight) {
+  const gap = CW / 2;  // so nothing of the line shows between words a column apart
+  if (s) { ctx.fillStyle = "rgb(13,17,23)"; ctx.fillRect(x - gap, y + CW / 2 - 2, s.length * CW + 2 * gap, 4); }
+  txt(s, x, y, color, bg, weight);
+}
+// The columns a list's row ends in: its status when that asks for something, its Brief-ID and its context use.
+function listColumns(l, right, y, put = txt) {
+  if (ASKS.includes(l.status)) put(shownStatus(l, 8), right - CW * 25, y, STATUS[l.status], null, 700);
+  put((l.brief_id || "").slice(0, 10), right - CW * 16, y, "#7c8696", null, 500);
+  const used = (l.context || "").slice(-4), pct = parseInt(used, 10);
+  put(used, right - CW * used.length, y, pct >= 80 ? "#e5534b" : pct >= 60 ? "#f2c14e" : "#9aa3ad", null, 600);
+}
+// A tree's lemon list: its tag, which is its main lemon's row too, then a row for each other lemon, all in the
+// same columns: key, name, an unread mark, status, Brief-ID, context use.
+// The columns a row's end takes, and the box's sides: what is left is its key, name and unread mark.
+const rowEnd = l => BOX_IN + 1.5 + (ASKS.includes(l.status) ? 26 : 17);
+// A list's title: its key as wide as the widest key under it, and its name cut where the rest of its row starts.
+function listTitle(t, parts, cols) {
+  const main = t.lemons[0], links = 21 + (main.prs || []).reduce((sum, [number]) => sum + number.length + 2, 0);  // the other page's model and age, and every PR
+  const rest = flipped ? links + (cols - links >= 28 ? 8 : 0) : rowEnd(main) + (main.unread ? 2 : 0);  // and some of its branch, if the name keeps enough
+  const key = parts.key.padStart(lemonKey(t.letter, t.lemons.length - 1).length), over = key.length + parts.body.length + rest - cols;
+  return {key, body: over > 0 ? parts.body.slice(0, Math.max(2, parts.body.length - over - 2)) + "… " : parts.body};
+}
 function drawList(b, t, x, y, w, parts) {
-  const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), pad = listPad(RH), edge = boxEdge(b, t);
-  ctx.fillStyle = "rgba(13,17,23,0.95)"; ctx.fillRect(x, y, bw, h);
-  const bottom = y + RH + pad + t.lemons.length * RH + pad;
-  frame(x + CW / 2 - 1, y + CW / 2 - 1, bw - CW + 2, bottom - y - CW / 2 + 2, edge, 2);
-  drawTag(b, t, x + CW, y, parts);
-  const after = x + CW + (parts.key.length + parts.body.length) * CW;
-  if (shownKey(t)) txt(` ${shownKey(t)} `.slice(0, Math.max(0, Math.floor((x + bw - after) / CW) - 2)), after, y, "#9aa3ad", "rgba(13,17,23,1)", 500);
-  const left = x + CW * 1.5, right = x + bw - CW * 1.5, nameW = cols - 36;
-  t.lemons.forEach((l, j) => {
-    const ly = y + RH + pad + RH * j, c = STATUS[l.status] || "#8b949e", key = lemonKey(t.letter, j);
-    listMarks.push({x: left - CW, y: ly, w: right - left + 2 * CW, h: RH, lemon: l});
-    if (l.pinned) { ctx.fillStyle = "#c9d1d9"; ctx.fillRect(x + CW * 0.25, ly + RH * 0.15, CW * 0.5, RH * 0.7); }  // in the left border, as the terminal marks a pin
-    txt(key, left + CW * (3 - key.length), ly, STATUS[l.status] || "#c9d1d9", null, 800);  // as the terminal grove colors it
-    txt(l.unread ? "◉" : l.status === "done" ? "∘" : "●", left + CW * 4, ly, l.unread ? l.fresh || "#f2d94e" : c, null, 800);
-    if (flipped) return otherPage(l, left + CW * 6, right, ly);
+  const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), [main, ...others] = t.lemons;
+  drawBox(x, y, bw, h, boxEdge(b, t));
+  const left = x + CW * BOX_IN, right = x + bw - CW * 1.5, names = left + CW * (parts.key.length + 1);
+  drawTag(b, t, left, y, parts);  // over the border
+  const after = left + CW * (parts.key.length + parts.body.length);
+  listMarks.push({x: after, y, w: x + bw - after, h: RH, lemon: main});  // the title itself is the tree's
+  const ending = (l, end, ly, put) => { if (l.unread) put("◉", end + CW, ly, unreadColor(l), null, 800); listColumns(l, right, ly, put); };
+  if (flipped) otherPage(main, after + CW, right, y, titleTxt);  // its age says whether it's unread
+  else ending(main, after, y, titleTxt);
+  others.forEach((l, i) => {
+    const ly = y + RH * (i + 1);
+    listMarks.push({x: x + CW / 2, y: ly, w: bw - CW, h: RH, lemon: l});
+    if (l.pinned) { ctx.fillStyle = "#c9d1d9"; ctx.fillRect(left - CW * 0.6, ly + RH * 0.15, CW * 0.45, RH * 0.7); }  // as `drawTag` marks the main lemon's
+    txt(lemonKey(t.letter, i + 1), left, ly, STATUS[l.status] || "#c9d1d9", null, 800);  // as the terminal grove colors it
+    if (flipped) return otherPage(l, names, right, ly);
 
-    const name = l.name || l.session, room = nameW - (l.emoji ? 2 : 0);
-    if (l.emoji) txt(l.emoji, left + CW * 6, ly, TEXT, null, 500);
-    txt(name.length > room ? name.slice(0, room - 1) + "…" : name, left + CW * (l.emoji ? 8 : 6), ly, TEXT, null, 700);
-    if (ASKS.includes(l.status)) txt(shownStatus(l, 8), right - CW * 25, ly, c, null, 700);
-    txt((l.brief_id || "").slice(0, 10), right - CW * 16, ly, "#7c8696", null, 500);
-    const used = (l.context || "").slice(-4), pct = parseInt(used, 10);
-    txt(used, right - CW * used.length, ly, pct >= 80 ? "#e5534b" : pct >= 60 ? "#f2c14e" : "#9aa3ad", null, 600);
+    const whole = l.name || l.session, icon = l.emoji ? 2 : 0, room = Math.max(1, cols - rowEnd(l) - parts.key.length - 1 - icon - (l.unread ? 2 : 0));
+    const name = whole.length > room ? whole.slice(0, room - 1) + "…" : whole;
+    if (l.emoji) txt(l.emoji, names, ly, TEXT, null, 500);
+    txt(name, names + CW * icon, ly, TEXT, null, 700);
+    ending(l, names + CW * (icon + name.length), ly, txt);
   });
   return h;
 }
@@ -946,7 +969,7 @@ function drawHouse(b, P, k0) {
     const bay = t.bay ?? i, bx = x + 2 * cw + (bay % cols) * (across * k + 2 * cw), by = y + RH * 1.6 + Math.floor(bay / cols) * (rh * 7.5);
     ctx.save(); ctx.translate(bx, by); ctx.scale(k, k);
     listMarks = [];
-    const h2 = drawList(b, t, 0, 0, across, selectable(t, tagParts(b, t, zoomed, false)));
+    const h2 = drawList(b, t, 0, 0, across, listTitle(t, selectable(t, tagParts(b, t, zoomed, true)), Math.floor(across / CW)));
     ctx.restore();
     hits.push({x: bx, y: by, w: across * k, h: h2 * k, block: b, tree: t});
     markHits(b, t, bx, by, k);
@@ -990,7 +1013,7 @@ function drawLabel(b, t, dx, dy) {
   // from its tree: a tag centered under the trunk, a list as far from it as the layout put it, scaled.
   const f = view.k / placed.k0, ls = placed.ls, k = textScale(f, ls, scaleKey() === "packhouse"), keysOnly = f < MIN_TEXT;
   const stats = flipped && !zoomed && at.kind === "tag" && !keysOnly && t.stats;  // the flip key, in the grove view
-  const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "tag" ? at.parts : selectable(t, at.parts);
+  const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "tag" ? at.parts : at.kind === "list" ? listTitle(t, selectable(t, at.parts), Math.floor(at.w / placed.ls / CW)) : selectable(t, at.parts);
   const short = at.kind === "short" && shortBox(t, at.w / ls / CW, parts);
   const w = at.kind === "tag" ? (parts.key.length + parts.body.length) * CW * k : short ? short.cols * CW * k : at.w * k / ls;
   const trunk = sx(b.plot.x + t.spot[0] + dx), y = sy(at.wy + dy);
@@ -1009,7 +1032,7 @@ function drawLabel(b, t, dx, dy) {
   listMarks = [];
   paint();
   const box = {x, y, w, h};
-  if (t.lemons.some(l => l.working) && worst(t)) pulsers.tags.push({b, t, raised: raised === `${b.digit}/${t.key}`, x: x + (at.kind === "tag" ? 0 : CW * k), y, scale: k, parts, box, order: pulsers.labels.length});
+  if (t.lemons.some(l => l.working) && worst(t)) pulsers.tags.push({b, t, raised: raised === `${b.digit}/${t.key}`, x: x + (at.kind === "tag" ? 0 : BOX_IN * CW * k), y, scale: k, parts, box, order: pulsers.labels.length});
   pulsers.labels.push({box, raised: raised === `${b.digit}/${t.key}`, paint});
   hits.push({...box, block: b, tree: t, label: true});
   markHits(b, t, x, y, k);
