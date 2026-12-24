@@ -55,6 +55,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 <div id="dialog"></div>
 <div id="groves-panel"></div>
 <script src="layout.js"></script>
+<script src="short_labels.js"></script>
 <script src="attention.js"></script>
 <script src="usage_chart.js"></script>
 <script src="keys.js"></script>
@@ -228,6 +229,7 @@ async function loadZoom() {
   views = bySize(kept.views);
   labelScales = bySize(kept.labelScales);
   pathsKept = typeof kept.paths === "boolean" ? kept.paths : null;
+  shortKept = {...kept.short};
   store = next;  // saves go to it only once its views are the ones held
 }
 async function adoptNative() {
@@ -237,7 +239,7 @@ async function adoptNative() {
   if (DATA) { layouts = {}; goTo(zoomed); draw(); }
 }
 window.addEventListener("grovenative", adoptNative);
-function keepSettings() { clearTimeout(savingViews); savingViews = setTimeout(() => store?.save({views, labelScales, paths: pathsKept}), 300); }
+function keepSettings() { clearTimeout(savingViews); savingViews = setTimeout(() => store?.save({views, labelScales, paths: pathsKept, short: shortKept}), 300); }
 // Kept per screen size, since the window takes the size of the terminal it covers: a laptop's screen and
 // a monitor's each keep their own views.
 // A screen within 10% of one already kept, both ways, is that screen: its views and text size are used and updated,
@@ -279,8 +281,10 @@ document.getElementById("top").addEventListener("click", () => {
 
   wholeGrove(); draw();
 });
-let layouts = {};  // by view ("grove" or a block's digit), from layOut
-const layout = () => layouts[zoomed || "grove"] ??= layOut(DATA.blocks, zoomed, screen(), labelScale());
+let layouts = {};  // by view ("grove", or a block's digit and how its labels are drawn), from layOut or layOutShort
+const layout = () => isShort(zoomed)
+  ? layouts[`${zoomed} ${unfolded ? "open" : "short"}`] ??= layOutShort(DATA.blocks, zoomed, screen(), labelScale(), !!unfolded)
+  : layouts[zoomed || "grove"] ??= layOut(DATA.blocks, zoomed, screen(), labelScale());
 
 // ---- drawing ----
 function txt(s, x, y, color, bg, weight) {
@@ -739,7 +743,7 @@ function drawFocus() {
   if (named) hits.push({x: CW, y: top, w: cw * title.length, h: RH * k, block: f.b, ground: true, blockMenu: true});
   f.t.lemons.forEach((l, j) => {
     const x = CW + colW * Math.floor(j / per), right = x + colW - CW, ry = top + rh * (j % per + 1.3), fruit = box.fruit.find(fr => fr.lemon === l), c = STATUS[l.status] || "#9aa3ad";
-    const key = j ? `.${f.t.letter}${j}` : f.t.letter, ask = ASKS.includes(l.status) ? shownStatus(l, 10) : "";
+    const key = lemonKey(f.t.letter, j), ask = ASKS.includes(l.status) ? shownStatus(l, 10) : "";
     if (fruit) {
       ctx.strokeStyle = mix(c, BG, 0.4); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(fruit.x + fruit.w / 2, fruit.y + fruit.h / 2); ctx.lineTo(x - CW * 0.4, ry + RH * k / 2); ctx.stroke();
@@ -834,7 +838,6 @@ function drawTag(b, t, x, y, parts) {
 
 // A tree's lemon list as the terminal draws it (lemon_list.py): its tag is the list's title, set in
 // the top border and followed by the place key; a row per lemon: key, dot, name, status, Brief-ID, context use.
-const ASKS = ["blocked", "alert", "merge", "approve", "outside", "running"];
 // The border runs half a column inside the box on every side, the title set over its top line;
 // inside it, a column of room across, and a pad below the title and below the last row.
 // A row's other page, as the terminal's (draw/lemon_pages.py, `where_and_when`): its PRs and branch,
@@ -857,8 +860,9 @@ function otherPage(l, x, right, y) {
   const bubble = l.unread && l.fresh;
   txt(age, right - CW * age.length, y, bubble ? l.fresh_ink : l.fresh_text || "#9aa3ad", bubble ? l.fresh : null, 600);
 }
+const boxEdge = (b, t) => newestFresh(t) || mix(b.color || "#8b949e", BG, 0.25);  // the border of a list or short label
 function drawList(b, t, x, y, w, parts) {
-  const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), pad = listPad(RH), edge = newestFresh(t) || mix(b.color || "#8b949e", BG, 0.25);
+  const cols = Math.floor(w / CW), bw = cols * CW, h = listHeight(t, RH), pad = listPad(RH), edge = boxEdge(b, t);
   ctx.fillStyle = "rgba(13,17,23,0.95)"; ctx.fillRect(x, y, bw, h);
   const bottom = y + RH + pad + t.lemons.length * RH + pad;
   frame(x + CW / 2 - 1, y + CW / 2 - 1, bw - CW + 2, bottom - y - CW / 2 + 2, edge, 2);
@@ -867,7 +871,7 @@ function drawList(b, t, x, y, w, parts) {
   if (shownKey(t)) txt(` ${shownKey(t)} `.slice(0, Math.max(0, Math.floor((x + bw - after) / CW) - 2)), after, y, "#9aa3ad", "rgba(13,17,23,1)", 500);
   const left = x + CW * 1.5, right = x + bw - CW * 1.5, nameW = cols - 36;
   t.lemons.forEach((l, j) => {
-    const ly = y + RH + pad + RH * j, c = STATUS[l.status] || "#8b949e", key = j ? `.${t.letter}${j}` : t.letter;
+    const ly = y + RH + pad + RH * j, c = STATUS[l.status] || "#8b949e", key = lemonKey(t.letter, j);
     listMarks.push({x: left - CW, y: ly, w: right - left + 2 * CW, h: RH, lemon: l});
     if (l.pinned) { ctx.fillStyle = "#c9d1d9"; ctx.fillRect(x + CW * 0.25, ly + RH * 0.15, CW * 0.5, RH * 0.7); }  // in the left border, as the terminal marks a pin
     txt(key, left + CW * (3 - key.length), ly, STATUS[l.status] || "#c9d1d9", null, 800);  // as the terminal grove colors it
@@ -986,17 +990,27 @@ function drawLabel(b, t, dx, dy) {
   // from its tree: a tag centered under the trunk, a list as far from it as the layout put it, scaled.
   const f = view.k / placed.k0, ls = placed.ls, k = textScale(f, ls, scaleKey() === "packhouse"), keysOnly = f < MIN_TEXT;
   const stats = flipped && !zoomed && at.kind === "tag" && !keysOnly && t.stats;  // the flip key, in the grove view
-  const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "list" ? selectable(t, at.parts) : at.parts;
-  const w = at.kind === "tag" ? (parts.key.length + parts.body.length) * CW * k : at.w * k / ls;
+  const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "tag" ? at.parts : selectable(t, at.parts);
+  const short = at.kind === "short" && shortBox(t, at.w / ls / CW, parts);
+  const w = at.kind === "tag" ? (parts.key.length + parts.body.length) * CW * k : short ? short.cols * CW * k : at.w * k / ls;
   const trunk = sx(b.plot.x + t.spot[0] + dx), y = sy(at.wy + dy);
-  const x = at.kind === "tag" ? sx(at.wx + dx) + (at.w * f - w) / 2 : trunk + (sx(at.wx + dx) - trunk) * k / (f * ls);
-  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  // A short label beside its tree keeps to the crown's edge, which grows past the text zoomed in.
+  // Under its tree, its box moves toward the trunk within the room kept for it.
+  const left = trunk + (sx(at.wx + dx) - trunk) * k / (f * ls), slack = at.w * k / ls - w;
+  const x = at.kind === "tag" ? sx(at.wx + dx) + (at.w * f - w) / 2 : at.side ? sx(at.wx + dx) + (at.side === "left" ? at.w * f - w : 0) : left + (short ? Math.max(0, Math.min(slack, trunk - left - w / 2)) : 0);
+  const h = short ? shortHeight(short.rows, RH) * k : at.h * k / ls;
+  const paint = () => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    if (at.kind === "short") drawShort(b, t, short, parts);
+    else if (at.kind === "list") drawList(b, t, 0, 0, at.w / ls, parts);
+    else drawTag(b, t, 0, 0, parts);
+    ctx.restore();
+  };
   listMarks = [];
-  if (at.kind === "list") drawList(b, t, 0, 0, at.w / ls, parts); else drawTag(b, t, 0, 0, parts);
-  ctx.restore();
-  const box = {x, y, w, h: at.h * k / ls};
-  if (t.lemons.some(l => l.working) && worst(t)) pulsers.tags.push({b, t, raised: raised === `${b.digit}/${t.key}`, x: x + (at.kind === "list" ? CW * k : 0), y, scale: k, parts, box, order: pulsers.labels.length});
-  pulsers.labels.push({box, raised: raised === `${b.digit}/${t.key}`, paint: () => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); if (at.kind === "list") drawList(b, t, 0, 0, at.w / ls, parts); else drawTag(b, t, 0, 0, parts); ctx.restore(); }});
+  paint();
+  const box = {x, y, w, h};
+  if (t.lemons.some(l => l.working) && worst(t)) pulsers.tags.push({b, t, raised: raised === `${b.digit}/${t.key}`, x: x + (at.kind === "tag" ? 0 : CW * k), y, scale: k, parts, box, order: pulsers.labels.length});
+  pulsers.labels.push({box, raised: raised === `${b.digit}/${t.key}`, paint});
   hits.push({...box, block: b, tree: t, label: true});
   markHits(b, t, x, y, k);
 }
@@ -1048,7 +1062,7 @@ function draw() {
   if (!summoned) try { sessionStorage.setItem(zoomedKey, zoomed || ""); } catch {}
   clearTimeout(resting); resting = 0;
   const began = performance.now();
-  hits = []; pulsers = {dots: [], tags: [], labels: [], crowns: []};
+  hits = []; pulsers = {dots: [], tags: [], labels: [], crowns: []}; unfolded = wantsUnfolded();
   if (focus && drawFocus()) return keepStill();  // a pulse restores this frame, not the grove's
   const placed = layout();
   view.treeZ = 0.75 * view.k / CW;  // trees are part of the map and scale with it
@@ -1144,7 +1158,7 @@ function status() {
     : `select > ${zoomed} · a letter for its first lemon · .s1 another · $ and a letter the whole tree · # the block · tab leaves`;
   else if (pending?.sigil || pending?.letter) where.textContent = `> ${zoomed} .${pending.comma ? "," : ""}${pending.letter}${pending.number}   ${pending.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
   else if (pending) where.textContent = `> ${zoomed} ,   a tree's letter, for a tree past the 25th`;
-  else where.textContent = b ? `> ${b.digit} · ${b.group || b.home || (isHouse(b) ? "packhouse" : "no group")}` : "> type a block number";
+  else where.textContent = b ? `> ${b.digit} · ${b.group || b.home || (isHouse(b) ? "packhouse" : "no group")}${shortHint(b)}` : "> type a block number";
   document.getElementById("legend").innerHTML = ["alert", "blocked", "running", "merge", "outside"].map(s => `<span style="color:${STATUS[s]}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
 }
 
@@ -1153,8 +1167,7 @@ function searchLine() {
   const n = search.found.length, m = search.found[search.chosen];
   if (!m) return `/${search.text}   ${search.text ? "no lemon matches" : "type to search Brief-IDs, sessions and names"} · esc cancels`;
   const l = DATA.blocks.find(b => b.digit === m.digit)?.trees.find(t => t.key === m.key)?.lemons[m.index];
-  const place = m.index ? `.${m.letter}${m.index < 10 ? m.index : "0" + String.fromCharCode(87 + m.index)}` : m.letter;
-  return `/${search.text}   ${search.chosen + 1} of ${n}: ${m.digit}${place} ${l ? (l.brief_id ? l.brief_id + " " : "") + (l.name || l.session) : ""} · ↑ ↓ choose · enter jumps · esc cancels`;
+  return `/${search.text}   ${search.chosen + 1} of ${n}: ${m.digit}${lemonKey(m.letter, m.index)} ${l ? (l.brief_id ? l.brief_id + " " : "") + (l.name || l.session) : ""} · ↑ ↓ choose · enter jumps · esc cancels`;
 }
 
 // ---- interaction ----
@@ -1376,6 +1389,7 @@ function onKey(e) {
     layouts = {}; return draw();
   }
   if (e.key === "q" && !typed) return window.pywebview.api.dismiss();
+  if (e.key === "S" && zoomed && canShorten(DATA.blocks.find(b => b.digit === zoomed))) return toggleShort(zoomed);
   if (e.key === "T" && !typed) return window.pywebview.api.stick();
   if (e.key === " " && !typed) return window.pywebview.api.to_terminal();  // the summon key's own key; floating, the window stays up
   if (summonPrefix && e.key === summonPrefix && !typed) {  // tmux's prefix pressed twice summons the window, so twice sends it back
@@ -1584,8 +1598,9 @@ window.groveData = async () => {
   const gone = zoomed && !renumbered && !d.blocks.some(b => b.digit === zoomed);  // the block's last lemon left
   const groups = new Set(d.blocks.map(b => `block:${b.group || "packhouse"}`));
   for (const size of Object.values(views)) for (const key of Object.keys(size)) if (key !== "grove" && !groups.has(key)) delete size[key];  // its block is gone
+  for (const key of Object.keys(shortKept)) if (!groups.has(key)) delete shortKept[key];
   const moved = zoomed && DATA && DATA.blocks.find(b => b.digit === zoomed)?.group !== d.blocks.find(b => b.digit === zoomed)?.group;
-  const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length])]), d.open]);
+  const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length, shortShape(t)])]), d.open]);
   const first = !DATA;
   if (shape !== window.groveShape) { layouts = {}; window.groveShape = shape; }
   DATA = d;
@@ -1622,6 +1637,7 @@ window.addEventListener("focus", () => {  // the mouseup of a press may have gon
 });
 </script>
 <script src="paths.js"></script>
+<script src="short_view.js"></script>
 <script src="menu.js"></script>
 <script src="switcher.js"></script>
 </body></html>

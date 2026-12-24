@@ -8,7 +8,8 @@ const vm = require("node:vm");
 
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const keys = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/keys.js"), "utf8");
-const {newestFresh, shownKey} = require("../../../src/lemonaid/grove/window/static/layout.js");
+const {shownKey} = require("../../../src/lemonaid/grove/window/static/layout.js");
+const {lemonKey} = require("../../../src/lemonaid/grove/window/static/keys.js");
 const source = name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 
 function searching() {
@@ -160,7 +161,7 @@ test("a block's menu recolors it and changes its number, block 0's gives back it
   const context = {EDITS: null};
   vm.createContext(context);
   const line = name => menuJs.match(new RegExp(`const ${name} = [^\\n]*`))[0];
-  vm.runInContext(`${line("EDITS")}\n${line("BLOCK_EDITS")}\n${line("HOME_EDITS")}\nconst editsFor = ${menuJs.match(/const editsFor = ([^\n]*)/)[1]}`, context);
+  vm.runInContext(`const shortEdit = () => [];\n${line("EDITS")}\n${line("BLOCK_EDITS")}\n${line("HOME_EDITS")}\nconst editsFor = ${menuJs.match(/const editsFor = ([^\n]*)/)[1]}`, context);
 
   assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(editsFor({block: true}).map(e => e[0]))", context)), ["color", "earlier", "later", "home"]);
   assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(editsFor({block: true, home: true}).map(e => e[0]))", context)), ["home"]);
@@ -361,8 +362,8 @@ function listing() {
   const painted = [];
   const context = {
     CW: 8, RH: 16, BG: "#0d1117", TEXT: "#e6ebf2", STATUS: {done: "#6f9fe0"}, ASKS: [], flipped: false, listMarks: [],
-    ctx: {fillRect: () => {}}, listHeight: () => 52, listPad: () => 2, mix: a => a, frame: () => {}, drawTag: () => {},
-    newestFresh, shownKey, txt: (text, _x, _y, color) => painted.push([text, color]),
+    ctx: {fillRect: () => {}}, listHeight: () => 52, listPad: () => 2, mix: a => a, frame: () => {}, boxEdge: () => "", drawTag: () => {},
+    lemonKey, shownKey, txt: (text, _x, _y, color) => painted.push([text, color]),
   };
   vm.createContext(context);
   vm.runInContext(source("drawList"), context);
@@ -421,7 +422,7 @@ for (const many of [12, 20]) test(`each of ${many} lemons in a tree opened on a 
   const tree = {key: "t", label: "billing", letter: "t", lemons};
   const context = {
     W: () => 500, H: () => 269, RH: 18, CW: 9, BG: "#000", TEXT: "#fff", TAG: "#333", STATUS: {}, ASKS: ["merge"],
-    view: {treeZ: 1}, hits: [], focus: {digit: "6", key: "t"},
+    view: {treeZ: 1}, hits: [], focus: {digit: "6", key: "t"}, lemonKey,
     ctx: {fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}},
     focused: () => ({b: {digit: "6", group: many === 20 ? "billing" : ""}, t: tree, each: () => tree}),
     crownExtent: () => ({left: -4, right: 4, top: -6, bottom: 0}), crownShape: () => ({}),
@@ -509,7 +510,7 @@ function zooming(native) {
   const context = {
     window: {pywebview: {api: native}, groveNative: null}, location: {origin: "http://grove:1"},
     localStorage: {getItem: k => storage[k] ?? null, setItem: (k, v) => { storage[k] = v; }},
-    views: {}, labelScales: {}, pathsKept: null, savingViews: 0, DATA: {}, zoomed: null, layouts: {}, store: null, setTimeout: f => f(), clearTimeout: () => {},
+    views: {}, labelScales: {}, pathsKept: null, shortKept: {}, savingViews: 0, DATA: {}, zoomed: null, layouts: {}, store: null, setTimeout: f => f(), clearTimeout: () => {},
     goTo: () => {}, draw: () => {},
   };
   vm.createContext(context);
@@ -585,12 +586,22 @@ test("a window or browser keeps its own paths choice, and has none until the key
   assert.equal(context.pathsKept, false);
 });
 
+test("the blocks shown with short labels come back with the views", async () => {
+  const {context, storage} = zooming(undefined);
+  context.window.pywebview = {};
+
+  vm.runInContext("store = zoomStore(); shortKept = {'block:billing': true}; keepSettings(); shortKept = {}", context);
+  assert.deepEqual(JSON.parse(storage["lemonaid-grove-zoom"]).short, {"block:billing": true});
+  await vm.runInContext("loadZoom()", context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.shortKept)), {"block:billing": true});
+});
+
 test("a block keeps the view when its group trades digits", async () => {
   const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
   const shown = [];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
-    zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, summoned: false, selecting: null,
+    zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, shortKept: {}, summoned: false, selecting: null,
     drag: null, moving: null, draw: () => {}, landed: () => {}, keptZoom: () => null,
     goTo: digit => shown.push(digit), JSON, Set, Object,
     window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], open: [], named: []})}}},
@@ -688,7 +699,7 @@ test("a refresh that moves the zoomed block leaves select mode, so a half-made c
   const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
-    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, summoned: false, selecting: {comma: true}, typed: "",
+    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, shortKept: {}, summoned: false, selecting: {comma: true}, typed: "",
     drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object,
     window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], open: [], named: []})}}},
   };

@@ -1,7 +1,7 @@
 // The window's key helpers (src/lemonaid/grove/window/static/keys.js), run by `node --test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {lemonIndex, searchBlock, searchStep} = require("../../../src/lemonaid/grove/window/static/keys.js");
+const {lemonIndex, lemonKey, searchBlock, searchStep} = require("../../../src/lemonaid/grove/window/static/keys.js");
 
 test("a lemon's place counts as the terminal grove's does", () => {
   assert.deepEqual(["1", "9", "0a", "0c"].map(lemonIndex), [1, 9, 10, 12]);
@@ -29,4 +29,10 @@ test("a search takes text, chooses around its matches, and closes or jumps", () 
   assert.equal(searchStep(s, "Escape").jump, undefined);
   assert.equal(searchStep({text: "", found: [], chosen: 0}, "Backspace").close, true);
   assert.equal(searchStep(s, "Shift"), s);
+});
+
+test("every key shown for a lemon chooses that lemon, and one no key reaches shows none", () => {
+  assert.equal(lemonKey("s", 0), "s");
+  assert.deepEqual([9, 10, 35, 36].map(place => lemonKey("s", place)), [".s9", ".s0a", ".s0z", ""]);
+  for (let place = 1; place < 36; place++) assert.equal(lemonIndex(lemonKey("s", place).slice(2)), place);
 });

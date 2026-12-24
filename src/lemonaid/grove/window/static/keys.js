@@ -9,6 +9,14 @@ function lemonIndex(typed) {
   return null;
 }
 
+// The key shown for the lemon at *place* on tree *letter*, which `lemonIndex` reads back: the letter alone
+// for its first, and "" past the last place a key reaches.
+function lemonKey(letter, place) {
+  if (!place) return letter;
+  if (place > 35) return "";
+  return `.${letter}${place < 10 ? place : "0" + String.fromCharCode(87 + place)}`;
+}
+
 // Held to type another key, so no key of their own.
 const MODIFIERS = ["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"];
 
@@ -72,4 +80,4 @@ function searchStep(search, key) {
   return search;
 }
 
-if (typeof module !== "undefined") module.exports = {MODIFIERS, lemonIndex, blockNumber, treeKey, lemonCounts, searchBlock, searchStep};
+if (typeof module !== "undefined") module.exports = {MODIFIERS, lemonIndex, lemonKey, blockNumber, treeKey, lemonCounts, searchBlock, searchStep};
