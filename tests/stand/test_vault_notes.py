@@ -4,8 +4,10 @@ import os
 
 import pytest
 
-from lemonaid.stand import vault_notes
+from lemonaid.doc_plugins import document, protocol
+from lemonaid.stand import note_threads, vault_notes
 
+from ..doc_plugins.shared import fake
 from .shared import CHANNEL
 
 
@@ -149,3 +151,22 @@ def test_a_link_with_an_unencoded_space_grants_nothing_shorter(vault, brief):
     brief.write_text("[plan](obsidian://open?vault=trove&file=Plans/launch extra)\n")
 
     assert vault_notes.of_brief(CHANNEL, [vault]) == set()
+
+
+def test_an_unchanged_note_is_not_placed_again(vault, brief, monkeypatch):
+    brief.write_text("[plan](obsidian://open?vault=trove&file=Plans%2Flaunch)\n")
+    asked = []
+    placed = note_threads.placed
+    monkeypatch.setattr(note_threads, "placed", lambda *args: asked.append(args) or placed(*args))
+    spanned = protocol.Thread("a", "Bo", False, "why?", "why?", (20, 24))
+    monkeypatch.setattr(
+        document,
+        "threads",
+        lambda *_: [document.PluginReading("fake", protocol.Reading((spanned,), (), True))],
+    )
+
+    first = vault_notes.read(CHANNEL, "trove", "Plans/launch", (vault,), (fake(),))
+    again = vault_notes.read(CHANNEL, "trove", "Plans/launch", (vault,), (fake(),))
+
+    assert first["threads"][0]["span"] == again["threads"][0]["span"] == [20, 24]
+    assert len(asked) == 1

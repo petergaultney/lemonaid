@@ -6,6 +6,7 @@ a regular `.md` file under a root in `[brief] vaults`, named by its vault and it
 `obsidian://open` link names it; it is opened one directory at a time without following a symlink.
 """
 
+import functools
 import hashlib
 import os
 import socket
@@ -135,6 +136,40 @@ def root_of(vault: str, roots: abc.Iterable[Path]) -> Path | None:
     return next((r.expanduser().resolve() for r in roots if r.name == vault), None)
 
 
+class _Unfiltered(Exception):
+    """A plugin failed, so where passages show can't be told now."""
+
+
+@functools.lru_cache(maxsize=16)
+def _placed_once(
+    plugins: Plugins, path: Path, text: str, shown: str, spans: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, int] | None, ...]:
+    """`note_threads.placed`, kept, since the page reads an unchanged note again every few seconds.
+    A failure raises, so it isn't kept."""
+
+    def filtered(marked: str) -> str:
+        found = document.body(plugins, path, marked)
+        if found is None:
+            raise _Unfiltered
+
+        return found
+
+    return tuple(note_threads.placed(text, shown, spans, filtered))
+
+
+def _placed(
+    plugins: Plugins, path: Path, text: str, shown: str | None, spans: tuple[tuple[int, int], ...]
+) -> tuple[tuple[int, int] | None, ...]:
+    nowhere = (None,) * len(spans)
+    if shown is None:
+        return nowhere
+
+    try:
+        return _placed_once(plugins, path, text, shown, spans)
+    except _Unfiltered:
+        return nowhere
+
+
 def read(
     channel: str, vault: object, file: object, roots: abc.Collection[Path], plugins: Plugins
 ) -> dict:
@@ -157,7 +192,7 @@ def read(
     body = document.body(plugins, path, opened.text)
     found = note_threads.located(
         document.threads(plugins, path, opened.text, ()),
-        lambda t: document.body(plugins, path, t),
+        lambda spans: _placed(tuple(plugins), path, opened.text, body, spans),
         opened.text,
     )
     return {
