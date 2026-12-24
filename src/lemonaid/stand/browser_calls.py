@@ -127,14 +127,23 @@ class WebApi(api.Api):
         return note_ticks.tick(channel, sent, self._shared.config.brief.vaults, owner)
 
     def brief_threads(self, owner: str, channel: str) -> dict:
-        return brief_comments.read(channel, configured.plugins(), owner)
+        return brief_comments.read(
+            channel, configured.plugins(), owner, tuple(self._shared.config.brief.vaults)
+        )
 
     def brief_comment(self, owner: str, channel: str, sent: dict) -> dict:
         if not isinstance(sent, dict):
             raise TypeError("a comment is an object")
 
         at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        return brief_comments.add(channel, sent, configured.plugins(), owner, at)
+        return brief_comments.add(
+            channel,
+            sent,
+            configured.plugins(),
+            owner,
+            at,
+            tuple(self._shared.config.brief.vaults),
+        )
 
     def talk(self, channel: str) -> dict:
         return lemon.talk(channel)

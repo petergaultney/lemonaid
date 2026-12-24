@@ -137,3 +137,13 @@ def test_a_table_cell_is_a_block_of_its_own():
     assert "more than once" in brief_passages.span(
         text + "\nAlpha\n", brief_passages.Shown("Alpha", 0, 5)
     )
+
+
+@pytest.mark.parametrize("box", ["", "[ ] ", "[x] "])
+def test_a_nested_bullet_is_found_with_its_checkbox_left_out(box):
+    text = f"# W\n\n- [Pick](https://example.org#a)\n\n  - {box}**Keep the runner API.** Fix it.\n"
+    asked = brief_passages.Shown("Keep the runner API. Fix it.", 9, 19)
+    found = brief_passages.span(text, asked)
+
+    assert text[slice(*found)] == "runner API"
+    assert brief_passages.shown(text, found) == asked
