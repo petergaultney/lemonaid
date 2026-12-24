@@ -84,10 +84,9 @@ class Scout:
         self.output.put(pending)
         self.detected.set()
         with slots.yielded():
-            while not pending.acknowledged.wait(0.1):
-                if self.stopped.is_set():
-                    raise delivery.Failed("Batch was not delivered")
-        if not pending.delivered:
+            while not pending.acknowledged.wait(0.1) and not self.stopped.is_set():
+                pass
+        if not pending.delivered:  # the batch marks it delivered before stopping its scouts
             raise delivery.Failed("Batch was not delivered")
         return True
 
