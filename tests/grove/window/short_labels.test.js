@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const file = name => fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static", name), "utf8");
 const SCREEN = {W: 1600, H: 900, CW: 8, RH: 16, YS: 2};
-const lemon = (name, more = {}) => ({name, session: name, brief_id: "RiverOak", context: "40%", status: "", hidden: false, unread: false, ...more});
+const lemon = (name, more = {}) => ({name, session: name, brief_id: "RiverOak", age: "4m ago", status: "", hidden: false, unread: false, ...more});
 const review = (name, more = {}) => lemon(name, {hidden: true, counts_unread: false, ...more});
 const tree = (letter, spot, ...lemons) => ({letter, key: `work/${letter}`, label: `${lemons[0].name} work`, spot, lead: false, lemons});
 const pure = vm.createContext({module: undefined});
@@ -48,16 +48,16 @@ test("where a block's full lists overlap, its short labels cover neither each ot
   for (const b of boxes(blocks, short)) assert.ok(b.x >= 0 && b.x + b.w <= SCREEN.W && b.y + b.h <= SCREEN.H, `${b.id} runs off the screen`);
 });
 
-test("a main lemon's status, unread mark or context, or a new order, moves no short label", () => {
+test("a main lemon's status, unread mark or age, or a new order, moves no short label", () => {
   const changed = crowded();
   changed[0].trees.reverse();
-  changed[0].trees.forEach(t => Object.assign(t.lemons[0], {status: "blocked", unread: true, context: "100%"}));
+  changed[0].trees.forEach(t => Object.assign(t.lemons[0], {status: "blocked", unread: true, age: "just now"}));
 
   assert.deepEqual(own([...pure.layOutShort(changed, "1", SCREEN, 0.7, false)].sort()), own([...pure.layOutShort(crowded(), "1", SCREEN, 0.7, false)].sort()));
 });
 
 test("a short label's box is as wide as its text, by its tree, inside the room kept for it", () => {
-  const quiet = {status: "", context: "5%"}, told = {status: "blocked", unread: true, context: "100%"};
+  const quiet = {status: "", age: "5m ago"}, told = {status: "blocked", unread: true, age: "just now"};
   const room = {x: 50, w: 320};  // the trunk is at 0 in `painted`, so the room is moved to hold it
   for (const [side, edge] of [["right", b => b.x === room.x], ["left", b => b.x + b.w === room.x + room.w]]) {
     for (const main of [quiet, told]) assert.ok(edge(painted("short", {main, at: {side}}).box), side);
@@ -78,18 +78,18 @@ test("a reviewer leaving the count changes what the page places labels by", () =
 
 // What `drawLabel` paints for a working tree in a block, and the title a pulse paints again over it.
 function painted(kind, {main = {status: "blocked", working: true}, at: where = {}} = {}) {
-  const html = file("page.html"), source = name => html.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], titles = [];
+  const html = file("page.html"), source = name => html.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0], titles = [], texts = [];
   const t = tree("a", [0, 0], lemon("main", main)), at = {kind, wx: 5, wy: 5, w: 320, h: 40, side: "", parts: {key: " a ", body: " main "}, ...where};
   let origin = 0;
   const context = vm.createContext({
     module: undefined, CW: 8, RH: 16, MIN_TEXT: 0.6, BG: "", TEXT: "", STATUS: {}, LIST_COLS: 40, view: {k: 10}, zoomed: "1", flipped: false, selecting: null, pending: null, raised: null, unfolded: null,
     hits: [], listMarks: [], pulsers: {tags: [], labels: []}, sx: x => x * 10, sy: y => y * 20, textScale: () => 1, scaleKey: () => "block", selectable: (_, parts) => parts, worst: () => "blocked",
-    layout: () => Object.assign(new Map([["1/work/a", at]]), {k0: 10, ls: 1}), ctx: {save() {}, restore() {}, scale() {}, fillRect() {}, translate: x => { origin = x; }}, frame() {}, mix: a => a, txt() {}, markHits() {}, shownStatus: l => l.status,
+    layout: () => Object.assign(new Map([["1/work/a", at]]), {k0: 10, ls: 1}), ctx: {save() {}, restore() {}, scale() {}, fillRect() {}, translate: x => { origin = x; }}, frame() {}, mix: a => a, txt: (text, _x, y) => texts.push([text, y]), markHits() {}, shownStatus: l => l.status,
     drawTag: (_b, _t, x) => titles.push(origin + x), document: {addEventListener() {}}, isHouse: () => false,
   });
-  vm.runInContext([file("layout.js"), file("short_labels.js"), file("keys.js"), file("short_view.js").replace("let unfolded = null;", ""), html.match(/^const rowEnd = .*$/m)[0], "const boxEdge = () => '', unreadColor = () => '';", source("listTitle"), source("listColumns"), source("drawBox"), source("titleTxt"), source("drawList"), source("drawLabel")].join("\n"), context);
+  vm.runInContext([file("layout.js"), file("short_labels.js"), file("keys.js"), file("short_view.js").replace("let unfolded = null;", ""), html.match(/^const rowEnd = .*$/m)[0], "const boxEdge = () => '', unreadColor = () => '';", source("listTitle"), source("ageText"), source("listColumns"), source("drawBox"), source("titleTxt"), source("drawList"), source("drawLabel")].join("\n"), context);
   context.drawLabel({digit: "1", plot: {x: 0, y: 0}, color: ""}, t, 0, 0);
-  return {title: titles[0], pulse: context.pulsers.tags[0]?.x, box: context.hits[0]};
+  return {title: titles[0], pulse: context.pulsers.tags[0]?.x, box: context.hits[0], texts: own(texts)};
 }
 
 test("a pulse paints a working tree's title where the label has it", () => {
@@ -97,6 +97,10 @@ test("a pulse paints a working tree's title where the label has it", () => {
     const {title, pulse} = painted(kind);
     assert.equal(pulse, title, kind);
   }
+});
+
+test("a short label's title ends in its main lemon's age, which its own line leaves out", () => {
+  assert.deepEqual(painted("short", {main: {age: "just now"}}).texts, [["now", 0], ["RiverOak", 16]]);
 });
 
 function page(more = {}) {

@@ -39,21 +39,19 @@ function shortHint(b) {
   return placed.crowded * 4 >= b.trees.length ? " · lists overlap: S shortens them" : "";
 }
 
-const contextColor = l => { const used = parseInt(l.context || "", 10); return used >= 80 ? "#e5534b" : used >= 60 ? "#f2c14e" : "#9aa3ad"; };
-// What a line shows, [text, color, weight] each, a column between them.
+// What a line shows, [text, color, weight, background] each, a column between them.
 function rowTexts(t, {lemon: l, place, folded}) {
-  const fullest = folded.reduce((most, r) => (parseInt(r.context, 10) > (parseInt(most?.context, 10) || 0) ? r : most), null);
+  const [age, color, bubble] = ageText(l);
   return [
     place && [lemonKey(t.letter, place), STATUS[l.status] || "#c9d1d9", 800],
     ...(flipped ? [] : [
       place && l.emoji && [l.emoji, TEXT, 500],
       place && [shortName(l), l.hidden ? "#9aa3ad" : TEXT, 700],
-      place && l.unread && ["◉", unreadColor(l), 800],  // the main lemon's is by its name, in the title
+      place && l.unread && ["◉", unreadColor(l), 800],
       isNamed(l) && [shownStatus(l, STATUS_COLS), STATUS[l.status], 700],
       [(l.brief_id || "").slice(0, 10), "#7c8696", 500],
-      [(l.context || "").slice(-4), contextColor(l), 600],
+      place && [age, color, 600, bubble],  // the main lemon's is at the title's end
       [foldedText(folded.length), "#aab3c2", 600],
-      fullest && parseInt(fullest.context, 10) >= 80 && [fullest.context, contextColor(fullest), 600],
     ]),
   ].filter(part => part && part[0]);
 }
@@ -61,7 +59,7 @@ function rowTexts(t, {lemon: l, place, folded}) {
 // (*room*). The other page fills that room, or a list's if it is larger.
 function shortBox(t, room, parts) {
   const rows = shortRows(t, unfolded === "all" || unfolded === t.letter).map(row => ({row, texts: rowTexts(t, row)}));
-  const title = parts.key.length + parts.body.length + (t.lemons[0].unread && !flipped ? 3.5 : 1);
+  const title = parts.key.length + parts.body.length + (flipped ? 1 : ageText(t.lemons[0])[0].length + 2.5);
   const text = BOX_IN + Math.max(title, ...rows.map(({texts}) => texts.reduce((sum, [text]) => sum + text.length + 1, 1.5)));
   return {rows, cols: flipped ? Math.max(Math.round(room), text, LIST_COLS) : text};
 }
@@ -69,13 +67,15 @@ function drawShort(b, t, {rows, cols}, parts) {
   const h = shortHeight(rows, RH), main = t.lemons[0];
   drawBox(0, 0, cols * CW, h, boxEdge(b, t));
   drawTag(b, t, CW * BOX_IN, 0, parts);  // over the border
-  const after = CW * (BOX_IN + parts.key.length + parts.body.length);
-  if (main.unread && !flipped) titleTxt("◉", after + CW, 0, unreadColor(main), null, 800);
+  if (!flipped) {
+    const [age, color, bubble] = ageText(main);  // its bubble says the lemon is unread
+    titleTxt(age, CW * (cols - 1.5 - age.length), 0, color, bubble, 600);
+  }
   rows.forEach(({row: {lemon: l}, texts}, i) => {
     const y = RH * (i + 1);
     let at = BOX_IN + 1;  // under the key's letter
     listMarks.push({x: 0, y, w: cols * CW, h: RH, lemon: l});
-    texts.forEach(([text, color, weight]) => { txt(text, CW * at, y, color, null, weight); at += text.length + 1; });
+    texts.forEach(([text, color, weight, bubble]) => { txt(text, CW * at, y, color, bubble, weight); at += text.length + 1; });
     if (flipped) otherPage(l, CW * at, (cols - 1.5) * CW, y);
   });
 }

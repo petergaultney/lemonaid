@@ -7,6 +7,7 @@
 #### Changed
 
 - **A list's title in the grove window is its main lemon's row,** so each list is a row shorter, and every row shares its columns. The other lemons' status dots are gone, as their keys already have the status's color. The tree's place key is no longer beside the title; the tree's card still shows it.
+- **A block's lemon lists show how long since each lemon reported** (`now`, `4m`, `2h`) where its context use was, in the grove window and the terminal grove. The context use is on the other page, while you hold `;`.
 
 #### Fixed
 

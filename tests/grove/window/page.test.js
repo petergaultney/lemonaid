@@ -366,47 +366,48 @@ function listing(more = {}, real = []) {
     lemonKey, txt: (text, x, y, color) => painted.push([text, color, x, y]), ...more,
   };
   vm.createContext(context);
-  vm.runInContext([page.match(/^const rowEnd = .*$/m)[0], ...[...real, "listTitle", "titleTxt", "listColumns", "drawList"].map(source)].join("\n"), context);
+  vm.runInContext([page.match(/^const rowEnd = .*$/m)[0], page.match(/^const contextColor = .*$/m)[0], ...[...real, "ageText", "listTitle", "titleTxt", "listColumns", "drawList"].map(source)].join("\n"), context);
   const draw = (t, w = 480) => context.drawList({color: ""}, t, 0, 0, w, context.listTitle(t, {key: ` ${t.letter} `, body: ` ${t.label} `}, w / 8));
   return {draw, painted, marks: context.listMarks};
 }
 
 test("a list's top line stops only behind its title row's text", () => {
   const gaps = [], {draw} = listing({ctx: {fillRect: (x, _y, w, h) => h === 4 && gaps.push([x, w])}});
-  const lemon = {name: "Ada", status: "blocked", brief_id: "FirBark", context: "7%"};
+  const lemon = {name: "Ada", status: "blocked", brief_id: "FirBark", age: "7m ago"};
   draw({letter: "a", label: "Ada", lemons: [lemon, {...lemon, name: "Bea"}]});
   const right = 480 - 12;
-  assert.deepEqual(gaps, [[right - 200 - 4, 8 * 8], [right - 128 - 4, 8 * 8], [right - 16 - 4, 3 * 8]]);
+  assert.deepEqual(gaps, [[right - 200 - 8, 9.5 * 8], [right - 128 - 8, 8.5 * 8], [right - 16 - 8, 3.5 * 8]]);
 });
 
 test("a list's title row is its main lemon's, and each other lemon's key takes its status's color", () => {
   const {draw, painted, marks} = listing();
-  const main = {status: "blocked", name: "billing browser grove", brief_id: "RiverOak", context: "40%", unread: true, fresh_text: "#7a8eb1"}, other = {status: "done", name: "Review", brief_id: "MossFern", context: "12%"};
+  const main = {status: "blocked", name: "billing browser grove", brief_id: "RiverOak", context: "40%", age: "just now", unread: true, fresh: "#d8f25a", fresh_ink: "#0d1117", fresh_text: "#7a8eb1"}, other = {status: "done", name: "Review", brief_id: "MossFern", context: "12%", age: "2h ago", fresh_text: "#5f7396"};
 
   draw({key: "grove/richer-rendering", letter: "r", label: "browser grove", lemons: [main, other]});
   const row = y => painted.filter(p => p[3] === y).map(([text]) => text);
-  assert.deepEqual(row(0), [" r  browser grove ", "◉", "blocked", "RiverOak", "40%"]);
-  assert.deepEqual(row(16), [".r1", "Review", "MossFern", "12%"]);
+  assert.deepEqual(row(0), [" r  browser grove ", "◉", "blocked ", "RiverOak", "now"]);
+  assert.deepEqual(row(16), [".r1", "Review", "MossFern", "2h"]);
+  assert.deepEqual(["now", "2h"].map(age => painted.find(([text]) => text === age)[1]), ["#0d1117", "#5f7396"]);  // in its bubble while unread
   assert.equal(painted.find(([text]) => text === ".r1")[1], "#6f9fe0");
   assert.ok(!painted.some(([text]) => text.includes("richer-rendering")));
   assert.deepEqual(marks.map(m => [m.lemon, m.x, m.y]), [[main, 8 + 8 * 18, 0], [other, 4, 16]]);  // the title itself stays the tree's
 });
 
 test("a list's rows share its title's columns", () => {
-  const {draw, painted} = listing(), row = {status: "blocked", brief_id: "RiverOak", context: "40%"};
+  const {draw, painted} = listing(), row = {status: "blocked", brief_id: "RiverOak", age: "40m ago"};
 
   draw({key: "k", letter: ",a", label: "billing", lemons: [{...row, name: "billing"}, {...row, name: "Review"}, {...row, name: "Retry", emoji: "*"}]});
   const xs = text => painted.filter(p => p[0] === text).map(p => p[2]), [title, , , , key, name] = painted;
   assert.equal(key[2], title[2]);
   assert.equal(name[2], title[2] + 8 * (title[0].length - " billing ".length + 1));  // under the title's name, past its padding
   assert.equal(xs("*")[0], name[2]);
-  for (const text of ["blocked", "RiverOak", "40%"]) assert.equal(new Set(xs(text)).size, 1, text);
+  for (const text of ["blocked ", "RiverOak", "40m"]) assert.equal(new Set(xs(text)).size, 1, text);
 });
 
 test("a long title is cut before the rest of its row, on either page", () => {
   for (const flipped of [false, true]) for (const unread of [false, true]) for (const status of ["", "blocked"]) for (const w of [320, 432, 576]) {
     const {draw, painted} = listing({flipped});
-    draw({key: "k", letter: "r", label: "retry the whole billing export ".repeat(3), lemons: [{status, unread, name: "main", brief_id: "RiverOak", context: "100%"}]}, w);
+    draw({key: "k", letter: "r", label: "retry the whole billing export ".repeat(3), lemons: [{status, unread, name: "main", brief_id: "RiverOak", age: "just now"}]}, w);
 
     const [title, ...rest] = painted, end = title[2] + title[0].length * 8;
     assert.ok(title[0].endsWith("… "));
