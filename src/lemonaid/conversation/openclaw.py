@@ -60,15 +60,16 @@ def _entries(message: dict, spawner: str) -> abc.Iterator[entry.Entry]:
             text = content if isinstance(content, str) else ""
             mark = message.get("__openclaw") or {}
             files = _files(mark)
+            send = str(mark.get("idempotencyKey") or "").removesuffix(":user")
             if not text.strip() and not files:
                 return
 
             if spawner and mark.get("seq") == 1:
-                yield entry.Entry(entry.OTHER, text, at, spawner, files)
+                yield entry.Entry(entry.OTHER, text, at, spawner, files, send)
             elif mark.get("senderIsOwner") is False:
-                yield entry.Entry(entry.OTHER, text, at, _sender(mark), files)
+                yield entry.Entry(entry.OTHER, text, at, _sender(mark), files, send)
             else:
-                yield entry.Entry(entry.USER, text, at, files=files)
+                yield entry.Entry(entry.USER, text, at, files=files, send=send)
         case "assistant" if isinstance(content, list):
             for block in content:
                 if block.get("type") == "text" and str(block.get("text") or "").strip():

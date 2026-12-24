@@ -4,7 +4,7 @@ import base64
 import os
 import time
 
-from lemonaid.stand import attachments
+from lemonaid.stand import attachment_serving, attachments
 
 
 def _b64(raw: bytes) -> str:
@@ -74,3 +74,71 @@ def test_a_terminal_lemon_gets_the_paths_after_the_text():
     assert attachments.as_text("look", one) == f"look\n\nAttached file:\n- {one[0].path}"
     assert attachments.as_text("", one) == f"Attached file:\n- {one[0].path}"
     assert attachments.as_text("just words", []) == "just words"
+
+
+def _saved(name: str, raw: bytes = b"hello", mime: str = "") -> dict:
+    saved = attachments.save(name, mime, _b64(raw))
+    assert isinstance(saved, dict)
+    return saved
+
+
+def test_a_send_names_its_files_in_order_and_keeps_their_age():
+    first, second = _saved("a.txt"), _saved("a.txt")
+    key = "d59ed73a-43ee-4d91-b596-63b8cd02e626"
+    for position, each in enumerate(attachments.found([second["id"], first["id"]])):
+        os.utime(each.path.parent, (1000, 1000))
+        each.sent(key, position)
+        assert each.path.parent.stat().st_mtime == 1000
+
+    assert [each.id for _, each in sorted(attachments.sent_with(key).items())] == [
+        second["id"],
+        first["id"],
+    ]
+    assert attachments.sent_with("*") == {}
+
+
+def test_only_a_kept_file_is_served_and_only_under_its_own_name(tmp_path):
+    saved = _saved("a photo.png", b"png", "image/png")
+
+    answer = attachment_serving.get(f"attachments/{saved['id']}/a%20photo.png")
+
+    assert answer.content == b"png"
+    assert answer.headers["Content-Type"] == "image/png"
+    assert answer.headers["Content-Disposition"].startswith("inline")
+    for asked in (
+        f"attachments/{saved['id']}/.mime",
+        f"attachments/{saved['id']}/other.png",
+        f"attachments/{saved['id']}/..%2F{saved['id']}%2Fa%20photo.png",
+        "attachments/../a%20photo.png",
+        "attachments/20200101-000000-00000000/a%20photo.png",
+    ):
+        assert attachment_serving.get(asked) is None, asked
+
+
+def test_a_link_out_of_the_attachments_is_not_served(tmp_path):
+    saved = _saved("a.txt")
+    path = attachments.kept(saved["id"]).path
+    (tmp_path / "secret").write_text("secret")
+    path.unlink()
+    path.symlink_to(tmp_path / "secret")
+
+    assert attachment_serving.get(f"attachments/{saved['id']}/a.txt") is None
+
+
+def test_a_file_that_could_run_in_the_browser_is_a_download_whatever_it_claims():
+    saved = _saved("page.html", b"<script></script>", "image/png")
+
+    headers = attachment_serving.get(f"attachments/{saved['id']}/page.html").headers
+
+    assert headers["Content-Type"] == "application/octet-stream"
+    assert headers["Content-Disposition"].startswith("attachment")
+    assert "sandbox" in headers["Content-Security-Policy"]
+
+
+def test_a_pdf_downloads_since_its_viewer_wont_run_sandboxed():
+    saved = _saved("notes.pdf", b"%PDF-1.4", "application/pdf")
+
+    headers = attachment_serving.get(f"attachments/{saved['id']}/notes.pdf").headers
+
+    assert headers["Content-Disposition"].startswith("attachment")
+    assert "sandbox" in headers["Content-Security-Policy"]

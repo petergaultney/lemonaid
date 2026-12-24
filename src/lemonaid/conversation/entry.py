@@ -21,6 +21,7 @@ class Entry(ty.NamedTuple):
     at: str  # ISO 8601 as the harness wrote it, or ""
     sender: str = ""  # who sent OTHER input, when the harness says
     files: tuple[tuple[str, int], ...] = ()  # (name, bytes) of each file sent with it
+    send: str = ""  # the key its sender gave the send, when the harness records one
 
 
 def tail_records(path: Path) -> abc.Iterator[dict]:

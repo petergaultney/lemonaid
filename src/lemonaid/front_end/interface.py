@@ -34,6 +34,9 @@ class File(ty.Protocol):
     @property
     def path(self) -> Path: ...
 
+    def sent(self, key: str, position: int) -> None:
+        """Note that the file goes out as the *position*th of the send *key* names."""
+
 
 Typed = abc.Callable[[db.Notification, Config, str, abc.Sequence[File]], str]  # why not, or ""
 

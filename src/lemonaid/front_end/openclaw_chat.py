@@ -22,11 +22,19 @@ NAME = "openclaw-chat"
 _SEND_TIMEOUT_SECONDS = 60  # the gateway answers once it has started the turn
 
 
-def _send(session_key: str, text: str, attachments: abc.Sequence[dict]) -> None:
+def _send(
+    session_key: str,
+    text: str,
+    attachments: abc.Sequence[dict],
+    sending: abc.Callable[[str], None] = lambda key: None,
+) -> None:
+    """*sending* hears the send's idempotency key, which the session's history records."""
+    key = str(uuid.uuid4())
+    sending(key)
     params = {
         "sessionKey": session_key,
         "message": text,
-        "idempotencyKey": str(uuid.uuid4()),
+        "idempotencyKey": key,
         **({"attachments": list(attachments)} if attachments else {}),
     }
     gateway.call(  # files are too large for the CLI's command line
@@ -49,19 +57,24 @@ def send(session_key: str, text: str, attachments: abc.Sequence[dict] = ()) -> s
     return ""
 
 
-def send_restoring(session_key: str, text: str, attachments: abc.Sequence[dict] = ()) -> str:
+def send_restoring(
+    session_key: str,
+    text: str,
+    attachments: abc.Sequence[dict] = (),
+    sending: abc.Callable[[str], None] = lambda key: None,
+) -> str:
     """`send`, for text a person typed: an archived session is restored and sent to once more.
     A second refusal is reported, not retried."""
     try:
         try:
-            _send(session_key, text, attachments)
+            _send(session_key, text, attachments, sending)
         except gateway.Refused as error:
             if not restore.is_archived_refusal(error):
                 raise
 
             _log.info("restoring archived session %s to deliver typed text", session_key)
             restore.restore(sessions.cli(), session_key)
-            _send(session_key, text, attachments)
+            _send(session_key, text, attachments, sending)
     except OSError as error:
         return f"chat.send failed: {error}"
 
@@ -93,8 +106,12 @@ def typed(
     if why := reach(row):
         return why
 
+    def sending(key: str) -> None:
+        for position, each in enumerate(files):
+            each.sent(key, position)
+
     try:
-        return send_restoring(sessions.session_key(row.channel), text, _attachments(files))
+        return send_restoring(sessions.session_key(row.channel), text, _attachments(files), sending)
     except OSError as error:
         return f"can't read an attached file: {error}"
 

@@ -28,6 +28,7 @@ from ..pages import sandbox, serving, wake
 from ..pages.comments import readers
 from ..pages.comments import web as comments
 from . import (
+    attachment_serving,
     attachments,
     browser_calls,
     changes,
@@ -94,6 +95,23 @@ def _handler(
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Security-Policy", serving.policy(rules, self.headers))
             self.send_header("X-Content-Type-Options", "nosniff")
+            for name, value in answer.headers.items():
+                self.send_header(name, value)
+            self._common_headers()
+            self.end_headers()
+            self.wfile.write(answer.content)
+
+        def _attachment(self, path: str) -> None:
+            answer = attachment_serving.get(path)
+            if answer is None:
+                self._send(404, b"not found", "text/plain")
+                return
+
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(answer.content)))
+            # a paired device keeps no copy, as with the pages
+            kept = "no-store" if let_in.pairing else "private, max-age=86400"
+            self.send_header("Cache-Control", kept)
             for name, value in answer.headers.items():
                 self.send_header(name, value)
             self._common_headers()
@@ -167,6 +185,10 @@ def _handler(
             if path.startswith(sandbox.PREFIX):
                 asked = urllib.parse.urlsplit(self.path)
                 self._lemon_page(serving.get(rules, path, asked.query, self.headers))
+                return
+
+            if path.startswith(attachment_serving.PREFIX):
+                self._attachment(urllib.parse.urlsplit(self.path).path.lstrip("/"))
                 return
 
             if path == "api/changes":

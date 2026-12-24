@@ -23,7 +23,7 @@ from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
-from . import attachments, brief_page, drafts, questions, status_line, vault_notes
+from . import attachments, brief_page, drafts, questions, sent_attachments, status_line, vault_notes
 
 LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
@@ -297,8 +297,10 @@ def talk(channel: str) -> dict:
             )
     except OSError as error:
         entries, problem = [], str(error)
+    shown, kept = sent_attachments.of(entries)
     return {
-        "entries": [entry._asdict() for entry in entries],
+        "entries": shown,
+        "kept": kept,  # attachment ids the page may link
         "conversation_problem": problem,
         "news": row.created_at,  # the report this conversation answers, for `read`
     }

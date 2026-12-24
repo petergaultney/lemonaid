@@ -173,6 +173,30 @@ def test_talk_reads_the_conversation(worker):
     assert lemon.talk("claude:gone") == {"error": "No live lemon on claude:gone"}
 
 
+def test_talk_names_the_kept_files_entries_sent(worker, monkeypatch):
+    def save() -> str:
+        return attachments.save("a.png", "image/png", base64.b64encode(b"png").decode())["id"]
+
+    typed, first, second, _draft = save(), save(), save(), save()
+    key = "d59ed73a-43ee-4d91-b596-63b8cd02e626"
+    for position, each in enumerate(attachments.found([first, second])):
+        each.sent(key, position)
+    entry = lemon.conversation.entry
+    two = (("a.png", 3), ("a.png", 3))
+    said = [
+        entry.Entry(entry.USER, f"Attached file:\n- {attachments.found([typed])[0].path}", ""),
+        entry.Entry(entry.USER, "", "", files=two, send=key),
+        entry.Entry(entry.USER, "", "", files=two, send="another client's"),
+    ]
+    monkeypatch.setattr(lemon, "_unless_unchanged", lambda row: said)
+
+    talked = lemon.talk(CHANNEL)
+
+    assert talked["kept"] == [typed, first, second]
+    assert talked["entries"][1]["files"] == [("a.png", 3, first), ("a.png", 3, second)]
+    assert talked["entries"][2]["files"] == [("a.png", 3, ""), ("a.png", 3, "")]
+
+
 def test_talk_reads_a_conversation_again_only_once_it_changed(worker, monkeypatch, tmp_path):
     reads = []
     real = lemon.conversation.claude.read
@@ -331,7 +355,7 @@ def test_say_sends_an_openclaw_session_the_files_themselves(monkeypatch):
     monkeypatch.setattr(
         lemon.openclaw_chat,
         "send_restoring",
-        lambda key, text, files=(): sent.append((key, text, files)) or "",
+        lambda key, text, files, sending: sent.append((key, text, files)) or "",
     )
     with db.connect() as conn:
         db.register_working(

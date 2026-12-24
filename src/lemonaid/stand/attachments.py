@@ -24,7 +24,10 @@ _log = get_logger("stand.attachments")
 MAX_BYTES = 20 * 1024 * 1024  # OpenClaw's own default ceiling for a chat attachment
 MAX_PER_MESSAGE = 10
 KEEP_DAYS = 30
-_ID = re.compile(r"^\d{8}-\d{6}-[0-9a-f]{8}$")
+ID_SHAPE = r"\d{8}-\d{6}-[0-9a-f]{8}"
+_ID = re.compile(f"^{ID_SHAPE}$")
+_KEY = re.compile(r"^[0-9a-f-]{36}$")
+_SENT = ".sent-"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._ -]+")
 _NAME_CHARS = 100
 
@@ -34,6 +37,14 @@ class Attached(ty.NamedTuple):
     name: str
     mime: str
     path: Path
+
+    def sent(self, key: str, position: int) -> None:
+        """Note that the file goes out as the *position*th of the send *key* names, for a
+        harness that records the send and not the path."""
+        folder = self.path.parent
+        saved = folder.stat()
+        (folder / f"{_SENT}{key}").write_text(str(position))
+        os.utime(folder, (saved.st_atime, saved.st_mtime))  # KEEP_DAYS counts from the upload
 
 
 def _root() -> Path:
@@ -86,7 +97,7 @@ def save(name: str, mime: str, content: str) -> dict | str:
     return {"id": found_id, "name": path.name, "size": len(raw), "mime": mime}
 
 
-def _found(found_id: str) -> Attached | None:
+def kept(found_id: str) -> Attached | None:
     if not _ID.match(found_id):
         return None
 
@@ -96,7 +107,7 @@ def _found(found_id: str) -> Attached | None:
         if folder.is_dir()
         else []
     )
-    if len(files) != 1:
+    if len(files) != 1 or not files[0].resolve().is_relative_to(_root().resolve()):
         return None
 
     try:
@@ -104,6 +115,18 @@ def _found(found_id: str) -> Attached | None:
     except OSError:
         mime = ""
     return Attached(found_id, files[0].name, mime or "application/octet-stream", files[0])
+
+
+def sent_with(key: str) -> dict[int, Attached]:
+    """The kept files that went out in the send *key* names, by their position in it."""
+    if not _KEY.match(key):
+        return {}
+
+    return {
+        int(mark.read_text()): attached
+        for mark in _root().glob(f"*/{_SENT}{key}")
+        if (attached := kept(mark.parent.name)) is not None
+    }
 
 
 def found(ids: abc.Iterable[str]) -> list[Attached] | str:
@@ -114,7 +137,7 @@ def found(ids: abc.Iterable[str]) -> list[Attached] | str:
 
     out = []
     for each in wanted:
-        attached = _found(str(each))
+        attached = kept(str(each))
         if attached is None:
             return "an attachment is gone from the server; remove it and attach it again"
         out.append(attached)
@@ -123,7 +146,7 @@ def found(ids: abc.Iterable[str]) -> list[Attached] | str:
 
 def drop(found_id: str) -> str:
     """Forget a file the page removed from its draft. Returns "" either way."""
-    attached = _found(found_id)
+    attached = kept(found_id)
     if attached is not None:
         shutil.rmtree(attached.path.parent, ignore_errors=True)
     return ""

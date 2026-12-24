@@ -1,6 +1,7 @@
 """The grove window's page, served over HTTP: its calls reach the window's `Api`, and a jump
 opens the lemon's own page."""
 
+import base64
 import gzip
 import http.client
 import http.server
@@ -21,7 +22,7 @@ from lemonaid.grove.layout import state
 from lemonaid.grove.source import blocks, live
 from lemonaid.grove.window import api, data
 from lemonaid.inbox import db
-from lemonaid.stand import browser_calls, changes, notes, pages, server
+from lemonaid.stand import attachments, browser_calls, changes, notes, pages, server
 from tests.grove import shared
 
 ROOM_KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
@@ -487,3 +488,16 @@ def test_a_saved_name_that_looks_like_markup_cannot_end_a_pages_script():
     for path, (body, kind) in served.items():
         if kind.startswith("text/html"):
             assert b"</script><script>globalThis" not in body, path
+
+
+def test_an_attachment_is_served_by_its_id_and_name(served):
+    saved = attachments.save("a.png", "image/png", base64.b64encode(b"png").decode())
+
+    with urllib.request.urlopen(f"{served}/attachments/{saved['id']}/a.png") as response:
+        assert response.read() == b"png"
+        assert response.headers["Content-Type"] == "image/png"
+
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        urllib.request.urlopen(f"{served}/attachments/{saved['id']}/.mime")
+
+    assert refused.value.code == 404
