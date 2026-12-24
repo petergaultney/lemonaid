@@ -72,3 +72,11 @@ test("a reply answers the thread as it was when it was begun, though a poll has 
 
   assert.deepStrictEqual(sent, [{brief: "/a.md", thread: "first", body: "ok", confirmed: "Ada"}]);
 });
+
+test("resolving names the thread as it was last shown, and only a thread its plugin resolves offers it", async () => {
+  const [{id}] = (await panel.ask(null, "")).threads;
+  await panel.ask({do: "resolve", thread: id, name: "Ada"});
+
+  assert.deepStrictEqual(sent, [{brief: "/a.md", thread: "first", resolve: true, confirmed: "Ada"}]);
+  assert.deepStrictEqual([{resolvable: true}, {}].map(panel.settle).map(Boolean), [true, false]);
+});

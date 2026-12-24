@@ -108,7 +108,7 @@ else if (tag) {  // the stand would otherwise wait for an answer to be drawn on 
 // The stand's vault reader (vault_reader.js) starts it on a note too: *within* is the element whose
 // text it marks, *ask* stands in for the page's own requests, *place* adds to a new comment what the
 // stand needs to find its text, and a thread may come with the `range` it is on in place of an anchor.
-// *settle* offers resolving a thread, and *lift* (pixels, or a
+// *settle* says whether a thread can be resolved, or reopened once it is, and *lift* (pixels, or a
 // function measuring them) raises its buttons and a phone's sheet above a bar at the foot of the window. *named* puts the reader's name on each send button.
 // *holder* is the element its buttons and panel go in, and leave the screen with. *openers* are
 // buttons of the page's own that open the panel in place of the one it floats over the page;
@@ -117,7 +117,7 @@ else if (tag) {  // the stand would otherwise wait for an answer to be drawn on 
 // offer at the top of the page when they name another; a note has neither.
 // It answers with a function that takes it off again.
 export function start({file, at, pass, name: given, toStand = () => {}, within = document.body, ask: asked, version = "", reload = () => {},
-                       place = () => ({}), whole: wholeText = "The whole page", settle: settles = true, lift = 0, named = false,
+                       place = () => ({}), whole: wholeText = "The whole page", settle: settles = () => true, lift = 0, named = false,
                        begin = () => undefined, holder = document.documentElement, openers = []}) {
   let name = pass ? given : "", stamp = "", threads = [], picked = null, active = "";
   const quit = new AbortController(), signal = quit.signal;
@@ -439,7 +439,6 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
     const settle = el("button", {type: "button", className: "plain"});
     const reply = box("Reply", "Reply", (body, key) => ({do: "comment", thread: id, body, key}));
     const top = el("article", {}, quote, moved, said, reply);
-    settle.hidden = !settles;
     reply.querySelector(".row").append(settle);
     quote.addEventListener("click", () => { if (engine.getRange(id)) { engine.focus(id); reveal(id); } });
     settle.addEventListener("click", async () => {
@@ -490,8 +489,9 @@ export function start({file, at, pass, name: given, toStand = () => {}, within =
         el("b", {textContent: r.author}), " ", r.at ? el("time", {textContent: when(r.at), dateTime: r.at}) : "", el("p", {textContent: r.body}))));
       c.settle.textContent = thread.resolved ? "Reopen" : "Resolve";
       c.settle.dataset.act = thread.resolved ? "reopen" : "resolve";
+      c.settle.hidden = !settles(thread);
       // a resolved thread takes no reply until it is reopened, but a reply already typed stays to copy
-      const shut = thread.resolved && !settles, typed = c.reply.querySelector("textarea").value.trim();
+      const shut = thread.resolved && !settles(thread), typed = c.reply.querySelector("textarea").value.trim();
       c.reply.hidden = shut && !typed;
       c.reply.querySelector(".row button").disabled = shut;
       if (shut && typed) c.moved.textContent = "This thread is resolved, so your reply can't be sent. Copy it before you clear it.";

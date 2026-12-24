@@ -101,6 +101,7 @@ def for_page(found: abc.Iterable[Located]) -> list[dict]:
             "plugin": each.plugin,
             "span": list(each.shown) if each.shown else None,
             "resolved": each.thread.resolved,
+            "resolvable": each.thread.resolvable,
             "comments": [
                 {"author": s.author, "at": s.at, "by": "lemon" if s.lemon else "", "body": s.body}
                 for s in each.thread.comments

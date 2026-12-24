@@ -1,4 +1,4 @@
-"""Asking a plugin to add a person's comment to a document (`write-comment` and `comment` in
+"""Asking a plugin to add a person's comment to a document, or resolve a thread in it (`write-comment` and `comment` in
 docs/doc-plugins.md).
 
 A plugin that refuses a comment, such as one whose range isn't in the text, keeps running, so
@@ -6,6 +6,7 @@ writes run in a process of their own, apart from the reads that a refusal closes
 kept: each comment is new.
 """
 
+import typing as ty
 from collections import abc
 from pathlib import Path
 
@@ -18,6 +19,15 @@ UNKNOWN = "unknown operation comment"  # what a plugin without `comment` answers
 WROTE = "written"  # a plugin's whole answer to `write-comment` when it wrote the comment
 
 
+class Resolves(ty.NamedTuple):
+    """In place of where a comment goes: the key of a thread to resolve."""
+
+    thread: str
+
+
+Where = tuple[int, int] | str | Resolves
+
+
 class Unconfirmed(running.Failed):
     """A plugin asked to write a comment failed without saying whether it had."""
 
@@ -28,16 +38,18 @@ def _ask(
     path: Path,
     text: str,
     author: str,
-    where: tuple[int, int] | str,
+    where: Where,
     body: str,
     at: str,
     checked: abc.Sequence[tuple[str, str]],
 ) -> str:
-    anchor = (
-        [("start", str(where[0])), ("end", str(where[1]))]
-        if isinstance(where, tuple)
-        else [("re", where)]
-    )
+    match where:
+        case Resolves(thread):
+            anchor = [("resolves", thread)]
+        case str():
+            anchor = [("re", where)]
+        case (start, end):
+            anchor = [("start", str(start)), ("end", str(end))]
     return processes.ask(
         processes.Launch(_KIND, plugin),
         f"{operation} {path}",
@@ -46,7 +58,7 @@ def _ask(
             *anchor,
             *checked,
             ("at", at),
-            *(("body", line) for line in body.replace("\r\n", "\n").split("\n")),
+            *(("body", line) for line in body.replace("\r\n", "\n").split("\n") if body),
         ],
         text,
     )
@@ -57,14 +69,15 @@ def comment(
     path: Path,
     text: str,
     author: str,
-    where: tuple[int, int] | str,
+    where: Where,
     body: str,
     at: str,
     checked: abc.Sequence[tuple[str, str]] = (),
 ) -> str | None:
     """None once *plugin* has written *author*'s comment into the file at *path* itself, else
     *text*, that file's content, with the comment in it for lemonaid to write: on the characters
-    `text[start:end]` for a range, or as a reply to the comment with that id for a string.
+    `text[start:end]` for a range, or as a reply to the comment with that id for a string; or with the thread *where* `Resolves`
+    resolved.
     *checked* are the fields that name the file the caller checked, sent only to a plugin that
     writes it (`write-comment`). Raises plugins.running.Failed with the plugin's reason."""
     try:
@@ -83,7 +96,7 @@ def by_first(
     path: Path,
     text: str,
     author: str,
-    where: tuple[int, int] | str,
+    where: Where,
     body: str,
     at: str,
     checked: abc.Sequence[tuple[str, str]] = (),
