@@ -37,8 +37,8 @@ Codex's `notify` reports only finished turns. To have the inbox show a Codex lem
 Codex asks you to trust a new hook the first time it loads it.
 
 `PermissionRequest` also runs for requests handled by Codex's automatic approval
-reviewer. Lemonaid checks the requesting turn's `approvals_reviewer` in the thread's
-rollout file, at the path Codex reports for the thread, since Codex reports the reviewer
+reviewer. Lemonaid checks the requesting turn's `approvals_reviewer` in the Codex thread's
+rollout file, at the path Codex reports for it, since Codex reports the reviewer
 nowhere else. It ignores shell and patch hooks when it is `auto_review`, so these reviews do not show
 "Permission needed" or surface hidden lemons. User-reviewed requests still appear
 immediately. If the turn's reviewer cannot be determined, the request appears as a
@@ -50,9 +50,9 @@ which can differ from a session's effective settings.
 beside yours: PreToolUse and PostToolUse hooks that keep a lemon's own edits and pushes from
 waking its watchers, the `lemonaid codex turn` hook (section 4 below), a Stop hook that requires the unified watcher for subscribed briefs
 and a valid brief, a SessionStart hook, and a SessionEnd hook that records a quit, so a
-thread that stops without one is kept to restore (see [tmux](tmux.md#telling-a-quit-from-a-crash)).
+Codex thread that stops without one is kept to restore (see [tmux](tmux.md#telling-a-quit-from-a-crash)).
 The SessionStart hook also gives a new
-thread its inbox row, with its pane, so a brief waiting on its window (`place open
+Codex thread its inbox row, with its pane, so a brief waiting on its window (`place open
 --brief`, `lemon start --brief`) is attached as it starts rather than when its first turn
 ends. The SessionStart and Stop hooks start the lemon's push scout (below). Each hook is
 named in `/hooks` (`lemonaid: session-start`, for instance) by its `statusMessage`, which
@@ -61,25 +61,25 @@ trusts each hook by a hash of it (`[hooks.state]` in `config.toml`), so after in
 after an upgrade changes a hook, trust them again in Codex's `/hooks`.
 
 The SessionStart hook, and the `lemonaid codex turn` hook on UserPromptSubmit, name the
-thread `<emoji> <name> (<WordyBin>)` from the session's `inbox emoji`, its name and its
+Codex thread `<emoji> <name> (<WordyBin>)` from the session's `inbox emoji`, its name and its
 brief's WordyBin, so the Codex app's thread list shows the name lemonaid does, as Claude's
-does (see [claude.md](claude.md)). Lemonaid reads the thread's name from Codex and sets
-its own with the app-server's `thread/name/set` when they differ: when the thread starts or
+does (see [claude.md](claude.md)). Lemonaid reads that name from Codex and sets
+its own with the app-server's `thread/name/set` when they differ: when the Codex thread starts or
 resumes, at a prompt when the name it last read differs, and each time the Codex service
-re-reads the thread. Codex titles a new thread from its first prompt, a few seconds after
-SessionStart, and saves that title only if the thread's name hasn't changed since it
+re-reads the Codex thread. Codex titles a new one from its first prompt, a few seconds after
+SessionStart, and saves that title only if the name hasn't changed since it
 started, so lemonaid's name usually stays. If Codex's title wins anyway, someone renames the
-thread in Codex, or a lemon is renamed while idle, the Codex service (below) sets
+Codex thread in Codex's own app, or a lemon is renamed while idle, the Codex service (below) sets
 lemonaid's name within about a minute; a renamed lemon's next prompt may do it sooner. A
-thread with neither an emoji nor a brief keeps the name Codex gave it.
+Codex thread with neither an emoji nor a brief keeps the name Codex gave it.
 
 Codex treats a blocking Stop response as a request to continue the turn.
 
 A Codex lemon with a brief gets a push scout: `lemonaid watch --self --push` registers it
-with the scout host, which runs every lemon's scout and queues each batch of watch events and messages into its thread with `codex queue`
+with the scout host, which runs every lemon's scout and queues each batch of watch events and messages into its Codex thread with `codex queue`
 and keeps watching, so the lemon never rearms a watcher. It runs outside the Codex
 sandbox, since `codex queue` writes `~/.codex`, and exits when no Codex process runs the
-thread or the brief is detached. The SessionStart and Stop hooks start it. The
+Codex thread or the brief is detached. The SessionStart and Stop hooks start it. The
 inbox also starts one at startup and every ten seconds for a live, idle Codex lemon with
 a brief and no watcher, at most once a minute per lemon. It skips dead, unknown,
 archived, mid-turn and pending-handoff sessions. A lemon whose
@@ -87,14 +87,14 @@ archived, mid-turn and pending-handoff sessions. A lemon whose
 `lemonaid watch --self --push`, run with escalated permissions. See
 [watch.md](watch.md#the-push-scout).
 
-Codex 0.163's automatic recaps run in temporary threads that send ordinary
+Codex 0.163's automatic recaps run in temporary Codex threads that send ordinary
 turn-complete notifications but are never stored. Lemonaid asks Codex about each
-notification's thread (see [What lemonaid asks Codex](#what-lemonaid-asks-codex)) and logs
+notification's Codex thread (see [What lemonaid asks Codex](#what-lemonaid-asks-codex)) and logs
 and ignores one Codex doesn't know before opening the inbox database, so recap rows never
-appear and recaps do not change the lemon's unread state. Notifications with a thread ID
-never fall back to another conversation in the same directory. Threads Codex records with a
+appear and recaps do not change the lemon's unread state. Notifications with a Codex thread ID
+never fall back to another conversation in the same directory. Those Codex records with a
 parent (subagents and approval reviewers) are also ignored, and so is a one-shot `codex exec`
-run. Codex records how a thread started, so a thread with source `exec` still gets a row when
+run. Codex records how each one started, so a Codex thread with source `exec` still gets a row when
 the `codex` command that runs its hooks is not `codex exec`, as after `codex resume`.
 
 ### 3. Allow brief and message commands under the automatic approval reviewer
@@ -163,16 +163,16 @@ and why the hooks aren't synchronous.
 
 ### What lemonaid asks Codex
 
-lemonaid reads none of Codex's own files to learn about threads. The scout host keeps one
+lemonaid reads none of Codex's own files to learn about Codex threads. The scout host keeps one
 private `codex app-server` on stdio (never Codex's shared daemon) and writes what Codex has
-stored about every thread lemonaid has asked about to
+stored about every Codex thread lemonaid has asked about to
 `~/.local/state/lemonaid/codex/threads-v2.json`: whether it exists or is archived, its
 directory, title, parent, rollout path and source, such as `cli` or `exec`. It re-reads them
-each minute, and sooner for a thread it hasn't read. A thread Codex says is gone is asked
+each minute, and sooner for one it hasn't read. A Codex thread that Codex says is gone is asked
 about again every ten minutes, or at the next refresh after one of its hooks runs, because
 Codex searches all its sessions for it. Hooks, the inbox and commands read that file. A
-thread not in it yet is asked of a short-lived app-server, which also starts the scout host.
-With no Codex to ask, a thread counts as unknown, never as gone. The handoff ready marker
+Codex thread not in it yet is asked of a short-lived app-server, which also starts the scout host.
+With no Codex to ask, a Codex thread counts as unknown, never as gone. The handoff ready marker
 and typed phrases come from `thread/turns/list` and hook trust from `hooks/list`.
 
 Rate limits come from `account/rateLimits/read`. While something asks for them, the same
@@ -182,16 +182,16 @@ whether or not it answers, and one that answers starts the scout host. When the 
 server doesn't answer about them, it is replaced and the limits are asked again five minutes
 later.
 
-Which Codex process runs which thread comes from what Codex's hooks recorded: each hook
+Which Codex process runs which Codex thread comes from what Codex's hooks recorded: each hook
 records the process it runs under, and one still running (the same pid, started at the same
-moment) runs the thread it reported last. A process restore resumed that hasn't run a hook
-yet runs the thread its `resume` argument names.
+moment) runs the one it reported last. A process restore resumed that hasn't run a hook
+yet runs the Codex thread its `resume` argument names.
 
 ### Messages Codex holds
 
 The push scout and the delivery service give each message to Codex with `codex queue`.
 Codex writes it to its own queue and exits 0, whether or not a process will run it. A
-Codex process that has the thread loaded starts a turn from it when the thread is idle.
+Codex process that has the Codex thread loaded starts a turn from it once idle.
 After an Esc interrupt, it starts none until its user's next prompt.
 
 lemonaid queries Codex's queue, `queue_1.sqlite` in the Codex home, through a
@@ -201,25 +201,25 @@ update its WAL sidecars for normal reader coordination. A locked database is giv
 one second to become readable; other read failures also skip detection for that check
 and log a warning with the path and error in `/tmp/lemonaid.log` (or `LEMONAID_LOG`).
 Missing tables or columns after a Codex schema change are logged this way too. When a
-message has waited 60 seconds on an idle thread that a Codex process has open, the lemon
+message has waited 60 seconds on an idle Codex thread that a Codex process has open, the lemon
 is `parked`. `tell` exits 1 and says why, `lma` marks it `deaf`, and its parent wakes
-once. Codex's hooks say whether the thread is idle, and whether an Esc ended its last turn.
-A healthy thread starts a queued message within about 10 seconds of being idle, so 60
+once. Codex's hooks say whether the Codex thread is idle, and whether an Esc ended its last turn.
+A healthy Codex thread starts a queued message within about 10 seconds of being idle, so 60
 seconds gives no false report for a lemon that is mid-turn or has just finished a turn.
 lemonaid types nothing into a parked lemon's pane: after an Esc, a prompt there would undo
 its user's interrupt. Codex keeps the messages, and runs them after the next prompt.
 
-A thread that no Codex process runs is not `parked`: no process runs it, so it is
+A Codex thread that no Codex process runs is not `parked`: no process runs it, so it is
 `dead`, and a resume runs what Codex holds for it.
 
 lemonaid can't see these cases:
 
-- **A thread switch in the pane** (`/new`, `/resume`, `/fork`). Codex keeps the old thread
+- **A Codex thread switch in the pane** (`/new`, `/resume`, `/fork`). Codex keeps the old one
   loaded for 60 seconds, and runs its queued messages where no one sees them. Then it
-  unloads the thread. The scout stops when no process runs the thread, and `tell`
+  unloads the Codex thread. The scout stops when no process runs the Codex thread, and `tell`
   treats the lemon as `dead`.
 - **Codex's daemon** (a launch without `--no-daemon`, including a lemon lemonaid hosts there).
-  The Left Arrow agents view and "Run in background" take the thread out of the pane. The daemon runs its queued messages in
+  The Left Arrow agents view and "Run in background" take the Codex thread out of the pane. The daemon runs its queued messages in
   the background, where no one sees them.
 - **The first message after an Esc.** `tell` says `listening`, since Codex does not hold
   the message yet. Later `tell`s, `lma` and the parent see it when it has waited a minute.
@@ -248,10 +248,10 @@ hash: approve it again in Codex's `/hooks` once after upgrading.
 ## Lemons on Codex's shared daemon
 
 By default each Codex lemon runs with `--no-daemon`: its terminal process runs its own
-Codex server, which holds the thread's only writer, so the Codex app can read the lemon's
-thread but not reply to it. A lemon on Codex's shared daemon (`codex app-server daemon`)
-runs its thread in the daemon instead, and the app, with remote control on, joins the same
-thread: a reply from the app runs as a turn the lemon's terminal shows as it happens.
+Codex server, which holds the Codex thread's only writer, so the Codex app can read the lemon's
+Codex thread but not reply to it. A lemon on Codex's shared daemon (`codex app-server daemon`)
+runs its Codex thread in the daemon instead, and the app, with remote control on, joins it
+there: a reply from the app runs as a turn the lemon's terminal shows as it happens.
 
 A launch line opts in with Codex's own `--remote unix://` (or `--remote unix://PATH` for
 another daemon socket), most simply as a preset:
@@ -267,17 +267,17 @@ To let the app reach the daemon, turn on remote control once with
 (`codex remote-control pair`).
 
 Hooks under the daemon carry the daemon's environment, not the lemon's, so they can't say
-which pane a thread is in. So for such a line, `lemon start` and `place open`:
+which pane a Codex thread is in. So for such a line, `lemon start` and `place open`:
 
-1. start the daemon if it isn't running, and create the thread there with the line's
+1. start the daemon if it isn't running, and create the Codex thread there with the line's
    settings: model, `-c` overrides, sandbox and the writable roots lemonaid gives every
    Codex lemon, which Codex refuses on a terminal's `--remote` line;
 2. refuse to start the lemon if Codex's config doesn't trust its directory (see Folder
    trust below);
-3. record the launch token against the thread, and type the line with `resume <thread>`.
+3. record the launch token against the Codex thread, and type the line with `resume <thread>`.
 
 A hook under the daemon then finds its pane through the terminal process whose command line
-resumes its thread, and its launch token from that record, so a brief waiting on the window
+resumes its Codex thread, and its launch token from that record, so a brief waiting on the window
 attaches as it does for any lemon.
 
 The lemon's commands also carry the daemon's environment. A daemon started from a command
@@ -288,16 +288,16 @@ take the harness that is the nearest ancestor of the command.
 Restart, move and adoption act on the lemon's terminal, never on the daemon, which other
 lemons and the app share:
 
-- `lemonaid lemon restart` resumes the thread on the daemon again, and a hook-less terminal
+- `lemonaid lemon restart` resumes the Codex thread on the daemon again, and a hook-less terminal
   joining it counts as the restart's new process.
 - Restore, `lemon resume` and autoresume bring a hosted lemon back on the daemon, and first
-  load its thread there with its settings, since a daemon that has let the thread go would
+  load its Codex thread there with its settings, since a daemon that has let it go would
   otherwise reload it without the writable roots its terminal can't pass.
-- `lemonaid lemon move` waits for the daemon to let the thread go, about a minute after
+- `lemonaid lemon move` waits for the daemon to let the Codex thread go, about a minute after
   the old terminal closes, then loads it in the new directory before the new terminal joins.
 - A brief handoff refuses to start its new lemon on the daemon; hand off to a
   `--no-daemon` line, then move that lemon onto the daemon.
-- `lemonaid lemon end` and `lemonaid place toss` interrupt any turn the lemon's thread is
+- `lemonaid lemon end` and `lemonaid place toss` interrupt any turn the lemon's Codex thread is
   running on the daemon it was started on. A toss leaves that to its detached teardown,
   after the session closes, since the lemon tossing may be the one being stopped. Otherwise the turn would go on
   there without a pane, brief or place, and its hooks would bring back the archived
@@ -309,14 +309,14 @@ The inbox marks a Codex lemon that runs its own server with a dim `⊘` beside i
 `lemonaid lemon ls` lists it as `own server` (`--own-server` lists only those). The mark
 comes from the lemon's last hook. `lemonaid lemon restart --onto-daemon LEMON`, or `alt+d`
 on its row in the inbox, restarts it in its own pane on the daemon, resuming the same
-thread, so its conversation and brief carry over. Like any restart, it waits for an idle
+Codex thread, so its conversation and brief carry over. Like any restart, it waits for an idle
 lemon unless given `--force`.
 
 ### Folder trust
 
 A terminal on the daemon reads folder trust only from Codex's saved config, so lemonaid
-passes it no trust of its own. Codex saves the trust itself when it starts a thread that
-may write to its folder; it saves none for a thread it resumes. So a new lemon's thread
+passes it no trust of its own. Codex saves the trust itself when it starts a Codex thread that
+may write to its folder; it saves none for one it resumes. So a new lemon's Codex thread
 asks for the `workspace-write` sandbox, the one a lemon off the daemon gets, unless its
 line (`-s`, or `-c` with either key below) or Codex's config (`sandbox_mode`,
 `default_permissions`) chooses another.
@@ -341,12 +341,12 @@ can't see. Trust the folder itself so the lemon goes on unattended, or pass
 
 ### Limits
 
-- A thread the daemon holds keeps the settings it was loaded with; a terminal joining it
+- A Codex thread the daemon holds keeps the settings it was loaded with; a terminal joining it
   can change only what the terminal sends with each turn, such as the model and effort.
 - A lemon whose terminal closed is dead to lemonaid, though the daemon still holds its
-  thread, and the app can still reach it, until the thread has been idle for about a
+  Codex thread, and the app can still reach it, until it has been idle for about a
   minute. A turn that was running when the terminal closed runs to its end.
-- `/new`, `/resume` and the agents view switch a terminal to another thread without
+- `/new`, `/resume` and the agents view switch a terminal to another Codex thread without
   lemonaid seeing it, as they do on a dedicated server.
 - A daemon's hook looks for the lemon's pane on the tmux server the daemon was started
   from, or on tmux's default server when the daemon started outside tmux.
@@ -371,7 +371,7 @@ Codex passes a JSON argument with these fields:
 | Field | Description |
 |-------|-------------|
 | `type` | Event type: `agent-turn-complete`, `approval-requested` |
-| `thread-id` | Session/thread identifier |
+| `thread-id` | Codex session or Codex thread identifier |
 | `cwd` | Working directory |
 | `input-messages` | User messages that triggered the turn |
 | `last-assistant-message` | Final assistant response text |

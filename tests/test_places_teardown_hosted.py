@@ -97,6 +97,6 @@ def test_a_hosted_thread_is_interrupted_once_its_session_is_gone(
 
         assert tmux("has-session", "-t", "=doomed").returncode != 0
         assert interrupted == [{"threadId": "t1", "turnId": ""}]
-        assert "interrupted thread t1" in (tmp_path / "reap.log").read_text()
+        assert "interrupted Codex thread t1" in (tmp_path / "reap.log").read_text()
     finally:
         tmux("kill-server")

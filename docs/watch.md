@@ -93,7 +93,7 @@ on the lemon.
   harness stops it at its background time limit
   ([Claude setup](claude.md#2-keep-background-waiters-running)).
 - **Codex:** `--codex-thread <id>` queues the first event into that thread with `codex queue`
-  and exits. A bare `--codex-thread` means the lemon's own thread (`$CODEX_THREAD_ID`).
+  and exits. A bare `--codex-thread` means the lemon's own Codex thread (`$CODEX_THREAD_ID`).
   Write it bare rather than `--codex-thread "$CODEX_THREAD_ID"`: Codex matches its allow
   rules only against commands with no shell expansions in them, so the `$` form goes to the
   approval reviewer instead ([Codex setup](codex.md#3-allow-brief-and-message-commands-under-the-automatic-approval-reviewer)). The waiter needs to write `~/.codex`, so it runs outside the workspace sandbox;
@@ -523,7 +523,7 @@ Whatever the Watch column says, every watched lemon also reports, once per occur
 
 - Its harness exited (the SessionEnd hook recorded it, or no harness runs on its terminal).
 - Its tmux session or its directory is gone, or no session is attached to its brief.
-- It is deaf: idle with no mailbox waiter, with its conversation parked in a Claude Code background job, or with messages that Codex has held for a minute on its idle thread, for 60 seconds, as `lemonaid lemon doctor` derives it.
+- It is deaf: idle with no mailbox waiter, with its conversation parked in a Claude Code background job, or with messages that Codex has held for a minute on its idle Codex thread, for 60 seconds, as `lemonaid lemon doctor` derives it.
 - It never started: its brief has waited 5 minutes for a lemon (`lemon start` or `place open --brief`) and none has taken it up (`unstarted`). Only a start in the last hour is reported, so briefs left waiting from long ago stay quiet.
 - It went idle for 60 seconds with no Status, nothing in `## Now`, and its brief file unchanged since the brief was attached to it (`untouched`). A lemon that takes up its brief writes its Now or Status in its first turn, so this is a lemon that refused or never got going. A brief carried over by a handoff, `/clear` or `brief attach` already has them, and an edit by anyone, the parent included, counts.
 
@@ -628,7 +628,7 @@ for the next waiter. This state is separate from document, PR, and external brie
 
 ## Recording watches in a brief
 
-When the calling lemon has an attached brief, `watch doc`, `watch pr`, `watch repo`, `watch reviews`, `watch file`, `watch command`, `watch briefs`, and `watch slack` automatically record their restartable command in its final `## Watching` section after startup checks pass. With `--codex-thread`, the recipient thread’s attached brief is used instead of caller detection. The recorded command preserves the supplied arguments and their order (with shell-safe quoting), including `--self`, relative paths and a bare `--codex-thread`. Omitted defaults stay omitted; no temporary state-directory path is injected. Restart it from the same project or directory context, with the appropriate harness identity. Rearming the same watch replaces its entry, including changed heads and flags. Different targets and signatures remain separate. Matching context is kept in a hidden `.BRIEF-FILENAME.waiter-context.json` file beside the brief so a later command from another directory or repository cannot replace the earlier watch. If that context is unavailable, ambiguous saved entries are preserved.
+When the calling lemon has an attached brief, `watch doc`, `watch pr`, `watch repo`, `watch reviews`, `watch file`, `watch command`, `watch briefs`, and `watch slack` automatically record their restartable command in its final `## Watching` section after startup checks pass. With `--codex-thread`, the recipient Codex thread's attached brief is used instead of caller detection. The recorded command preserves the supplied arguments and their order (with shell-safe quoting), including `--self`, relative paths and a bare `--codex-thread`. Omitted defaults stay omitted; no temporary state-directory path is injected. Restart it from the same project or directory context, with the appropriate harness identity. Rearming the same watch replaces its entry, including changed heads and flags. Different targets and signatures remain separate. Matching context is kept in a hidden `.BRIEF-FILENAME.waiter-context.json` file beside the brief so a later command from another directory or repository cannot replace the earlier watch. If that context is unavailable, ambiguous saved entries are preserved.
 
 The entry survives one-shot events, interrupted waits, and delivery failures so it can be rearmed. `lemonaid watch stop --self` removes it along with the waiter it stops (see below); for a waiter that already exited, remove it with `lemonaid brief waiter rm --self "<unique command substring>"` when the watch ends permanently. The manual `add` and `set` verbs remain available for custom shell waiters. With no attached brief, watching works as before without recording; a failed write to an attached brief prevents startup and reports the error. Status queries, document edit markers, and refused duplicate waits never change the brief.
 
@@ -829,7 +829,7 @@ The unified command accepts:
 | `--channel CHANNEL` | Override caller identity outside normal harness detection. |
 | `--status` | Check the shared lock: exit 0 when running, 1 when absent. |
 | `--push` | Register a push scout with the scout host and return, unless a watcher already runs. |
-| `--codex-thread [THREAD_ID]` | Deliver into Codex; bare means the current thread. |
+| `--codex-thread [THREAD_ID]` | Deliver into Codex; bare means the current Codex thread. |
 | `--interval SECONDS` | Brief/mailbox read interval, default 0.5. |
 | `--quiet SECONDS` | Batch gathering quiet period, default 2. |
 
@@ -898,15 +898,15 @@ no host ran, then once more after its quiet period. At most two scouts check at 
 which keeps a restart from taking several cores; a check stuck for 30 seconds no longer
 holds the others up. PR and repo watches keep their own intervals and don't wait for
 others, and elsewhere the scouts keep today's timers. A Codex lemon's scout queues each
-batch into its thread with `codex queue`, run with the executable of the Codex process
-that runs the thread (falling back to `codex` on `PATH`, which the scout host may not
+batch into its Codex thread with `codex queue`, run with the executable of the Codex process
+that runs the Codex thread (falling back to `codex` on `PATH`, which the scout host may not
 share with the lemon), and checks before each delivery that some Codex process (a terminal
 or the shared daemon) still runs the thread, and exits when none does or the brief is
 detached. Between deliveries, where kqueue is available, it lists processes only to find
 the one running its thread; after that it learns from kqueue when that process exits, and
 every 30 seconds reads what its hooks recorded to notice a `/clear` that moved it to
 another thread. Elsewhere it lists every 30 seconds. When `ps` can't be read, the scout
-counts the thread as live and keeps delivering. See [Codex setup](codex.md) for what
+counts the Codex thread as live and keeps delivering. See [Codex setup](codex.md) for what
 starts it. A Codex lemon that runs the one-shot `lemonaid watch --self --codex-thread`
 while its scout runs is told `push scout running; nothing to rearm`. The rest of this
 section describes the Claude scout.

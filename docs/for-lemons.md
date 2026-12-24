@@ -212,7 +212,7 @@ archives the lost row as `replaced`, so no restore brings back the old conversat
 Each restore, and each lemon it starts, is recorded in `lemonaid audit`.
 
 Last, restore points every active row at the pane its lemon's process runs in: the Claude process
-running that session (checked against its pid's start time), or the Codex process with that thread
+running that session (checked against its pid's start time), or the process with that Codex thread
 open, never a tty alone. That includes rows in sessions it skipped, so re-running it after a restore
 repairs rows without starting anything. A lemon that isn't running forgets its recorded pane only when
 another running lemon holds that tty; its session and window stay. Both JSON results list these under
@@ -557,7 +557,7 @@ for a lemon that has since started.
 | Fact | Where it comes from | How it misleads |
 |---|---|---|
 | `state`, `state_detail` | The same check `tell` makes | See [messages](messages.md#will-it-be-read) |
-| `harness_running` | A `claude` or `codex` process on the terminal the lemon last reported, and not another lemon's (by its Claude session file or Codex open thread); cmux is asked where its session is now | `null` when the terminal can't be checked |
+| `harness_running` | A `claude` or `codex` process on the terminal the lemon last reported, and not another lemon's (by its Claude session file or open Codex thread); cmux is asked where its session is now | `null` when the terminal can't be checked |
 | `mailbox_waiter` | The lock its `mailbox watch` holds; `inbox_waiter` repeats it for older readers | Codex lemons don't need one |
 | `pane` | `empty prompt`, `dialog: <what>`, or `other`, from a capture of its tmux pane | `other` covers working, a draft, and a permission prompt alike |
 | `exited_at`, `exit_reason` | The `SessionEnd` hook (`hooks install`), cleared when the session next registers or reports | `clear` ends a session id while the process carries on; Claude's `other` is a signal, not a quit; missing when the hook isn't installed and for a session that was killed |
@@ -835,7 +835,7 @@ For `approve`, name the PR under `Needs`; it sorts and reminds like `merge`. For
 and its tmux `session:window` under `Running`, whose first line its card shows.
 
 While your Status is `blocked`, `alert`, `merge` or `approve`, lemonaid reminds you what it waits on once a turn: a
-Codex lemon at the end of each message queued into its thread, and a Claude lemon on the first
+Codex lemon at the end of each message queued into its Codex thread, and a Claude lemon on the first
 tool call of each turn, when the `status-note` hook is installed. Update Status if the turn
 answers or changes one of them; otherwise ignore it.
 
@@ -1405,7 +1405,7 @@ queued, so don't send it again. Each such message is also logged to
 A Codex lemon with an armed mailbox waiter can receive queued messages while
 idle. Without one, `tell` treats it as deaf and prompts it to read its mailbox.
 During an active turn, lemonaid's delivery service queues messages into the
-thread with `codex queue`.
+Codex thread with `codex queue`.
 A lemon with children gets their status changes in the same `lemonaid watch --self` batches as
 its other sources. `brief new --child`, `place open --brief` and `lemon start --brief` print a
 reminder to stderr when they link a child, saying to check
@@ -1651,7 +1651,7 @@ Run `lemonaid go <Lemon-ID | channel>` to switch to a lemon's recorded tmux pane
 Read the current state first, then check `lemonaid watch --self --status`.
 
 `push scout running` means lemonaid is watching for you and pushes each batch into your
-session (Claude) or queues it into your thread (Codex); handle each as it arrives.
+session (Claude) or queues it into your Codex thread (Codex); handle each as it arrives.
 `no watcher running`, or `watcher deaf` (a waiter that stopped polling), means run
 `lemonaid watch --self --push`, which replaces a deaf one, starts a detached scout and returns; a Codex lemon runs it with escalated permissions. If that prints
 `not started` and a reason, a Claude lemon runs `lemonaid watch --self` as a background
