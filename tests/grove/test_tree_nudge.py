@@ -1,16 +1,22 @@
 import asyncio
 import dataclasses
 
-from lemonaid.grove.layout import state
+from lemonaid.grove.layout import arrange, state
 from lemonaid.grove.tui import drop, tree_nudge
 from lemonaid.grove.tui.app import GroveApp
+from lemonaid.grove.tui.frame import Grove
 from lemonaid.grove.tui.grove_map import GroveMap
 
-from .shared import opened
-from .test_frame import GROVE
+from .shared import NOW, opened
+from .test_frame import BLOCKS, GROVE
 
 _TREE = "billing/slow-first-queries"
 _SPOT = GROVE.arrangement.trees[("shop", _TREE)]
+
+
+def _saved() -> Grove:
+    """The grove as saved, as the app loads it: a save reloads it, sometimes between two moves."""
+    return Grove(BLOCKS, *arrange.arrange(BLOCKS, state.load(), NOW))
 
 
 def test_arrows_step_one_unit_and_shift_five():
@@ -46,7 +52,7 @@ def test_arrows_move_a_tree_chosen_whole_and_save_it_once_they_stop():
     letter = _SPOT.letter
 
     async def run() -> None:
-        app = GroveApp(lambda: GROVE, 60.0, None)
+        app = GroveApp(_saved, 60.0, None)
         async with app.run_test(size=(160, 48)) as pilot:
             await opened(app, pilot)
             await pilot.press("tab", "1", "$", letter, "right", "right", "escape")
@@ -62,7 +68,7 @@ def test_a_mouse_drop_after_a_keyboard_move_is_not_undone_by_its_save():
     letter = _SPOT.letter
 
     async def run() -> None:
-        app = GroveApp(lambda: GROVE, 60.0, None)
+        app = GroveApp(_saved, 60.0, None)
         async with app.run_test(size=(160, 48)) as pilot:
             await opened(app, pilot)
             await pilot.press("tab", "1", "$", letter, "right")
