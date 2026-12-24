@@ -27,7 +27,8 @@ function editTarget(h) {
   return null;
 }
 // A block's menu has its own edits; a lemon's or a tree's has the rest.
-const editsFor = target => target.home ? HOME_EDITS : target.block ? BLOCK_EDITS : EDITS.filter(([action]) => action !== "color");
+const shortEdit = target => target.block && target.digit === zoomed ? [["short", "s", isShort(zoomed) ? "Full lists" : "Short labels"]] : [];
+const editsFor = target => target.home ? [...shortEdit(target), ...HOME_EDITS] : target.block ? [...BLOCK_EDITS, ...shortEdit(target)] : EDITS.filter(([action]) => action !== "color");
 
 function drawMenu() {
   menu.innerHTML = `<div class="title">${escaped(menuTarget.title)}</div>` + menuItems.map(([action, key, label], i) => {
@@ -131,6 +132,7 @@ function confirmEnd(action, target, info) {
 }
 
 async function begin(action, target) {
+  if (action === "short") return toggleShort(target.digit);
   if (["archive", "pin", "earlier", "later", "home"].includes(action)) return edit(action, target, "");
 
   const info = await window.pywebview.api.edit_info(action, target.digit, target.key, target.channel);
@@ -194,7 +196,7 @@ document.addEventListener("pointerdown", e => { if (menuOpen() && !menu.contains
 const help = document.getElementById("help"), helpOpen = () => help.style.display === "block";
 function showHelp() {
   const rows = [
-    ...(zoomed ? [["a letter", "jump to that tree's first lemon"], [".s1", "another lemon on tree s: 1 is the second, 0a the eleventh"], [". .", "back to this block's fit"], ["drag a tree", "move it within its block"], ["drag a bare tree", "move it, or off its block's ground to clear it"]]
+    ...(zoomed ? [["a letter", "jump to that tree's first lemon"], [".s1", "another lemon on tree s: 1 is the second, 0a the eleventh"], [". .", "back to this block's fit"], ["S", "short labels for this block, or its full lists again; . lists the reviewers short ones only count"], ["drag a tree", "move it within its block"], ["drag a bare tree", "move it, or off its block's ground to clear it"]]
       : [["a digit", "zoom into that block"], ["click a tree", "jump to its first lemon"], [".", "back to the grove's fit"], ["drag a block", "move it, or by its edge resize it; open ground too"]]),
     ["click a lemon's row", "jump to that lemon; on its other page, a PR number opens the PR"],
     ["right-click", "a lemon's, tree's or block's edits: rename, snooze, archive, pin, move to a group or another lemon's tree, end it or its whole tree; recolor a block"],
