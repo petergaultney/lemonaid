@@ -73,17 +73,16 @@ function tagParts(b, t, zoomed, full, most) {
   const max = full ? 60 : most || 22, label = t.label.length > max ? t.label.slice(0, max - 1) + "…" : t.label;
   return {key, body: ` ${head}${label} `};
 }
-const listPad = rh => Math.round(rh * 0.3);  // room inside a list's border above and below its rows
-// Its fill reaches as far past the border below as at the sides, half a column (about a quarter row).
-const listHeight = (t, rh) => (t.lemons.length + 1) * rh + 2 * listPad(rh) + Math.round(rh / 4);
-// A list's title names its tree's key, unless the key is one of its lemons' channels: a chat lemon's
-// tree is its conversation, keyed by a long session id that the tree's card shows instead.
-const shownKey = t => (t.lemons.some(l => l.channel === t.key) ? "" : t.key);
-// As wide as its title or its longest row needs, up to *most*: a narrow list covers less of its block.
+// A list or short label is a dark box with a border half a column inside it. Its title starts a column in, at
+// the box's top, over the border's top line; *boxPad* is between its last row and its bottom line.
+const BOX_IN = 1;
+const boxPad = (rows, rh) => Math.round(rh / (rows > 1 ? 8 : 4));  // under a title alone, as far as the border is from its key; other rows have room under their letters already
+const boxHeight = (rows, rh) => rows * rh + boxPad(rows, rh) + Math.round(rh / 4);
+const listHeight = (t, rh) => boxHeight(t.lemons.length, rh);  // its first row is the title
+// As wide as its longest row needs, up to *most*: a narrow list covers less of its block.
 function listWidth(t, parts, most, cw) {  // in unscaled label pixels
-  const title = parts.key.length + parts.body.length + shownKey(t).length + 4;
-  const rows = Math.max(...t.lemons.map(l => (l.name || l.session).length)) + 36;
-  return Math.min(Math.floor(most / cw), Math.max(title, rows)) * cw;  // whole columns, so its right side matches its left
+  const names = [parts.body.length, ...t.lemons.slice(1).map(l => (l.name || l.session).length + (l.emoji ? 2 : 0) + 1)];
+  return Math.min(Math.floor(most / cw), parts.key.length + Math.max(...names) + 31) * cw;  // an unread mark and the columns after a name; whole columns, so its right side matches its left
 }
 
 // The age color (`freshness.color`) of the tree's newest lemon; "" for a tree of bookmarked terminals only.
@@ -153,7 +152,7 @@ function layOut(blocks, zoomed, screen, ls) {
     const id = `${b.digit}/${t.key}`;
     if (zoomed) {  // a list always hangs below its tree, its tag (the title) centered under the trunk
       const parts = tagParts(b, t, zoomed, true), tw = (parts.key.length + parts.body.length) * lcw, w = listWidth(t, parts, lw / ls, CW) * ls;
-      out.set(id, {kind: "list", parts, ...world({x: inBlock(cx - tw / 2 - lcw, w, rect), y: box.groundY, w, h: listHeight(t, RH) * ls})});
+      out.set(id, {kind: "list", parts, ...world({x: inBlock(cx - tw / 2 - BOX_IN * lcw, w, rect), y: box.groundY, w, h: listHeight(t, RH) * ls})});
       return;
     }
     // As the terminal grove fits a tag (draw/tag_fit.py): its whole name first, then four characters
@@ -180,4 +179,4 @@ function layOut(blocks, zoomed, screen, ls) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = {carriedView, crownShape, homeView, layOut, newestFresh, shownKey, treeBox, treeScale};
+if (typeof module !== "undefined") module.exports = {carriedView, crownShape, homeView, layOut, newestFresh, treeBox, treeScale};

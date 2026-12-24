@@ -64,9 +64,9 @@ test("a short label's box is as wide as its text, by its tree, inside the room k
   }
   const under = main => painted("short", {main, at: {wx: -20}}).box;
   assert.ok(under(quiet).w < under(told).w);
-  for (const main of [quiet, told]) assert.equal(under(main).x + under(main).w / 2, 0);
+  for (const main of [quiet, told]) assert.ok(Math.abs(under(main).x + under(main).w / 2) < 1e-6);
   const edge = painted("short", {main: quiet, at: {wx: -30}}).box;
-  assert.equal(edge.x + edge.w, 20);  // no further than the room goes
+  assert.ok(Math.abs(edge.x + edge.w - 20) < 1e-6);  // no further than the room goes
 });
 
 test("a reviewer leaving the count changes what the page places labels by", () => {
@@ -87,7 +87,7 @@ function painted(kind, {main = {status: "blocked", working: true}, at: where = {
     layout: () => Object.assign(new Map([["1/work/a", at]]), {k0: 10, ls: 1}), ctx: {save() {}, restore() {}, scale() {}, fillRect() {}, translate: x => { origin = x; }}, frame() {}, mix: a => a, txt() {}, markHits() {}, shownStatus: l => l.status,
     drawTag: (_b, _t, x) => titles.push(origin + x), document: {addEventListener() {}}, isHouse: () => false,
   });
-  vm.runInContext([file("layout.js"), file("short_labels.js"), file("keys.js"), file("short_view.js").replace("let unfolded = null;", ""), "const boxEdge = () => '';", source("drawList"), source("drawLabel")].join("\n"), context);
+  vm.runInContext([file("layout.js"), file("short_labels.js"), file("keys.js"), file("short_view.js").replace("let unfolded = null;", ""), html.match(/^const rowEnd = .*$/m)[0], "const boxEdge = () => '', unreadColor = () => '';", source("listTitle"), source("listColumns"), source("drawBox"), source("titleTxt"), source("drawList"), source("drawLabel")].join("\n"), context);
   context.drawLabel({digit: "1", plot: {x: 0, y: 0}, color: ""}, t, 0, 0);
   return {title: titles[0], pulse: context.pulsers.tags[0]?.x, box: context.hits[0]};
 }
