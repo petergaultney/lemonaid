@@ -86,6 +86,9 @@ function listWidth(t, parts, most, cw) {  // in unscaled label pixels
   return Math.min(Math.floor(most / cw), Math.max(title, rows)) * cw;  // whole columns, so its right side matches its left
 }
 
+// The age color (`freshness.color`) of the tree's newest lemon; "" for a tree of bookmarked terminals only.
+const newestFresh = t => t.lemons.filter(l => !l.bookmark).reduce((a, l) => (a && a.updated >= l.updated ? a : l), null)?.fresh || "";
+
 function placer() {
   const boxes = [];
   const hitsAny = r => boxes.some(o => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
@@ -177,4 +180,4 @@ function layOut(blocks, zoomed, screen, ls) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = {carriedView, crownShape, homeView, layOut, shownKey, treeBox, treeScale};
+if (typeof module !== "undefined") module.exports = {carriedView, crownShape, homeView, layOut, newestFresh, shownKey, treeBox, treeScale};

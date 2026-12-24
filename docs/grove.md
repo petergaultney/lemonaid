@@ -140,6 +140,8 @@ The grove can also open in a native window that covers your terminal's window, d
 
 ![The grove window: the same four blocks drawn in pixels, with finer trees and smaller text](images/grove-window.png)
 
+Zoomed into a block, each tree's lemon list has a border in the color of how recently its newest lemon reported: lime just now, then green, teal and blue toward deep sea blue, halfway there after `unread_half_life_hours` (2 hours; see [config](config.md)).
+
 ### Setting it up
 
 A lemon can do this with you: ask it to set up the grove window, and it follows [for-lemons.md](for-lemons.md#setting-up-a-persons-tmux-keys). By hand:

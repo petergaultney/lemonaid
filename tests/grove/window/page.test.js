@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const keys = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/keys.js"), "utf8");
-const {shownKey} = require("../../../src/lemonaid/grove/window/static/layout.js");
+const {newestFresh, shownKey} = require("../../../src/lemonaid/grove/window/static/layout.js");
 const source = name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 
 function searching() {
@@ -362,7 +362,7 @@ function listing() {
   const context = {
     CW: 8, RH: 16, BG: "#0d1117", TEXT: "#e6ebf2", STATUS: {done: "#6f9fe0"}, ASKS: [], flipped: false, listMarks: [],
     ctx: {fillRect: () => {}}, listHeight: () => 52, listPad: () => 2, mix: a => a, frame: () => {}, drawTag: () => {},
-    shownKey, txt: (text, _x, _y, color) => painted.push([text, color]),
+    newestFresh, shownKey, txt: (text, _x, _y, color) => painted.push([text, color]),
   };
   vm.createContext(context);
   vm.runInContext(source("drawList"), context);
