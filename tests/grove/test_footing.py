@@ -14,8 +14,10 @@ _TREE = tree("t")
 
 def test_a_tree_stands_inside_its_block_and_each_way_off_it_is_named():
     assert footing.refusal(_TREE, _PLOT, 20, 8) == ""
+    assert footing.refusal(_TREE, _PLOT, 20, 13) == ""
     assert (
-        footing.refusal(_TREE, _PLOT, 20, 15) == "its tag would hang below the block's bottom edge"
+        footing.refusal(_TREE, _PLOT, 20, 14)
+        == "its crown would reach past the block's bottom edge"
     )
     assert footing.refusal(_TREE, _PLOT, 2, 8) == "its crown would reach past the block's left edge"
     assert (
