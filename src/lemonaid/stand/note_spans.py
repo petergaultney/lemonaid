@@ -1,104 +1,101 @@
-"""Where a passage a person selected in a vault note, as the stand's page shows it, is in the note's
-file. The page shows the text the document plugins leave once they take their comments out, so the
-span it sends is in that text, counted in code points. The span must hold the passage and show as
-text when the note is rendered. Its place in the file is the one copy of the passage that, marked
-and filtered as the page's text was, gives the page's text with that same span marked."""
+"""Where a span of a vault note's file is in the text the stand's page shows, and back.
+
+The page shows the text the document plugins leave once they take their comments out, and a plugin
+says only what that text is, not what it removed. So a place in the file is found by putting a mark
+there and seeing where the mark comes out. A mark counts only if the rest of the text comes out as
+it did without it: one put against a code fence or a comment changes how a plugin reads the note.
+"""
 
 import re
 import typing as ty
 from collections import abc
 
-from . import visible
+UNMAPPED = "that passage can't be placed in the note's file: select a little more or less of it"
+BLANK = "select the passage to comment on"
+_PRIVATE = range(0xE000, 0xF900)
+_WORD: ty.Final = 24  # characters of a word looked for whole, before its one character is
 
-UNMAPPED = "that passage isn't where the page found it in the note: open it again and select it"
-_FRONTMATTER = re.compile(r"---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)")  # as vault_reader.js
-_MOST_COPIES: ty.Final = 50
-_EDGES: ty.Final = 3  # most markup characters a span takes in at each end
-# Inline markup the rendered page doesn't show: emphasis, code and strikethrough marks, a link's
-# opening bracket, and its closing bracket and address. As vault_comments.js.
-_MARKUP_CHARS = "*_~`["
-_LINK_CLOSE = r"\]\([^()\s]*\)"
+Landing = abc.Callable[[int], int | None]
 
 
-def _loose(text: str) -> str:
-    """A pattern for *text* with any run of whitespace in it matching any other."""
-    return r"\s+".join(re.escape(word) for word in text.split())
+def landing(text: str, shown: str, filtered: abc.Callable[[str], str | None]) -> Landing:
+    """A function from a position in *text* to its position in *shown*, which *filtered* makes of
+    *text*; None where a mark can't be put."""
+    used = set(text)
+    mark = next(chr(point) for point in _PRIVATE if chr(point) not in used)
+    known: dict[int, int | None] = {}
+
+    def land(at: int) -> int | None:
+        if at not in known:
+            seen = filtered(text[:at] + mark + text[at:])
+            fits = seen is not None and seen.replace(mark, "", 1) == shown
+            known[at] = seen.index(mark) if seen is not None and fits and mark in seen else None
+        return known[at]
+
+    return land
 
 
-def _gap(following: str) -> str:
-    """Markup that may come before the character *following*, leaving that character to it: no
-    character of the gap can also be *following*, so a match has one way through."""
-    chars = "".join(c for c in _MARKUP_CHARS if c != following)
-    link = "" if following == "]" else f"|{_LINK_CLOSE}"
-    return f"(?:[{re.escape(chars)}]{link})*"
+def _landing_on(land: Landing, places: abc.Sequence[int], target: int) -> int | None:
+    """The one of *places*, in order, that lands on *target*. Places land in the order they are in,
+    so half are ruled out by each that lands."""
+    low, high = 0, len(places)
+    while low < high:
+        middle = (low + high) // 2
+        nearest = sorted(range(low, high), key=lambda i: abs(i - middle))
+        tried = next(((i, at) for i in nearest if (at := land(places[i])) is not None), None)
+        if tried is None:
+            return None
+
+        i, at = tried
+        if at == target:
+            return places[i]
+
+        low, high = (i + 1, high) if at < target else (low, i)
+    return None
 
 
-def _written(text: str) -> str:
-    """A pattern for *text* as Markdown may write it: _loose, with inline markup allowed between
-    any two of its characters."""
-    parts = []
-    for at_word, word in enumerate(text.split()):
-        if at_word:
-            parts.append(_gap(" ") + r"\s+")
-        for at, char in enumerate(word):
-            parts.extend([_gap(char)] if at_word or at else [])
-            parts.append(re.escape(char))
-    return "".join(parts)
+def _character(land: Landing, text: str, shown: str, at: int) -> int | None:
+    """Where in *text* the character `shown[at]` is."""
+    word = ty.cast(re.Match[str], re.compile(rf"\w{{0,{_WORD}}}").match(shown, at)).group()
+    for looked_for in dict.fromkeys((word or shown[at], shown[at])):
+        places = [m.start() for m in re.finditer(f"(?={re.escape(looked_for)})", text)]
+        found = _landing_on(land, places, at)
+        if found is not None:
+            return found
 
-
-def _edged(text: str, start: int, end: int) -> abc.Iterator[tuple[int, int]]:
-    """*start* to *end*, then that span taking in markup characters around it, fewest first."""
-    before = min(_EDGES, start - len(text[:start].rstrip("*_~`")))
-    after = min(_EDGES, len(text[end:]) - len(text[end:].lstrip("*_~`")))
-    pairs = ((back, on) for back in range(before + 1) for on in range(after + 1))
-    for back, on in sorted(pairs, key=sum):
-        yield start - back, end + on
-
-
-def _marked(text: str, start: int, end: int, marks: tuple[str, str]) -> str:
-    return text[:start] + marks[0] + text[start:end] + marks[1] + text[end:]
-
-
-def _shown(shown: str, written: str, pattern: str, start: object, end: object) -> bool:
-    if not isinstance(start, int) or not isinstance(end, int):
-        return False
-
-    after = m.end() if (m := _FRONTMATTER.match(shown)) else 0
-    edge = f"[*_~`]{{0,{_EDGES}}}"
-    return (
-        after <= start < end <= len(shown)
-        and re.fullmatch(f"{edge}{written}{edge}", shown[start:end]) is not None
-        and visible.shows(shown[after:], start - after, end - after, pattern)
-    )
+    return None
 
 
 def in_file(
     text: str,
     shown: str,
-    quote: str,
     start: object,
     end: object,
     filtered: abc.Callable[[str], str | None],
 ) -> tuple[int, int] | str:
     """The span of the file's *text* that the span *start* to *end* of *shown*, the text the page
     showed, is; or why it can't be told. *filtered* takes a text to the one the page would show."""
-    pattern = _loose(quote)
-    if not pattern:
-        return "select the passage to comment on"
-    written = _written(quote)
-    if not _shown(shown, written, pattern, start, end):
+    if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end <= len(shown):
         return UNMAPPED
 
-    copies = [m.span() for m in re.finditer(written, text)]
-    if len(copies) > _MOST_COPIES:
-        return "that passage is in the note too many times to place: select more of it"
+    passage = shown[start:end]
+    if not passage.strip():
+        return BLANK
 
-    marks = visible.fresh_marks(text, shown)
-    expected = _marked(shown, ty.cast(int, start), ty.cast(int, end), marks)
-    found = {
-        span
-        for copy in copies
-        for span in _edged(text, *copy)
-        if filtered(_marked(text, *span, marks)) == expected
-    }
-    return found.pop() if len(found) == 1 else UNMAPPED
+    start += len(passage) - len(passage.lstrip())
+    end -= len(passage) - len(passage.rstrip())
+    land = landing(text, shown, filtered)
+    first = _character(land, text, shown, start)
+    last = _character(land, text, shown, end - 1)
+    return UNMAPPED if first is None or last is None else (first, last + 1)
+
+
+def on_page(land: Landing, start: int, end: int) -> tuple[int, int] | None:
+    """Where the span *start* to *end* of the file is in the text the page shows, each end moved in
+    to the first place a mark can be put."""
+    first = next((at for p in range(start, end + 1) if (at := land(p)) is not None), None)
+    if first is None:
+        return None
+
+    last = next((at for p in range(end, start - 1, -1) if (at := land(p)) is not None), None)
+    return (first, last) if last is not None and first <= last else None

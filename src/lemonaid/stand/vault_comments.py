@@ -2,9 +2,10 @@
 
 When a comment arrives, the stand checks again what it checked to show the note: that the brief
 still links to it, and that the browser is one the owner paired, or that only the owner can reach
-the stand. The comment is signed with the owner's configured name. It goes in only if the note
-still holds exactly the text the person read, and the passage they selected is where the page found
-it; otherwise the page keeps their draft and says what to do. The stand checks the note once more
+the stand. The comment is signed with the owner's configured name. The page sends the text it
+showed with the passage's place in it, so a note that changed while the person read or wrote still
+takes the comment where that passage is now (`note_rebase`), once the page has checked that it shows
+there; when it is gone, or can't be told from another copy, the page keeps their draft and says so. A reply goes in while its thread is as the person read it. The stand checks the note once more
 and asks the plugin to write the comment itself; a plugin that doesn't answers with the new text,
 and the stand writes it in place of the note, walking from the vault root again and checking the
 note once more just before the rename.
@@ -21,7 +22,7 @@ from ..doc_plugins import document, write
 from ..plugins import running
 from ..plugins.command import Plugin
 from ..watch import subscriptions
-from . import note_spans, thread_replies, vault_notes
+from . import note_rebase, note_spans, thread_replies, vault_notes
 
 lock = threading.Lock()  # one write to a note at a time
 
@@ -110,6 +111,33 @@ def _write(root: Path, file: str, read: Found, text: str | None) -> None:
     replace(root, file, read, text)
 
 
+class _Moved(ty.NamedTuple):
+    """Where the passage seems to be in a note that isn't the one the person read. The page checks
+    that it shows the words they selected there, which only it can, and sends the comment again."""
+
+    digest: str
+    read: str
+    start: int
+    end: int
+
+
+def _selected(sent: dict, text: str, shown: str) -> tuple[int, int] | _Moved | str:
+    """The span of *shown*, the note as the page would show it now, that the person selected in the
+    text *sent* says they read; or why there is none. *text* is the note's file."""
+    start, end, read = sent.get("start"), sent.get("end"), sent.get("read")
+    if not isinstance(start, int) or not isinstance(end, int) or not isinstance(read, str):
+        return note_spans.UNMAPPED
+
+    if read == shown:
+        return start, end
+
+    if not 0 <= start < end <= len(read):
+        return note_spans.UNMAPPED
+
+    found = note_rebase.moved(read, shown, start, end)
+    return _Moved(vault_notes.digest(text), shown, *found) if found else note_rebase.CHANGED
+
+
 def _added(
     root: Path,
     note: vault_notes.Note,
@@ -117,13 +145,10 @@ def _added(
     signed: str,
     sent: dict,
     at: str,
-) -> str:
+) -> _Moved | str:
     """Why the comment didn't go in, or ""."""
     read = found(root, note.file)
     try:
-        if vault_notes.digest(read.text) != sent.get("digest"):
-            return "the note changed since you opened it: open it again and select the passage"
-
         path = root / note.file
         if thread := sent.get("thread"):
             plugin, key = thread_replies.found(plugins, path, read.text, thread)
@@ -139,12 +164,15 @@ def _added(
             return ""
 
         shown = document.body(plugins, path, read.text)
+        now = read.text if shown is None else shown
+        selected = _selected(sent, read.text, now)
+        if isinstance(selected, str | _Moved):
+            return selected
+
         where = note_spans.in_file(
             read.text,
-            read.text if shown is None else shown,
-            str(sent.get("quote", "")),
-            sent.get("start"),
-            sent.get("end"),
+            now,
+            *selected,
             (lambda t: t) if shown is None else (lambda t: document.body(plugins, path, t)),
         )
         if isinstance(where, str):
@@ -172,8 +200,8 @@ def add(
     owner: str,
     at: str,
 ) -> dict:
-    """*sent* is the browser's: `vault` and `file`, the `digest` of the note's text it read, the
-    `quote` selected and its `start` and `end` in the text it showed, or for a reply the `thread` it
+    """*sent* is the browser's: `vault` and `file`, the text of the note it showed
+    (`read`), the `start` and `end` in that of the passage selected, or for a reply the `thread` it
     answers, the comment's `body`, and the name it `confirmed` the comment is from. *plugins* take comments out of a note's text as the page
     shows it, and the first with a `comment` operation writes this one. *owner* is the name to sign with (`author`), and *at* is the time now."""
     asked = vault_notes.note(sent.get("vault"), sent.get("file"))
@@ -201,6 +229,8 @@ def add(
         problem = f"the comment wasn't added: {error}"
     except (OSError, ValueError, UnicodeDecodeError) as error:
         problem = f"can't add it to the note: {error}"
+    if isinstance(problem, _Moved):
+        return {"moved": problem._asdict()}
     if problem:
         return {"problem": problem}
 

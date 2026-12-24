@@ -3,13 +3,16 @@
 A plugin gives the passage a thread marks as a span of the file's text, but the page shows the text
 the plugins leave once they take their comments out. So the stand marks every thread's passage in
 the file's text, filters that through the plugins as the page's text was, and reads where the marks
-landed. A passage whose marks a plugin drops, or splits apart, has no place on the page.
+landed. A passage whose marks change what the plugins read, as one against a code fence does, is
+placed on its own (`note_spans.on_page`). A passage with no place a mark can go has
+no place on the page.
 """
 
 import typing as ty
 from collections import abc
 
 from ..doc_plugins import document, protocol
+from . import note_spans
 
 _FIRST_MARK = 0xE100  # private use, two for each thread
 _MOST_MARKED: ty.Final = 1000
@@ -48,19 +51,40 @@ def _landed(filtered: str, count: int) -> list[tuple[int, int] | None]:
     return [(s, e) if s is not None and e is not None and s <= e else None for s, e in pairs]
 
 
+def placed(
+    text: str,
+    shown: str,
+    spans: abc.Sequence[tuple[int, int]],
+    filtered: abc.Callable[[str], str | None],
+) -> list[tuple[int, int] | None]:
+    """Where each of *spans* of *text* is in *shown*, which *filtered* makes of it. When the marks
+    of all of them change what it makes, each half is tried apart, down to the spans that do."""
+    marks = dict.fromkeys(range(_FIRST_MARK, _FIRST_MARK + 2 * len(spans)))
+    marked = filtered(_marked(text, spans)) if spans else None
+    if marked is not None and marked.translate(marks) == shown.translate(marks):
+        return _landed(marked, len(spans))
+
+    if len(spans) > 1:
+        half = len(spans) // 2
+        return [
+            *placed(text, shown, spans[:half], filtered),
+            *placed(text, shown, spans[half:], filtered),
+        ]
+    land = note_spans.landing(text, shown, filtered)
+    return [note_spans.on_page(land, *span) for span in spans]
+
+
 def located(
     readings: abc.Iterable[document.PluginReading],
-    filtered: abc.Callable[[str], str | None],
+    place: abc.Callable[[tuple[tuple[int, int], ...]], abc.Sequence[tuple[int, int] | None]],
     text: str,
 ) -> list[Located]:
-    """Each thread in *readings* of *text*, with its passage as *filtered* shows it."""
+    """Each thread in *readings* of *text*, with its passage where *place* puts it (`placed`)."""
     found = [(r.plugin, t) for r in readings for t in r.reading.threads]
     spans = [(i, t.span) for i, (_, t) in enumerate(found) if t.span and t.span[1] <= len(text)][
         :_MOST_MARKED
     ]
-    shown: dict[int, tuple[int, int] | None] = {}
-    if spans and (marked := filtered(_marked(text, [s for _, s in spans]))) is not None:
-        shown = dict(zip((i for i, _ in spans), _landed(marked, len(spans)), strict=True))
+    shown = dict(zip((i for i, _ in spans), place(tuple(s for _, s in spans)), strict=True))
     return [Located(plugin, t, shown.get(i)) for i, (plugin, t) in enumerate(found)]
 
 

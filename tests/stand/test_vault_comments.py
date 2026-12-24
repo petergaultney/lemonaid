@@ -7,7 +7,7 @@ import pytest
 
 from lemonaid.doc_plugins import write
 from lemonaid.plugins import processes
-from lemonaid.stand import note_spans, vault_comments, vault_notes
+from lemonaid.stand import note_rebase, vault_comments, vault_notes
 
 from ..doc_plugins.shared import RELAY, fake
 from .shared import CHANNEL
@@ -23,12 +23,16 @@ def _fresh_plugins():
     processes._failed_at.clear()
 
 
+def _shown(text: str) -> str:
+    """*text* as the page shows it, with the fake plugin's comments taken out."""
+    return "".join(line for line in text.splitlines(keepends=True) if not line.startswith("%% "))
+
+
 def _sent(vault, **changed) -> dict:
     return {
         "vault": "trove",
         "file": "Plans/launch",
-        "digest": vault_notes.digest((vault / "Plans" / "launch.md").read_text()),
-        "quote": "none",
+        "read": _shown((vault / "Plans" / "launch.md").read_text()),
         "start": 20,
         "end": 24,
         "body": "Is that so?",
@@ -75,8 +79,44 @@ def test_a_note_saved_since_it_was_read_is_left_alone_even_at_the_same_time(vaul
     note.write_text(note.read_text().replace("none", "some"))
     os.utime(note, ns=(was.st_atime_ns, was.st_mtime_ns))
 
-    assert _add(vault, sent)["problem"].startswith("the note changed since you opened it")
+    assert _add(vault, sent) == {"problem": note_rebase.CHANGED}
     assert "some" in note.read_text()
+
+
+def test_a_comment_follows_its_passage_in_a_note_edited_since_it_was_read(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    sent = _sent(vault)
+    note.write_text("# Launch\n\nnone yet\n\n## Risks\n\nalmost none left\n%% Bo: hm\n")
+
+    was = note.read_text()
+    moved = _add(vault, sent)["moved"]
+    assert moved["read"][moved["start"] : moved["end"]] == "none"
+    assert note.read_text() == was  # the page looks at the place first
+    assert _add(vault, sent | moved) == {"watched": False}
+    assert "almost none left\n%% Ada: Is that so?\n" in note.read_text()
+
+
+def test_a_passage_edited_away_since_it_was_read_is_refused(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    sent = _sent(vault)
+    note.write_text(note.read_text().replace("none", "some"))
+    was = note.read_text()
+
+    assert _add(vault, sent) == {"problem": note_rebase.CHANGED}
+    assert note.read_text() == was
+
+
+def test_a_reply_goes_in_though_another_thread_changed(vault, brief):
+    brief.write_text(_LINK)
+    note = vault / "Plans" / "launch.md"
+    note.write_text(note.read_text() + "%% Bo: Why?\n")
+    sent = _sent(vault, thread=_bos_thread("fake"), start=None, end=None, body="Because.")
+    note.write_text(note.read_text() + "%% Cy: Something else\n")
+
+    assert _add(vault, sent) == {"watched": False}
+    assert note.read_text().endswith("%% Ada: Because.\n")
 
 
 def test_a_note_saved_while_the_plugin_formats_is_left_alone(vault, brief, monkeypatch):
@@ -173,21 +213,19 @@ def test_a_comment_below_another_goes_where_the_page_showed_the_passage(vault, b
     note = vault / "Plans" / "launch.md"
     note.write_text("first\n%% Bo: reply\nlater\n")
 
-    found = _add(vault, _sent(vault, quote="later", start=6, end=11))
+    found = _add(vault, _sent(vault, start=6, end=11))
 
     assert found == {"watched": False}
     assert note.read_text() == "first\n%% Bo: reply\nlater\n%% Ada: Is that so?\n"
 
 
-def test_a_passage_whose_shown_copy_isnt_one_copy_in_the_file_is_refused(vault, brief):
+def test_a_passage_also_in_a_comment_is_the_copy_the_page_showed(vault, brief):
     brief.write_text(_LINK)
     note = vault / "Plans" / "launch.md"
-    note.write_text("later\n%% Bo: later\n")
+    note.write_text("first\n%% Bo: later\nlater\n")
 
-    assert _add(vault, _sent(vault, quote="later", start=0, end=5)) == {"watched": False}
-    assert _add(vault, _sent(vault, quote="later", start=6, end=11)) == {
-        "problem": note_spans.UNMAPPED
-    }
+    assert _add(vault, _sent(vault, start=6, end=11)) == {"watched": False}
+    assert note.read_text() == "first\n%% Bo: later\nlater\n%% Ada: Is that so?\n"
 
 
 def _bos_thread(plugin: str) -> str:
@@ -199,7 +237,7 @@ def test_a_reply_goes_to_a_thread_a_plugin_reports_in_the_note(vault, brief, plu
     brief.write_text(_LINK)
     note = vault / "Plans" / "launch.md"
     note.write_text(note.read_text() + "%% Bo: Why?\n")
-    sent = _sent(vault, thread=_bos_thread(plugin), quote="", start=None, end=None, body="Because.")
+    sent = _sent(vault, thread=_bos_thread(plugin), start=None, end=None, body="Because.")
 
     assert _add(vault, sent, plugins=(FAKE, fake(name="other"))) == {"watched": False}
     assert note.read_text().endswith("%% Bo: Why?\n%% Ada: Because.\n")
@@ -244,9 +282,8 @@ def test_a_plugin_that_writes_comments_itself_writes_the_note(vault, brief):
     writer = fake("--writes", "--no-comment")
 
     assert _add(vault, _sent(vault), plugins=(writer,)) == {"watched": False}
-    sent = _sent(vault, thread=_bos_thread("fake"), quote="", start=None, end=None, body="Because.")
+    sent = _sent(vault, thread=_bos_thread("fake"), start=None, end=None, body="Because.")
     note.write_text(note.read_text() + "%% Bo: Why?\n")
-    sent["digest"] = vault_notes.digest(note.read_text())
     assert _add(vault, sent, plugins=(writer,)) == {"watched": False}
 
     assert note.read_text() == (
