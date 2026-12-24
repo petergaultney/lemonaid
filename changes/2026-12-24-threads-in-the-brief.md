@@ -6,6 +6,7 @@
 - **Go to, collapse and delete threads.** `v`, `z` and `X` in the terminal, or the page's buttons, do it, and a collapsed thread is collapsed in every view.
 - **Each side's words stand under their writer's name and the time,** in the brief and in both views, with yours shaded.
 - **`lemonaid brief reply --self <number> -`** adds a lemon's reply. The brief's edit verbs refuse to remove a thread that has none.
+- **The same keys work on a lemon's stand page,** alone or after the prefix key, which works from the message box too. `?` there lists the page's keys, as does a *?* button atop the brief.
 
 #### Fixed
 

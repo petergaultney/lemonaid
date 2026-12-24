@@ -51,6 +51,13 @@ body.brief-tab:not(:has(#brief.reading, #brief.paged)) nav.tabs .briefcomments:n
 #briefbar { position:sticky; top:-8px; z-index:1; display:flex; align-items:flex-start; gap:6px; margin:-8px -14px 6px; padding:6px 14px; background:var(--bg); }
 #briefbar:not(:has(> .briefcomments:not([hidden]), > #askbar:not([hidden]))) { display:none; }
 #pagechips:not([hidden]) ~ #briefbar { top:28px; margin-top:0; }
+#briefbar .briefcomments:not([hidden]) + .keys { margin-left:0; }
+#briefbar .keys { margin-left:auto; }
+#keylist { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:max-content; max-width:94vw; z-index:4; max-height:90vh; overflow:auto; background:var(--surface); border:2px solid var(--accent); border-radius:var(--r-m); padding:10px 16px 12px; font-size:var(--t-s); }
+#keylist h1 { font-size:var(--t-m); margin:0 0 6px; text-align:center; }
+#keylist th { color:var(--accent); text-align:left; vertical-align:top; padding:2px 16px 2px 0; }
+#keylist td { border:0; padding:2px 0; }
+.thread-entry.current { background:var(--surface); }
 #askbar { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:6px; }
 #askbar[hidden], #askbar form[hidden] { display:none; }
 #briefbar button { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
@@ -61,11 +68,11 @@ body.brief-tab:not(:has(#brief.reading, #brief.paged)) nav.tabs .briefcomments:n
 #askbar button.go { color:var(--accent-ink); background:var(--accent); }
 #askbar .said:empty { display:none; }
 #askbar .said { flex-basis:100%; color:#f2c14e; font-size:12px; }
-#brief section.threads, .thread-entry { scroll-margin-top:44px; }
+#brief section.threads, .thread-entry, .thread-entry summary { scroll-margin-top:44px; }
 .thread-entry { margin:0 0 10px; padding:0 0 0 12px; border-left:3px solid var(--accent); font-size:var(--t-m); overflow-wrap:anywhere; }
 .thread-entry summary { cursor:pointer; font-weight:600; color:var(--text); }
-.thread-delete { margin:2px 0 4px; padding:2px 0; background:none; border:0; color:var(--muted); font:inherit; font-size:var(--t-xs); cursor:pointer; }
-.thread-delete.armed { color:var(--danger); font-weight:600; }
+.thread-delete { float:right; margin:0 0 4px 10px; padding:3px 11px; background:none; border:1px solid var(--danger); border-radius:var(--r-pill); color:var(--danger); font:600 12px/18px var(--sans); cursor:pointer; }
+.thread-delete.armed { background:var(--danger); color:#fff; }
 .thread-entry.waiting { border-left-color:var(--faint); }
 .thread-entry .unanswered { color:var(--muted); font-style:italic; }
 .thread-entry[open] > summary { margin-bottom:6px; }
@@ -276,14 +283,15 @@ textarea::placeholder { color:#6b7484; }
   #statusline { display:none; }
   #brief { flex:1; }
   #divider { display:none; }
-  #briefbar .briefcomments { display:none; }  /* the bottom bar's stands in for it */
+  #briefbar .briefcomments, #briefbar .keys { display:none; }  /* the bottom bar's stands in for it */
   #pagemenu { inset:auto 0 0 0; width:100%; max-width:100%; max-height:80%; padding-bottom:calc(var(--s3) + env(safe-area-inset-bottom)); border-radius:var(--r-l) var(--r-l) 0 0; }
   body.chat-tab #brief, body.brief-tab #chat { display:none; }
 }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
+<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button><button type="button" class="keys" title="this page's keys (?)" aria-label="this page's keys">?</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
+<div id="keylist" hidden></div>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
 <div id="question" hidden></div>
@@ -470,8 +478,8 @@ const clean = html => window.DOMPurify
   : escape(new DOMParser().parseFromString(html, "text/html").body.textContent);
 const drawn = (html, kind = "") => `<pre class="drawn ${kind}">${clean(html)}</pre>`;
 const drawTurn = t => `<div class="turn${t.yours ? " yours" : ""}"><div class="who"><b>${escape(t.yours ? "you" : t.who)}</b> ${escape(t.at)}</div><div class="said-here">${rich(t.text, t.yours)}</div></div>`;
-const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
-  + `${e.turns.map(drawTurn).join("")}${e.waiting ? '<div class="unanswered">No answer yet</div>' : ""}<button type="button" class="thread-delete">delete</button></details>`;
+const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
+  + `${e.turns.map(drawTurn).join("")}${e.waiting ? '<div class="unanswered">No answer yet</div>' : ""}</details>`;
 const drawSection = s => [
   drawn(s.card),
   s.summary ? `<details class="summary"${s.summary_open ? " open" : ""}><summary>${escape(s.summary_title)}</summary>${rich(s.summary)}</details>` : "",
@@ -571,7 +579,7 @@ const showView = v => {
     shownBrief = brief;
     $("briefbody").innerHTML = drawBrief(v.brief);
     briefDraws += 1;
-    showAsked(v.brief);
+    briefThreads.show(v.brief);
     if (!briefPanel && v.brief && (v.brief.sections || v.brief.fallback)) {
       briefPanel = window.groveBriefComments({within: $("briefbody"), call, channel, drawn: () => briefDraws, shown: () => ({brief: shownView.brief_path, digest: shownView.brief.digest})});  // brief_comments.js
     }
@@ -579,7 +587,7 @@ const showView = v => {
   lemonPages.show(v.pages);
   notes.allow(v.notes);
 };
-const showAsked = window.groveBriefThreads({bar: $("askbar"), within: $("briefbody"), call: (name, args) => call(name, [channel, ...args]), changed: () => refresh()});  // user_threads.js
+const briefThreads = window.groveBriefThreads({bar: $("askbar"), within: $("briefbody"), call: (name, args) => call(name, [channel, ...args]), changed: () => refresh()});  // user_threads.js
 const showQuestion = window.groveQuestion($("question"), (id, answers) => call("answer", [channel, id, answers]));  // question.js
 const statusLine = window.groveStatusLine($("statusline"));  // status_line.js
 const showDraft = text => {
@@ -856,6 +864,12 @@ for (const button of document.querySelectorAll(".tabs button[data-tab]")) button
 });
 // The prefix key's brief key (prefix.js): the brief, focused so the arrow keys scroll it.
 document.addEventListener("grove-brief", () => { showTab("brief"); $("brief").focus(); });
+const onBrief = act => () => { if (!$("brief").getClientRects().length) briefThreads.disarm(); showTab("brief"); $("brief").focus({preventScroll: true}); act(); };  // so the next key needs no prefix
+window.groveBriefKeys({  // brief_keys.js
+  keys: window.groveThreadKeys, stand: window.groveKeys, panel: $("keylist"), button: document.querySelector("#briefbar .keys"), escape,
+  can: () => !$("askbar").hidden && !$("brief").matches(".paged, .reading"),  // a page or a note covers the brief
+  actions: {new_thread: onBrief(briefThreads.start), next_thread: onBrief(briefThreads.next), fold_thread: onBrief(briefThreads.fold), delete_thread: onBrief(briefThreads.remove)},
+});
 // The brief's share of the width, dragged on the divider and kept in this browser.
 const sizeKey = "lemonaid-brief-width";
 const setBrief = percent => document.body.style.setProperty("--brief", `${Math.min(80, Math.max(15, percent))}%`);

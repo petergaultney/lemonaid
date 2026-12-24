@@ -11,8 +11,9 @@ const element = (found = {}) => {
   const heard = {}, classes = new Set();
   return {
     hidden: false, value: "", textContent: "", dataset: {},
-    classList: {add: c => classes.add(c), contains: c => classes.has(c)},
+    classList: {add: c => classes.add(c), remove: c => classes.delete(c), toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: c => classes.has(c)},
     querySelector: each => found[each],
+    querySelectorAll: () => [],
     addEventListener: (kind, run) => { heard[kind] = run; },
     focus() {},
     fire: (kind, event = {}) => heard[kind]({preventDefault() {}, ...event}),
@@ -25,14 +26,14 @@ const page = (reply = async () => "") => {
   const ask = element(), go = element(), within = element(), sent = [];
   const bar = element({"button.ask": ask, "button.threads": go, form, ".said": said});
   let changes = 0, now = 0;
-  const context = {Date: {now: () => now}};
+  const context = {Date: {now: () => now}, setTimeout: () => 0, clearTimeout() {}};
   context.window = context;
   vm.runInNewContext(script, context);
-  const show = context.groveBriefThreads({
+  const threads = context.groveBriefThreads({
     bar, within, changed: () => { changes += 1; },
     call: async (name, args) => { sent.push([name, ...args]); return reply(); },
   });
-  return {ask, bar, box, form, go, said, sent, show, within, changes: () => changes, wait: ms => { now += ms; }};
+  return {ask, bar, box, form, go, said, sent, show: threads.show, threads, within, changes: () => changes, wait: ms => { now += ms; }};
 };
 const settled = () => new Promise(resolve => setImmediate(resolve));
 
@@ -69,7 +70,7 @@ test("what you type while a question is sent stays in the box", async () => {
   assert.deepEqual([p.box.value, p.form.hidden, p.changes()], ["Why? And when?", false, 1]);
 });
 
-const clicked = (entry, on) => ({target: {closest: each => ({".thread-entry": entry, [on.is]: on.element})[each] || null}});
+const clicked = (entry, on) => ({preventDefault() {}, target: {closest: each => ({".thread-entry": entry, [on.is]: on.element})[each] || null}});
 
 test("deleting takes a second tap, and a double tap is one", async () => {
   const p = page(), entry = {...element(), dataset: {number: "3", question: "Why?"}};
@@ -109,4 +110,33 @@ test("the bar counts the questions still waiting, and hides without a brief", ()
 
   p.show({sections: [{askable: false}]});
   assert.deepEqual([p.bar.hidden, p.go.hidden], [true, true]);
+});
+
+test("a key asks again before deleting a question you went away from", async () => {
+  const p = page();
+  const entries = ["1", "2"].map(number => {
+    const button = element(), summary = {scrollIntoView() {}};
+    const entry = {...element({summary, ".thread-delete": button}), dataset: {number, question: "Why?"}, scrollIntoView() {}};
+    button.click = () => p.within.fire("click", clicked(entry, {is: ".thread-delete", element: button}));
+    return {entry, button};
+  });
+  p.within.querySelectorAll = each => (each === ".thread-entry" ? entries.map(e => e.entry)
+    : entries.map(e => e.button).filter(b => b.classList.contains("armed")));
+  p.threads.next();
+  p.threads.remove();
+  p.wait(500);
+  p.threads.next();
+  p.threads.next();
+  p.threads.remove();
+  assert.deepEqual(p.sent, []);
+
+  p.wait(6000);
+  p.threads.remove();  // asked too long ago
+  assert.deepEqual(p.sent, []);
+
+  p.threads.remove();
+  p.wait(500);
+  p.threads.remove();
+  await settled();
+  assert.deepEqual(p.sent, [["delete_thread", 1, "Why?"]]);
 });

@@ -7,7 +7,8 @@ import subprocess
 
 import pytest
 
-from lemonaid import stand_config
+from lemonaid import keys, stand_config
+from lemonaid.config import KeybindingsConfig
 from lemonaid.stand import pages
 
 
@@ -115,3 +116,11 @@ def test_every_phone_page_can_draw_the_groves_counts_in_its_title_bar():
         drawn = page(keys, grove)
 
         assert drawn.index("window.attentionChips = ") < drawn.index('fetch("api/attention"')
+
+
+def test_the_lemon_page_takes_the_configured_thread_keys():
+    bound = keys.of_threads(KeybindingsConfig(new_thread="left_parenthesis", next_thread=""))
+    page = pages.served(stand_config.StandConfig(), pages.Grove(), bound)["lemon"][0].decode()
+
+    assert '"new_thread": "(", "next_thread": "", "fold_thread": "z"' in page
+    assert page.index("window.groveThreadKeys = ") < page.index("window.groveThreadKeys,")

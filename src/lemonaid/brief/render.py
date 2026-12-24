@@ -18,6 +18,7 @@ from ..config import PlaceRoot
 from ..doc_plugins import configured
 from . import (
     display,
+    frontmatter,
     identity,
     invisible,
     linked_asks,
@@ -173,7 +174,7 @@ def _section(
     summary: SummaryPolicy,
 ) -> Section:
     asked = threads.entries(brief.text)
-    text = invisible.removed(threads.without(brief.text))
+    text = invisible.removed(threads.without(frontmatter.legacy(brief.text)))
     parts = status.split(text)
     parsed = now.parse(parts.now)
     explained = questions.entries(parts.questions)

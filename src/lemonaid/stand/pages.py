@@ -6,6 +6,7 @@ list of groups in its place, which opens a lemon's page as the canvas does.
 
 import dataclasses
 import json
+from collections import abc
 from importlib import resources
 
 from .. import grove_name, stand_config
@@ -29,6 +30,7 @@ _COMMENTS = (
     "penciled.js",
 )  # the pages' comment panel, which the vault reader starts on a note
 _MANIFEST = "manifest.webmanifest"  # what a phone installs the grove as
+_NO_KEYS: abc.Mapping[str, str] = {}
 _THEME = "#0b0e13"  # the bar a phone draws above the page, unless the grove has its own color
 
 
@@ -124,8 +126,11 @@ def _phone(
     return _first(f"{_keys(keys, grove)}\n{scripts}", body, grove)
 
 
-def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
-    return _phone(
+def lemon(
+    keys: stand_config.StandConfig, grove: Grove, thread_keys: abc.Mapping[str, str] = _NO_KEYS
+) -> str:
+    """A lemon's page, whose brief takes *thread_keys*, by action, as a terminal brief view does."""
+    body = _phone(
         keys,
         grove,
         "lemon.html",
@@ -140,6 +145,7 @@ def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
             "thread_ids.js",
             "brief_comments.js",
             "user_threads.js",
+            "brief_keys.js",
             "vault_comments.js",
             "vault_reader.js",
             "question.js",
@@ -147,6 +153,9 @@ def lemon(keys: stand_config.StandConfig, grove: Grove) -> str:
             "up.js",
         ),
     )
+    at = body.index("<script")
+    given = f"<script>window.groveThreadKeys = {page.script_json(dict(thread_keys))};</script>\n"
+    return f"{body[:at]}{given}{body[at:]}"
 
 
 def groups(keys: stand_config.StandConfig, grove: Grove) -> str:
@@ -190,12 +199,14 @@ def _icons(grove: Grove) -> dict[str, tuple[bytes, str]]:
     }
 
 
-def served(keys: stand_config.StandConfig, grove: Grove) -> dict[str, tuple[bytes, str]]:
+def served(
+    keys: stand_config.StandConfig, grove: Grove, thread_keys: abc.Mapping[str, str] = _NO_KEYS
+) -> dict[str, tuple[bytes, str]]:
     """Each page, icon and the manifest by its path, with its content type."""
     here, html = resources.files(__package__), "text/html; charset=utf-8"
     return {
         "grove": (canvas(keys, grove).encode(), html),
-        "lemon": (lemon(keys, grove).encode(), html),
+        "lemon": (lemon(keys, grove, thread_keys).encode(), html),
         "groups": (groups(keys, grove).encode(), html),
         "vaults": (vaults(keys, grove).encode(), html),
         "settings": (settings(keys, grove).encode(), html),
