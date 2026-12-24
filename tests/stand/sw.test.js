@@ -54,7 +54,7 @@ test("a clear for a lemon read elsewhere closes its notification and shows none"
 test("the worker keeps each library the lemon page loads under the hash the page checks", () => {
   const page = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/lemon.html"), "utf8");
   const tags = [...page.matchAll(/<script src="(https:[^"]+)" integrity="([^"]+)" crossorigin="anonymous">/g)];
-  assert.equal(tags.length, 2);
+  assert.equal(tags.length, 3);
   for (const [, src, integrity] of tags) assert.ok(script.includes(`"${src}": "${integrity}"`), src);
 });
 
