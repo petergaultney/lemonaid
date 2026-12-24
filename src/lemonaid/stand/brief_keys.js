@@ -7,6 +7,7 @@ window.groveBriefKeys = ({keys, stand, actions, can, panel, button, escape}) => 
   const WHAT = {
     new_thread: "start a thread: ask the lemon a question, answered in its brief",
     next_thread: "go to each thread in turn",
+    reply_thread: "reply in that thread",
     fold_thread: "collapse or open that thread",
     delete_thread: "delete that thread; press it twice",
   };

@@ -336,6 +336,7 @@ class BriefView(scroll_position.StableScroll):
                         (keys.more_detail, "more_detail", "More detail"),
                         (keys.new_thread, "new_thread", "Start a thread"),
                         (keys.next_thread, "next_thread", "Next thread"),
+                        (keys.reply_thread, "reply_thread", "Reply in it"),
                         (keys.fold_thread, "fold_thread", "Collapse it"),
                         (keys.delete_thread, "delete_thread", "Delete it"),
                     )
@@ -441,7 +442,7 @@ class BriefView(scroll_position.StableScroll):
         return " \u00b7 ".join(
             part
             for part in (
-                brief_questions.hint(self._keys) if self._selected else "",
+                brief_questions.hint(self._keys) if self._selected and not self._answer else "",
                 brief_threads.hint(self._keys, brief_threads.places(self._sections), self._answer)
                 if self._askable()
                 else "",
@@ -490,7 +491,7 @@ class BriefView(scroll_position.StableScroll):
             return bool(self._askable())
         if action == "next_thread":
             return bool(brief_threads.places(self._sections))
-        if action in {"fold_thread", "delete_thread"}:
+        if action in {"reply_thread", "fold_thread", "delete_thread"}:
             return self._answer in brief_threads.places(self._sections)
 
         return True
@@ -518,6 +519,25 @@ class BriefView(scroll_position.StableScroll):
 
         self.notify(f"Sent to {self._lemon_name(choice[0])}: {choice[1]}")
 
+    def _answered(self, choice: brief_questions.Choice, text: str) -> None:
+        """Send an answer to the lemon, or put it in the thread that asks."""
+        path, label = choice
+        section = self._section(path)
+        bullet = (
+            next((i.text for i in section.questions if i.label == label), "") if section else ""
+        )
+        if section and (asking := threads.asking(section.asked, bullet)):
+            self._reply(path, asking, text)
+        else:
+            self._send(choice, brief_questions.answer(path, label, text))
+
+    def _reply(self, path: Path, entry: threads.Entry, text: str) -> None:
+        if why := user_threads.reply(path, entry.number, entry.question, text):
+            self.notify(why, title="Not sent", severity="error")
+            return
+
+        self.notify(f"Replied to {self._lemon_name(path)} in {threads.label(entry.number)}")
+
     def action_answer(self) -> None:
         choice = self._selected
         if choice is None:
@@ -525,7 +545,7 @@ class BriefView(scroll_position.StableScroll):
 
         def answered(text: str | None) -> None:
             if text:
-                self._send(choice, brief_questions.answer(*choice, text))
+                self._answered(choice, text)
 
         self.app.push_screen(
             brief_questions.AnswerScreen(
@@ -536,7 +556,7 @@ class BriefView(scroll_position.StableScroll):
 
     def action_answer_yes(self) -> None:
         if self._selected:
-            self._send(self._selected, brief_questions.answer(*self._selected, "Yes, approved"))
+            self._answered(self._selected, "Yes, approved")
 
     def action_more_detail(self) -> None:
         if self._selected:
@@ -588,6 +608,24 @@ class BriefView(scroll_position.StableScroll):
         self._go_to(brief_threads.following(brief_threads.places(self._sections), self._answer))
         if entry := self._current():
             self.scroll_to_widget(entry, top=True, animate=False)
+
+    def action_reply_thread(self) -> None:
+        current = self._current()
+        if current is None:
+            return
+
+        path, entry = current.place[0], current.entry
+
+        def typed(text: str | None) -> None:
+            if text:
+                self._reply(path, entry, text)
+
+        self.app.push_screen(
+            brief_questions.AnswerScreen(
+                f"Reply in {threads.label(entry.number)}: {entry.question}", "Your reply"
+            ),
+            typed,
+        )
 
     def action_fold_thread(self) -> None:
         if entry := self._current():

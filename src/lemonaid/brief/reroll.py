@@ -10,7 +10,7 @@ import sqlite3
 from pathlib import Path
 
 from .. import home, messages
-from . import active_names, identity, name_words, names, store
+from . import active_names, identity, name_words, names, store, threads
 
 _ATTEMPTS = 20
 _LINE = re.compile(r"^(?:Brief-ID|Lemon-ID): .*$", re.MULTILINE)
@@ -70,6 +70,7 @@ def _with_id(text: str, old_id: str, new_id: str) -> str:
     if identity.read(text) != old_id:
         raise store.ChangedUnderneath("The brief's Lemon-ID changed during the reroll")
 
+    text = threads.renamed(text, identity.brief_name(new_id))
     return _LINE.sub(f"Brief-ID: {new_id}", text, count=1)
 
 

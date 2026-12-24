@@ -1,6 +1,6 @@
 """`lemonaid hooks docs`: give a lemon the docs its packages and triggers call for, and
 log each delivery in `doc-deliveries.jsonl` (see `deliveries`). Without `[docs] roots`
-it does nothing.
+it gives no docs.
 
 - SessionStart rebuilds the index and begins a context window, unless the session
   resumes its last one. A Claude lemon launched with its packages in its system prompt
@@ -123,34 +123,47 @@ def outcome(data: dict, harness: str, config: Config) -> compose.Outcome:
     )
 
 
-def handle(harness: str) -> None:
-    try:
-        data = json.load(sys.stdin)
-    except json.JSONDecodeError:
-        return
-
+def _given(data: dict, harness: str) -> compose.Outcome:
     config = load_config()
-    if not isinstance(data, dict) or not config.docs.roots:
-        return
+    if not config.docs.roots:
+        return compose.Outcome([])
 
     try:
         result = outcome(data, harness, config)
         deliveries.append(result.entries)
     except Exception:  # the hook's top level: a failure must deliver nothing
         _log.exception("docs hook failed on %s", data.get("hook_event_name"))
+        return compose.Outcome([])
+
+    return result
+
+
+def _nothing(data: dict, harness: str) -> str:
+    return ""
+
+
+def handle(harness: str, note: abc.Callable[[dict, str], str] = _nothing) -> None:
+    """Give the lemon its docs, after what *note* has to tell it, with or without `[docs] roots`."""
+    try:
+        data = json.load(sys.stdin)
+    except json.JSONDecodeError:
         return
 
+    if not isinstance(data, dict):
+        return
+
+    told = note(data, harness)
+    result = _given(data, harness)
     if result.refusal:
         print(result.refusal, file=sys.stderr)
         sys.exit(2)
-    if result.context:
-        event = data.get("hook_event_name")
+    if context := "\n\n".join(part for part in (told, result.context) if part):
         print(
             json.dumps(
                 {
                     "hookSpecificOutput": {
-                        "hookEventName": event,
-                        "additionalContext": result.context,
+                        "hookEventName": data.get("hook_event_name"),
+                        "additionalContext": context,
                     }
                 }
             )

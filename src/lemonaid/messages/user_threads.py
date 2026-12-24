@@ -1,5 +1,5 @@
-"""A user's threads with a lemon, made in a view of its brief: each is written into the brief, then
-sent, and later collapsed or deleted there."""
+"""A user's side of the threads in a lemon's brief: what they say is written into the brief, then
+sent to the lemon."""
 
 import datetime
 from collections import abc
@@ -8,12 +8,14 @@ from pathlib import Path
 from ..brief import responsible, store, threads, verbs_cli
 from . import to_brief
 
+_SETTLE = "`lemonaid brief settle --self {number}`"
 
-def _message(number: int, question: str) -> str:
+
+def how(number: int) -> str:
     return (
-        f"T{number}, a thread from your brief view: {question.strip()}\n\n"
-        "Your user reads the answer in your brief. Before you end your turn, write it there with"
-        f" `lemonaid brief reply --self {number} -`, which reads Markdown from stdin."
+        "Your user reads your reply in your brief. Before you end your turn, write it there with"
+        f" `lemonaid brief reply --self {number} -`, which reads Markdown from stdin. If it needs"
+        f" no reply, run {_SETTLE.format(number=number)}."
     )
 
 
@@ -33,42 +35,79 @@ def _sent(path: Path, body: str) -> str:
     return ""
 
 
-def start(path: Path, question: str) -> str:
-    """Ask the lemon of the brief at *path*; "" when the question is in the brief and sent."""
-    numbers: list[int] = []
+def _told(path: Path, body: str, done: str) -> str:
+    why = _sent(path, body)
+    return f"{done}, but the lemon wasn't told: {why}" if why else ""
+
+
+def added(path: Path, said: str) -> tuple[int, str]:
+    """A thread its user starts with *said*: its number, and "" or why it wasn't written.
+
+    The lemon isn't told."""
+    numbers = [0]
 
     def change(text: str) -> str:
-        after, number = threads.asked(
-            text, question, responsible.default()[0], datetime.datetime.now()
+        after, numbers[0] = threads.started(
+            text, threads.shown(said), responsible.default()[0], datetime.datetime.now()
         )
-        numbers[:] = [number]
         return after
+
+    error = _edited(path, change)
+    return numbers[0], error
+
+
+def start(path: Path, said: str) -> str:
+    """Start a thread with the lemon of the brief at *path*; "" once it is written and sent."""
+    number, error = added(path, said)
+    if error:
+        return error
+
+    body = f"T{number}, a thread from your brief view: {said.strip()}\n\n{how(number)}"
+    return _told(path, body, "The thread is in the brief")
+
+
+def reply(path: Path, number: int, question: str, said: str) -> str:
+    """Reply in thread *number*, whose title is *question*; "" once it is written and sent."""
+
+    def change(text: str) -> str:
+        threads.found(text, number, question)
+        return threads.replied(
+            text,
+            number,
+            threads.shown(said),
+            responsible.default()[0],
+            datetime.datetime.now(),
+        )
 
     if error := _edited(path, change):
         return error
 
-    why = _sent(path, _message(numbers[0], question))
-    return f"The thread is in the brief, but the lemon wasn't told: {why}" if why else ""
+    body = f"T{number}, your user replied in your brief: {said.strip()}\n\n{how(number)}"
+    return _told(path, body, "The reply is in the brief")
 
 
 def fold(path: Path, number: int, question: str, collapsed: bool) -> str:
-    """Collapse or open an answer; "" once done, else why not."""
+    """Collapse or open a thread; "" once done, else why not."""
     return _edited(path, lambda text: threads.folded(text, number, question, collapsed))
 
 
 def delete(path: Path, number: int, question: str) -> str:
-    """Remove a question and its answer, telling the lemon if it still owed one; "" once done."""
-    owed: list[bool] = []
+    """Remove a thread, telling the lemon if it still owed a reply or waited for one; "" once done."""
+    open_before: list[bool] = []
 
     def change(text: str) -> str:
-        owed[:] = [any(entry.number == number for entry in threads.unanswered(text))]
+        entry = threads.found(text, number, question)
+        open_before[:] = [entry.waiting or entry.asks]
         return threads.deleted(text, number, question)
 
     if error := _edited(path, change):
         return error
 
-    if not owed[0]:
+    if not open_before[0]:
         return ""
 
-    why = _sent(path, f"T{number} is withdrawn, so don't answer it: {question}")
-    return f"T{number} is deleted, but the lemon wasn't told: {why}" if why else ""
+    return _told(
+        path,
+        f"T{number} is withdrawn, so do nothing more on it: {question}",
+        f"T{number} is deleted",
+    )
