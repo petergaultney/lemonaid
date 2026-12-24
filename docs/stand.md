@@ -110,6 +110,10 @@ A bullet under *Needs* that links to a heading in a vault note shows that sectio
 The name a comment is signed with is as for a vault note, above.
 
 
+#### Markdown on the page
+
+The brief, its threads, the chat and vault notes show as full Markdown, with tables and task lists. A code block that names its language (as in ` ```python `) is colored, for the languages in highlight.js's common set. The page loads the libraries for this from cdnjs, each checked against a hash, and keeps them for use offline. A browser that can't reach them shows code without color, or simpler Markdown.
+
 #### Threads in the brief
 
 *Start a thread*, atop the brief, sends the lemon a question that it answers in the brief itself ([briefs.md](briefs.md#threads-in-a-brief)). Beside it, *Threads* counts the threads, how many have no answer yet and how many wait for you, and goes to them. Each thread shows what you said in a shaded box under *you*, and what the lemon said under its name. *Reply* under a thread opens a box there to add to it, and the thread you are in is outlined. Tap a thread's heading to collapse or open it, or *Delete* beside it, twice, to remove it. Anyone who can use the page can do this, as with the box that types to the lemon.

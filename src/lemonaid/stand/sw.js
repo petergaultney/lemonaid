@@ -1,6 +1,6 @@
 // The grove's service worker: it shows the server's push notifications, and a tap opens the lemon's
 // page in the app, in its open window if it has one. It also keeps the phone's pages, icons and the
-// two libraries a lemon's page renders with, so the app opens with no network. The server's answers
+// libraries a lemon's page renders with, so the app opens with no network. The server's answers
 // (api/) pass by it: a page keeps its own last good answer (talks.js) and draws that.
 // Cache names belong to the whole origin, so each grove's are its own by scope, and a new version
 // removes only that grove's older caches.
@@ -10,6 +10,7 @@ const OWN = ["groups", "lemon", "vaults", "settings", "manifest.webmanifest", "i
 const LIBRARIES = {
   "https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js": "sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==",
   "https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js": "sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==",
+  "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js": "sha512-EBLzUL8XLl+va/zAsmXwS7Z2B1F9HUHkZwyS/VKwh3S7T/U0nF4BaU29EP/ZSf6zgiIxYAnKLu6bJ8dqpmX5uw==",
 };
 const NAVIGATION_SECONDS = 8;  // long for a slow phone, short enough that the kept page shows before the person gives up
 const own = url => new URL(url, self.registration.scope);
