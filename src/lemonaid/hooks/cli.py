@@ -5,7 +5,8 @@ import sys
 
 from .. import docs, untracked
 from ..harness import names
-from . import chat_threads, install, own_change, session_start, stop_check
+from ..threads import chat
+from . import install, own_change, session_start, stop_check
 
 
 def _install(a: argparse.Namespace) -> None:
@@ -68,7 +69,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
             "SessionStart/PreToolUse/PostToolUse/UserPromptSubmit: give the lemon the docs "
             "under [docs] roots its packages and triggers call for, and log them in "
             "doc-deliveries.jsonl. A prompt that starts with `t:` is saved as a thread in its brief",
-            lambda a: docs.hook.handle(a.harness, chat_threads.note),
+            lambda a: docs.hook.handle(a.harness, chat.note),
         ),
     ):
         hp = sub.add_parser(name, help=f"{help_text} (reads the hook's JSON from stdin)")

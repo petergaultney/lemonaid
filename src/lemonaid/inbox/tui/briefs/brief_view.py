@@ -25,10 +25,10 @@ from textual.widgets._markdown import (  # no public name
     MarkdownTable,
 )
 
-from ....brief import attached, family, identity, links, pr, questions, render, target, threads
+from ....brief import attached, family, identity, links, pr, questions, render, target
 from ....config import KeybindingsConfig, PlaceRoot
 from ....log import get_logger
-from ....messages import user_threads
+from ....threads import reading, record, user
 from ... import db, turns
 from .. import scroll_position, utils
 from . import brief_detail, brief_pages, brief_questions, brief_tables, brief_threads
@@ -321,7 +321,7 @@ class BriefView(scroll_position.StableScroll):
         self._selected: brief_questions.Choice | None = None
         self._needs: dict[Path, _Markdown] = {}
         self._notice = ""
-        self._answer: brief_threads.Place | None = None  # the question `next_thread` last went to
+        self._answer: brief_threads.Place | None = None  # the thread `next_thread` last went to
         # Built as a map, not bound one by one, so a character such as `(` becomes its key name.
         self._bindings = BindingsMap.merge(
             [
@@ -416,7 +416,7 @@ class BriefView(scroll_position.StableScroll):
                 ),
                 *(
                     [
-                        Static(threads.HEADING, classes="brief-threads"),
+                        Static(reading.HEADING, classes="brief-threads"),
                         *(self._entry_widget(section.path, entry) for entry in section.asked),
                     ]
                     if section.asked and section.path
@@ -450,7 +450,7 @@ class BriefView(scroll_position.StableScroll):
             if part
         )
 
-    def _entry_widget(self, path: Path, entry: threads.Entry) -> brief_threads.Entry:
+    def _entry_widget(self, path: Path, entry: record.Entry) -> brief_threads.Entry:
         widget = brief_threads.Entry(
             path,
             entry,
@@ -526,17 +526,17 @@ class BriefView(scroll_position.StableScroll):
         bullet = (
             next((i.text for i in section.questions if i.label == label), "") if section else ""
         )
-        if section and (asking := threads.asking(section.asked, bullet)):
+        if section and (asking := record.asking(section.asked, bullet)):
             self._reply(path, asking, text)
         else:
             self._send(choice, brief_questions.answer(path, label, text))
 
-    def _reply(self, path: Path, entry: threads.Entry, text: str) -> None:
-        if why := user_threads.reply(path, entry.number, entry.question, text):
+    def _reply(self, path: Path, entry: record.Entry, text: str) -> None:
+        if why := user.reply(path, entry.number, entry.title, text):
             self.notify(why, title="Not sent", severity="error")
             return
 
-        self.notify(f"Replied to {self._lemon_name(path)} in {threads.label(entry.number)}")
+        self.notify(f"Replied to {self._lemon_name(path)} in {record.label(entry.number)}")
 
     def action_answer(self) -> None:
         choice = self._selected
@@ -586,11 +586,11 @@ class BriefView(scroll_position.StableScroll):
             if not text:
                 return
 
-            if why := user_threads.start(path, text):
+            if why := user.start(path, text):
                 self.notify(why, title="Thread not started", severity="error")
                 return
 
-            self.notify(f"Asked {name}; the answer will be in this brief's {threads.HEADING}")
+            self.notify(f"Asked {name}; the answer will be in this brief's {reading.HEADING}")
 
         self.app.push_screen(brief_questions.AnswerScreen(f"Ask {name}", "Your question"), typed)
 
@@ -622,7 +622,7 @@ class BriefView(scroll_position.StableScroll):
 
         self.app.push_screen(
             brief_questions.AnswerScreen(
-                f"Reply in {threads.label(entry.number)}: {entry.question}", "Your reply"
+                f"Reply in {record.label(entry.number)}: {entry.title}", "Your reply"
             ),
             typed,
         )
@@ -641,7 +641,7 @@ class BriefView(scroll_position.StableScroll):
         entry.kept_collapsed = entry.collapsed
         self._go_to(entry.place)
         path, number = entry.place
-        if why := user_threads.fold(path, number, entry.entry.question, entry.collapsed):
+        if why := user.fold(path, number, entry.entry.title, entry.collapsed):
             self.notify(why, title="Not kept", severity="error")
 
     def action_delete_thread(self) -> None:
@@ -655,7 +655,7 @@ class BriefView(scroll_position.StableScroll):
             if not yes:
                 return
 
-            if why := user_threads.delete(path, number, entry.entry.question):
+            if why := user.delete(path, number, entry.entry.title):
                 self.notify(why, title="Not deleted", severity="error")
 
         self.app.push_screen(brief_threads.DeleteScreen(entry.entry), confirmed)

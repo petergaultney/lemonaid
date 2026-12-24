@@ -5,8 +5,9 @@ import datetime
 from collections import abc
 from pathlib import Path
 
-from ..brief import responsible, store, threads, verbs_cli
-from . import to_brief
+from ..brief import responsible, store, verbs_cli
+from ..messages import to_brief
+from . import editing, reading
 
 _SETTLE = "`lemonaid brief settle --self {number}`"
 
@@ -47,8 +48,8 @@ def added(path: Path, said: str) -> tuple[int, str]:
     numbers = [0]
 
     def change(text: str) -> str:
-        after, numbers[0] = threads.started(
-            text, threads.shown(said), responsible.default()[0], datetime.datetime.now()
+        after, numbers[0] = editing.started(
+            text, editing.shown(said), responsible.default()[0], datetime.datetime.now()
         )
         return after
 
@@ -66,15 +67,15 @@ def start(path: Path, said: str) -> str:
     return _told(path, body, "The thread is in the brief")
 
 
-def reply(path: Path, number: int, question: str, said: str) -> str:
-    """Reply in thread *number*, whose title is *question*; "" once it is written and sent."""
+def reply(path: Path, number: int, title: str, said: str) -> str:
+    """Reply in thread *number*, titled *title*; "" once it is written and sent."""
 
     def change(text: str) -> str:
-        threads.found(text, number, question)
-        return threads.replied(
+        reading.found(text, number, title)
+        return editing.replied(
             text,
             number,
-            threads.shown(said),
+            editing.shown(said),
             responsible.default()[0],
             datetime.datetime.now(),
         )
@@ -86,19 +87,19 @@ def reply(path: Path, number: int, question: str, said: str) -> str:
     return _told(path, body, "The reply is in the brief")
 
 
-def fold(path: Path, number: int, question: str, collapsed: bool) -> str:
+def fold(path: Path, number: int, title: str, collapsed: bool) -> str:
     """Collapse or open a thread; "" once done, else why not."""
-    return _edited(path, lambda text: threads.folded(text, number, question, collapsed))
+    return _edited(path, lambda text: editing.folded(text, number, title, collapsed))
 
 
-def delete(path: Path, number: int, question: str) -> str:
+def delete(path: Path, number: int, title: str) -> str:
     """Remove a thread, telling the lemon if it still owed a reply or waited for one; "" once done."""
     open_before: list[bool] = []
 
     def change(text: str) -> str:
-        entry = threads.found(text, number, question)
+        entry = reading.found(text, number, title)
         open_before[:] = [entry.waiting or entry.asks]
-        return threads.deleted(text, number, question)
+        return editing.deleted(text, number, title)
 
     if error := _edited(path, change):
         return error
@@ -108,6 +109,6 @@ def delete(path: Path, number: int, question: str) -> str:
 
     return _told(
         path,
-        f"T{number} is withdrawn, so do nothing more on it: {question}",
+        f"T{number} is withdrawn, so do nothing more on it: {title}",
         f"T{number} is deleted",
     )

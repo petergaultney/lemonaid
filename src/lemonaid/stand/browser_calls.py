@@ -14,7 +14,7 @@ from ..grove.tui import frame
 from ..grove.window import api, edits
 from ..harness import askers
 from ..inbox import db, pins
-from ..messages import user_threads
+from ..threads import user
 from . import (
     attachments,
     brief_comments,
@@ -157,28 +157,28 @@ class WebApi(api.Api):
     def answer(self, channel: str, asked: str, answers: abc.Sequence[dict]) -> str:
         return questions.answer(channel, askers.of(channel), asked, answers)
 
-    def start_thread(self, channel: str, question: str) -> str:
-        """Ask the lemon *question* in its brief; "" once asked, else why not."""
+    def start_thread(self, channel: str, said: str) -> str:
+        """Start a thread in the lemon's brief; "" once it is sent, else why not."""
         path = _brief(channel)
-        return user_threads.start(path, str(question)) if path else brief_comments.NO_BRIEF
+        return user.start(path, str(said)) if path else brief_comments.NO_BRIEF
 
-    def reply_thread(self, channel: str, number: int, question: str, said: str) -> str:
+    def reply_thread(self, channel: str, number: int, title: str, said: str) -> str:
         path = _brief(channel)
         if path is None:
             return brief_comments.NO_BRIEF
-        return user_threads.reply(path, int(number), str(question), str(said))
+        return user.reply(path, int(number), str(title), str(said))
 
-    def fold_thread(self, channel: str, number: int, question: str, collapsed: bool) -> str:
+    def fold_thread(self, channel: str, number: int, title: str, collapsed: bool) -> str:
         path = _brief(channel)
         if path is None:
             return brief_comments.NO_BRIEF
-        return user_threads.fold(path, int(number), str(question), bool(collapsed))
+        return user.fold(path, int(number), str(title), bool(collapsed))
 
-    def delete_thread(self, channel: str, number: int, question: str) -> str:
+    def delete_thread(self, channel: str, number: int, title: str) -> str:
         path = _brief(channel)
         if path is None:
             return brief_comments.NO_BRIEF
-        return user_threads.delete(path, int(number), str(question))
+        return user.delete(path, int(number), str(title))
 
     def lemon_read(self, channel: str, read: bool) -> str:
         return lemon.set_read(channel, bool(read))
