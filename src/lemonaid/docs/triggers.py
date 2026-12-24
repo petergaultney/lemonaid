@@ -6,8 +6,10 @@ A `command` regex is searched in each simple command of a shell line, split at `
 a quoted separator splits too. Before it, we drop the body of each heredoc whose delimiter
 is a quoted word (`<<'EOF'`, `<<"EOF"`, `<<-'EOF'`): Bash runs nothing in such a body. We
 drop it only when we are sure of it; from the first line we can't be sure of, every line
-is kept (see `_read_line`). A `prompt` regex
-is searched in the user's message.
+is kept (see `_read_line`). What a `$(...)` or backticks run is searched as commands of its
+own too, so `^gh pr create` also matches `url=$(gh pr create)`.
+
+A `prompt` regex is searched in the user's message.
 
 An `edit` or `create` glob matches a written path: `*` and `?` within one folder, `**`
 across folders. A glob starting with `/` or `~` matches from the root; any other matches
@@ -23,7 +25,7 @@ from collections import abc, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import frontmatter
+from . import frontmatter, substitutions
 
 _SEPARATOR = re.compile(r"&&|\|\||[;|\n]")
 # A heredoc opener we are sure of: a quoted delimiter that is a whole word, like `<<'EOF'`.
@@ -162,10 +164,18 @@ def _without_quoted_heredoc_bodies(command: str) -> str:
     return "\n".join([*kept, *lines[index:]])
 
 
+@functools.lru_cache(maxsize=8)  # every trigger is matched against the same few commands
+def _parts(command: str) -> tuple[str, ...]:
+    return tuple(
+        _ASSIGNMENT.sub("", part.strip())
+        for run in (command, *substitutions.bodies(command))
+        for part in _SEPARATOR.split(_without_quoted_heredoc_bodies(run))
+    )
+
+
 def _simple(commands: abc.Iterable[str]) -> abc.Iterator[str]:
     for command in commands:
-        for part in _SEPARATOR.split(_without_quoted_heredoc_bodies(command)):
-            yield _ASSIGNMENT.sub("", part.strip())
+        yield from _parts(command)
 
 
 @functools.cache
