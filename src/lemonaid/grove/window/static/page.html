@@ -282,9 +282,14 @@ document.getElementById("top").addEventListener("click", () => {
   wholeGrove(); draw();
 });
 let layouts = {};  // by view ("grove", or a block's digit and how its labels are drawn), from layOut or layOutShort
-const layout = () => isShort(zoomed)
-  ? layouts[`${zoomed} ${unfolded ? "open" : "short"}`] ??= layOutShort(DATA.blocks, zoomed, screen(), labelScale(), !!unfolded)
-  : layouts[zoomed || "grove"] ??= layOut(DATA.blocks, zoomed, screen(), labelScale());
+const placeLabels = blocks => isShort(zoomed) ? shortLayout(blocks, !!unfolded) : layOut(blocks, zoomed, screen(), labelScale());
+const layout = () => layouts[isShort(zoomed) ? `${zoomed} ${unfolded ? "open" : "short"}` : zoomed || "grove"] ??= placeLabels(DATA.blocks);
+// The labels as they'd be with the dragged tree on the spot it's over, so its own shows where a drop would put it.
+function dragLayout() {
+  const {b, t, x, y} = drag, from = layout();
+  if (drag.placed?.from !== from) drag.placed = {from, labels: placeLabels(DATA.blocks.map(o => o.digit === b.digit ? {...o, trees: o.trees.map(u => u.key === t.key ? {...u, spot: [x, y]} : u)} : o))};
+  return drag.placed.labels;
+}
 
 // ---- drawing ----
 function txt(s, x, y, color, bg, weight) {
@@ -1009,8 +1014,8 @@ function drawBackground() {
 }
 
 // A tree's tag or list where the view's layout pinned it, moved by (*dx*, *dy*) grove units.
-function drawLabel(b, t, dx, dy) {
-  const placed = layout(), at = placed.get(`${b.digit}/${t.key}`);
+function drawLabel(b, t, dx, dy, placed = layout()) {
+  const at = placed.get(`${b.digit}/${t.key}`);
   if (!at) return;
   // Labels scale with the map within a view, so its layout holds, between a smallest and a largest
   // text size. Smaller, a tag would cover its neighbors' places, so it shows only its key; larger, the
@@ -1019,14 +1024,14 @@ function drawLabel(b, t, dx, dy) {
   const f = view.k / placed.k0, ls = placed.ls, k = textScale(f, ls, scaleKey() === "packhouse"), keysOnly = f < MIN_TEXT;
   const stats = flipped && !zoomed && at.kind === "tag" && !keysOnly && t.stats;  // the flip key, in the grove view
   const parts = keysOnly && at.kind === "tag" ? {key: at.parts.key, body: ""} : stats ? {key: at.parts.key, body: ` ${t.stats} `} : at.kind === "tag" ? at.parts : at.kind === "list" ? listTitle(t, selectable(t, at.parts), Math.floor(at.w / placed.ls / CW)) : selectable(t, at.parts);
-  const short = at.kind === "short" && shortBox(t, at.w / ls / CW, parts);
+  const short = at.kind === "short" && shortBox(t, parts, unfolded === "all" || unfolded === t.letter, flipped);
   const w = at.kind === "tag" ? (parts.key.length + parts.body.length) * CW * k : short ? short.cols * CW * k : at.w * k / ls;
   const trunk = sx(b.plot.x + t.spot[0] + dx), y = sy(at.wy + dy);
-  // A short label beside its tree keeps to the crown's edge, which grows past the text zoomed in.
-  // Under its tree, its box moves toward the trunk within the room kept for it.
-  const left = trunk + (sx(at.wx + dx) - trunk) * k / (f * ls), slack = at.w * k / ls - w;
-  const x = at.kind === "tag" ? sx(at.wx + dx) + (at.w * f - w) / 2 : at.side ? sx(at.wx + dx) + (at.side === "left" ? at.w * f - w : 0) : left + (short ? Math.max(0, Math.min(slack, trunk - left - w / 2)) : 0);
-  const h = short ? shortHeight(short.rows, RH) * k : at.h * k / ls;
+  const left = trunk + (sx(at.wx + dx) - trunk) * k / (f * ls);
+  // A short label opened by itself, or on its other page, isn't the size it was placed at: its key stays
+  // where it was, unless a narrower box would leave its trunk.
+  const x = at.kind === "tag" ? sx(at.wx + dx) + (at.w * f - w) / 2 : short ? Math.max(left, trunk - w + 3 * CW * k) : left;
+  const h = short ? short.h * k : at.h * k / ls;
   const paint = () => {
     ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
     if (at.kind === "short") drawShort(b, t, short, parts);
@@ -1062,7 +1067,7 @@ function drawDrag() {
   }
   const box = st ? drawStump({...st, label: ""}, sx(b.plot.x + fx), sy(b.plot.y + fy), 1) : drawTree(b, t, sx(b.plot.x + fx), sy(b.plot.y + fy), treeScale(t, zoomed));
   ctx.restore();
-  if (t) drawLabel(b, t, fx - t.spot[0], fy - t.spot[1]);
+  if (t) drawLabel(b, {...t, spot: [drag.x, drag.y]}, fx - drag.x, fy - drag.y, dragLayout());
   if (!drag.landing) frame(box.x - 4, box.y - 4, box.w + 8, box.groundY - box.y + 8, problem === null ? "#9aa3ad" : problem ? "#e5534b" : clears ? "#f2c14e" : "#5fbf6a", 2, 4);
   hits.length = kept[0]; pulsers.tags.length = kept[1];  // the frame's own registries; a drag's overlay adds nothing to them
 }
@@ -1628,9 +1633,10 @@ window.groveData = async () => {
   for (const size of Object.values(views)) for (const key of Object.keys(size)) if (key !== "grove" && !groups.has(key)) delete size[key];  // its block is gone
   for (const key of Object.keys(shortKept)) if (!groups.has(key)) delete shortKept[key];
   const moved = zoomed && DATA && DATA.blocks.find(b => b.digit === zoomed)?.group !== d.blocks.find(b => b.digit === zoomed)?.group;
-  const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length, shortShape(t)])]), d.open]);
+  const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length])]), d.open]);
   const first = !DATA;
-  if (shape !== window.groveShape) { layouts = {}; window.groveShape = shape; }
+  const sizes = JSON.stringify(d.blocks.map(b => b.trees.map(t => shortShape(t, ageCols))));  // apart from the shape, so a new status doesn't draw the ground again
+  if (shape !== window.groveShape || sizes !== shortSizes) { layouts = {}; window.groveShape = shape; shortSizes = sizes; }
   DATA = d;
   if (selecting && moved) { selecting = null; typed = ""; said("the block moved: selection cancelled"); }  // a key meant for it would pick elsewhere
   if (renumbered && renumbered.digit !== zoomed) goTo(renumbered.digit);

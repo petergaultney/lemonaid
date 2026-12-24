@@ -4,7 +4,7 @@
 
 // Statuses a lemon's line names, in a list too, and that keep a reviewer from being folded into the count.
 const ASKS = ["blocked", "alert", "merge", "approve", "outside", "running"];
-const STATUS_COLS = 8, NAME_COLS = 40, AGE_COLS = 4;
+const STATUS_COLS = 8, NAME_COLS = 40;
 const isNamed = l => ASKS.includes(l.status);
 // A reviewer's brief is hidden. One with a status to show, or that counts as unread, isn't folded.
 const folds = l => !!l.hidden && !isNamed(l) && !(l.unread && (l.counts_unread ?? true));
@@ -17,58 +17,39 @@ function shortRows(t, open) {
 }
 const foldedText = n => (n ? `+${n} review${n > 1 ? "s" : ""}` : "");
 const shortName = l => { const name = l.name || l.session; return name.length > NAME_COLS ? name.slice(0, NAME_COLS - 1) + "…" : name; };
-// The room a label keeps, whatever its box takes of it: any status on the main lemon's line, and any
-// age after its name, so none of them coming or going moves another label.
-function rowCols({lemon: l, place, folded}) {
-  const id = (l.brief_id || "").slice(0, 10).length;
-  if (!place) return STATUS_COLS + 1 + id + (folded.length ? 1 + foldedText(folded.length).length : 0);
+// What a label's size depends on, so the page knows when to place labels again. *ageCols* gives the columns a lemon's age takes.
+function shortShape(t, ageCols) { return t.lemons.map(l => [folds(l), l.status, l.party, !!l.unread, l.name || l.session, l.brief_id, l.emoji, ageCols(l)]); }
 
-  return (place < 10 ? 4 : 5) + (l.emoji ? 2 : 0) + 2 + shortName(l).length + 1 + (isNamed(l) ? STATUS_COLS + 1 : 0) + id + 1 + AGE_COLS;
-}
-const shortCols = (parts, rows) => BOX_IN + Math.max(parts.key.length + parts.body.length + AGE_COLS + 2.5, ...rows.map(r => rowCols(r) + 2.5));  // a line starts under the key's letter
-const shortHeight = (rows, rh) => boxHeight(rows.length + 1, rh);
-// What a label's lines depend on besides its lemons' count, so the page knows when to place labels again.
-function shortShape(t) { return t.lemons.slice(1).map(l => (folds(l) ? "f" : isNamed(l) ? "n" : "-")).join(""); }
-
+const PASSES = 3;
 const covers = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
-// Where a label *w* by *h* may go by its tree, best first: under the trunk, slid across or a little lower,
-// then beside the crown, `side` saying which.
-function shortSpots(cx, box, w, h, lcw, lrh) {
-  const spots = [], {crown} = box;
-  for (let down = 0; down <= 3; down++) {
-    for (let x = cx - w + 2 * lcw; x <= cx - 2 * lcw; x += lcw) spots.push({x, y: box.groundY + down * lrh / 2, side: "", cost: Math.abs(x + w / 2 - cx) + down * 40});
-  }
-  for (let down = -2; down <= 4; down++) {
-    const y = box.groundY - h + down * lrh / 2, cost = 260 + Math.abs(down) * 10;
-    spots.push({x: crown.x + crown.w + 3, y, side: "right", cost}, {x: crown.x - w - 3, y, side: "left", cost});
-  }
-  return spots.map(s => ({...s, w, h})).sort((a, b) => a.cost - b.cost);
-}
-
-// Each tree's spot in *trees* ({id, letter, cx, box, w, h}), by its id: the best that covers nothing in
-// *taken*, no other label and nothing past the screen, else the one that covers least. The tallest labels
-// choose first, then by letter, so nothing but a label's size changes who gets which spot.
-function placeShort(trees, taken, screen, lcw, lrh) {
-  const kept = [...taken], out = new Map();
-  const off = s => s.x < 4 || s.x + s.w > screen.W - 4 || s.y + s.h > screen.H;
-  [...trees].sort((a, b) => b.h - a.h || a.letter.localeCompare(b.letter)).forEach(({id, cx, box, w, h}) => {
+// Each tree's spot in *trees* ({id, cx, y, w, h}), by its id: hung at *y* from the trunk at *cx*, which stays
+// over the label, *hold* or more inside its ends. The nearest to centered that covers nothing in *taken*, no
+// other label and nothing past the screen, else the one that covers least. The widest choose first, then each
+// looks again once the rest are placed.
+function placeShort(trees, taken, screen, step, hold) {
+  const out = new Map(), order = [...trees].sort((a, b) => b.w * b.h - a.w * a.h);
+  const choose = ({id, cx, y, w, h}) => {
+    const middle = Math.max(4, Math.min(screen.W - 4 - w, cx - w / 2)), most = Math.max(0, w / 2 - hold), xs = [middle];
+    for (let by = step; by <= most; by += step) xs.push(cx - w / 2 - by, cx - w / 2 + by);
+    const others = [...taken, ...[...out].filter(([other]) => other !== id).map(([, spot]) => spot)].filter(r => r.y < y + h + 1 && r.y + r.h > y - 1);
     let best = null, least = Infinity;
-    for (const s of shortSpots(cx, box, w, h, lcw, lrh)) {
-      const around = {x: s.x - 3, y: s.y - 1, w: w + 6, h: h + 2};
-      const covered = kept.reduce((sum, r) => sum + covers(around, r), off(s) ? 1e6 : 0);
-      if (covered < least) { best = s; least = covered; }
+    for (const x of xs.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))) {
+      const around = {x: x - 3, y: y - 1, w: w + 6, h: h + 2};
+      const covered = others.reduce((sum, r) => sum + covers(around, r), x < 4 || x + w > screen.W - 4 ? 1e6 : 0);
+      if (covered < least) { best = {x, y, w, h}; least = covered; }
       if (!covered) break;
     }
-    kept.push(best);
-    out.set(id, best);
-  });
+    return best;
+  };
+  for (let pass = 0; pass < PASSES; pass++) order.forEach(t => out.set(t.id, choose(t)));
   return out;
 }
 
-// Block *zoomed*'s labels as layOut gives them, at its own fit: *open* lists every reviewer.
-function layOutShort(blocks, zoomed, screen, ls, open) {
-  const {CW, RH, YS} = screen, view = homeView(blocks, zoomed, screen), cw = 0.75 * view.k, rh = cw * RH / CW, lcw = CW * ls, lrh = RH * ls;
+// Block *zoomed*'s labels as layOut gives them, at its own fit. *size* gives a tree's label, with its tag's
+// *parts*, as {cols, h}.
+function layOutShort(blocks, zoomed, screen, ls, size) {
+  const {CW, RH, YS} = screen, view = homeView(blocks, zoomed, screen), cw = 0.75 * view.k, rh = cw * RH / CW, lcw = CW * ls;
   const sx = x => (x - view.x) * view.k, sy = y => (y - view.y) * view.k * YS, taken = [], trees = [], out = new Map();
   blocks.forEach(b => {
     const p = b.plot;
@@ -79,14 +60,14 @@ function layOutShort(blocks, zoomed, screen, ls, open) {
       const under = box.crown.y + box.crown.h;
       taken.push(box.crown, {x: cx - cw, y: under, w: 2 * cw, h: box.groundY - 2 - under});  // its trunk, short of a label hung under it
       if (b.digit !== zoomed) return;
-      const parts = tagParts(b, t, zoomed, true), rows = shortRows(t, open);
-      trees.push({id: `${b.digit}/${t.key}`, letter: t.letter, cx, box, parts, w: shortCols(parts, rows) * lcw, h: shortHeight(rows, RH) * ls});
+      const parts = tagParts(b, t, zoomed, true), {cols, h} = size(t, parts);
+      trees.push({id: `${b.digit}/${t.key}`, cx, y: box.groundY, parts, w: cols * lcw, h: h * ls});
     });
   });
-  const spots = placeShort(trees, taken, screen, lcw, lrh);
+  const spots = placeShort(trees, taken, screen, lcw / 2, 3 * lcw);
   trees.forEach(({id, parts}) => {
     const s = spots.get(id);
-    out.set(id, {kind: "short", parts, side: s.side, wx: view.x + s.x / view.k, wy: view.y + s.y / (view.k * YS), w: s.w, h: s.h});
+    out.set(id, {kind: "short", parts, wx: view.x + s.x / view.k, wy: view.y + s.y / (view.k * YS), w: s.w, h: s.h});
   });
   out.ls = ls;
   out.k0 = view.k;
@@ -102,4 +83,4 @@ function crowdedLists(blocks, zoomed, screen, placed) {
   return lists.filter(l => [...lists, ...crowns].some(r => r.t !== l.t && covers(l, r))).length;
 }
 
-if (typeof module !== "undefined") module.exports = {folds, placeShort, shortCols, shortRows, shortShape};
+if (typeof module !== "undefined") module.exports = {folds, placeShort, shortRows, shortShape};

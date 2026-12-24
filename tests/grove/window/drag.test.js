@@ -20,7 +20,7 @@ function dragging() {
     drawTree: (_b, _t, x) => { page.drawn = x; return {x, y: 0, w: 1, groundY: 1}; },
     drawLabel: () => { page.hits.push({}); page.pulsers.tags.push({}); },
     drawPaths: () => {}, lastTrees: [],
-    treeScale: () => 1, sx: x => x, sy: y => y, phase: () => 0, mix: () => "#111111", BG: "#000000", PULSE_DEPTH: 0.45,
+    dragLayout: () => ({}), treeScale: () => 1, sx: x => x, sy: y => y, phase: () => 0, mix: () => "#111111", BG: "#000000", PULSE_DEPTH: 0.45,
   });
   vm.createContext(page);
   vm.runInContext(`${source("drawDrag")}\n${source("pulse")}\n${source("frame")}`, page);
@@ -42,6 +42,23 @@ test("a drag's overlay adds nothing to what the frame can be clicked or pulsed a
   vm.runInContext("drawDrag(); drawDrag()", page);
   assert.equal(page.hits.length, 1);
   assert.equal(page.pulsers.tags.length, 1);
+});
+
+test("a dragged tree's label is drawn where a drop there would put it", () => {
+  const t = {key: "k", spot: [2, 2]}, other = {key: "o", spot: [9, 9]}, b = {digit: "1", trees: [t, other]}, asked = [];
+  const placeLabels = blocks => { asked.push(blocks[0].trees.map(u => u.spot)); return "placed"; };
+  const page = vm.createContext({DATA: {blocks: [b]}, drag: {b, t, x: 5, y: 4}, placeLabels, under: {}});
+  page.layout = () => page.under;
+  vm.runInContext(source("dragLayout"), page);
+
+  assert.equal(page.dragLayout(), "placed");
+  page.dragLayout();
+  assert.deepEqual(JSON.parse(JSON.stringify(asked)), [[[5, 4], [9, 9]]]);  // once for a spot
+  assert.deepEqual(t.spot, [2, 2]);
+
+  page.under = {};  // `S`, a resize or a new text size
+  page.dragLayout();
+  assert.equal(asked.length, 2, "the drag kept the old layout's label");
 });
 
 test("a refresh before the save answers keeps the same landing, so the answer can still end it", () => {
