@@ -40,42 +40,54 @@ function shortHint(b) {
 }
 
 // What a line shows, [text, color, weight, background] each, a column between them.
-function rowTexts(t, {lemon: l, place, folded}) {
-  const [age, color, bubble] = ageText(l);
-  return [
-    place && [lemonKey(t.letter, place), STATUS[l.status] || "#c9d1d9", 800],
-    ...(flipped ? [] : [
-      place && l.emoji && [l.emoji, TEXT, 500],
-      place && [shortName(l), l.hidden ? "#9aa3ad" : TEXT, 700],
-      place && l.unread && ["◉", unreadColor(l), 800],
-      isNamed(l) && [shownStatus(l, STATUS_COLS), STATUS[l.status], 700],
-      [(l.brief_id || "").slice(0, 10), "#7c8696", 500],
-      place && [age, color, 600, bubble],  // the main lemon's is at the title's end
-      [foldedText(folded.length), "#aab3c2", 600],
-    ]),
-  ].filter(part => part && part[0]);
+const statusText = l => isNamed(l) && [shownStatus(l, STATUS_COLS), STATUS[l.status], 700];
+const idText = l => [(l.brief_id || "").slice(0, 10), "#7c8696", 500];
+const agePart = l => { const [age, color, bubble] = ageText(l); return [age, color, 600, bubble]; };
+// An age is up to three columns for most of a day, so a box keeps its width as one goes from `9m` to `10m`.
+const ageCols = l => { const n = ageText(l)[0].length; return n && Math.max(3, n); };
+const present = parts => parts.filter(part => part && part[0]);
+const mainTexts = (l, folded, alone) => present([statusText(l), alone && idText(l), [foldedText(folded.length), "#aab3c2", 600]]);
+const otherTexts = l => present([l.emoji && [l.emoji, TEXT, 500], [shortName(l), l.hidden ? "#9aa3ad" : TEXT, 700], l.unread && ["◉", unreadColor(l), 800], statusText(l)]);
+const keyText = (t, {lemon: l, place}) => place && [lemonKey(t.letter, place), STATUS[l.status] || "#c9d1d9", 800];
+const textCols = texts => texts.reduce((sum, [text]) => sum + text.length + 1, 0);
+// A label's box: `title` and then `rows`, a line each, {lemon, texts, id, age}, with its *id* and *age* in columns
+// at the right that every line shares, the ids starting `idFrom` columns before the ages end. The main lemon has a
+// row only for a status or a count: its Brief-ID alone goes in the title, as in a list. With no row under it to line up
+// with, its Brief-ID follows its status.
+function shortBox(t, parts, open, other = false) {
+  const [main, ...others] = shortRows(t, open), told = other || isNamed(main.lemon) || main.folded.length;
+  const line = (l, texts, id, age) => ({lemon: l, texts: present(texts), id: !other && id && l.brief_id ? idText(l) : null, age: !other && age && ageText(l)[0] ? agePart(l) : null});
+  const title = line(main.lemon, [], !told, true);
+  const rows = [
+    ...(told ? [line(main.lemon, other ? [] : mainTexts(main.lemon, main.folded, !others.length), others.length, false)] : []),
+    ...others.map(row => line(row.lemon, [keyText(t, row), ...(other ? [] : otherTexts(row.lemon))], true, true)),
+  ];
+  const lines = [title, ...rows], most = of => Math.max(0, ...lines.map(of)), ids = most(({id}) => id ? id[0].length : 0), ages = most(({age}) => age ? age[0].length : 0);
+  const kept = most(({lemon: l, age}) => age ? ageCols(l) : 0), ends = ({id, age}) => (id ? ids + 1 : 0) + (age || id && kept ? kept + 1 : 0);
+  const cols = BOX_IN + 1.5 + Math.max(parts.key.length + parts.body.length + ends(title), ...rows.map(row => textCols(row.texts) + ends(row)));
+  return {title, rows, idFrom: ids + (ages && ages + 1), cols: other ? Math.max(cols, LIST_COLS) : cols, h: boxHeight(rows.length + 1, RH)};
 }
-// A label's lines and its box's columns: only what the text takes, within the room the layout kept for it
-// (*room*). The other page fills that room, or a list's if it is larger.
-function shortBox(t, room, parts) {
-  const rows = shortRows(t, unfolded === "all" || unfolded === t.letter).map(row => ({row, texts: rowTexts(t, row)}));
-  const title = parts.key.length + parts.body.length + (flipped ? 1 : ageText(t.lemons[0])[0].length + 2.5);
-  const text = BOX_IN + Math.max(title, ...rows.map(({texts}) => texts.reduce((sum, [text]) => sum + text.length + 1, 1.5)));
-  return {rows, cols: flipped ? Math.max(Math.round(room), text, LIST_COLS) : text};
-}
-function drawShort(b, t, {rows, cols}, parts) {
-  const h = shortHeight(rows, RH), main = t.lemons[0];
+let shortSizes = "";  // what the labels' sizes were last placed by
+const shortLayout = (blocks, open) => layOutShort(blocks, zoomed, screen(), labelScale(), (t, parts) => shortBox(t, parts, open));
+function drawShort(b, t, {title, rows, idFrom, cols, h}, parts) {
   drawBox(0, 0, cols * CW, h, boxEdge(b, t));
   drawTag(b, t, CW * BOX_IN, 0, parts);  // over the border
-  if (!flipped) {
-    const [age, color, bubble] = ageText(main);  // its bubble says the lemon is unread
-    titleTxt(age, CW * (cols - 1.5 - age.length), 0, color, bubble, 600);
+  const right = cols - 1.5, after = BOX_IN + parts.key.length + parts.body.length, ageAt = ({age}) => right - (age ? age[0].length : 0);
+  const put = (draw, [text, color, weight, bubble], at, y) => draw(text, CW * at, y, color, bubble, weight);
+  if (title.id || title.age) {
+    const at = title.id ? right - idFrom : ageAt(title);
+    listMarks.push({x: CW * after, y: 0, w: CW * (cols - after), h: RH, lemon: title.lemon});  // the name itself is the tree's
+    if (at - after === 2) titleTxt(" ", CW * (at - 1), 0, TEXT);  // no speck of the line between the name and what follows it
+    if (title.id) { const [text, ...look] = title.id; put(titleTxt, [text.padEnd(ageAt(title) - at - 1), ...look], at, 0); }  // nor between it and the age
+    if (title.age) put(titleTxt, title.age, ageAt(title), 0);
   }
-  rows.forEach(({row: {lemon: l}, texts}, i) => {
+  rows.forEach((row, i) => {
     const y = RH * (i + 1);
     let at = BOX_IN + 1;  // under the key's letter
-    listMarks.push({x: 0, y, w: cols * CW, h: RH, lemon: l});
-    texts.forEach(([text, color, weight, bubble]) => { txt(text, CW * at, y, color, bubble, weight); at += text.length + 1; });
-    if (flipped) otherPage(l, CW * at, (cols - 1.5) * CW, y);
+    listMarks.push({x: 0, y, w: cols * CW, h: RH, lemon: row.lemon});
+    row.texts.forEach(part => { put(txt, part, at, y); at += part[0].length + 1; });
+    if (row.id) put(txt, row.id, right - idFrom, y);
+    if (row.age) put(txt, row.age, ageAt(row), y);
+    if (flipped) otherPage(row.lemon, CW * at, CW * right, y);
   });
 }

@@ -635,7 +635,7 @@ test("a block keeps the view when its group trades digits", async () => {
   const shown = [];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
-    zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, shortKept: {}, summoned: false, selecting: null,
+    zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: null,
     drag: null, moving: null, draw: () => {}, landed: () => {}, keptZoom: () => null,
     goTo: digit => shown.push(digit), JSON, Set, Object,
     window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], open: [], named: []})}}},
@@ -733,7 +733,7 @@ test("a refresh that moves the zoomed block leaves select mode, so a half-made c
   const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
-    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, shortKept: {}, summoned: false, selecting: {comma: true}, typed: "",
+    zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: {comma: true}, typed: "",
     drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object,
     window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], open: [], named: []})}}},
   };
