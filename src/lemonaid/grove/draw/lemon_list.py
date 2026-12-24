@@ -97,7 +97,7 @@ def _row(
         )
     if lemon.emoji:
         wide(canvas, x + _EMOJI, y, lemon.emoji, colors.TEXT, panel)
-    (lemon_pages.where_and_when if flipped else lemon_pages.name_first)(
+    (lemon_pages.where_and_context if flipped else lemon_pages.name_first)(
         canvas, x, y, lemon, panel, width
     )
     if lemon.pinned:
@@ -124,8 +124,8 @@ def draw(
 ) -> None:
     """*most*, when given, lists that many rows at most, the last saying how many more there are.
     *edited* marks what an edit would change: a lemon's row, or the session, named in the title;
-    a list cut short scrolls to keep an edited lemon in it. *flipped* lists each lemon's model,
-    where it is and when it last reported in place of its name, WordyBin and context.
+    a list cut short scrolls to keep an edited lemon in it. *flipped* lists each lemon's
+    model, where it is and its context use in place of its name, WordyBin and age.
     *title_key*, when given, is a key named in the title before the tree, as select mode's `$l`.
     *tagged* columns of the top border, from *x* + 1, are left for the tree's tag, which the caller
     draws there, *tag_at* columns further along; the title follows it, muted, or goes before it

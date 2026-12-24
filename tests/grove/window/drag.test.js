@@ -59,11 +59,13 @@ test("a refresh before the save answers keeps the same landing, so the answer ca
   assert.equal(page.drag, null);
 });
 
+const contextColor = page.match(/^const contextColor = .*$/m)[0];
+
 test("a list's other page keeps PRs and branch clear of the model, however long", () => {
   const runs = [];
   const page = {CW: 8, TEXT: "#fff", BRANCH: "#d16ad8", txt: (s, x) => runs.push({s, x, end: x + s.length * 8})};
   vm.createContext(page);
-  vm.runInContext(source("otherPage"), page);
+  vm.runInContext(contextColor + source("otherPage"), page);
   const right = 60 * 8, model = right - 16 * 8;
   const lemon = {prs: [["6541", ""], ["6700", ""], ["6721", ""]], branch: "a/" + "b".repeat(80), model: "Sonnet 5.5", context: "42%", age: "4m ago"};
 
@@ -72,8 +74,8 @@ test("a list's other page keeps PRs and branch clear of the model, however long"
   assert.ok(before.length >= 2, "nothing drawn before the model column");
   for (const r of before) assert.ok(r.end <= model - 8, `${r.s} runs to ${r.end}, into the model at ${model}`);
   assert.ok(runs.some(r => r.x === model && r.s === "Sonnet 5.5"));
-  assert.ok(runs.some(r => r.s === "4m" && r.end === right), "the age is not drawn at the right edge");
-  assert.ok(!runs.some(r => r.s === "42%"), "the context is drawn on the other page");
+  assert.ok(runs.some(r => r.s === "42%" && r.end === right), "the context is not drawn at the right edge");
+  assert.ok(!runs.some(r => r.s === "4m"), "the age is drawn on the other page");
 });
 
 function usage(cached = () => Promise.resolve(null)) {

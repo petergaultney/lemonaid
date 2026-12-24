@@ -4,7 +4,7 @@
 
 // Statuses a lemon's line names, in a list too, and that keep a reviewer from being folded into the count.
 const ASKS = ["blocked", "alert", "merge", "approve", "outside", "running"];
-const STATUS_COLS = 8, NAME_COLS = 40;
+const STATUS_COLS = 8, NAME_COLS = 40, AGE_COLS = 4;
 const isNamed = l => ASKS.includes(l.status);
 // A reviewer's brief is hidden. One with a status to show, or that counts as unread, isn't folded.
 const folds = l => !!l.hidden && !isNamed(l) && !(l.unread && (l.counts_unread ?? true));
@@ -17,15 +17,15 @@ function shortRows(t, open) {
 }
 const foldedText = n => (n ? `+${n} review${n > 1 ? "s" : ""}` : "");
 const shortName = l => { const name = l.name || l.session; return name.length > NAME_COLS ? name.slice(0, NAME_COLS - 1) + "…" : name; };
-// The room a label keeps, whatever its box takes of it: any status and its reviewers' context use on the main
-// lemon's line, and an unread mark after its name, so none of them coming or going moves another label.
+// The room a label keeps, whatever its box takes of it: any status on the main lemon's line, and any
+// age after its name, so none of them coming or going moves another label.
 function rowCols({lemon: l, place, folded}) {
-  const who = (l.brief_id || "").slice(0, 10).length + 1 + 4;
-  if (!place) return STATUS_COLS + 1 + who + (folded.length ? 1 + foldedText(folded.length).length + 5 : 0);
+  const id = (l.brief_id || "").slice(0, 10).length;
+  if (!place) return STATUS_COLS + 1 + id + (folded.length ? 1 + foldedText(folded.length).length : 0);
 
-  return (place < 10 ? 4 : 5) + (l.emoji ? 2 : 0) + 2 + shortName(l).length + 1 + (isNamed(l) ? STATUS_COLS + 1 : 0) + who;
+  return (place < 10 ? 4 : 5) + (l.emoji ? 2 : 0) + 2 + shortName(l).length + 1 + (isNamed(l) ? STATUS_COLS + 1 : 0) + id + 1 + AGE_COLS;
 }
-const shortCols = (parts, rows) => BOX_IN + Math.max(parts.key.length + parts.body.length + 3.5, ...rows.map(r => rowCols(r) + 2.5));  // a line starts under the key's letter
+const shortCols = (parts, rows) => BOX_IN + Math.max(parts.key.length + parts.body.length + AGE_COLS + 2.5, ...rows.map(r => rowCols(r) + 2.5));  // a line starts under the key's letter
 const shortHeight = (rows, rh) => boxHeight(rows.length + 1, rh);
 // What a label's lines depend on besides its lemons' count, so the page knows when to place labels again.
 function shortShape(t) { return t.lemons.slice(1).map(l => (folds(l) ? "f" : isNamed(l) ? "n" : "-")).join(""); }
