@@ -26,7 +26,6 @@ def _fresh_plugins():
 def _add(path, owner="Ada", **changed):
     sent = {
         "brief": str(path),
-        "digest": vault_notes.digest(path.read_text()),
         "where": _WHERE,
         "body": "Is that so?",
         "confirmed": "Ada",
@@ -63,11 +62,20 @@ def test_without_the_owner_nothing_is_read(brief):
     assert brief_comments.read(CHANNEL, (FAKE,), "") == {"problem": brief_comments.NOT_OWNER}
 
 
-def test_a_brief_changed_since_the_page_drew_it_is_left_alone(brief):
-    brief.write_text(_BRIEF)
+def test_a_comment_goes_in_after_another_part_of_the_brief_changed(brief):
+    changed = _BRIEF.replace("# Worker\n", "# Worker\n\nthe parser is next\n")
+    brief.write_text(changed)
 
-    assert "changed since you read it" in _add(brief, digest="stale")["problem"]
-    assert brief.read_text() == _BRIEF
+    assert _add(brief) == {}
+    assert brief.read_text() == changed + "%% Ada: Is that so?\n"
+
+
+def test_a_comment_on_a_line_that_changed_is_refused(brief):
+    changed = _BRIEF.replace("ship the parser", "ship the lexer")
+    brief.write_text(changed)
+
+    assert "isn't in the brief" in _add(brief)["problem"]
+    assert brief.read_text() == changed
 
 
 def test_a_comment_for_a_brief_the_lemon_no_longer_has_is_refused(brief, tmp_path):
@@ -83,6 +91,18 @@ def test_a_reply_goes_into_the_thread_the_page_names(brief):
 
     assert _add(brief, thread=thread["id"], where=None) == {}
     assert brief.read_text().count("%% Ada: Is that so?") == 1
+
+
+def test_a_reply_goes_in_after_an_unrelated_edit_but_not_to_a_changed_thread(brief):
+    brief.write_text(_BRIEF + "%% Bo: why?\n")
+    [thread] = brief_comments.read(CHANNEL, (FAKE,), "Ada")["threads"]
+
+    brief.write_text(brief.read_text().replace("# Worker\n", "# Worker\n\nnew line\n"))
+    assert _add(brief, thread=thread["id"], where=None) == {}
+
+    brief.write_text(_BRIEF + "%% Bo: why not?\n")
+    assert _add(brief, thread=thread["id"], where=None)["problem"]
+    assert brief.read_text() == _BRIEF + "%% Bo: why not?\n"
 
 
 def test_the_page_reads_the_briefs_threads_with_the_name_it_signs(brief):
