@@ -122,7 +122,9 @@ def plant(
             shape = dataclasses.replace(shape, tag=(trees.short_tag(labeled, shown, shape.width),))
         tags[i] = tag_fit.Tag(labeled, shown, shape, ax, ay, bottom, p.bounds)
     order = sorted(range(len(tags)), key=lambda i: (tags[i].bottom, tags[i].ax))
-    fitted = dict(zip(order, tag_fit.fit([tags[i] for i in order], occupied), strict=True))
+    last_row = canvas.height - 2  # the prompt is under it
+    found_tags = tag_fit.fit([tags[i] for i in order], occupied, last_row)
+    fitted = dict(zip(order, found_tags, strict=True))
     for i, p in enumerate(planted):
         found = fitted[i]
         letter = arrangement.trees[(p.block.name, p.tree.key)].letter
