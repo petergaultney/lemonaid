@@ -464,7 +464,7 @@ const render = e => {
   const toggle = cls => `<button class="fold-toggle ${cls}" data-key="${escape(key)}">${label}</button>`;
   const said = e.role === "user" || e.role === "other" ? withoutAttached(e.text) : {text: e.text, files: []};
   const long = e.role !== "failed" && isLong(said.text);
-  const body = `${said.text.trim() ? rich(said.text, e.role === "user") : ""}${sentFiles([...(e.files || []).map(([name, size, id]) => ({name, size, id})), ...said.files], keptFiles)}`;
+  const body = `${said.text.trim() ? rich(said.text, e.role === "user") : ""}${sentFiles([...(e.files || []).map(([name, size, id, url]) => ({name, size, id, url})), ...said.files], keptFiles)}`;
   return `<div class="entry ${e.role}"><div class="who">${escape(who(e))} ${time(e.at)}${long ? toggle("top") : ""}</div>`
     + (long ? `<div class="body"><div class="fold${shut ? " shut" : ""}">${body}</div></div>${toggle("end")}` : `<div class="body">${body}</div>`)
     + "</div>";

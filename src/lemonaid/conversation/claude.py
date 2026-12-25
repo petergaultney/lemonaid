@@ -39,13 +39,47 @@ def _tool(block: dict) -> str:
     )
 
 
-def _entries(record: dict) -> abc.Iterator[entry.Entry]:
+def _delivered(records: abc.Iterable[dict]) -> set[str]:
+    """The ids of the `SendUserFile` calls whose results say the files reached the user."""
+    return {
+        str(block.get("tool_use_id"))
+        for record in records
+        if record.get("type") == "user"
+        for block in _blocks((record.get("message") or {}).get("content"))
+        if block.get("type") == "tool_result"
+        and not block.get("is_error")
+        and "delivered to user" in str(block.get("content"))
+    }
+
+
+def _sent_files(block: dict, at: str) -> entry.Entry:
+    """Only absolute paths: a relative one means nothing outside the sending session."""
+    given = block.get("input") or {}
+    files = given.get("files")
+    return entry.Entry(
+        entry.LEMON,
+        str(given.get("caption") or ""),
+        at,
+        given=tuple(each for each in files if isinstance(each, str) and each.startswith("/"))
+        if isinstance(files, list)
+        else (),
+        call=str(block.get("id") or ""),
+    )
+
+
+def _entries(record: dict, delivered: abc.Container[str]) -> abc.Iterator[entry.Entry]:
     message = record.get("message") or {}
     at = str(record.get("timestamp") or "")
     if record.get("type") == "assistant":
         for block in _blocks(message.get("content")):
             if block.get("type") == "text" and block.get("text", "").strip():
                 yield entry.Entry(entry.LEMON, block["text"], at)
+            elif (
+                block.get("type") == "tool_use"
+                and block.get("name") == "SendUserFile"
+                and block.get("id") in delivered
+            ):
+                yield _sent_files(block, at)
             elif block.get("type") == "tool_use":
                 yield entry.Entry(entry.TOOL, _tool(block), at)
         return
@@ -104,6 +138,6 @@ def _entries(record: dict) -> abc.Iterator[entry.Entry]:
 
 def read(transcript: Path, limit: int) -> list[entry.Entry]:
     """The transcript's newest *limit* messages and the tool calls among them, oldest first."""
-    return entry.newest(
-        (each for record in entry.tail_records(transcript) for each in _entries(record)), limit
-    )
+    records = list(entry.tail_records(transcript))
+    delivered = _delivered(records)
+    return entry.newest((each for record in records for each in _entries(record, delivered)), limit)
