@@ -148,7 +148,7 @@ The first time lemonaid sees a group it gives it a plot of ground near the middl
 - **New trees start small.** A tree whose oldest lemon is less than a day old is a sapling, and under three days a young tree. Every tree in a crowded block is drawn smaller, and grows again as the block empties.
 - **A group keeps its block's number.** A group with lemons the first time lemonaid sees it takes the lowest number no group holds, and keeps it however many other groups come and go. A group left with no lemons holds its number for 5 days (`grove_number_hold_days` under `[tui]`), then frees it. To close a gap, move a group into it: in the window's block menu, **Earlier number** and **Later number**; in [select mode](#select-mode), `[` and `]` with the block zoomed. A move onto a group with lemons trades numbers with it (and their places in the inbox's group order); onto a free number, or one only an empty group holds, the group takes it and nothing else is renumbered. Numbers are saved in `grove.json`, so they differ per machine.
 
-The layout is saved in `grove.json` in lemonaid's state directory (`~/.local/state/lemonaid`, or `LEMONAID_STATE_DIR`), per machine.
+The layout is saved in `grove.json` in lemonaid's state directory (`~/.local/state/lemonaid`, or `LEMONAID_STATE_DIR`), per machine. The kinds of tree you chose are beside it in `grove-trees.json`.
 
 ## The grove in a browser
 

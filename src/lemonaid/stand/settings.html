@@ -182,7 +182,7 @@ $("add-grove").addEventListener("submit", e => {
 });
 drawGroves();
 
-// The kinds of tree the grove grows (grove/source/tree_kinds.py): a choice saved with its layout, or the config's.
+// The kinds of tree the grove grows (grove/source/tree_kinds.py): a choice saved here, or the config's.
 const drawTrees = ({names, saved, config}) => {
   const label = chosen => chosen.map(name => (names.find(([n]) => n === name) || [name, name])[1]).join(", ");
   const several = saved.length > 1 ? [[saved.join(" "), label(saved)]] : [];  // a list the command line saved

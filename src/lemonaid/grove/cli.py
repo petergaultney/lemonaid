@@ -95,7 +95,7 @@ def _cmd_trees(args: argparse.Namespace) -> None:
             print(problem, file=sys.stderr)
             raise SystemExit(1)
 
-    saved = tree_kinds.saved_choice(state.load())
+    saved = tree_kinds.saved_choice()
     names = saved or load_config().tui.grove_trees
     print(" ".join(names) + ("" if saved else " (from the config)"))
 
