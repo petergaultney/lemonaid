@@ -9,9 +9,8 @@ from collections import abc
 from ..brief import flags, invisible, layout, sections
 from . import reading, record
 
-_LABELLED = re.compile(r"^(?:#{3}|\s*[-*+])\s+[*_]*T(\d+)\b", re.MULTILINE)  # a question of its own
+_LABELLED = re.compile(r"^(?:#{3}|\s*[-*+])\s+[*_]*T(\d+)\b", re.MULTILINE)  # a label already taken
 _TITLE_CHARS = 70
-_ABOVE = ("questions", "now")  # the section goes under the first of these the brief has
 
 
 def renamed(text: str, new: str) -> str:
@@ -47,12 +46,13 @@ def _inserted(text: str, block: abc.Sequence[str]) -> str:
         at = section.end
     else:
         block = [f"## {reading.HEADING}", "", *block]
-        ends = {h.name.lower(): h.end for h in sections.scan(text) if h.level == 2}
-        above = next((ends[name] for name in _ABOVE if name in ends), None)
-        if above is None:
+        now = next(
+            (h for h in sections.scan(text) if h.level == 2 and h.name.lower() == "now"), None
+        )
+        if now is None:
             return sections.insert(text, reading.HEADING, block[2:])
 
-        at = above
+        at = now.end
     before = source[:at]
     while before and not before[-1].strip():
         before.pop()

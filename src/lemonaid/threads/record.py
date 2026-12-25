@@ -41,6 +41,11 @@ def label(number: int) -> str:
     return f"T{number}"
 
 
+def asking_labels(entries: abc.Iterable[Entry]) -> list[str]:
+    """The labels of the threads whose lemon waits for its user."""
+    return [label(entry.number) for entry in entries if entry.asks]
+
+
 def need(entry: Entry) -> str:
     """The Needs bullet that points to a thread the lemon started."""
     return f"{label(entry.number)}: {entry.title}"

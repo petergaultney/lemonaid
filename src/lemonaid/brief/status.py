@@ -13,7 +13,7 @@ _BRIEF_FILE = re.compile(r"brief(?:-(?P<name>.+))?\.md")
 _STATUS = re.compile(r"status:\s*(?P<status>.*)", re.IGNORECASE)
 _AREA = re.compile(r"Area:\s*(?P<area>.*)")
 _NOW_HEADING = re.compile(r"##\s+now\s*", re.IGNORECASE)
-_QUESTIONS_HEADING = re.compile(r"##\s+questions\s*", re.IGNORECASE)
+_OLD_QUESTIONS = re.compile(r"##\s+questions\s*", re.IGNORECASE)
 _SECTION_END = re.compile(r"#{1,2}\s")
 
 
@@ -32,7 +32,6 @@ class Parts:
     raw_status: str
     now: str
     rest: str
-    questions: str = ""  # the body of `## Questions`, kept out of `rest`
     area: str = ""  # the `Area:` line: the part of the project the work is in
     summary: str = ""  # the body of `## Executive Summary of Results`
 
@@ -95,10 +94,10 @@ def pick(briefs: abc.Sequence[Brief], names: abc.Iterable[str]) -> list[Brief]:
 def _split(text: str, states: tuple[str, ...]) -> Parts:
     title, status, area = "", "", ""
     now: list[str] = []
-    questions: list[str] = []
+    questions: list[str] = []  # briefs were once made with this section, mostly left empty
     summary: list[str] = []
     rest: list[str] = []
-    within: list[str] | None = None  # `now` or `questions` while inside that section
+    within: list[str] | None = None  # the section's own list while inside it
     in_header = True  # above the first `##` heading, where `Status:` and `Area:` go
     for line in sections.projected(frontmatter.legacy(text)).splitlines():
         if within is not None and _SECTION_END.match(line):
@@ -116,7 +115,7 @@ def _split(text: str, states: tuple[str, ...]) -> Parts:
             area = match["area"]  # the card shows it, so the body doesn't
         elif _NOW_HEADING.fullmatch(invisible.removed(line)):
             within = now
-        elif _QUESTIONS_HEADING.fullmatch(invisible.removed(line)):
+        elif _OLD_QUESTIONS.fullmatch(invisible.removed(line)):
             within = questions
         elif line.lower() == "## executive summary of results":
             within = summary
@@ -128,13 +127,14 @@ def _split(text: str, states: tuple[str, ...]) -> Parts:
     state = status_registry.canonical(status.split(maxsplit=1)[0].lower()) if status else ""
     state = state if state in states else ""
 
+    old = ["", "## Questions", *questions] if any(map(str.strip, questions)) else []
+
     return Parts(
         title,
         state,
         status,
         "\n".join(now).strip(),
-        "\n".join(rest).strip(),
-        "\n".join(questions).strip(),
+        "\n".join([*rest, *old]).strip(),
         area,
         "\n".join(summary).strip(),
     )

@@ -1,20 +1,14 @@
-"""A brief's `## Questions` entries, matched to the Needs bullets that ask them.
+"""What a brief's lemon needs from its user, one item per top-level Needs bullet.
 
-Each entry is a `###` heading under `## Questions`, named with the label of the
-bullet it explains under the Needs heading (`### Needs`, or `### Needs <name>`).
-A bullet's label is its text before a colon, or the whole bullet, so
-`- render timeouts owner: who fixes it?` is explained by `### render timeouts owner`
-or by the full text. Bold or italic markers and case are ignored; code spans are
-kept as written.
+A bullet's label is its text before a colon, or the whole bullet. A thread's bullet is
+labelled with its number, and one that links to a heading in a document holds that section.
+Bold or italic markers are ignored; code spans are kept as written.
 """
 
 import dataclasses
 import re
 from collections import abc
 
-from . import invisible
-
-_HEADING = re.compile(r"###\s+(?P<label>.+?)\s*#*\s*")
 _TOP_LEVEL_BULLET = re.compile(r"[-*+]\s+(?P<text>.*)")
 _CODE_SPAN = re.compile(r"(`+)(?P<code>.+?)\1")
 _EMPHASIS = re.compile(r"\*+|(?<!\w)_+|_+(?!\w)")  # intraword underscores are not emphasis
@@ -26,23 +20,8 @@ _LEAD = re.compile(r":(?:\s|$)")
 @dataclasses.dataclass(frozen=True)
 class Item:
     text: str  # Markdown: the bullet without its marker, its sub-bullets indented under it
-    label: str = ""  # the heading of the entry that explains it, or "" for none
-    entry: str = ""  # Markdown: that entry's body
-
-
-def entries(questions: str) -> dict[str, str]:
-    """Each entry's heading to its body, in order, from the text of `## Questions`."""
-    found: dict[str, list[str]] = {}
-    current: list[str] | None = None
-    for line in questions.splitlines():
-        if heading := _HEADING.fullmatch(invisible.removed(line)):
-            current = found.setdefault(heading["label"], [])
-            continue
-
-        if current is not None:
-            current.append(line)
-
-    return {label: "\n".join(lines).strip() for label, lines in found.items()}
+    label: str = ""  # what an answer to it names, or "" for a bullet with nothing to answer
+    entry: str = ""  # Markdown: the section it links to
 
 
 def _segments(text: str) -> abc.Iterator[tuple[str, bool]]:
@@ -81,7 +60,7 @@ def _lead(text: str) -> str:
     return text
 
 
-def _explains(label: str, bullet: str) -> bool:
+def _labels(label: str, bullet: str) -> bool:
     plain_label, plain_bullet = _plain(label), _plain(bullet.splitlines()[0])
     return bool(plain_label) and (
         plain_bullet == plain_label or plain_bullet.startswith(f"{plain_label}:")
@@ -101,13 +80,9 @@ def _bullets(needs: str) -> abc.Iterator[str]:
         yield "\n".join(lines).strip()
 
 
-def _item(
-    text: str, explained: abc.Mapping[str, str], linked: abc.Callable[[str], str | None]
-) -> Item:
-    """The `## Questions` entry that explains *text*, else the section it links to."""
-    for label, entry in explained.items():
-        if _explains(label, text):
-            return Item(text, label, entry)
+def _item(text: str, threads: abc.Collection[str], linked: abc.Callable[[str], str | None]) -> Item:
+    if label := next((label for label in threads if _labels(label, text)), ""):
+        return Item(text, label)
 
     section = linked(text)
     return (
@@ -119,11 +94,11 @@ def _item(
 
 def items(
     needs: str,
-    explained: abc.Mapping[str, str],
-    linked: abc.Callable[[str], str | None] = lambda text: None,
+    threads: abc.Collection[str],
+    linked: abc.Callable[[str], str | None],
 ) -> tuple[Item, ...]:
-    """Needs as items, each with its entry or linked section; () when none has one."""
-    found = tuple(_item(text, explained, linked) for text in _bullets(needs))
+    """Needs as items; () when no bullet is a thread's, by the labels *threads*, or links to a section."""
+    found = tuple(_item(text, threads, linked) for text in _bullets(needs))
     return found if any(item.label for item in found) else ()
 
 
@@ -131,26 +106,14 @@ def labels_of(bullet: str) -> str:
     return _lead(_unmarked(bullet.splitlines()[0]))
 
 
-def unmatched(needs: str, explained: abc.Mapping[str, str]) -> tuple[str, ...]:
-    """Question headings with no corresponding Needs bullet, in document order."""
-    bullets = tuple(_bullets(needs))
-    return tuple(
-        label for label in explained if not any(_explains(label, bullet) for bullet in bullets)
-    )
-
-
 def labels(needs: str, without: str = "") -> list[str]:
-    """Each Needs bullet's label, leaving out the bullet the label *without* explains."""
+    """Each Needs bullet's label, leaving out the bullet labelled *without*."""
     return [
         labels_of(bullet)
         for bullet in _bullets(needs)
-        if not (without and _explains(without, bullet))
+        if not (without and _labels(without, bullet))
     ]
 
 
 def answer(label: str, text: str) -> str:
     return f"Answer to {label}: {text}"
-
-
-def more_detail(label: str) -> str:
-    return f"More detail needed on {label}: rewrite that entry in ## Questions"

@@ -290,13 +290,15 @@ Status: blocked
 
 ### Needs you
 
-- Pick a name: which one?
+- T1: Pick a name?
 
-## Questions
+## Threads
 
-### Pick a name
+### T1: Pick a name?
 
-- **Context:** two candidates.
+#### lemon (2026-12-24 14:50)
+
+Two candidates.
 """
 
 
@@ -306,7 +308,7 @@ def _view(path) -> render.View:
     )
 
 
-def test_the_brief_view_of_a_mid_turn_lemon_keeps_its_needs_and_questions():
+def test_the_brief_view_of_a_mid_turn_lemon_keeps_its_needs():
     with db.connect() as conn:
         busy = _session(conn, "busy", "blocked", time.time())
         db.record_turn(conn, busy, time.time())

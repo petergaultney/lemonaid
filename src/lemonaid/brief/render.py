@@ -23,10 +23,10 @@ from . import (
     identity,
     invisible,
     linked_asks,
+    needs_bullets,
     now,
     pr,
     project,
-    questions,
     status,
     store,
     target,
@@ -102,8 +102,7 @@ class Section:
     tail: str = ""  # Markdown after the children: Done, then the task
     needs_label: str = "Needs"
     needs_text: str = ""  # Markdown: what Now says the lemon needs, as written
-    questions: tuple["questions.Item", ...] = ()  # Needs as items, when an entry explains one
-    unmatched_questions: tuple[str, ...] = ()
+    asks: tuple["needs_bullets.Item", ...] = ()  # Needs as items, when one can be answered
     project: str = ""  # `my-monorepo: apps/checkout-flow`, or "" without a lemon or Area line
     held: str = ""  # the brief's own state, while its lemon is mid-turn and shows `state` instead
     lemon_id: str = ""
@@ -177,7 +176,6 @@ def _section(
     text = invisible.removed(threads.reading.without(frontmatter.legacy(brief.text)))
     parts = status.split(text)
     parsed = now.parse(parts.now)
-    explained = questions.entries(parts.questions)
     title = _display_title(parts.title) or brief.name or "Work status"
     body = "\n\n".join(_labelled(parsed, detail == "compact"))
     tail = "\n\n".join(
@@ -200,12 +198,11 @@ def _section(
         tail,
         parsed.needs_label,
         parsed.needs,
-        questions.items(
+        needs_bullets.items(
             parsed.needs,
-            {**{threads.record.label(e.number): "" for e in asked if e.asks}, **explained},
+            threads.record.asking_labels(asked),
             linked_asks.reader(vaults, configured.plugins()),
         ),
-        questions.unmatched(parsed.needs, explained),
         project.label(roots, lemon.place, lemon.cwd, parts.area) if lemon else parts.area,
         lemon_id=_lemon_id(text),
         party=now.outside_party(parsed.waiting_on) if parts.status == "outside" else "",
@@ -217,31 +214,21 @@ def _section(
     )
 
 
-def _item(item: questions.Item, selected: bool) -> str:
+def _item(item: needs_bullets.Item, selected: bool) -> str:
     lead = f"- {'▶ ' if selected else ''}{item.text}"
     return f"{lead}\n\n{textwrap.indent(item.entry, '  ')}\n" if item.entry else lead
 
 
 def needs(section: Section, expanded: bool, selected: str = "") -> str:
-    """Markdown for what a section's lemon needs, expanded with each question's entry.
+    """Markdown for what a section's lemon needs, expanded with each section it links to.
 
-    *selected* is the label of the question to mark, or "" for none.
+    *selected* is the label of the item to mark, or "" for none.
     """
-    warning = "\n\n".join(
-        part
-        for part in (
-            f"**Status contested:** {section.contested}" if section.contested else "",
-            "\n".join(
-                f"**Unmatched Questions:** `### {label}` has no matching Needs bullet."
-                for label in section.unmatched_questions
-            ),
-        )
-        if part
-    )
+    warning = f"**Status contested:** {section.contested}" if section.contested else ""
     if not section.needs_text:
         return warning
 
-    if not (expanded and section.questions):
+    if not (expanded and section.asks):
         return "\n\n".join(
             part for part in (_needs(section.needs_label, section.needs_text), warning) if part
         )
@@ -249,7 +236,7 @@ def needs(section: Section, expanded: bool, selected: str = "") -> str:
     matched = _needs(
         section.needs_label,
         "\n".join(
-            _item(item, bool(selected) and item.label == selected) for item in section.questions
+            _item(item, bool(selected) and item.label == selected) for item in section.asks
         ).strip(),
     )
     return "\n\n".join(part for part in (matched, warning) if part)

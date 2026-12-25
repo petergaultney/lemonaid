@@ -242,13 +242,13 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         dest="questions",
         action="store_true",
         default=True,
-        help="Show Questions entries under their Needs bullets (the default)",
+        help="Show the sections that Needs bullets link to (the default)",
     )
     show_parser.add_argument(
         "--no-questions",
         dest="questions",
         action="store_false",
-        help="Hide matched Questions entries for a compact text view",
+        help="Hide them, for a compact text view",
     )
     mode = show_parser.add_mutually_exclusive_group()
     mode.add_argument(

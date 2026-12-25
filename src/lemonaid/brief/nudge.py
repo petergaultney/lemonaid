@@ -7,7 +7,7 @@ queued into a Codex thread, or the first tool call of a Claude turn.
 """
 
 from .. import config, status_registry
-from . import now, questions, status
+from . import needs_bullets, now, status
 
 _ANSWERS = "This answers"
 
@@ -23,7 +23,7 @@ def note(text: str) -> str:
         return ""
 
     found = now.parse(parts.now)
-    on = _quoted(questions.labels(found.needs)) or f"nothing under {found.needs_label}"
+    on = _quoted(needs_bullets.labels(found.needs)) or f"nothing under {found.needs_label}"
     return (
         f"Your brief's Status is `{parts.status}`, on: {on}. If this turn answers or changes "
         "any of these, update Status before ending; otherwise ignore this."
@@ -37,7 +37,7 @@ def after_answer(text: str, label: str) -> str:
         return ""
 
     found = now.parse(parts.now)
-    rest = _quoted(questions.labels(found.needs, without=label))
+    rest = _quoted(needs_bullets.labels(found.needs, without=label))
     on = f"on: {rest}" if rest else f"with nothing else under {found.needs_label}"
     return (
         f'{_ANSWERS} "{label}". Your brief says `{parts.status}` {on}. '

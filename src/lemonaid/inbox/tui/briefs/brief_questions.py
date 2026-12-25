@@ -8,7 +8,7 @@ from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Input, Label
 
-from ....brief import nudge, questions, render, store
+from ....brief import needs_bullets, nudge, render, store
 from ....config import KeybindingsConfig
 from ....messages import to_brief
 
@@ -20,7 +20,7 @@ def choices(sections: abc.Iterable[render.Section]) -> list[Choice]:
         (section.path, item.label)
         for section in sections
         if section.path
-        for item in section.questions
+        for item in section.asks
         if item.label
     ]
 
@@ -44,7 +44,6 @@ def hint(kb: KeybindingsConfig) -> str:
             moves and f"{moves} question",
             kb.answer and f"{kb.answer} answer",
             kb.answer_yes and f"{kb.answer_yes} yes",
-            kb.more_detail and f"{kb.more_detail} more detail",
         )
         if part
     )
@@ -56,7 +55,7 @@ def answer(path: Path, label: str, text: str) -> str:
         reminder = nudge.after_answer(path.read_text(), label)
     except OSError:
         reminder = ""  # send() reports a missing brief
-    return "\n\n".join(part for part in (questions.answer(label, text), reminder) if part)
+    return "\n\n".join(part for part in (needs_bullets.answer(label, text), reminder) if part)
 
 
 def send(path: Path, body: str) -> str:

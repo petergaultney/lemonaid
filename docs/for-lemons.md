@@ -805,8 +805,6 @@ Current progress.
 
 - <who or what has the next move>
 
-## Questions
-
 ## Next
 
 - <what you will do next>
@@ -1229,7 +1227,7 @@ character, or leading dot.
 
 Keep `## Now` for current prose, `### Needs <who>`, `### Running` and `### Waiting on`. Different people may have separate Needs headings; duplicate heading names are refused without regard to case.
 Use level-2 sections for `Next`, `PRs`, `Docs` and `Done`. The canonical writing order is
-header, Now, Questions, Next, PRs, Docs, Done, the parent's sections, then Watching.
+header, Now, Next, PRs, Docs, Done, the parent's sections, then Watching.
 This order is a convention; readers and editors do not sort sections.
 
 Readers accept both the older subheadings inside Now and separate sections. Nothing
@@ -1298,9 +1296,7 @@ passage's marker, but not the thread.
 
 It exits 1 when it finds anything, and `--json` lists the problems. Every edit verb (`now`,
 `status`, `bullet`, `section`, `pr`, `doc`, `waiter`, `migrate`) runs it on the result and refuses the edit if it finds
-anything, listing what. A brief that already fails takes only an edit that fixes it,
-except for existing unmatched Questions entries. An edit that removes a Needs bullet also
-removes the Questions entry that explained it, and says so. `brief now` preserves omitted legacy
+anything, listing what. A brief that already fails takes only an edit that fixes it. `brief now` preserves omitted legacy
 PRs and Docs tables. It refuses to drop other subheadings and prints the current Now;
 pass `--replace-all` to replace all progress. That flag still preserves omitted subscription
 tables. A supplied legacy PRs or Docs heading replaces its table; use `brief pr rm` or
@@ -1323,7 +1319,7 @@ exists but is empty. The warning does not fail the check or block a status edit.
 without that heading remain valid. Before marking work done, workers fill the section with at most
 1–3 paragraphs and any absolutely critical table; review briefs put their verdict there.
 
-### Showing a brief, and Questions
+### Showing a brief, and what it needs
 
 ```bash
 lemonaid brief show                  # the briefs of every lemon in the calling window, as markdown
@@ -1338,20 +1334,12 @@ directory, branch, brief path and age come last. `--file` resolves an attached s
 and no window picks one, each attached brief names its lemon above its Status and Now. `b` in the TUI
 opens the same popup for the selected session.
 
-A `## Questions` entry is a `###` heading named with the label of the `Needs` bullet it
-explains: the bullet's text up to its first colon, or the whole bullet, ignoring bold and case.
-`brief show` displays matched entries under their Needs bullets. A Questions heading with no
-matching Needs bullet is flagged in both text and popup views, and `brief check` reports it.
-A bullet may instead link to a heading in a Markdown file (a path or an `obsidian://` link,
-resolved through `[brief] vaults`); that section's body becomes its entry, and a `## Questions`
-entry for the same bullet wins. `brief check` ignores the `#heading` when matching a linked file
-against `### Docs` rows, and warns when the heading is absent.
-An existing mismatch does not prevent an unrelated `brief status`, `bullet`, `pr`, or `waiter`
-edit; an edit that creates a new mismatch is refused.
-When the person answers from the
-brief view, or asks for more detail, the lemon gets a message in its mailbox:
-`Answer to <label>: <text>`, or
-`More detail needed on <label>: rewrite that entry in ## Questions`, from the person's `$USER`. While your Status is `blocked`, `alert`, `merge` or
+A `Needs` bullet may link to a heading in a Markdown file (a path or an `obsidian://` link,
+resolved through `[brief] vaults`), and `brief show` displays that section under the bullet.
+`brief check` ignores the `#heading` when matching a linked file against `### Docs` rows, and warns
+when the heading is absent. When the person answers such a bullet from the brief view, the lemon
+gets a message in its mailbox, with the bullet's text up to its first colon as the label:
+`Answer to <label>: <text>`, from the person's `$USER`. While your Status is `blocked`, `alert`, `merge` or
 `approve`, an answer ends with a line naming the `Needs` labels it leaves, as a reminder to update
 Status if the answer changes it.
 

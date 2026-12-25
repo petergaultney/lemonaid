@@ -14,25 +14,11 @@ from . import (
     frontmatter_check,
     identity,
     name_words,
-    now,
     now_edit,
     pr_table,
-    questions,
     sections,
     status,
 )
-
-
-def question_problems(text: str) -> list[str]:
-    text = frontmatter.legacy(text)
-    parts = status.split(text)
-    found = now.parse(parts.now)
-    return [
-        f"`### {label}` in ## Questions has no matching bullet under ### {found.needs_label}"
-        f' (remove it with `lemonaid brief section rm --self "{label}"`, or add a'
-        f" {found.needs_label} bullet starting `{label}:`)"
-        for label in questions.unmatched(found.needs, questions.entries(parts.questions))
-    ]
 
 
 def structure(text: str) -> list[str]:
@@ -72,9 +58,6 @@ def structure(text: str) -> list[str]:
             problems.extend(pr_table.parse(section.body)[1])
         elif section.heading.lower() == "docs":
             problems.extend(doc_table.parse(section.body)[1])
-
-    if "questions" in lowered:
-        problems.extend(question_problems(text))
 
     watching = [h for h in lowered if h in {"watching", "waiters"}]
     if len(watching) > 1:

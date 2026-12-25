@@ -26,7 +26,7 @@ from textual.widgets._markdown import (  # no public name
 )
 
 from .... import threads
-from ....brief import attached, family, identity, links, pr, questions, render, target
+from ....brief import attached, family, identity, links, pr, render, target
 from ....config import KeybindingsConfig, PlaceRoot
 from ....log import get_logger
 from ... import db, turns
@@ -333,7 +333,6 @@ class BriefView(scroll_position.StableScroll):
                         (keys.question_next, "question(1)", "Next question"),
                         (keys.answer, "answer", "Answer"),
                         (keys.answer_yes, "answer_yes", "Yes, approved"),
-                        (keys.more_detail, "more_detail", "More detail"),
                         (keys.new_thread, "new_thread", "Start a thread"),
                         (keys.next_thread, "next_thread", "Next thread"),
                         (keys.reply_thread, "reply_thread", "Reply in it"),
@@ -399,11 +398,7 @@ class BriefView(scroll_position.StableScroll):
                     if section.summary
                     else []
                 ),
-                *(
-                    [self._needs_widget(section)]
-                    if section.needs_text or section.unmatched_questions
-                    else []
-                ),
+                *([self._needs_widget(section)] if section.needs_text else []),
                 *(
                     [_Markdown(links.linkify(section.body, self._vaults, self._lemons))]
                     if section.body
@@ -485,7 +480,7 @@ class BriefView(scroll_position.StableScroll):
         return next((s for s in self._sections if s.path == path), None)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action in {"question", "answer", "answer_yes", "more_detail"}:
+        if action in {"question", "answer", "answer_yes"}:
             return self._selected is not None
         if action == "new_thread":
             return bool(self._askable())
@@ -523,9 +518,7 @@ class BriefView(scroll_position.StableScroll):
         """Send an answer to the lemon, or put it in the thread that asks."""
         path, label = choice
         section = self._section(path)
-        bullet = (
-            next((i.text for i in section.questions if i.label == label), "") if section else ""
-        )
+        bullet = next((i.text for i in section.asks if i.label == label), "") if section else ""
         if section and (asking := threads.record.asking(section.asked, bullet)):
             self._reply(path, asking, text)
         else:
@@ -557,10 +550,6 @@ class BriefView(scroll_position.StableScroll):
     def action_answer_yes(self) -> None:
         if self._selected:
             self._answered(self._selected, "Yes, approved")
-
-    def action_more_detail(self) -> None:
-        if self._selected:
-            self._send(self._selected, questions.more_detail(self._selected[1]))
 
     def _askable(self) -> list[Path]:
         return [section.path for section in self._sections if section.path and section.lemon_id]

@@ -47,8 +47,6 @@ type: Brief
 
 - Starting.
 
-## Questions
-
 ## Next
 
 ## PRs

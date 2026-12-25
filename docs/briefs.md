@@ -29,7 +29,7 @@ Press `b` on a session in `lma` to read its brief without switching to the lemon
 
 With [`[brief] pr_state`](config.md#brief) set, the brief also shows the live state of each PR it names. `lemonaid brief show` prints the same from anywhere, including a finished worker's `## Executive Summary of Results`.
 
-Questions the brief explains under `## Questions` appear under what the lemon needs. `a` answers one, and `D` asks the lemon for more detail; both go to its mailbox.
+When something the lemon needs links to a section of a document, that section appears under it. `a` answers it: in its thread if a thread asks it, else in the lemon's mailbox.
 
 In tmux, the brief opens in a popup. When the [sidebar](inbox.md#the-sidebar) follows on the left, it opens in place of the inbox instead, and keeps keyboard focus there.
 
