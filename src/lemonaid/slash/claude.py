@@ -12,6 +12,7 @@ import subprocess
 from collections import abc
 from pathlib import Path
 
+from ..harness.models import Model
 from ..log import get_logger
 from .entry import Command
 
@@ -32,6 +33,25 @@ def _shown(found: abc.Mapping) -> bool:
     return bool(name) and not name.startswith("__") and not about.startswith(_GONE)
 
 
+def _about(found: abc.Mapping) -> str:
+    """Claude leaves auto mode, and stays out of it, on a model that doesn't support it."""
+    about = str(found.get("description") or "")
+    return about if found.get("supportsAutoMode") else f"{about} (no auto mode)".strip()
+
+
+def _models(found: abc.Iterable[abc.Mapping]) -> tuple[Model, ...]:
+    return tuple(
+        Model(
+            str(each["value"]),
+            str(each.get("displayName") or each["value"]),
+            _about(each),
+            str(each.get("resolvedModel") or ""),
+        )
+        for each in found
+        if each.get("value")
+    )
+
+
 def commands(answer: abc.Iterable[str], notes: abc.Mapping[str, str]) -> list[Command]:
     """The commands in *answer*, its output's lines, with *notes* by command name."""
     for line in answer:
@@ -42,15 +62,17 @@ def commands(answer: abc.Iterable[str], notes: abc.Mapping[str, str]) -> list[Co
         if message.get("type") != "control_response":
             continue
 
-        found = message.get("response", {}).get("response", {}).get("commands", [])
+        reply = message.get("response", {}).get("response", {})
+        models = _models(reply.get("models") or [])
         return [
             Command(
                 f"/{each['name']}",
                 str(each.get("argumentHint") or ""),
                 str(each.get("description") or ""),
                 notes.get(each["name"], ""),
+                models if each["name"] == "model" else (),
             )
-            for each in found
+            for each in reply.get("commands", [])
             if _shown(each)
         ]
     raise ValueError("claude answered no initialize request")

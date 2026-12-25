@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from lemonaid.conversation import claude, entry
 
 
@@ -115,6 +117,31 @@ def test_slash_command_keeps_its_arguments(tmp_path):
         "<command-message>loop</command-message>\n<command-name>/loop</command-name>\n"
         "<command-args>5m /foo</command-args>",
     ) == [entry.Entry(entry.USER, "/loop 5m /foo", "t1")]
+
+
+def test_slash_command_recorded_with_its_name_first_shows_once(tmp_path):
+    assert _slash_read(
+        tmp_path,
+        "<command-name>/model</command-name>\n<command-message>model</command-message>\n"
+        "<command-args></command-args>",
+    ) == [entry.Entry(entry.USER, "/model", "t1")]
+
+
+def test_a_lone_command_name_tag_in_prose_is_left_alone(tmp_path):
+    prose = "Explain <command-name>foo</command-name> please"
+
+    assert _slash_read(tmp_path, prose) == [entry.Entry(entry.USER, prose, "t1")]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<command-message>x</command-message><command-name></command-name>",
+        "<command-name></command-name><command-message>x</command-message>",
+    ],
+)
+def test_a_command_with_an_empty_name_shows_nothing_and_does_not_fail(tmp_path, text):
+    assert _slash_read(tmp_path, text) == []
 
 
 def _queued(prompt, kind):

@@ -18,7 +18,7 @@ from ..doc_plugins import configured
 from ..front_end import interface, location, openclaw_chat, pick, reach
 from ..grove import model
 from ..grove.draw import colors
-from ..harness import askers
+from ..harness import askers, switchers
 from ..harness.openclaw import failures, gateway, sessions
 from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
@@ -29,6 +29,7 @@ from . import (
     brief_asks,
     brief_page,
     drafts,
+    models,
     questions,
     sent_attachments,
     status_line,
@@ -240,6 +241,7 @@ def view(
         "ink": colors.ink_on(color) if color and grouped else "",
         "working": turns.mid_turn(row, time.time()),
         "stop": bool(found and found.interrupt),
+        "switches": switchers.of(channel) is not None,  # whether `/model` is `models.switch`'s
         "brief": brief,
         "pages": _pages(path),
         "how": how,
@@ -350,6 +352,9 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         row = db.get_by_channel(conn, channel, unread_only=False)
     if row is None:
         return f"No live lemon on {channel}"
+
+    if models.switching(channel):
+        return "its model is being switched; send this again in a moment"
 
     _, found = _front_end(row)
     if why := reach.why_not(row, found):

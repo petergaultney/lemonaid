@@ -14,17 +14,20 @@ def _blocks(content: object) -> abc.Iterator[dict]:
         yield from (block for block in content if isinstance(block, dict))
 
 
+_MESSAGE = r"<command-message>.*?</command-message>"
+_NAME = r"<command-name>(?P<{}>.*?)</command-name>"
 _SLASH_COMMAND = re.compile(
-    r"\s*<command-message>.*?</command-message>\s*<command-name>(?P<name>.*?)</command-name>"
+    rf"\s*(?:{_MESSAGE}\s*{_NAME.format('first')}|{_NAME.format('last')}\s*{_MESSAGE})"
     r"(?:\s*<command-args>(?P<args>.*?)</command-args>)?\s*",
     re.DOTALL,
 )
 
 
 def _slash_command(text: str) -> str:
-    """A slash command is recorded as tagged text naming it twice; show it as typed."""
+    """A slash command is recorded as tagged text naming it twice, in either order; show it as typed."""
     return _SLASH_COMMAND.sub(
-        lambda m: f"{m['name'].strip()} {(m['args'] or '').strip()}".strip(), text
+        lambda m: f"{(m['first'] or m['last'] or '').strip()} {(m['args'] or '').strip()}".strip(),
+        text,
     ).strip()
 
 

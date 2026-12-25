@@ -3,6 +3,7 @@
 import pytest
 
 from lemonaid.front_end import composer
+from lemonaid.messages import autoresume_tmux
 
 _RULE = "\x1b[38;5;244m────────\x1b[39m"
 _STATUS = "  <11:49:01 59.9s>\n  ⏵⏵ auto mode on\n"
@@ -122,3 +123,34 @@ def _ruled_codex(*composer_lines: str) -> str:
 )
 def test_draft(screen, draft):
     assert composer.draft(screen) == draft
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        "\u2500\u2500\u2500 a title \u2500",
+        " Find why the phone app's icon looks different from the one on the wor\u2026 \u2500",
+    ],
+)
+def test_a_session_title_in_the_rule_over_claudes_composer_hides_nothing(over):
+    below = f"{_RULE}\n{_STATUS}"
+
+    assert composer.draft(f"\u23fa Done.\n\n{over}\n\u276f\xa0\n{below}") == ""
+    assert composer.draft(f"\u23fa Done.\n\n{over}\n\u276f\xa0half a tho\n{below}") == "half a tho"
+    assert composer.draft(f"\u23fa Done.\n\nplain text\n\u276f\xa0\n{below}") is None
+
+
+@pytest.mark.parametrize("pasted", ["  title \u2500", "  \u2500\u2500\u2500\u2500"])
+def test_a_screen_pasted_into_claudes_draft_does_not_make_it_look_empty(pasted):
+    screen = _claude("\u276f\xa0please review this capture", pasted, "  \u276f\xa0")
+
+    assert composer.draft(screen) is None
+    assert not autoresume_tmux.ready_for_input(screen)
+
+
+def test_a_dialog_over_a_composer_with_a_long_title_still_takes_the_keys():
+    dialog = "  Select model\n  \u276f 1. Opus 5.6\n  Enter to set \u00b7 esc to cancel\n"
+    titled = f" A title as wide as the terminal\u2026 \u2500\n\u276f\xa0\n{_RULE}\n{_STATUS}"
+
+    assert not autoresume_tmux.ready_for_input(dialog + titled)
+    assert autoresume_tmux.ready_for_input(titled)

@@ -23,7 +23,9 @@ class Box extends Element {
   focus() {}
 }
 
-const COMMANDS = [{text: "/compact", hint: "", about: "Free up context", note: ""}, {text: "/context", hint: "", about: "Show usage", note: ""}];
+const COMMANDS = [{text: "/compact", hint: "", about: "Free up context", note: ""}, {text: "/context", hint: "", about: "Show usage", note: ""},
+  {text: "/model", hint: "<model>", about: "Switch", note: "", choices: [{name: "gpt-6-sol", label: "GPT-6-Sol", about: "Everyday"}, {name: "gpt-6-luna", label: "GPT-6-Luna", about: "Fast"}, {name: "default", label: "Default (recommended)", about: "Opus 5.6", resolved: "claude-opus-5-6"}, {name: "opus", label: "Opus 5.6", about: "Complex work", resolved: "claude-opus-5-6"},
+    {name: "anthropic/claude-opus-5-5", label: "Claude Opus 5.5", about: ""}, {name: "anthropic/claude-opus-5", label: "Claude Opus 5", about: ""}]}];
 
 function page() {
   const box = new Box();
@@ -83,4 +85,35 @@ test("a key with Cmd held, as the page's send, passes through the open menu", as
   const event = {type: "keydown", key: "Enter", metaKey: true, preventDefault() { throw new Error("taken"); }};
   p.box.dispatchEvent(event);
   assert.equal(p.box.value, "/com");
+});
+
+test("after /model, the menu offers its models and fills in the one marked", async () => {
+  const p = page();
+  await p.type("/model lun");
+
+  assert.equal(p.key("Tab"), true);
+  assert.equal(p.box.value, "/model gpt-6-luna ");
+});
+
+test("a model shows for the full name its alias stands for", async () => {
+  const p = page();
+  await p.type("/model claude-opus-5-6");
+
+  assert.equal(p.key("Tab"), true);
+  assert.equal(p.box.value, "/model opus ");
+});
+
+test("a model typed in full comes before longer names that start with it", async () => {
+  const p = page();
+  await p.type("/model claude-opus-5");
+
+  assert.equal(p.key("Tab"), true);
+  assert.equal(p.box.value, "/model anthropic/claude-opus-5 ");
+});
+
+test("a command without choices offers nothing for its argument", async () => {
+  const p = page();
+  await p.type("/compact mod");
+
+  assert.equal(p.key("Tab"), false);
 });

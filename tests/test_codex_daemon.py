@@ -43,6 +43,7 @@ def fake_daemon(loaded):
                 "thread/resume": {"thread": {"id": "thread-1"}},
                 "thread/loaded/list": {"data": loaded},
                 "turn/interrupt": {},
+                "thread/settings/update": {},
             }[request["method"]]
             connection.send(json.dumps({"id": request["id"], "result": result}))
 
@@ -206,3 +207,17 @@ def test_no_daemon_is_started_to_interrupt_a_thread(monkeypatch, tmp_path):
     monkeypatch.setattr(daemon, "_start", lambda: pytest.fail("started the daemon"))
 
     assert not daemon.interrupt(f"unix://{tmp_path / 'missing.sock'}", "thread-1")
+
+
+def test_set_model_asks_for_the_experimental_request_it_needs(fake_daemon):
+    address, seen, _ = fake_daemon
+
+    daemon.set_model(address, "thread-1", "gpt-6-luna", "medium")
+
+    assert seen[0]["params"]["capabilities"] == {"experimentalApi": True}
+    assert seen[-1]["method"] == "thread/settings/update"
+    assert seen[-1]["params"] == {
+        "threadId": "thread-1",
+        "model": "gpt-6-luna",
+        "effort": "medium",
+    }

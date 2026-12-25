@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .. import slash
 from ..front_end import location, pick, reach
+from ..harness.models import Model
 from ..harness.openclaw import sessions
 from ..inbox import db
 
@@ -49,6 +50,25 @@ def _asked(harness: str, at: str) -> list[slash.entry.Command]:
     raise OSError(f"lemonaid can't list {harness}'s commands")
 
 
+def _read(row: db.Notification, fresh: bool = False) -> list[slash.entry.Command]:
+    """What *row*'s harness lists, kept from a few minutes ago unless *fresh*. Raises OSError."""
+    key, now = _keyed(row), time.monotonic()
+    with _lock:
+        kept = _kept.get(key)
+    if kept and not fresh and now - kept[0] < KEEP_SECONDS:
+        return kept[1]
+
+    found = _asked(*key)
+    with _lock:
+        _kept[key] = (now, found)
+    return found
+
+
+def models(row: db.Notification, fresh: bool = False) -> tuple[Model, ...]:
+    """The models *row*'s harness offers. Raises OSError when it can't say."""
+    return next((each.choices for each in _read(row, fresh) if each.choices), ())
+
+
 def of(channel: str) -> dict:
     """{commands, problem}: the commands the lemon on *channel* takes, each as `Command` fields."""
     with db.connect() as conn:
@@ -59,17 +79,15 @@ def of(channel: str) -> dict:
     if reach.why_not(row, pick.named(location.of(row.metadata, row.switch_source).front_end)):
         return {"commands": [], "problem": ""}
 
-    key, now = _keyed(row), time.monotonic()
-    with _lock:
-        kept = _kept.get(key)
-    if kept and now - kept[0] < KEEP_SECONDS:
-        found = kept[1]
-    else:
-        try:
-            found = _asked(*key)
-        except OSError as error:
-            return {"commands": [], "problem": str(error)}
+    try:
+        found = _read(row)
+    except OSError as error:
+        return {"commands": [], "problem": str(error)}
 
-        with _lock:
-            _kept[key] = (now, found)
-    return {"commands": [each._asdict() for each in found], "problem": ""}
+    return {
+        "commands": [
+            {**each._asdict(), "choices": [model._asdict() for model in each.choices]}
+            for each in found
+        ],
+        "problem": "",
+    }
