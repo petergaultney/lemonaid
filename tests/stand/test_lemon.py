@@ -1,5 +1,6 @@
 """A lemon's page in the web grove: what it shows, and which way typed text goes in."""
 
+import argparse
 import base64
 import json
 import time
@@ -17,6 +18,7 @@ from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
 from lemonaid.pages import state, store
 from lemonaid.pages.comments import log
+from lemonaid.send_file import cli as send_file_cli
 from lemonaid.stand import attachments, lemon, stops, vault_notes
 
 CHANNEL = "claude:abc"
@@ -196,6 +198,23 @@ def test_talk_names_the_kept_files_entries_sent(worker, monkeypatch):
     assert talked["kept"] == [typed, first, second]
     assert talked["entries"][1]["files"] == [("a.png", 3, first), ("a.png", 3, second)]
     assert talked["entries"][2]["files"] == [("a.png", 3, ""), ("a.png", 3, "")]
+
+
+@pytest.mark.parametrize("channel", ["codex:abc", "opencode:abc"])
+def test_a_file_a_lemon_sent_shows_whether_or_not_its_conversation_can_be_read(channel, tmp_path):
+    with db.connect() as conn:
+        db.register_working(conn, channel, "", name="w", metadata={}, switch_source="tmux")
+    source = tmp_path / "s.txt"
+    source.write_text("hi")
+    send_file_cli.cmd_send_file(
+        argparse.Namespace(files=[str(source)], caption="here", channel=channel)
+    )
+
+    talked = lemon.talk(channel)
+
+    assert [(each["text"], each["files"][0][0]) for each in talked["entries"]] == [
+        ("here", "s.txt")
+    ]
 
 
 def test_talk_reads_a_conversation_again_only_once_it_changed(worker, monkeypatch, tmp_path):

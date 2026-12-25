@@ -682,9 +682,9 @@ let working = false, lastTalk = null;  // the working row stands where the next 
 const showTalk = c => {
   if (c.error) return;
   lastTalk = c;
+  keptFiles = new Set(c.kept);  // the log's sends show even when the conversation can't be read
   if (!c.conversation_problem) {
     lastEntries = c.entries;
-    keptFiles = new Set(c.kept);
     statusLine.talk(c.entries);
     const after = checked(pending, unrecorded(pending, c.entries), $("text").value, c.asked);
     if (after.back) keepSent("");  // text the page put back is a draft again
@@ -692,7 +692,7 @@ const showTalk = c => {
     if (JSON.stringify(after.pending) !== JSON.stringify(pending)) { pending = after.pending; savePending(pending); }
   }
   const html = (c.conversation_problem ? `<div class="problem">${escape(c.conversation_problem)}</div>` : "")
-    + byDay(inTime(c.conversation_problem ? [] : grouped(c.entries),
+    + byDay(inTime(grouped(c.entries),
                    [...pending, ...(unsent ? [unsent] : [])].map(p => [new Date(p.at).toISOString(), renderPending(p)])))
     + (working ? `<div class="entry working"><i></i><i></i><i></i>working...</div>` : "");
   if (html !== shownLog) {

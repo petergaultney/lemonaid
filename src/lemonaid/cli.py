@@ -38,6 +38,7 @@ import lemonaid.places.cli
 import lemonaid.po_box.cli
 import lemonaid.restore.cli
 import lemonaid.rules.cli
+import lemonaid.send_file.cli
 import lemonaid.skills.cli
 import lemonaid.stand.cli
 import lemonaid.tasks.cli
@@ -179,6 +180,7 @@ def main() -> None:
     lemonaid.groups.cli.setup_parser(subparsers)
     lemonaid.grove.cli.setup_parser(subparsers)
     lemonaid.stand.cli.setup_parser(subparsers)
+    lemonaid.send_file.cli.setup_parser(subparsers)
     lemonaid.pages.cli.setup_parser(subparsers)
     lemonaid.lemon_keys.cli.setup_parser(subparsers)
     lemonaid.home.cli.setup_parser(subparsers)

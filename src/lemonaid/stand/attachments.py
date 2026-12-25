@@ -8,6 +8,7 @@ the path its message gives. Files older than *KEEP_DAYS* go at the next upload.
 
 import base64
 import binascii
+import mimetypes
 import os
 import re
 import secrets
@@ -47,9 +48,12 @@ class Attached(ty.NamedTuple):
         os.utime(folder, (saved.st_atime, saved.st_mtime))  # KEEP_DAYS counts from the upload
 
 
+def state_dir() -> Path:
+    return Path(os.environ.get("LEMONAID_STATE_DIR") or "~/.local/state/lemonaid").expanduser()
+
+
 def _root() -> Path:
-    state = Path(os.environ.get("LEMONAID_STATE_DIR") or "~/.local/state/lemonaid").expanduser()
-    return state / "attachments"
+    return state_dir() / "attachments"
 
 
 def safe_name(name: str) -> str:
@@ -81,6 +85,10 @@ def save(name: str, mime: str, content: str) -> dict | str:
     except (binascii.Error, ValueError):
         return "the file didn't arrive whole"
 
+    return _store(name, mime, raw)
+
+
+def _store(name: str, mime: str, raw: bytes) -> dict | str:
     if not raw:
         return f"{name} is empty"
 
@@ -95,6 +103,27 @@ def save(name: str, mime: str, content: str) -> dict | str:
     path.write_bytes(raw)
     (path.parent / ".mime").write_text(mime or "application/octet-stream")
     return {"id": found_id, "name": path.name, "size": len(raw), "mime": mime}
+
+
+def keep(source: Path) -> Attached | str:
+    """A copy of the file at *source*, kept as an upload is, or why it can't be."""
+    try:
+        if not source.is_file():
+            return f"{source} is not a file"
+
+        if source.stat().st_size > MAX_BYTES:
+            return f"{source.name} is larger than {MAX_BYTES // (1024 * 1024)} MB"
+
+        raw = source.read_bytes()
+    except OSError as error:
+        return f"can't read {source}: {error}"
+
+    mime = mimetypes.guess_type(source.name)[0] or "application/octet-stream"
+    saved = _store(source.name, mime, raw)
+    if isinstance(saved, str):
+        return saved
+
+    return kept(saved["id"]) or f"couldn't keep {source.name}"
 
 
 def kept(found_id: str) -> Attached | None:

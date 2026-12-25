@@ -107,6 +107,11 @@ TOPICS = (
         ("Checking on lemons: `lemon doctor`",),
     ),
     Topic(
+        "send-file",
+        "show your user an image or file on your page in the stand",
+        ("Sending your user a file",),
+    ),
+    Topic(
         "restore",
         "bring back every lemon lost when tmux died or a harness crashed",
         ("Restoring a lost tmux layout",),

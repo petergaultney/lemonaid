@@ -24,6 +24,7 @@ from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
 from ..pages import state, store
 from ..pages.comments import log
+from ..send_file import log as sent_log
 from . import (
     attachments,
     brief_asks,
@@ -278,7 +279,7 @@ def mark(channel: str) -> str:
         if brief
         else ""
     )
-    return f"{talked}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}|{unreachable.reason(row)}"
+    return f"{talked}{sent_log.mark(channel)}|{written}|{shown}|{turns.mid_turn(row, time.time())}|{row.is_unread}|{unreachable.reason(row)}"
 
 
 _read: dict[str, tuple[str, list[conversation.entry.Entry]]] = {}  # by channel, with its mark
@@ -306,9 +307,9 @@ def entries(channel: str) -> list[conversation.entry.Entry]:
     with db.connect() as conn:
         row = db.get_by_channel(conn, channel, unread_only=False)
     try:
-        return _unless_unchanged(row) if row else []
+        return sent_log.merged(channel, _unless_unchanged(row)) if row else []
     except OSError:
-        return []
+        return sent_log.merged(channel, [])
 
 
 def talk(channel: str) -> dict:
@@ -319,13 +320,13 @@ def talk(channel: str) -> dict:
         return {"error": f"No live lemon on {channel}"}
 
     try:
-        entries, problem = _unless_unchanged(row), ""
+        entries, problem = sent_log.merged(channel, _unless_unchanged(row)), ""
         if row.channel.startswith(sessions.PREFIX):
             entries = conversation.openclaw.with_failures(
                 entries, sessions.session_key(row.channel)
             )
     except OSError as error:
-        entries, problem = [], str(error)
+        entries, problem = sent_log.merged(channel, []), str(error)
     shown, kept = sent_attachments.of(channel, entries)
     return {
         "entries": shown,
