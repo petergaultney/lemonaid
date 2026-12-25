@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from ... import go
-from ...config import Config
+from ...config import Config, grove_trees
 from ...inbox import db
 from ...inbox.tui.live import inbox_frame
 from ..draw import card
@@ -19,7 +19,7 @@ from ..kinds import choosing
 from ..layout import arrange, landmarks, state
 from ..model import Block
 from ..tui.frame import Grove
-from . import blocks, digits, inputs, lemon_cards, tree_kinds
+from . import blocks, digits, inputs, lemon_cards
 
 
 def home(saved: dict[str, Any]) -> str:
@@ -40,7 +40,7 @@ def _blocks(
         hold=config.tui.grove_number_hold_days * 86400.0,
         half_life=config.tui.unread_half_life_hours * 3600.0,
     )
-    return choosing.grown(found, choosing.kinds(tree_kinds.chosen(saved, config.tui.grove_trees)))
+    return choosing.grown(found, choosing.kinds(grove_trees()))
 
 
 def _arranged(
