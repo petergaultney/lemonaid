@@ -37,7 +37,15 @@ def test_lemons_in_one_directory_ask_claude_once(monkeypatch, tmp_path):
         first
         == second
         == {
-            "commands": [{"text": "/compact", "hint": "", "about": "Free up context", "note": ""}],
+            "commands": [
+                {
+                    "text": "/compact",
+                    "hint": "",
+                    "about": "Free up context",
+                    "note": "",
+                    "choices": [],
+                }
+            ],
             "problem": "",
         }
     )

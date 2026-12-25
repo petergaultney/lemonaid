@@ -778,12 +778,32 @@ const slash = window.groveSlash($("text"), async () => shownView?.how === "mail"
 // What you send leaves the box at once and shows in the log as sending. Refused, it says why and its
 // text and files come back to the box; with no answer, it may have arrived, so it stays in the log
 // as unsure, and its text comes back to the box only if the next read of the conversation lacks it.
+// "/model <name>" switches the lemon's model itself, where lemonaid can: typed in, it would stop at a
+// picker or a confirmation only its terminal shows. Refused, it stays in the box to correct.
+const switchModel = async (text, name) => {
+  $("said").textContent = name ? `switching to ${name}...` : "";
+  try {
+    const {problem, said} = await call("switch_model", [channel, name]);
+    $("said").textContent = problem ? `not switched: ${problem}` : said;
+    if (!problem && $("text").value === text) {
+      $("text").value = "";
+      $("text").dispatchEvent(new Event("input"));  // which keeps the draft and closes the command menu
+    }
+  } catch (error) {
+    $("said").textContent = `${error}; its model may have changed`;
+  }
+  refresh();
+};
 let sends = 0;
 const post = async () => {
   if (attached.busy()) { $("said").textContent = "wait for the files to finish uploading"; return; }
 
   const text = $("text").value, files = attached.files(), ids = attached.ids();
   if (!text.trim() && !ids.length) return;
+
+  const model = shownView?.switches && text.trim().match(/^\/model(?:\s+(.*))?$/);
+  if (model && ids.length) { $("said").textContent = "/model takes no files; remove them to switch its model"; return; }
+  if (model) return switchModel(text, model[1] || "");
 
   const sent = {key: `${Date.now()}-${sends += 1}`, text, files, at: Date.now(), seen: matching(text, lastEntries), exactly: matching(text, lastEntries, true), sending: true};
   const settle = change => {

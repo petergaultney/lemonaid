@@ -17,6 +17,8 @@ _CLAUDE = "\u276f"
 _MARKED = re.compile(r"\s*([\u276f\u203a])\s?(.*)")
 _CHOICE = re.compile(r"\s*\d+\.\s")
 _RULE = re.compile(r"\s*\u2500")
+_TITLED_RULE = re.compile(r"\s*\S.*\s\u2500+\s*")
+_DIALOG_END = re.compile(r"\besc to cancel$", re.IGNORECASE)
 _INDENT = "  "  # a continuation line's, under the marker and its space
 _FOOTER_LINES = 4  # at most, under Codex's composer
 
@@ -25,9 +27,22 @@ def _blank(line: str) -> bool:
     return not line.strip()
 
 
-def _claude_box(above: str, below: abc.Sequence[str]) -> list[str] | None:
-    """The continuation lines of a Claude composer, which has a rule above and one below."""
-    if not _RULE.match(above):
+def opens(line: str) -> bool:
+    """Whether *line* is the rule over a Claude composer. Claude writes the session's title in it,
+    and a title as wide as the terminal leaves only the rule's right end."""
+    return bool(_RULE.match(line) or _TITLED_RULE.fullmatch(line))
+
+
+def _dialog_over(above: abc.Sequence[str]) -> bool:
+    """Whether a dialog's footer, which a narrow terminal wraps, ends the lines *above* a composer."""
+    shown = [line.strip() for line in above if not _blank(line)]
+    return bool(_DIALOG_END.search(" ".join(shown[-2:])))
+
+
+def _claude_box(above: abc.Sequence[str], below: abc.Sequence[str]) -> list[str] | None:
+    """The continuation lines of a Claude composer, which has a rule above and one below. Mid-turn,
+    Claude draws a dialog a command opened, which takes every key, over a composer it leaves shown."""
+    if not above or not opens(above[-1]) or _dialog_over(above[:-1]):
         return None
 
     end = next((i for i, line in enumerate(below) if _RULE.match(line)), None)
@@ -80,7 +95,8 @@ def draft(screen: str) -> str | None:
     at, found = marked[-1]
     above, below = drawn[at - 1] if at else "", drawn[at + 1 :]
     if found[1] == _CLAUDE:
-        box = _claude_box(above, below)
+        # Claude indents a draft's later lines, so an indented marker is text pasted into one.
+        box = _claude_box(drawn[:at], below) if drawn[at].startswith(_CLAUDE) else None
     elif _RULE.match(above) and not _CHOICE.match(found[2]):
         box = _codex_ruled_box(above, below)
     else:

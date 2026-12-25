@@ -73,10 +73,12 @@ def _start() -> None:
 
 
 class Connection:
-    def __init__(self, socket: Path) -> None:
+    def __init__(self, socket: Path, experimental: bool = False) -> None:
         self._ws = websocket_client.unix_connect(str(socket), open_timeout=_TIMEOUT)
         self._ids = 0
-        self.ask("initialize", {"clientInfo": {"name": "lemonaid", "version": "0"}})
+        client = {"clientInfo": {"name": "lemonaid", "version": "0"}}
+        capabilities = {"capabilities": {"experimentalApi": True}} if experimental else {}
+        self.ask("initialize", {**client, **capabilities})
         self._ws.send(json.dumps({"method": "initialized"}))
 
     def ask(self, method: str, params: dict[str, ty.Any]) -> dict[str, ty.Any]:
@@ -102,8 +104,11 @@ class Connection:
 
 
 @contextlib.contextmanager
-def connected(address: str, start: bool = True) -> abc.Iterator[Connection]:
+def connected(
+    address: str, start: bool = True, experimental: bool = False
+) -> abc.Iterator[Connection]:
     """A connection to the daemon at *address*, starting the daemon first if *start*.
+    *experimental* asks for the requests Codex may still change, which it refuses otherwise.
 
     Raises Unreachable, or Refused when the daemon answers a request with an error.
     """
@@ -115,7 +120,7 @@ def connected(address: str, start: bool = True) -> abc.Iterator[Connection]:
         _start()
 
     try:
-        connection = Connection(socket)
+        connection = Connection(socket, experimental)
     except (OSError, TimeoutError, websocket_errors.WebSocketException) as error:
         raise Unreachable(f"could not reach the Codex daemon at {socket}: {error}") from error
 
@@ -241,6 +246,17 @@ def interrupt(address: str, thread: str) -> bool:
         # An empty turnId interrupts whichever turn runs, or none.
         connection.ask("turn/interrupt", {"threadId": thread, "turnId": ""})
     return True
+
+
+def set_model(address: str, thread: str, model: str, effort: str) -> None:
+    """Run *thread*'s next turn, and those after it, on *model*. A terminal showing the thread
+    follows. Codex takes any name here and fails the turn on a wrong one, so check it first."""
+    with connected(address, experimental=True) as connection:
+        connection.ask(
+            "thread/settings/update",
+            {"threadId": thread, "model": model, **({"effort": effort} if effort else {})},
+        )
+    _log.info("set thread %s on %s to %s", thread, address, model)
 
 
 def wait_unloaded(address: str, thread: str, timeout: float) -> None:

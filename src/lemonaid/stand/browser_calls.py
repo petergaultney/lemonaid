@@ -22,6 +22,7 @@ from . import (
     drafts,
     group_edit,
     lemon,
+    models,
     note_ticks,
     pages,
     questions,
@@ -152,6 +153,9 @@ class WebApi(api.Api):
 
     def say(self, channel: str, text: str, attached: abc.Sequence[str] = ()) -> str:
         return lemon.say(channel, text, self._shared.config, attached)
+
+    def switch_model(self, channel: str, name: str) -> dict:
+        return models.switch(channel, str(name), self._shared.config)
 
     def draft(self, channel: str) -> str:
         return drafts.of(channel)
@@ -306,6 +310,7 @@ CALLS = frozenset(
         "stump_drop",
         "stump_refusal",
         "switch",
+        "switch_model",
         "talk",
         "usage",
         "usage_cached",
