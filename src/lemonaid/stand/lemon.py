@@ -11,9 +11,9 @@ import time
 from collections import abc
 from pathlib import Path
 
-from .. import conversation, groups
+from .. import conversation, groups, status_registry
 from ..brief import attached, family, identity, pr, render, target
-from ..config import Config
+from ..config import Config, brief_statuses
 from ..doc_plugins import configured
 from ..front_end import interface, location, openclaw_chat, pick, reach
 from ..grove import model
@@ -230,6 +230,7 @@ def view(
         "name": row.name or channel,
         "brief_path": path,
         "status": own.state if own else "",
+        "statuses": status_registry.shown(brief_statuses()),
         "party": own.party if own else "",
         "brief_id": identity.brief_name(own.lemon_id) if own and own.lemon_id else "",
         "pinned": pinned,

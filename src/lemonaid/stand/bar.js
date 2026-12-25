@@ -2,7 +2,6 @@
 // for, the pinned ones in the inbox's order and then the ones that last had a message. The page puts
 // a <nav id="nav"> last in its body and draws into it.
 (() => {
-  const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", outside:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
   const RECENT = "lemonaid-recent";  // the bar's unpinned places, by channel, on this device
   const SLOT = 88;  // a bar button's narrowest, with its gap
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
@@ -31,10 +30,10 @@
     const shown = lemons(blocks, pins, Math.max(2, Math.min(7, Math.floor((innerWidth - 80) / SLOT))));
     const buttons = shown.map(l => !l ? "<span></span>"
       : l.bookmark ? `<span class="lemon bookmark" title="a bookmarked terminal"><span class="label">${esc(l.name)}</span></span>`
-      : `<a class="lemon${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold style="--status:${STATUS[l.status] || "transparent"}">${l.working ? '<i class="busy" title="mid-turn"></i>' : ""}${l.unread ? `<i class="badge" title="unread" style="background:${esc(l.fresh)}"></i>` : ""}<span class="label">${esc(l.emoji)}${esc(l.name)}</span></a>`);
+      : `<a class="lemon${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold style="--status:${window.groveStatuses.fill(l.status) || "transparent"}">${l.working ? '<i class="busy" title="mid-turn"></i>' : ""}${l.unread ? `<i class="badge" title="unread" style="background:${esc(l.fresh)}"></i>` : ""}<span class="label">${esc(l.emoji)}${esc(l.name)}</span></a>`);
     const button = `<a class="home${home ? "" : " none"}" href="#" title="${esc(home)}" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a>`;
     return {html: [button, ...buttons].join(""), lemons: shown};
   };
 
-  window.groveBar = {STATUS, draw};
+  window.groveBar = {draw};
 })();

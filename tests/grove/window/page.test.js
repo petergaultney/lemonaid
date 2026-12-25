@@ -9,6 +9,7 @@ const vm = require("node:vm");
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const keys = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/keys.js"), "utf8");
 const {lemonKey} = require("../../../src/lemonaid/grove/window/static/keys.js");
+const {groveStatuses} = require("./statuses_stand_in.js");
 const source = name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 
 function searching() {
@@ -360,7 +361,7 @@ test("a toast goes after its time, and a newer one gets its own time", () => {
 function listing(more = {}, real = []) {
   const painted = [];
   const context = {
-    CW: 8, RH: 16, BG: "#0d1117", TEXT: "#e6ebf2", STATUS: {done: "#6f9fe0", blocked: "#ffd60a"}, ASKS: ["blocked"], flipped: false, listMarks: [],
+    CW: 8, RH: 16, BG: "#0d1117", TEXT: "#e6ebf2", groveStatuses: groveStatuses(), flipped: false, listMarks: [],
     ctx: {fillRect: () => {}}, listHeight: () => 52, BOX_IN: 1, drawBox: () => {}, mix: a => a, frame: () => {}, boxEdge: () => "", unreadColor: l => l.fresh_text, shownStatus: l => l.status,
     drawTag: (_b, _t, x, y, parts) => painted.push([parts.key + parts.body, "", x, y]), otherPage: (l, x, _right, y) => painted.push(["other page", "", x, y]),
     lemonKey, txt: (text, x, y, color) => painted.push([text, color, x, y]), ...more,
@@ -455,7 +456,7 @@ for (const many of [12, 20]) test(`each of ${many} lemons in a tree opened on a 
   const lemons = Array.from({length: many}, (_, i) => ({channel: `claude:${i}`, name: `lemon ${i}`, status: "merge"}));
   const tree = {key: "t", label: "billing", letter: "t", lemons};
   const context = {
-    W: () => 500, H: () => 269, RH: 18, CW: 9, BG: "#000", TEXT: "#fff", TAG: "#333", STATUS: {}, ASKS: ["merge"],
+    W: () => 500, H: () => 269, RH: 18, CW: 9, BG: "#000", TEXT: "#fff", TAG: "#333", groveStatuses: groveStatuses(),
     view: {treeZ: 1}, hits: [], focus: {digit: "6", key: "t"}, lemonKey,
     ctx: {fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}},
     focused: () => ({b: {digit: "6", group: many === 20 ? "billing" : ""}, t: tree, each: () => tree}),
@@ -637,7 +638,7 @@ test("a block keeps the view when its group trades digits", async () => {
   const context = {
     zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: null,
     drag: null, moving: null, draw: () => {}, landed: () => {}, keptZoom: () => null,
-    goTo: digit => shown.push(digit), JSON, Set, Object,
+    goTo: digit => shown.push(digit), JSON, Set, Object, groveStatuses: groveStatuses(),
     window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], kinds: {}, open: [], named: []})}}},
   };
   vm.createContext(context);
@@ -734,7 +735,7 @@ test("a refresh that moves the zoomed block leaves select mode, so a half-made c
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
     zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: {comma: true}, typed: "",
-    drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object,
+    drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object, groveStatuses: groveStatuses(),
     window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], kinds: {}, open: [], named: []})}}},
   };
   vm.createContext(context);
@@ -748,7 +749,7 @@ test("a packhouse bay draws lemons of a kind with only one sprite, in the middle
   const drawn = [], sprite = ["hf", "fs"], noop = () => {};
   const tree = {key: "t", label: "ada", letter: "a", lemons: [{}, {}], kind: {fruit: {sprites: [sprite]}}};
   const context = {
-    zoomed: null, CW: 8, RH: 16, YS: 2, view: {k: 8}, sx: x => x, sy: y => y, hits: [], STATUS: {}, ROOF: "", BG: "", FLOOR: "", TEXT: "", TAG: "",
+    zoomed: null, CW: 8, RH: 16, YS: 2, view: {k: 8}, sx: x => x, sy: y => y, hits: [], groveStatuses: groveStatuses(), ROOF: "", BG: "", FLOOR: "", TEXT: "", TAG: "",
     ctx: {fillRect: noop}, mix: noop, frame: noop, txtAt: noop, worst: () => "",
     drawPixels: (x, y, px, color, flip, shape) => drawn.push({y, h: shape.length * px, shape}),
   };
@@ -776,4 +777,26 @@ test("a bare tree is drawn in its kind's bark, and a kind with an outline leaves
   const round = drawn([]), snag = drawn([[0, 0.05], [1, 0.6]]);
   assert.ok(snag.top < round.top - 3);
   assert.ok([round, snag].every(d => d.seen.has("lit") && d.seen.has("dark")));
+});
+
+test("a lemon's key and its status word take the colors the config gives its status", () => {
+  const {draw, painted} = listing({groveStatuses: groveStatuses([{name: "blocked", fill: "#ffffff", text: "#fafafa", on_fill: "#000000", rank: 20}, {name: "done", fill: "#285995", text: "#6f9fe0", on_fill: "#ffffff", rank: 1000}])});
+  const row = {status: "blocked", brief_id: "RiverOak", age: "4m ago"};
+
+  draw({key: "k", letter: "a", label: "billing", lemons: [{...row, name: "billing"}, {...row, name: "Review"}]});
+  assert.equal(painted.find(([text]) => text === ".a1")[1], "#fafafa");
+  assert.ok(painted.filter(([text]) => text === "blocked ").every(([, color]) => color === "#fafafa"));
+});
+
+test("a tree's tag writes its key's status and its name in the ink the config gives the status's fill", () => {
+  const painted = [];
+  const context = {
+    CW: 8, RH: 16, BG: "#000", TEXT: "#e6ebf2", TAG: "#4a5260", PULSE_DEPTH: 0.45, flipped: false, zoomed: null, ctx: {fillRect() {}}, mix: a => a, phase: () => 0,
+    worst: () => "merge", txt: (text, x, y, color, fill) => painted.push([text, color, fill]),
+    groveStatuses: groveStatuses([{name: "merge", fill: "#1b5e20", text: "#43a047", on_fill: "#ffffff", rank: 40}]),
+  };
+  vm.createContext(context);
+  vm.runInContext(source("drawTag"), context);
+  context.drawTag({}, {lemons: [{status: "merge"}]}, 0, 0, {key: " a ", body: " billing "});
+  assert.deepEqual(painted.find(([text]) => text === " billing ").slice(1), ["#ffffff", "#1b5e20"]);
 });

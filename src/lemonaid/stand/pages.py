@@ -106,7 +106,7 @@ def _phone(
     here = resources.files(__package__)
     scripts = "\n".join(
         [
-            *(page.static_text(each) for each in ("attention.js", *window_own)),
+            *(page.static_text(each) for each in ("attention.js", "statuses.js", *window_own)),
             *(
                 here.joinpath(each).read_text()
                 for each in ("edit.js", "talks.js", "header_attention.js", *own)

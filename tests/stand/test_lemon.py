@@ -53,6 +53,7 @@ def test_view_shows_the_brief_and_how_text_goes_in(worker):
     assert "<span style=" in shown["brief"]["sections"][0]["card"]
     assert shown["pinned"] is False
     assert shown["brief"]["digest"] == vault_notes.digest(worker.read_text())
+    assert "blocked" in {s["name"] for s in shown["statuses"]}  # the header's colors
 
 
 def test_a_lemon_with_no_brief_gets_the_card_one_with_a_brief_gets():

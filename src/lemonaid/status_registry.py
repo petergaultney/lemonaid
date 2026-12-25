@@ -209,3 +209,11 @@ def attention(statuses: abc.Iterable[Status]) -> frozenset[str]:
 def yours(statuses: abc.Iterable[Status]) -> frozenset[str]:
     """The statuses that mean the user moves next."""
     return frozenset(s.name for s in statuses if s.yours)
+
+
+def shown(statuses: abc.Iterable[Status]) -> list[dict[str, str | int]]:
+    """*statuses* as the web pages draw them (`grove/window/static/statuses.js`)."""
+    return [
+        {"name": s.name, "fill": s.fill, "text": s.text, "on_fill": s.on_fill, "rank": s.rank}
+        for s in statuses
+    ]

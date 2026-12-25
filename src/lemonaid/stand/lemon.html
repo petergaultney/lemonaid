@@ -191,7 +191,7 @@ li:has(> .tick:first-child) { list-style:none; margin-left:-1.3em; }
 pre.drawn { white-space:pre-wrap; margin:0 0 12px; font-size:inherit; font-family:var(--mono); line-height:1; font-variant-ligatures:none; letter-spacing:0; background:none; padding:0; overflow:visible; }
 #brief pre.drawn a { color:inherit; }
 #brief .session { background:#2b3a55; color:#e6ebf2; font-weight:700; text-align:center; margin:0 0 10px; padding:1px 0; }
-#brief .needs blockquote { border-left:3px solid #e3cf65; color:#e3cf65; margin:0 0 12px; padding:2px 10px; background:#14161b; }
+#brief .needs blockquote { border-left:3px solid var(--needs); color:var(--needs); margin:0 0 12px; padding:2px 10px; background:#14161b; }
 #brief .needs.held blockquote { border-left-color:#5a6270; color:#8b93a1; }
 #brief .files { color:#7c8696; }
 #brief hr { border:0; border-top:1px solid #3a4250; margin:12px 0; }
@@ -592,8 +592,11 @@ const showView = v => {
   $("group").style.setProperty("--group", v.color || "");
   $("status").textContent = shownStatus(v, 14) || "";
   $("status").title = v.status === "outside" && v.party ? `outside: waiting on ${v.party}` : "";
-  const tone = {alert: "#e5534b", blocked: "#ffd60a", merge: "#5fbf6a", approve: "#a98bff", outside: "#a8794f", running: "#39c5d8", done: "#4a86f0"}[v.status] || "";
+  groveStatuses.take(v.statuses);
+  const tone = groveStatuses.fill(v.status);
   $("status").style.background = tone;
+  $("status").style.color = tone ? groveStatuses.onFill(v.status) : "";
+  root.setProperty("--needs", groveStatuses.text("blocked"));  // the brief's Needs, in the color of the status it asks for
   document.querySelector("header").style.borderBottomColor = tone || "transparent";
   if (tone) document.documentElement.style.setProperty("--status", tone); else document.documentElement.style.removeProperty("--status");
   $("bid").textContent = v.brief_id || "";

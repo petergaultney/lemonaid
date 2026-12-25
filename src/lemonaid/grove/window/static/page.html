@@ -54,6 +54,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 <div id="menu"></div>
 <div id="dialog"></div>
 <div id="groves-panel"></div>
+<script src="statuses.js"></script>
 <script src="layout.js"></script>
 <script src="footing.js"></script>
 <script src="short_labels.js"></script>
@@ -65,10 +66,8 @@ window.onerror = (m, src, line, col) => { try { window.pywebview.api.log(`error 
 // ---- palette and ports of the terminal grove's shapes (src/lemonaid/grove/draw/) ----
 const BG = "#0b0e13", TEXT = "#e6ebf2", TAG = "#4a5260", TRUNK = "#8a6239", TRUNK_SHADE = "#5a3c24", OUTLINE = "#14241a";
 const GOLD = "#e0b84c";  // an ornament's cap
-const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", outside:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
 const shortParty = (party, room) => { if (party.length <= room) return party; const first = party.split(/\s+/)[0]; return first.length <= room ? first : first.slice(0, room - 1) + "…"; };  // an `outside` lemon's status shows who it waits on
 const shownStatus = (l, room) => l.status === "outside" && l.party ? shortParty(l.party, room) : l.status;
-const RANK = ["alert", "blocked", "merge", "approve", "outside", "running", "done"];
 const FLOOR = "#1d1f24", ROOF = "#7a3b2e";
 
 const seedOf = t => t._seed ?? (t._seed = wordHash(t.key) % 9973);
@@ -178,7 +177,7 @@ let search = null, pending = null, searchAsked = 0;  // searchAsked: the last se
 // `Tab`'s select mode: `treeKey`'s state, or {partial} for a block number only begun, what's typed toward a choice, and the view it began in
 let selecting = null, selectFrom = null;
 let listMarks = [];  // what drawList drew that a click reaches, a lemon's row or a PR, in the list's own pixels
-const worst = t => RANK.find(s => t.lemons.some(l => l.status === s)) || "";
+const worst = t => groveStatuses.order().find(s => t.lemons.some(l => l.status === s)) || "";
 const sx = x => (x - view.x) * view.k, sy = y => (y - view.y) * view.k * YS;
 
 let DPR = 1, fitW = 0, fitH = 0;  // the scale and window size the canvas was fitted to; neither is announced reliably
@@ -651,7 +650,7 @@ function drawTree(b, t, cx, cy, scale) {
     const far = ([i, j]) => Math.hypot(x0 + (i + 0.5) * px - tx, y0 + (j + 0.5) * px - ty);
     const [ci, cj] = solid.reduce((best, c) => far(c) < far(best) ? c : best, solid[0] || [Math.round((tx - x0) / px), Math.round((ty - y0) / px)]);
     const lx = x0 + ci * px, ly = y0 + cj * px;
-    const base = l.jump_problem ? "#8b949e" : STATUS[l.status] || "#b4bcc6", flip = noise(seed, 20 + i) < 0.5;
+    const base = l.jump_problem ? "#8b949e" : groveStatuses.text(l.status) || "#b4bcc6", flip = noise(seed, 20 + i) < 0.5;
     // A lemon's cells are a little smaller than the leaves', so it doesn't crowd its tree.
     const size = 1 + Math.floor(noise(seed, 30 + i) * (sprites.length - 1)) - (spots[i][1] < -0.4 ? 1 : 0), shape = spriteAt(sprites, size), lp = 0.68 * px;
     // It meets the leaves with no outline but underneath, where a dark one wraps a row or two up its
@@ -737,13 +736,13 @@ function drawFocus() {
   txtAt(title, CW, top, "#0b0e13", f.b.color || "#8b949e", 800, k);
   if (named) hits.push({x: CW, y: top, w: cw * title.length, h: RH * k, block: f.b, ground: true, blockMenu: true});
   f.t.lemons.forEach((l, j) => {
-    const x = CW + colW * Math.floor(j / per), right = x + colW - CW, ry = top + rh * (j % per + 1.3), fruit = box.fruit.find(fr => fr.lemon === l), c = STATUS[l.status] || "#9aa3ad";
-    const key = lemonKey(f.t.letter, j), ask = ASKS.includes(l.status) ? shownStatus(l, 10) : "";
+    const x = CW + colW * Math.floor(j / per), right = x + colW - CW, ry = top + rh * (j % per + 1.3), fruit = box.fruit.find(fr => fr.lemon === l), c = groveStatuses.text(l.status) || "#9aa3ad";
+    const key = lemonKey(f.t.letter, j), ask = groveStatuses.asks(l.status) ? shownStatus(l, 10) : "";
     if (fruit) {
       ctx.strokeStyle = mix(c, BG, 0.4); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(fruit.x + fruit.w / 2, fruit.y + fruit.h / 2); ctx.lineTo(x - CW * 0.4, ry + RH * k / 2); ctx.stroke();
     }
-    txtAt(` ${key || " "} `, x, ry, ask ? "#0b0e13" : TEXT, ask ? c : TAG, 800, k);
+    txtAt(` ${key || " "} `, x, ry, ask ? groveStatuses.onFill(l.status) : TEXT, ask ? groveStatuses.fill(l.status) : TAG, 800, k);
     txtAt(l.unread ? "◉" : l.status === "done" ? "∘" : "●", x + cw * (key.length + 3), ry, l.unread ? l.fresh || "#f2d94e" : c, null, 800, k);
     const at = key.length + 5, room = Math.floor((right - x) / cw) - at - (ask ? ask.length + 1 : 0), name = (l.emoji ? l.emoji + " " : "") + (l.name || l.session);
     txtAt(name.length > room ? name.slice(0, Math.max(0, room - 1)) + "…" : name, x + cw * at, ry, TEXT, null, 700, k);
@@ -842,11 +841,11 @@ function drawStump(stump, cx, cy, k) {
 function drawTag(b, t, x, y, parts) {
   if (t.lemons[0]?.pinned && !(flipped && !zoomed)) { ctx.fillStyle = "#c9d1d9"; ctx.fillRect(x - CW * 0.6, y + RH * 0.15, CW * 0.45, RH * 0.7); }  // the main lemon is pinned
   const s = worst(t), working = t.lemons.some(l => l.working);
-  const fill = STATUS[s] && working ? mix(STATUS[s], BG, PULSE_DEPTH * 0.7 * phase()) : STATUS[s];
-  if (!parts.body) return txt(parts.key, x, y, "#0b0e13", fill || "#9aa3ad", 800);
+  const shade = groveStatuses.fill(s), fill = shade && working ? mix(shade, BG, PULSE_DEPTH * 0.7 * phase()) : shade;
+  if (!parts.body) return txt(parts.key, x, y, shade ? groveStatuses.onFill(s) : "#0b0e13", fill || "#9aa3ad", 800);
   txt(parts.key, x, y, "#0b0e13", s ? "#e6ebf2" : "#9aa3ad", 800);
 
-  txt(parts.body, x + parts.key.length * CW, y, fill ? "#0b0e13" : TEXT, fill || TAG, 700);
+  txt(parts.body, x + parts.key.length * CW, y, fill ? groveStatuses.onFill(s) : TEXT, fill || TAG, 700);
 }
 
 // A row's other page, as the terminal's (draw/lemon_pages.py, `where_and_context`): its PRs and branch,
@@ -887,8 +886,8 @@ function titleTxt(s, x, y, color, bg, weight) {
 }
 // The columns a list's row ends in: its status when that asks for something, its Brief-ID and how long ago it reported.
 function listColumns(l, right, y, put = txt) {
-  const status = ASKS.includes(l.status) && shownStatus(l, 8);
-  if (status) put(status.length === 7 ? `${status} ` : status, right - CW * 25, y, STATUS[l.status], null, 700);  // up to the Brief-ID, with no speck of a title's line between
+  const status = groveStatuses.asks(l.status) && shownStatus(l, 8);
+  if (status) put(status.length === 7 ? `${status} ` : status, right - CW * 25, y, groveStatuses.text(l.status), null, 700);  // up to the Brief-ID, with no speck of a title's line between
   put((l.brief_id || "").slice(0, 10), right - CW * 16, y, "#7c8696", null, 500);
   const [age, color, bubble] = ageText(l);
   put(age, right - CW * age.length, y, color, bubble, 600);
@@ -896,7 +895,7 @@ function listColumns(l, right, y, put = txt) {
 // A tree's lemon list: its tag, which is its main lemon's row too, then a row for each other lemon, all in the
 // same columns: key, name, an unread mark, status, Brief-ID, age.
 // The columns a row's end takes, and the box's sides: what is left is its key, name and unread mark.
-const rowEnd = l => BOX_IN + 1.5 + (ASKS.includes(l.status) ? 26 : 17);
+const rowEnd = l => BOX_IN + 1.5 + (groveStatuses.asks(l.status) ? 26 : 17);
 // A list's title: its key as wide as the widest key under it, and its name cut where the rest of its row starts.
 function listTitle(t, parts, cols) {
   const main = t.lemons[0], links = 21 + (main.prs || []).reduce((sum, [number]) => sum + number.length + 2, 0);  // the other page's model and context use, and every PR
@@ -918,7 +917,7 @@ function drawList(b, t, x, y, w, parts) {
     const ly = y + RH * (i + 1);
     listMarks.push({x: x + CW / 2, y: ly, w: bw - CW, h: RH, lemon: l});
     if (l.pinned) { ctx.fillStyle = "#c9d1d9"; ctx.fillRect(left - CW * 0.6, ly + RH * 0.15, CW * 0.45, RH * 0.7); }  // as `drawTag` marks the main lemon's
-    txt(lemonKey(t.letter, i + 1), left, ly, STATUS[l.status] || "#c9d1d9", null, 800);  // as the terminal grove colors it
+    txt(lemonKey(t.letter, i + 1), left, ly, groveStatuses.text(l.status) || "#c9d1d9", null, 800);  // as the terminal grove colors it
     if (flipped) return otherPage(l, names, right, ly);
 
     const whole = l.name || l.session, icon = l.emoji ? 2 : 0, room = Math.max(1, cols - rowEnd(l) - parts.key.length - 1 - icon - (l.unread ? 2 : 0));
@@ -973,10 +972,10 @@ function drawHouse(b, P, k0) {
     trees.slice(0, room).forEach((t, i) => {
       const by = y + RH * 1.2 + rh * (spaced ? (t.bay ?? i) * 2 : trees.length * 2 - 1 <= room ? i * 2 : i), bx = x + cw * 1.5;
       const s = worst(t), cap = ` ${b.digit}${t.letter} `, dots = t.lemons.length * 2;
-      txtAt(cap, bx, by, s ? "#0b0e13" : TEXT, STATUS[s] || TAG, 800, k);
+      txtAt(cap, bx, by, groveStatuses.fill(s) ? groveStatuses.onFill(s) : TEXT, groveStatuses.fill(s) || TAG, 800, k);
       const room2 = Math.floor(w / cw) - cap.length - dots - 5, label = t.label.length > room2 ? t.label.slice(0, room2 - 1) + "…" : t.label;
       txtAt(label, bx + (cap.length + 1) * cw, by, TEXT, null, 700, k);
-      const lp = 0.68 * Math.max(2, Math.round(rh / 7)), base = l => STATUS[l.status] || "#9aa3ad";
+      const lp = 0.68 * Math.max(2, Math.round(rh / 7)), base = l => groveStatuses.text(l.status) || "#9aa3ad";
       const shape = spriteAt(t.kind.fruit.sprites, 1);
       t.lemons.forEach((l, j) => drawPixels(Math.round(x + w - cw * (dots + 1.5 - 2 * j)), Math.round(by + (rh - shape.length * lp) / 2), lp, base(l), false, shape));
       hits.push({x: bx, y: by, w: w - 3 * cw, h: rh, block: b, tree: t});
@@ -1201,7 +1200,7 @@ function status() {
   else if (pending?.sigil || pending?.letter) where.textContent = `> ${zoomed} .${pending.comma ? "," : ""}${pending.letter}${pending.number}   ${pending.letter ? "the lemon's place: 1 for the second, 0a for the eleventh" : "a tree's letter for its other lemons, or . again to refit"}`;
   else if (pending) where.textContent = `> ${zoomed} ,   a tree's letter, for a tree past the 25th`;
   else where.textContent = b ? `> ${b.digit} · ${b.group || b.home || (isHouse(b) ? "packhouse" : "no group")}${shortHint(b)}` : "> type a block number";
-  document.getElementById("legend").innerHTML = ["alert", "blocked", "running", "merge", "outside"].map(s => `<span style="color:${STATUS[s]}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
+  document.getElementById("legend").innerHTML = groveStatuses.order().filter(s => s !== "done" && s !== "approve").map(s => `<span style="color:${groveStatuses.text(s)}">●</span> ${s}`).join("  ") + `  <span style="color:#9aa3ad">●</span> idle`;
 }
 
 // The search's prompt line: its text, and the chosen match by its key, as `2.s1`, and name.
@@ -1219,7 +1218,7 @@ function showCard(e, b, t) {
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const key = t.key !== t.label ? ` <span style="color:#7c8696">${esc(t.key)}</span>` : "";
   card.innerHTML = `<div><b>${b.digit}${esc(t.letter)}</b> ${esc(t.label)}${key}</div>` + t.lemons.map((l, j) =>
-    `<div style="color:${STATUS[l.status] || '#9aa3ad'}">${esc(t.letter)}${j || ""} ${esc(l.status || "·")}${l.party ? " " + esc(l.party) : ""} ${esc(l.brief_id)} <span style="color:#e6ebf2">${esc(l.name)}</span> · ${esc(l.model)} ${esc(l.context)} · ${esc(l.age)}${l.jump_problem ? " · no jump" : ""}</div>`).join("");
+    `<div style="color:${groveStatuses.text(l.status) || '#9aa3ad'}">${esc(t.letter)}${j || ""} ${esc(l.status || "·")}${l.party ? " " + esc(l.party) : ""} ${esc(l.brief_id)} <span style="color:#e6ebf2">${esc(l.name)}</span> · ${esc(l.model)} ${esc(l.context)} · ${esc(l.age)}${l.jump_problem ? " · no jump" : ""}</div>`).join("");
   card.dataset.tree = JSON.stringify(t);
   if (!e) return;  // the same tree's lines, where the card already is
 
@@ -1638,6 +1637,7 @@ window.groveData = async () => {
   const d = await window.pywebview.api.data();
   if (!d) return;
   d.blocks.forEach(b => [...b.trees, ...(b.stumps || [])].forEach(t => { t.kind = d.kinds[t.kind]; }));  // each tree, and bare tree, holds its own kind from here on
+  groveStatuses.take(d.statuses);
   window.groveGroves?.heard(d.named);
   const stood = zoomed && DATA?.blocks.find(b => b.digit === zoomed)?.group;
   const renumbered = stood && d.blocks.find(b => b.group === stood);  // a group traded digits: keep the block it showed

@@ -40,7 +40,7 @@ function shortHint(b) {
 }
 
 // What a line shows, [text, color, weight, background] each, a column between them.
-const statusText = l => isNamed(l) && [shownStatus(l, STATUS_COLS), STATUS[l.status], 700];
+const statusText = l => isNamed(l) && [shownStatus(l, STATUS_COLS), groveStatuses.text(l.status), 700];
 const idText = l => [(l.brief_id || "").slice(0, 10), "#7c8696", 500];
 const agePart = l => { const [age, color, bubble] = ageText(l); return [age, color, 600, bubble]; };
 // An age is up to three columns for most of a day, so a box keeps its width as one goes from `9m` to `10m`.
@@ -48,7 +48,7 @@ const ageCols = l => { const n = ageText(l)[0].length; return n && Math.max(3, n
 const present = parts => parts.filter(part => part && part[0]);
 const mainTexts = (l, folded, alone) => present([statusText(l), alone && idText(l), [foldedText(folded.length), "#aab3c2", 600]]);
 const otherTexts = l => present([l.emoji && [l.emoji, TEXT, 500], [shortName(l), l.hidden ? "#9aa3ad" : TEXT, 700], l.unread && ["◉", unreadColor(l), 800], statusText(l)]);
-const keyText = (t, {lemon: l, place}) => place && [lemonKey(t.letter, place), STATUS[l.status] || "#c9d1d9", 800];
+const keyText = (t, {lemon: l, place}) => place && [lemonKey(t.letter, place), groveStatuses.text(l.status) || "#c9d1d9", 800];
 const textCols = texts => texts.reduce((sum, [text]) => sum + text.length + 1, 0);
 // A label's box: `title` and then `rows`, a line each, {lemon, texts, id, age}, with its *id* and *age* in columns
 // at the right that every line shares, the ids starting `idFrom` columns before the ages end. The main lemon has a

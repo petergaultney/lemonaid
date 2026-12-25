@@ -93,15 +93,14 @@ body.in-group > header h1 { align-self:center; display:inline-flex; align-items:
 // A phone's grove: the groups, then the lemons of one, each opening its lemon's page. The group shown
 // is in the address, so the browser's back button leaves it, and coming back from a lemon's page by
 // its "grove" link shows the group that lemon was opened from.
-const STATUS = window.groveBar.STATUS;
-const RANK = ["alert", "blocked", "merge", "approve", "outside", "running", "done"];
 const OPEN = "lemonaid-group";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const named = b => b.group || b.home || "packhouse";  // block 0 is the home group's when one is set
 const lemonsOf = b => b.trees.flatMap(t => t.lemons);
 const calling = l => l.unread && (l.counts_unread ?? true);  // an unread lemon a group's count and age go by
-const ORDER = [...RANK.filter(s => s !== "done"), "", "done"];  // what a lemon asks for first, done last
-const rank = l => ORDER.indexOf(STATUS[l.status] ? l.status : "");
+const order = () => [...groveStatuses.order().filter(s => s !== "done"), "", "done"];  // what a lemon asks for first, done last
+const shownAs = l => groveStatuses.known(l.status) ? l.status : "";
+const rank = l => order().indexOf(shownAs(l));
 const remember = name => { try { name === null ? sessionStorage.removeItem(OPEN) : sessionStorage.setItem(OPEN, name); } catch {} };
 const remembered = () => { try { return sessionStorage.getItem(OPEN); } catch { return null; } };
 let DATA = null, PINS = [], drawn = "", inBar = [];  // inBar: the bar's lemons as last drawn  // PINS: the inbox's pinned channels, in its order
@@ -119,9 +118,9 @@ function opened() {
 function tally(b) {
   const lemons = lemonsOf(b), working = lemons.filter(l => l.working).length;
   const freshest = [...lemons].sort((x, y) => calling(y) - calling(x) || y.updated - x.updated)[0];
-  const chips = ORDER.map(s => [s, lemons.filter(l => (STATUS[l.status] ? l.status : "") === s).length])
+  const chips = order().map(s => [s, lemons.filter(l => shownAs(l) === s).length])
     .filter(([, n]) => n)
-    .map(([s, n]) => s ? `<span title="${s}" style="color:${STATUS[s]};background:${STATUS[s]}33;box-shadow:inset 0 0 0 1.5px ${STATUS[s]}">${n}</span>` : `<span class="idle" title="no status">○${n}</span>`);
+    .map(([s, n]) => s ? `<span title="${s}" style="color:${groveStatuses.text(s)};background:${groveStatuses.text(s)}33;box-shadow:inset 0 0 0 1.5px ${groveStatuses.text(s)}">${n}</span>` : `<span class="idle" title="no status">○${n}</span>`);
   return `<span class="chips">${working ? `<span class="busy" title="mid-turn"><i></i>${working}</span>` : ""}${chips.join("")}</span>${freshest ? ageCell(freshest, calling(freshest)) : ""}`;
 }
 
@@ -140,7 +139,7 @@ const ageOf = l => l.age === "just now" ? "now" : l.age.replace(/ ago$/, "");
 const ageCell = (l, counted = l.unread) => counted
   ? `<span class="age" style="background:${esc(l.fresh)};color:${esc(l.fresh_ink)}" title="unread">${esc(ageOf(l))}</span>`
   : `<span class="age" style="color:${esc(l.fresh_text)}">${esc(ageOf(l))}</span>`;
-const colorOf = l => STATUS[l.status] || "#9aa3ad";
+const colorOf = l => groveStatuses.text(l.status) || "#9aa3ad";
 // An `outside` status shows who it waits on: the full name when it fits, else the first word, cut to fit.
 const shortParty = (party, room) => { if (party.length <= room) return party; const first = party.split(/\s+/)[0]; return first.length <= room ? first : first.slice(0, room - 1) + "…"; };
 const shownStatus = (l, room) => l.status === "outside" && l.party ? shortParty(l.party, room) : l.status;
@@ -323,6 +322,7 @@ async function refresh() {
     const [r, p] = await Promise.all([ask("data"), ask("pins")]);
     if (!r.ok) throw new Error(`data: HTTP ${r.status}`);
     DATA = await r.json();
+    groveStatuses.take(DATA.statuses);
     window.groveGroves?.heard(DATA.named);
     if (p.ok) PINS = await p.json();
     offline = false;
@@ -414,7 +414,7 @@ window.groveHold(el => {
 });
 try {
   const kept = JSON.parse(localStorage.getItem(KEPT));
-  if (kept) { DATA = kept.data; PINS = kept.pins || []; keptAt = kept.at; reopen(); draw(); }
+  if (kept) { DATA = kept.data; groveStatuses.take(DATA.statuses); PINS = kept.pins || []; keptAt = kept.at; reopen(); draw(); }
 } catch {}
 const changes = new EventSource("api/changes");  // the server says when the grove changed (changes.py)
 changes.onmessage = refresh;
