@@ -17,7 +17,9 @@ def test_a_path_in_a_message_names_a_file_only_while_it_is_kept():
     paths = [each.path for each in attachments.found([kept, gone])]
     attachments.drop(gone)
 
-    _, found = sent_attachments.of([entry.Entry(entry.USER, f"look- {paths[0]}- {paths[1]}", "")])
+    _, found = sent_attachments.of(
+        "claude:1", [entry.Entry(entry.USER, f"look- {paths[0]}- {paths[1]}", "")]
+    )
 
     assert found == [kept]
 
@@ -30,10 +32,11 @@ def test_a_message_recorded_by_name_takes_the_files_noted_with_its_send():
     two = (("a.png", 3), ("a.png", 3))
 
     shown, found = sent_attachments.of(
+        "claude:1",
         [
             entry.Entry(entry.USER, "", "", files=two, send=key),
             entry.Entry(entry.USER, "", "", files=two, send="another client's"),
-        ]
+        ],
     )
 
     assert [each["files"] for each in shown] == [

@@ -22,6 +22,8 @@ class Entry(ty.NamedTuple):
     sender: str = ""  # who sent OTHER input, when the harness says
     files: tuple[tuple[str, int], ...] = ()  # (name, bytes) of each file sent with it
     send: str = ""  # the key its sender gave the send, when the harness records one
+    given: tuple[str, ...] = ()  # paths of the files the lemon sent its user with this message
+    call: str = ""  # the id of the lemon's call that sent them
 
 
 def tail_records(path: Path) -> abc.Iterator[dict]:

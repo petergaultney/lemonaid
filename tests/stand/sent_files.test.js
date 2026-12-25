@@ -39,3 +39,9 @@ test("another file's thumbnail never stands in for one of the same name and size
 test("a pending message's file shows the thumbnail it brings", () => {
   assert.match(sentFiles([{id: "", name: "x.png", thumb}], new Set()), /^<div class="sent-files"><img src="data:/);
 });
+
+test("a file a lemon sent links to its own url, and one gone is marked", () => {
+  const html = sentFiles([{name: "a.png", size: 3, id: "", url: "lemon-files/c/t/0/a.png"}], new Set());
+  assert.match(html, /<a class="shot" href="lemon-files\/c\/t\/0\/a.png".*<img src="lemon-files/);
+  assert.match(sentFiles([{name: "a.png", size: -1, id: "", url: ""}], new Set()), /<span class="card">.*\(gone\)/);
+});

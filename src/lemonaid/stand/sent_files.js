@@ -7,18 +7,24 @@ window.groveSentFiles = ({escape, thumbs}) => {
   const jpeg = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
   const kindOf = name => (name.includes(".") ? name.split(".").pop().slice(0, 4) : "file").toUpperCase();
   const card = name => `<b>${escape(kindOf(name))}</b>${escape(name)}`;
+  const opening = (f, url, small) => {
+    const opens = `href="${escape(url)}" target="_blank" rel="noopener"`;
+    const named = `alt="${escape(f.name)}" title="${escape(f.name)}"`;
+    return image.test(f.name)
+      ? `<a class="shot" ${opens}><img src="${small || escape(url)}" loading="lazy" ${named}></a>`
+      : `<a class="card" ${opens}>${card(f.name)}</a>`;
+  };
   const drawn = (f, kept) => {
+    if (f.url) return opening(f, f.url, "");
+    if (f.size === -2) return `<span class="card">${card(f.name)} (too large to show)</span>`;
+    if (f.size < 0) return `<span class="card">${card(f.name)} (gone)</span>`;
     if (f.id && !kept.has(f.id)) return `<span class="card">${card(f.name)}</span>`;
 
     const thumb = f.thumb || (f.id && thumbs[f.id]) || "", small = jpeg.test(thumb) ? thumb : "";
     const named = `alt="${escape(f.name)}" title="${escape(f.name)}"`;
     if (!f.id) return small ? `<img src="${small}" ${named}>` : `<span class="card">${card(f.name)}</span>`;
 
-    const url = `attachments/${f.id}/${encodeURIComponent(f.name)}`;
-    const opens = `href="${escape(url)}" target="_blank" rel="noopener"`;
-    return image.test(f.name)
-      ? `<a class="shot" ${opens}><img src="${small || escape(url)}" loading="lazy" ${named}></a>`
-      : `<a class="card" ${opens}>${card(f.name)}</a>`;
+    return opening(f, `attachments/${f.id}/${encodeURIComponent(f.name)}`, small);
   };
   return (files, kept) => !files || !files.length ? ""
     : `<div class="sent-files">${files.map(f => drawn(f, kept)).join("")}</div>`;

@@ -132,3 +132,50 @@ def test_read_shows_a_message_typed_while_the_lemon_was_working_as_the_users(tmp
     assert [(each.role, each.text) for each in claude.read(transcript, 10)] == [
         (entry.USER, "what's a gap record do?")
     ]
+
+
+def _send(id, files):
+    return {
+        "type": "assistant",
+        "timestamp": "t1",
+        "message": {
+            "content": [
+                {
+                    "type": "tool_use",
+                    "id": id,
+                    "name": "SendUserFile",
+                    "input": {"files": files, "caption": "the shot"},
+                }
+            ]
+        },
+    }
+
+
+def _result(id, text, is_error=False):
+    block = {"type": "tool_result", "tool_use_id": id, "content": text, "is_error": is_error}
+    return {"type": "user", "timestamp": "t2", "message": {"content": [block]}}
+
+
+def test_a_file_the_lemon_sent_its_user_is_a_message_naming_its_path(tmp_path):
+    transcript = tmp_path / "s.jsonl"
+    _write(
+        transcript,
+        _send("toolu_9", ["/tmp/a.png", "rel.png"]),
+        _result("toolu_9", "2 files delivered to user."),
+    )
+
+    assert claude.read(transcript, 10) == [
+        entry.Entry(entry.LEMON, "the shot", "t1", given=("/tmp/a.png",), call="toolu_9")
+    ]
+
+
+def test_a_send_that_is_pending_or_denied_gives_no_file(tmp_path):
+    transcript = tmp_path / "s.jsonl"
+    _write(
+        transcript,
+        _send("toolu_1", ["/tmp/a.png"]),
+        _send("toolu_2", ["/tmp/b.png"]),
+        _result("toolu_2", "denied", is_error=True),
+    )
+
+    assert all(not each.given for each in claude.read(transcript, 10))

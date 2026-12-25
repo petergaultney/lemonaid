@@ -298,6 +298,16 @@ def _unless_unchanged(row: db.Notification) -> list[conversation.entry.Entry]:
     return entries
 
 
+def entries(channel: str) -> list[conversation.entry.Entry]:
+    """The lemon's conversation as last read, or nothing when it can't be."""
+    with db.connect() as conn:
+        row = db.get_by_channel(conn, channel, unread_only=False)
+    try:
+        return _unless_unchanged(row) if row else []
+    except OSError:
+        return []
+
+
 def talk(channel: str) -> dict:
     """The lemon's conversation, or why it can't be read."""
     with db.connect() as conn:
@@ -313,7 +323,7 @@ def talk(channel: str) -> dict:
             )
     except OSError as error:
         entries, problem = [], str(error)
-    shown, kept = sent_attachments.of(entries)
+    shown, kept = sent_attachments.of(channel, entries)
     return {
         "entries": shown,
         "kept": kept,  # attachment ids the page may link

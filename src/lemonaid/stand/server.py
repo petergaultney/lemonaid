@@ -33,10 +33,12 @@ from . import (
     browser_calls,
     changes,
     lemon,
+    lemon_file_serving,
     listen,
     notes,
     pages,
     replies,
+    sent_by_lemon,
 )
 from .pairing import codes, devices, gate
 from .push import pusher
@@ -102,7 +104,11 @@ def _handler(
             self.wfile.write(answer.content)
 
         def _attachment(self, path: str) -> None:
-            answer = attachment_serving.get(path)
+            answer = (
+                lemon_file_serving.get(path)
+                if path.startswith(sent_by_lemon.PREFIX)
+                else attachment_serving.get(path)
+            )
             if answer is None:
                 self._send(404, b"not found", "text/plain")
                 return
@@ -187,7 +193,7 @@ def _handler(
                 self._lemon_page(serving.get(rules, path, asked.query, self.headers))
                 return
 
-            if path.startswith(attachment_serving.PREFIX):
+            if path.startswith((attachment_serving.PREFIX, sent_by_lemon.PREFIX)):
                 self._attachment(urllib.parse.urlsplit(self.path).path.lstrip("/"))
                 return
 
