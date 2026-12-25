@@ -459,7 +459,7 @@ for (const many of [12, 20]) test(`each of ${many} lemons in a tree opened on a 
     view: {treeZ: 1}, hits: [], focus: {digit: "6", key: "t"}, lemonKey,
     ctx: {fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}},
     focused: () => ({b: {digit: "6", group: many === 20 ? "billing" : ""}, t: tree, each: () => tree}),
-    crownExtent: () => ({left: -4, right: 4, top: -6, bottom: 0}), crownShape: () => ({}),
+    crownShape: () => ({extent: {left: -4, right: 4, top: -6, bottom: 0}}),
     drawTree: (b, t, cx, cy) => ({groundY: cy + 18 * context.view.treeZ, fruit: []}),
     fruitHits: () => {}, txtAt: () => {}, mix: c => c,
   };
@@ -638,7 +638,7 @@ test("a block keeps the view when its group trades digits", async () => {
     zoomed: "2", DATA: {blocks: [block("1", "a"), block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: null,
     drag: null, moving: null, draw: () => {}, landed: () => {}, keptZoom: () => null,
     goTo: digit => shown.push(digit), JSON, Set, Object,
-    window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], open: [], named: []})}}},
+    window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], kinds: {}, open: [], named: []})}}},
   };
   vm.createContext(context);
   vm.runInContext(body, context);
@@ -735,11 +735,45 @@ test("a refresh that moves the zoomed block leaves select mode, so a half-made c
   const context = {
     zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: {comma: true}, typed: "",
     drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object,
-    window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], open: [], named: []})}}},
+    window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], kinds: {}, open: [], named: []})}}},
   };
   vm.createContext(context);
   vm.runInContext(body, context);
 
   await context.window.groveData();
   assert.equal(context.selecting, null);
+});
+
+test("a packhouse bay draws lemons of a kind with only one sprite, in the middle of its row", () => {
+  const drawn = [], sprite = ["hf", "fs"], noop = () => {};
+  const tree = {key: "t", label: "ada", letter: "a", lemons: [{}, {}], kind: {fruit: {sprites: [sprite]}}};
+  const context = {
+    zoomed: null, CW: 8, RH: 16, YS: 2, view: {k: 8}, sx: x => x, sy: y => y, hits: [], STATUS: {}, ROOF: "", BG: "", FLOOR: "", TEXT: "", TAG: "",
+    ctx: {fillRect: noop}, mix: noop, frame: noop, txtAt: noop, worst: () => "",
+    drawPixels: (x, y, px, color, flip, shape) => drawn.push({y, h: shape.length * px, shape}),
+  };
+  vm.createContext(context);
+  vm.runInContext(source("spriteAt") + "\n" + source("drawHouse"), context);
+  context.drawHouse({digit: "0", plot: {x: 0, y: 0, w: 60, h: 20}, trees: [tree]}, {reserve: noop}, 1);
+  const row = context.hits.find(h => h.tree);
+  assert.deepEqual(drawn.map(d => d.shape), [sprite, sprite]);
+  assert.ok(drawn.every(d => Math.abs(d.y + d.h / 2 - (row.y + row.h / 2)) <= 0.5));
+});
+
+test("a bare tree is drawn in its kind's bark, and a kind with an outline leaves a taller one", () => {
+  const layout = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/layout.js"), "utf8");
+  const drawn = outline => {
+    const context = {
+      zoomed: null, CW: 8, RH: 16, view: {treeZ: 1}, BG: "bg", TRUNK: "", TRUNK_SHADE: "", treeScale: () => 1, shadow: () => {}, stamp: () => {}, txtAt: () => {},
+      mix: color => color, hex: color => { seen.add(color); return [0, 0, 0]; }, ImageData: class { constructor(w, h) { this.data = {set: (_c, at) => { top = Math.min(top, Math.floor(at / 4 / w) - h); }}; } },
+    };
+    let top = 0; const seen = new Set();
+    vm.createContext(context);
+    vm.runInContext(layout + "\nconst DEAD_LEAVES = ['leaf', 'leaf', 'leaf'];\n" + source("drawStump"), context);
+    context.drawStump({key: "t", label: "", kind: {outline, boughs: true, bark: ["lit", "dark"]}}, 100, 100, 1);
+    return {top, seen};
+  };
+  const round = drawn([]), snag = drawn([[0, 0.05], [1, 0.6]]);
+  assert.ok(snag.top < round.top - 3);
+  assert.ok([round, snag].every(d => d.seen.has("lit") && d.seen.has("dark")));
 });

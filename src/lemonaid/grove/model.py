@@ -2,6 +2,9 @@
 
 import dataclasses
 
+from .kinds.citrus import CITRUS
+from .kinds.kind import Kind
+
 
 @dataclasses.dataclass(frozen=True)
 class Lemon:
@@ -45,6 +48,7 @@ class Tree:
     label: str
     lemons: tuple[Lemon, ...]  # its main lemon first: see `source.blocks.main_first`
     lead: bool  # holds the group's lead
+    kind: Kind = CITRUS
 
     @property
     def born(self) -> float:
@@ -58,6 +62,7 @@ class Block:
     color: str
     trees: tuple[Tree, ...]
     home: str = ""  # block 0's only: the group it holds along with the lemons in no group
+    kinds: tuple[Kind, ...] = (CITRUS,)  # what it grows: each tree is one, and so is a bare one
 
     @property
     def title(self) -> str:

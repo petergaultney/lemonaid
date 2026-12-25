@@ -11,6 +11,7 @@ from ...front_end import pick
 from ...front_end.tmux import adapter
 from ...inbox import db
 from ...log import get_logger
+from ..source import tree_kinds
 from ..tui.frame import Grove
 from . import data, edits, home, jump, links, settings, steps, turns, usage
 
@@ -168,6 +169,17 @@ class Api:
             return str(error)
 
         return ""
+
+    def tree_kinds(self) -> dict:
+        return tree_kinds.choices(self._shared.config.tui.grove_trees)
+
+    def choose_tree_kinds(self, names: list[str]) -> str:
+        """Grow *names*' kinds of tree in every view of this grove, or the config's for none;
+        why it can't, or ""."""
+        problem = tree_kinds.choose([str(name) for name in names])
+        if not problem:
+            self._refresh()
+        return problem
 
     def show_grove(self, url: str) -> bool:
         if url:

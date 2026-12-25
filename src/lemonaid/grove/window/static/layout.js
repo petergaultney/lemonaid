@@ -7,6 +7,12 @@ function noise(a, b) {
   h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+// Smooth noise, 0 to 1, varying over about a unit: hashed corners blended across each unit square.
+function patchy(x, y, seed) {
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ease = f => f * f * (3 - 2 * f);
+  const at = (i, j) => noise(x0 + i + seed, y0 + j), u = ease(fx), v = ease(fy);
+  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+}
 function wordHash(w) { let h = 7; for (const c of w) h = (Math.imul(h, 31) + c.codePointAt(0)) & 0x7fffffff; return h; }
 
 const BIGGEST_CLUMP = 1.3;  // in columns
@@ -22,8 +28,40 @@ function* filling(w, h, size, j) {
     }
   }
 }
-// A crown as leaf clumps (after clumps.crown), each (x, y, rx, ry) in cell units: x in columns, y in rows.
+// How far a kind's *outline* reaches to either side, *down* of the way from its top: below the step where
+// it has one (the terminal's outlines.reach_at).
+function reachAt(outline, down) {
+  for (let i = outline.length - 1; i > 0; i--) {
+    const [above, wide] = outline[i - 1], [below, wider] = outline[i];
+    if (above <= down && above < below) return wide + (wider - wide) * Math.min(1, (down - above) / (below - above));
+  }
+  return outline[0][1];
+}
+// The crown a tree's kind gives it, in cell units (x in columns, y in rows) from its center, within the room of
+// a round one *rx* across and *ry* down: its *extent*, how far it reaches to either side at *y* (*half*), whether
+// it covers a spot, the shade its tiers make of a leaf's there (*tone*), whether the trunk forks into it, and the
+// rows at its top that no lemon hangs in (*bald*).
 function crownShape(t, size) {
+  const round = clumpCrown(t, size), outline = t.kind?.outline;
+  if (!outline?.length) return round;
+
+  const {rx, ry, bark} = round, top = -2.1 * ry, bottom = 0.45 * ry, tall = bottom - top;
+  const seed = wordHash(t.key) % 9973, widest = rx * Math.max(...outline.map(([, wide]) => wide));
+  const half = y => rx * reachAt(outline, Math.max(0, (y - top) / tall));
+  // Where on the outline a spot falls: each tier's hem hangs in uneven boughs, lowest in the middle, more so further down.
+  const {boughs} = t.kind, hung = (x, y) => !boughs ? y : y + (y - top) * (0.03 * Math.min(1, (x / half(y)) ** 2 || 0) + 0.06 * patchy(1.3 * x, 0.8 * y, seed));
+  const tone = (x, y, shade) => {
+    const at = hung(x, y), here = half(at), under = rows => half(at - rows * tall) > here;
+    if (!boughs || shade > 3) return shade;  // a gap in the leaves
+    if (under(0.03)) return Math.max(0, shade - 2);
+    if (under(0.03 + 0.06 * patchy(2.6 * x, 3 * y, seed + 5))) return Math.max(0, shade - 1);
+    return half(at + 0.03 * tall) < here && noise(Math.round(3 * x) + seed, 7) < 0.6 ? Math.min(3, shade + 1) : shade;  // a lit tip
+  };
+  return {rx, ry, bark, forks: false, bald: 0.22 * tall, extent: {top, bottom, left: -widest, right: widest}, half, tone,
+    covers: (x, y) => y >= top && hung(x, y) <= bottom && Math.abs(x) < half(hung(x, y))};
+}
+// The round crown, as leaf clumps (after clumps.crown), each (x, y, rx, ry).
+function clumpCrown(t, size) {
   const n = Math.min(t.lemons.length, 5), seed = wordHash(t.key), lead = t.lead, j = k => noise(seed, k) - 0.5;
   const ry = 0.85 * Math.max(1.35, 0.5 * n + 0.6, Math.min((1.2 + n * 0.15 + (lead ? 0.4 : 0)) * size, 4));
   const rx = Math.min(Math.max(2.6, (3.6 + n * 1.0 + (lead ? 1.4 : 0)) * size, 2.6 * Math.min(ry, 2.6)), 3.1 * ry);
@@ -49,18 +87,21 @@ function crownShape(t, size) {
     .map(([x, y, r, ry], i) => [x, cy + (floor - r - (i === across >> 1 ? 0 : 0.15 * tall * noise(seed, 90 + i))) / 2, r, ry]);
   const under = [0.04 * rx * j(50), cy + 0.13 * tall, 0.84 * rx, 0.13 * tall];
   const behind = [0, cy - 0.05 * tall, 0.9 * rx, 0.62 * tall / 2];
-  return {rx, ry, blobs: [behind, under, ...[...ring, crest, ...middle, ...sides, ...hem].sort((a, b) => a[1] - b[1])], bark: rx < 7 ? 2 : rx < 13 ? 4 : 6};
+  const blobs = [behind, under, ...[...ring, crest, ...middle, ...sides, ...hem].sort((a, b) => a[1] - b[1])];
+  const extent = blobExtent(blobs);
+  return {rx, ry, bark: rx < 7 ? 2 : rx < 13 ? 4 : 6, forks: true, bald: Math.min(0.25 * (extent.bottom - extent.top), 0.6), extent, half: () => rx,
+    covers: (x, y) => blobs.some(([bx, by, brx, bry]) => ((x - bx) / brx) ** 2 + ((y - by) / bry) ** 2 <= 1), tone: (_x, _y, shade) => shade};
 }
-function crownExtent(s) {
+function blobExtent(blobs) {
   return {
-    top: Math.min(...s.blobs.map(bl => bl[1] - bl[3])), bottom: Math.max(...s.blobs.map(bl => bl[1] + bl[3])),
-    left: Math.min(...s.blobs.map(bl => bl[0] - bl[2])), right: Math.max(...s.blobs.map(bl => bl[0] + bl[2])),
+    top: Math.min(...blobs.map(bl => bl[1] - bl[3])), bottom: Math.max(...blobs.map(bl => bl[1] + bl[3])),
+    left: Math.min(...blobs.map(bl => bl[0] - bl[2])), right: Math.max(...blobs.map(bl => bl[0] + bl[2])),
   };
 }
 // A tree's whole box (a lead's crown above it included), its crown alone, and the ground its trunk
 // stands on, in screen pixels for a cell *cw* by *rh*.
 function treeBox(t, s, cx, cy, cw, rh) {
-  const {top, bottom, left, right} = crownExtent(s), groundY = cy + (bottom + 0.8) * rh, crown = t.lead ? rh * 1.6 : 0;
+  const {top, bottom, left, right} = s.extent, groundY = cy + (bottom + 0.8) * rh, crown = t.lead ? rh * 1.6 : 0;
   return {x: cx + left * cw, y: cy + top * rh - crown, w: (right - left) * cw, h: groundY - (cy + top * rh) + crown, groundY,
     crown: {x: cx + left * cw, y: cy + top * rh, w: (right - left) * cw, h: (bottom - top) * rh * 0.9}};
 }

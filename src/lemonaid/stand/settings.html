@@ -32,8 +32,9 @@ form.card { padding:var(--s2) var(--s3); display:grid; gap:var(--s2); }
 form input { min-height:40px; padding:0 var(--s2); border:1px solid var(--line); border-radius:var(--r-s); background:var(--raised); color:var(--text); font:inherit; }
 form button { margin:0; }
 #comment-as label { padding:0; }
-#grove-said { margin:var(--s2) var(--s1) 0; color:var(--danger); font-size:var(--t-s); }
-#grove-said:empty { display:none; }
+#trees { display:block; width:calc(100% - 2 * var(--s3)); min-height:40px; margin:0 var(--s3) var(--s3); padding:0 var(--s2); border:1px solid var(--line); border-radius:var(--r-s); background:var(--raised); color:var(--text); font:inherit; }
+#grove-said, #trees-said { margin:var(--s2) var(--s1) 0; color:var(--danger); font-size:var(--t-s); }
+#grove-said:empty, #trees-said:empty { display:none; }
 .use { padding:10px var(--s3); font-size:var(--t-s); font-variant-numeric:tabular-nums; }
 .use svg { display:block; margin:4px 0; }
 </style>
@@ -52,6 +53,9 @@ form button { margin:0; }
     <input id="comment-name" maxlength="40" autocomplete="off">
     <button type="submit">Save</button>
   </form>
+  <h2>trees</h2>
+  <div class="card"><label for="trees"><span>Trees in this grove<br><span class="sub">Every view of the grove grows these, in the terminal too. On a Christmas tree the lemons hang as ornaments.</span></span></label><select id="trees" disabled></select></div>
+  <div id="trees-said"></div>
   <h2>groves</h2>
   <div class="card" id="groves"></div>
   <form class="card" id="add-grove">
@@ -71,6 +75,7 @@ form button { margin:0; }
 // This device's settings. Push notifications are off until it turns them on here (push/calls.py). The service
 // worker (sw.js) shows them, and the server keeps this device's subscription.
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 const call = async (name, ...args) => {
   const r = await fetch(`api/${name}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(args)});
   if (!r.ok) throw new Error(await r.text());
@@ -146,7 +151,6 @@ setInterval(drawUsage, 30000);
 // recolor it, this one included, whose edit its server keeps for every device. Holding the lemonaid icon on any page opens the same switch.
 let editing = "";  // the address of the grove whose row shows its edit form, or ""
 const drawGroves = () => {
-  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
   const {here, list, dot} = window.groveGroves;
   const me = here();
   const row = (g, mine) => editing === g.url
@@ -177,6 +181,22 @@ $("add-grove").addEventListener("submit", e => {
   if (!problem) { $("grove-name").value = ""; $("grove-url").value = ""; drawGroves(); }
 });
 drawGroves();
+
+// The kinds of tree the grove grows (grove/source/tree_kinds.py): a choice saved with its layout, or the config's.
+const drawTrees = ({names, saved, config}) => {
+  const label = chosen => chosen.map(name => (names.find(([n]) => n === name) || [name, name])[1]).join(", ");
+  const several = saved.length > 1 ? [[saved.join(" "), label(saved)]] : [];  // a list the command line saved
+  $("trees").innerHTML = [["", `As the config says (${label(config)})`], ...names, ...several]
+    .map(([value, text]) => `<option value="${esc(value)}"${value === saved.join(" ") ? " selected" : ""}>${esc(text)}</option>`).join("");
+  $("trees").disabled = false;
+};
+$("trees").addEventListener("change", async e => {
+  try {
+    $("trees-said").textContent = await call("choose_tree_kinds", e.target.value.split(" ").filter(Boolean));
+    drawTrees(await call("tree_kinds"));
+  } catch (error) { $("trees-said").textContent = String(error.message || error); }
+});
+call("tree_kinds").then(drawTrees).catch(error => { $("trees-said").textContent = String(error.message || error); });
 
 // Who this browser's comments on a lemon's page are from (docs/pages.md), kept in a cookie only the server reads.
 const drawName = ({name, owner}) => {

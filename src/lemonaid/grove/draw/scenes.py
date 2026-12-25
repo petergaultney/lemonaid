@@ -2,9 +2,10 @@
 
 from collections import abc
 
+from ..kinds import choosing
 from ..layout.arrange import Arrangement
 from ..model import Block
-from . import house, plots, scene_parts, tag_fit
+from . import bare_trees, house, plots, scene_parts, tag_fit
 from .canvas import Canvas
 
 
@@ -60,7 +61,10 @@ def overview(
         taken.append(plots.sign(canvas, plot, view, block.digit, block.title, block.color))
         signs.append((plot, block))
         for stump in arrangement.stumps.get(block.name, ()):
-            plots.stump(canvas, *view.screen(plot.x + stump.cx, plot.y + stump.cy), stump.label)
+            at = view.screen(plot.x + stump.cx, plot.y + stump.cy)
+            bare_trees.draw(
+                canvas, choosing.pick(stump.key, block.kinds), stump.key, *at, stump.label
+            )
         canvas.dim, canvas.target = 0.0, ()
         left, right = (round(view.screen(x, plot.y)[0]) for x in (plot.x, plot.x + plot.w))
         planted += [

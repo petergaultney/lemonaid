@@ -61,7 +61,11 @@ def test_even_a_small_crown_has_a_row_for_each_lemon():
             for offset in (0.0, 0.25, 0.5, 0.75):
                 center = (40.3, 20.0 + offset)
                 solid, _ = trees._crown(
-                    canvas.blank(80, 40), s, *center, ("#000000", "#111111", "#222222", "#333333")
+                    canvas.blank(80, 40),
+                    s,
+                    *center,
+                    ("#000000", "#111111", "#222222", "#333333"),
+                    ("#444444", "#555555"),
                 )
                 spots = hanging.spots(solid, center, (s.rx, s.ry), count, seed=7)
                 assert len({y for _, y in spots}) == count

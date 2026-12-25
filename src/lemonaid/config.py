@@ -29,6 +29,7 @@ from . import (
     tasks_config,
     watch_config,
 )
+from .grove.kinds import choosing
 from .inbox import context_use, openers, snooze_time
 from .skills import source_config
 from .usage import settings
@@ -251,6 +252,8 @@ class TuiConfig:
     grove_big_trees: bool = False
     # Stand the lemons in no group in the packhouse at the grove's middle; off, they are block 0.
     grove_packhouse: bool = False
+    # The kinds of tree the grove grows (`grove/kinds/choosing.py`); with several, each tree is one of them.
+    grove_trees: tuple[str, ...] = ("citrus",)
     # The number of the lemons in no group, 0 or 1; the groups are numbered from the next one.
     grove_first_block: int = 0
     # Days a group with no lemons keeps its block number before another group may take it.
@@ -674,6 +677,19 @@ def _grove_flip(raw: object) -> str:
     return "hold"
 
 
+def _grove_trees(raw: object) -> tuple[str, ...]:
+    """`[tui] grove_trees`, a name or a list of them, reporting any no kind of tree has."""
+    named = [raw] if isinstance(raw, str) else raw if isinstance(raw, list) else [raw]
+    known = tuple(n for n in named if isinstance(n, str) and not choosing.unknown((n,)))
+    if len(known) < len(named):
+        print(
+            f"Warning: [tui] grove_trees can name {', '.join(choosing.names())}, not "
+            f"{', '.join(repr(n) for n in named if n not in known)}",
+            file=sys.stderr,
+        )
+    return known or TuiConfig.grove_trees
+
+
 def _notes(raw: object) -> Path | None:
     """`[tui] notes`, reporting anything that is not a path."""
     if raw is None or raw == "":
@@ -880,6 +896,7 @@ def _parse_config(data: dict[str, Any]) -> Config:
         grove_pan_rows=max(1, int(tui_data.get("grove_pan_rows", 1))),
         grove_big_trees=bool(tui_data.get("grove_big_trees", False)),
         grove_packhouse=bool(tui_data.get("grove_packhouse", False)),
+        grove_trees=_grove_trees(tui_data.get("grove_trees", "citrus")),
         grove_first_block=min(1, max(0, int(tui_data.get("grove_first_block", 0)))),
         grove_number_hold_days=max(0.0, float(tui_data.get("grove_number_hold_days", 5.0))),
         grove_pulse_seconds=max(0.5, float(tui_data.get("grove_pulse_seconds", 4.5))),

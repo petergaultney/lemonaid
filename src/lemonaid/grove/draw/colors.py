@@ -3,6 +3,7 @@
 from ... import config, status_registry
 from ...brief import colors
 from ...inbox import context_color, provider_color
+from ..kinds.citrus import CITRUS
 from ..model import Lemon
 from .canvas import BACKGROUND, mix
 
@@ -15,10 +16,8 @@ BRANCH = "#c678dd"  # the inbox draws branches in the terminal's magenta; the ca
 TAG = "#4a5260"
 PULSE_DEPTH = 0.45
 LEMON = "#f2d94e"
-LEAF = ("#2b5230", "#3d7039", "#548f45", "#79b25a")  # a crown's shades, darkest first
-LEAD_LEAF = ("#33602f", "#4a8540", "#66a850", "#93cc68")
-TRUNK = "#8a6239"
-TRUNK_SHADE = "#5a3c24"
+GOLD = "#e0b84c"  # an ornament's cap
+TRUNK, TRUNK_SHADE = CITRUS.bark
 BAR = "#161b24"
 
 
@@ -62,11 +61,12 @@ def reading_color(context: str) -> str:
     return context_color.color(int(context.rstrip("%"))).triplet.hex
 
 
-def lemon_glyph(lemon: Lemon) -> str:
+def lemon_glyph(lemon: Lemon, glyphs: tuple[str, str] = ("●", "∘")) -> str:
+    """*glyphs* are a lemon's and a `done` lemon's."""
     if lemon.jump_problem:
         return "x"
 
-    return "∘" if lemon.status == "done" else "●"
+    return glyphs[lemon.status == "done"]
 
 
 def model_color(lemon: Lemon) -> str:

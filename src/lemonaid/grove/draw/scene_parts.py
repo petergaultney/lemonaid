@@ -130,7 +130,7 @@ def plant(
         letter = arrangement.trees[(p.block.name, p.tree.key)].letter
         canvas.dim, canvas.target = p.dim, (p.block.digit, letter)
         if not tags_drawn:
-            trees.draw_trunk(canvas, found.trunk, found.y, tags[i].shape.bark)
+            trees.draw_trunk(canvas, found.trunk, found.y, p.tree.kind.bark, tags[i].shape.bark)
             continue
 
         trees.draw_tag(

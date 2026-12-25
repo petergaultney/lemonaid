@@ -1,11 +1,12 @@
-"""A tree: a crown of overlapping ellipses in quadrant blocks, a trunk, lemons, and a two-line tag."""
+"""A tree: its kind's crown in quadrant blocks, a trunk, lemons, and a two-line tag."""
 
 import dataclasses
 import functools
 from collections import abc
 
+from ..kinds.kind import Kind
 from ..model import Tree
-from . import clumps, colors, crown, hanging
+from . import clumps, colors, crown, hanging, outlines
 from .canvas import QUADRANTS, Canvas, box, mix, put, text, wide
 from .ground import noise, word_hash
 
@@ -14,7 +15,7 @@ from .ground import noise, word_hash
 class Shape:
     rx: float  # the room the crown takes, across and down, which the layout keeps clear
     ry: float
-    blobs: tuple[clumps.Blob, ...]  # leaf clumps, back to front
+    leaves: crown.Leaves
     bark: int  # the trunk's width in half cells
     width: int  # the footprint, crown or tag, whichever is wider
     height: int
@@ -47,6 +48,13 @@ def _tag_lines(letter: str, label: str, lead: bool, emoji: str, width: int) -> t
     return tuple((" " + line)[:width].ljust(width) for line in fitted)
 
 
+def _leaves(kind: Kind, rx: float, ry: float, seed: int) -> crown.Leaves:
+    if kind.outline:
+        return outlines.grow(kind.outline, rx, ry, seed, kind.boughs)
+
+    return clumps.Clumped(clumps.crown(rx, ry, lambda k: noise(seed, k) - 0.5))
+
+
 # A grown tree's crown height from its center; taller crowns read as blobs.
 GROWN = 4.4
 
@@ -59,11 +67,6 @@ def shape(
     The crown grows no taller than *tallest* rows from its center, unless its lemons need more.
     """
     n = min(len(tree.lemons), 5)
-    seed = word_hash(tree.key)
-
-    def jitter(k: int) -> float:
-        return noise(seed, k) - 0.5
-
     # Tall enough for a row per lemon at any size, so lemons hang alike zoomed in and out.
     ry = max(1.35, 0.6 * n + 0.5, min((1.2 + n * 0.18 + (0.4 if tree.lead else 0)) * size, tallest))
     # Wide as a citrus tree, but only round once its lemons make it tall, so a crowded block
@@ -72,7 +75,6 @@ def shape(
         max(2.4, (3.4 + n * 1.1 + (1.4 if tree.lead else 0)) * size, 2.4 * min(ry, 2.6)),
         2.8 * ry,
     )
-    blobs = clumps.crown(rx, ry, jitter)
     emoji = _emoji(tree)
     one_line = not full_tag  # the grove view: one row a tree
     name = (
@@ -96,7 +98,7 @@ def shape(
     return Shape(
         rx,
         ry,
-        blobs,
+        _leaves(tree.kind, rx, ry, word_hash(tree.key)),
         2 if rx < 7 else 4 if rx < 13 else 6,
         width,
         top + int(ry) + 3 + len(tag),
@@ -105,23 +107,13 @@ def shape(
     )
 
 
-def _in_crown(s: Shape, dx: float, dy: float) -> bool:
-    return any(
-        ((dx - bx) / brx) ** 2 + ((dy - by) / bry) ** 2 <= 1 for bx, by, brx, bry, _ in s.blobs
-    )
-
-
 _QUARTERS = ((0.25, 0.25, 1), (0.75, 0.25, 2), (0.25, 0.75, 4), (0.75, 0.75, 8))
 
 
 def _reach(s: Shape, ax: float, ay: float) -> tuple[int, int, int, int]:
     """The cells the crown centered on (*ax*, *ay*) can reach: (left, top, right, bottom)."""
-    return (
-        int(ax + min(bx - brx for bx, _, brx, _, _ in s.blobs)) - 1,
-        int(ay + min(by - bry for _, by, _, bry, _ in s.blobs)) - 1,
-        int(ax + max(bx + brx for bx, _, brx, _, _ in s.blobs)) + 1,
-        int(ay + max(by + bry for _, by, _, bry, _ in s.blobs)) + 1,
-    )
+    left, top, right, bottom = s.leaves.extent
+    return int(ax + left) - 1, int(ay + top) - 1, int(ax + right) + 1, int(ay + bottom) + 1
 
 
 # Kept, as the crown's shading is: a pulsing grove draws the same crowns many times over.
@@ -134,7 +126,11 @@ def _cells(s: Shape, ax: float, ay: float) -> tuple[tuple[int, int, int], ...]:
         for y in range(top, bottom + 1)
         for x in range(left, right + 1)
         for bits in (
-            sum(bit for qx, qy, bit in _QUARTERS if _in_crown(s, x + qx - ax, y + qy - ay)),
+            sum(
+                bit
+                for qx, qy, bit in _QUARTERS
+                if s.leaves.shade(x + qx - ax, y + qy - ay) is not None
+            ),
         )
         if bits
     )
@@ -146,16 +142,16 @@ def _bottom(s: Shape, ax: float, ay: float) -> int:
 
 
 def _crown(
-    canvas: Canvas, s: Shape, ax: float, ay: float, leaf: abc.Sequence[str]
+    canvas: Canvas, s: Shape, ax: float, ay: float, leaf: abc.Sequence[str], bark: tuple[str, str]
 ) -> tuple[dict[tuple[int, int], str], int]:
-    """Draw the crown centered on (*ax*, *ay*) in *leaf*'s shades, darkest first; return its
-    solid cells, each with the shade a lemon hangs on there, and the row of its lowest edge.
+    """Draw the crown centered on (*ax*, *ay*) in *leaf*'s shades, darkest first, over *bark*;
+    return its solid cells, each with the shade a lemon hangs on there, and the row of its lowest edge.
     """
     solid = {}
     bottom = _bottom(s, ax, ay)
-    paint = (*leaf, colors.TRUNK, colors.TRUNK_SHADE)
+    paint = (*leaf, *bark)
     reach = (*_reach(s, ax, ay)[:3], bottom)
-    for x, y, char, drawn, back in crown.cells(s.blobs, (ax, ay), reach, round(ax), s.bark):
+    for x, y, char, drawn, back in crown.cells(s.leaves, (ax, ay), reach, round(ax), s.bark):
         put(canvas, x, y, char, paint[drawn], paint[back] if back != crown.NONE else None)
         if crown.NONE != back < crown.BARK and drawn < crown.BARK:
             solid[(x, y)] = paint[drawn] if QUADRANTS.index(char).bit_count() >= 2 else paint[back]
@@ -207,13 +203,13 @@ def draw(
     bottom row. *hits* are channels a search matched; *pennant*, a color, flies a pennant from
     the crown, which marks the block's lead. The tag is drawn by `draw_tag`, once it has a place.
     """
-    leaf = colors.LEAD_LEAF if tree.lead else colors.LEAF
-    solid, bottom = _crown(canvas, s, ax, ay, leaf)
-    for lemon, (x, y) in zip(
-        tree.lemons,
-        hanging.spots(solid, (ax, ay), (s.rx, s.ry), len(tree.lemons), word_hash(tree.key)),
-        strict=False,
-    ):
+    kind, fruit = tree.kind, tree.kind.fruit
+    leaf = kind.lead_leaf if tree.lead else kind.leaf
+    solid, bottom = _crown(canvas, s, ax, ay, leaf, kind.bark)
+    spots = hanging.spots(solid, (ax, ay), (s.rx, s.ry), len(tree.lemons), word_hash(tree.key))
+    for lemon, (x, y) in zip(tree.lemons, spots, strict=False):
+        if fruit.cap and (x, y - 1) in solid and (x, y - 1) not in spots:
+            put(canvas, x, y - 1, fruit.cap, colors.GOLD, solid[(x, y - 1)])
         if lemon.channel in hits:
             put(canvas, x, y, "◉", "#ffffff", solid[(x, y)], bold=True)
         else:
@@ -221,7 +217,9 @@ def draw(
                 canvas,
                 x,
                 y,
-                colors.lemon_glyph(lemon),
+                colors.lemon_glyph(
+                    lemon, fruit.glyphs[word_hash(lemon.channel) % len(fruit.glyphs)]
+                ),
                 colors.lemon_color(lemon, phase),
                 solid[(x, y)],
                 bold=True,
@@ -236,15 +234,15 @@ def draw(
     return bottom
 
 
-def _bark(x: int, bark: int) -> abc.Iterator[tuple[int, str, str, str | None]]:
-    """A row of trunk *bark* half cells wide around column *x*'s middle, lit on its left: each
-    cell's (column, char, color, color behind).
+def _bark(
+    x: int, bark: int, paint: tuple[str, str]
+) -> abc.Iterator[tuple[int, str, str, str | None]]:
+    """A row of trunk *bark* half cells wide around column *x*'s middle in *paint*, lit on its
+    left: each cell's (column, char, color, color behind).
     """
     for column in range(x - 1, x + 2):
         left, right = (
-            (colors.TRUNK if half < x + 0.5 else colors.TRUNK_SHADE)
-            if abs(half - x - 0.5) < bark / 4
-            else None
+            paint[half >= x + 0.5] if abs(half - x - 0.5) < bark / 4 else None
             for half in (column + 0.25, column + 0.75)
         )
         if left and right:
@@ -253,10 +251,13 @@ def _bark(x: int, bark: int) -> abc.Iterator[tuple[int, str, str, str | None]]:
             yield column, "▌" if left else "▐", left or right, None
 
 
-def draw_trunk(canvas: Canvas, trunk: tuple[int, int], y: int, bark: int = 2) -> None:
-    """The trunk from its *trunk* cell (x, row) down to row *y*, *bark* half cells wide."""
+def draw_trunk(
+    canvas: Canvas, trunk: tuple[int, int], y: int, paint: tuple[str, str], bark: int = 2
+) -> None:
+    """The trunk from its *trunk* cell (x, row) down to row *y*, *bark* half cells wide, in
+    *paint*, lit and shaded."""
     for row in range(trunk[1], y):
-        for column, char, fg, bg in _bark(trunk[0], bark):
+        for column, char, fg, bg in _bark(trunk[0], bark, paint):
             put(canvas, column, row, char, fg, bg)
 
 
@@ -276,7 +277,7 @@ def draw_tag(
     (x, row) down to the tag, *bark* half cells wide. Its first *key* characters after the leading space are the key,
     drawn on a cap with a cell either side.
     """
-    draw_trunk(canvas, trunk, y, bark)
+    draw_trunk(canvas, trunk, y, tree.kind.bark, bark)
     width = len(lines[0])
     status = colors.tree_status(tree.lemons)
     working = any(lemon.working for lemon in tree.lemons)

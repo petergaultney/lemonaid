@@ -6,11 +6,12 @@ from typing import Any
 
 from .. import freshness
 from .draw import colors
+from .kinds import choosing
 from .layout import arrange
 from .model import Block
 
 
-def grove(found: abc.Iterable[Block], arrangement: arrange.Arrangement) -> dict[str, Any]:
+def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dict[str, Any]:
     return {
         "blocks": [
             {
@@ -26,6 +27,7 @@ def grove(found: abc.Iterable[Block], arrangement: arrange.Arrangement) -> dict[
                         "letter": standing.letter,
                         "label": standing.label,
                         "lead": tree.lead,
+                        "kind": tree.kind.name,
                         "spot": [standing.cx, standing.cy],
                         "size": standing.size,
                         "bay": standing.bay,
@@ -42,12 +44,22 @@ def grove(found: abc.Iterable[Block], arrangement: arrange.Arrangement) -> dict[
                     for standing in (arrangement.trees[(block.name, tree.key)],)
                 ],
                 "stumps": [
-                    {"key": stump.key, "label": stump.label, "spot": [stump.cx, stump.cy]}
+                    {
+                        "key": stump.key,
+                        "label": stump.label,
+                        "kind": choosing.pick(stump.key, block.kinds).name,
+                        "spot": [stump.cx, stump.cy],
+                    }
                     for stump in arrangement.stumps.get(block.name, ())
                 ],
             }
             for block in found
         ],
+        "kinds": {
+            kind.name: dataclasses.asdict(kind)
+            for block in found
+            for kind in (*block.kinds, *(tree.kind for tree in block.trees))
+        },
         "open": [dataclasses.asdict(plot) for plot in arrangement.open],
         "roads": [list(map(list, road)) for road in arrangement.roads],
         "stream": list(map(list, arrangement.stream)),

@@ -1,13 +1,15 @@
-from lemonaid.grove.draw import crown
+from lemonaid.grove.draw import clumps, crown
 
 # A clump on top of two, with a gap between the two for the trunk.
-_BLOBS = ((0.0, -1.0, 6.0, 2.0, 1.0), (-3.5, 0.8, 3.0, 1.5, 0.5), (3.5, 0.8, 3.0, 1.5, 0.5))
+_LEAVES = clumps.Clumped(
+    ((0.0, -1.0, 6.0, 2.0, 1.0), (-3.5, 0.8, 3.0, 1.5, 0.5), (3.5, 0.8, 3.0, 1.5, 0.5))
+)
 
 
 def _cells() -> dict[tuple[int, int], tuple[str, int, int]]:
     return {
         (x, y): (char, drawn, back)
-        for x, y, char, drawn, back in crown.cells(_BLOBS, (20.0, 10.0), (0, 0, 40, 30), 20)
+        for x, y, char, drawn, back in crown.cells(_LEAVES, (20.0, 10.0), (0, 0, 40, 30), 20)
     }
 
 

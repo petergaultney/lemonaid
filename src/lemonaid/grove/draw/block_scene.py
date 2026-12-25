@@ -3,9 +3,10 @@
 import dataclasses
 import math
 
+from ..kinds import choosing
 from ..layout.arrange import Arrangement
 from ..model import Block
-from . import house, lemon_list, list_spot, plots, scene_parts, trees
+from . import bare_trees, house, lemon_list, list_spot, plots, scene_parts, trees
 from .canvas import Canvas
 
 Spot = tuple[int, int, float]  # a list's top left, and how much it covered when put there
@@ -59,7 +60,8 @@ def zoomed(
     sign = plots.sign(canvas, plot, view, block.digit, block.title, block.color)
     for stump in arrangement.stumps.get(block.name, ()):
         canvas.target = (block.digit, "", stump.key)  # what a drag takes hold of; no letter
-        plots.stump(canvas, *view.screen(plot.x + stump.cx, plot.y + stump.cy), stump.label)
+        at = view.screen(plot.x + stump.cx, plot.y + stump.cy)
+        bare_trees.draw(canvas, choosing.pick(stump.key, block.kinds), stump.key, *at, stump.label)
     canvas.target = ()
     # As the grove view scales its trees, so a block's trees fill it as they do there.
     scale = max(1.0, min(view.sx, view.sy))
