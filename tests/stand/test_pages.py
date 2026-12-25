@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import zlib
 
 import pytest
 
@@ -59,6 +60,16 @@ def test_a_grove_with_a_color_recolors_its_icons_and_the_phones_bar():
     for name in ("icon.svg", "icon-192.png", "icon-512.png", "icon-maskable.png"):
         assert blue[name][0] != plain[name][0]
     assert blue["badge.png"] == plain["badge.png"]
+
+
+def test_the_maskable_icon_is_white_around_the_lemon():
+    """A phone that pads it a second time shows its edges, on the white Android draws behind."""
+    for grove in (pages.Grove(), pages.Grove("barn", "#3a7bd5")):
+        icon = pages.served(stand_config.StandConfig(), grove)["icon-maskable.png"][0]
+        length = int.from_bytes(icon[33:37])
+        assert icon[37:41] == b"IDAT"
+        # A PNG's first pixel is stored as itself whatever its row's filter.
+        assert zlib.decompressobj().decompress(icon[41 : 41 + length])[1:4] == b"\xff\xff\xff"
 
 
 def test_a_phone_gets_the_groups_and_a_tablet_the_grove():
