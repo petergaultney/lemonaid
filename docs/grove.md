@@ -27,6 +27,26 @@ The popup is lemonaid's fast tmux popup, which any app can use: the grove keeps 
 - **A home group** shares block `0` with the lemons in no group, under its own name and color, and its lead leads block 0. It suits a group that stands in for the packhouse, such as a main lemon's. Set it with `lemonaid grove home <group>` (`""` for none) or a block's menu in the window. The other blocks keep [the numbers they were given](#places-that-stay-put).
 - **Roads and a stream** are landmarks: laid once, saved with the layout, and drawn in the gaps between blocks. No block but block 0 or the packhouse stands on them. A road crosses the stream on a bridge.
 
+## Kinds of tree
+
+The grove grows lemon trees. It can grow Christmas trees instead, with your lemons as ornaments:
+
+```sh
+lemonaid grove trees christmas    # a mix of conifers, each tree one species
+lemonaid grove trees fir pine     # each tree one of these two
+lemonaid grove trees citrus       # lemon trees
+lemonaid grove trees ""           # whatever the config says
+lemonaid grove trees              # print the kinds it grows
+```
+
+The kinds are `citrus`, `fir`, `spruce`, `pine`, `cypress` and `cedar`, and `christmas` is a mix of the last five. With several, each tree keeps its species as others come and go. The stand's settings page has the same choice, and every view of the grove follows it. To set it in the config instead, use `grove_trees` under `[tui]` ([config](config.md)); a choice made here or on the settings page wins over it.
+
+A kind changes only how a tree looks. No tree moves, and a lemon's color, its pulse mid-turn, its hollow center when `done` and its `x` when it can't be jumped to mean the same on every kind.
+
+### Adding a kind
+
+A kind is one `Kind` value (`src/lemonaid/grove/kinds/kind.py`), which the terminal grove and the window both draw from: the crown's outline, its colors, and how a lemon looks on it. An outline also gives its bare tree: a snapped trunk with broken boughs that long. Write it, as `conifers.py` beside it does, and add it to `KINDS` in `choosing.py`. The drawing and layout code need no change.
+
 ## The title bar
 
 The title row opens with the grove's name in its color ([naming the grove](#naming-the-grove)), or `LEMON GROVE` in lemon yellow without them. Then it shows how many lemons there are, then the attention bar: the same status chips as the inbox (`?4 N1 m3 r13 d1`), with each status in its own fixed slot so a chip stays put when another appears or goes. Lemons whose brief has no status that has a chip are counted together as `○n`.
@@ -124,7 +144,7 @@ The prompt line says what you're moving, or why it can't go there. A block can't
 The first time lemonaid sees a group it gives it a plot of ground near the middle of the grove, and the first time it sees a tree it gives the tree a spot in its block, as near its parent lemon's tree as it fits with room to spare, when its main lemon's parent stands in the same block (else near the block's lead, else near its first tree, and a block's first tree near the grove's middle), and a letter, taken from the words that tell it apart. Neither moves after that, unless you drag it. A block keeps its size and shape however many trees it gains. Its plot is sized for its first trees and one more; past that, a new tree is drawn smaller and squeezed in where it covers the least of the others, and nearer trees are drawn in front. `lemonaid grove resize` gives a full block more room.
 
 - **A group that ends leaves open ground.** The outline stays, unnamed, and the next new group takes the open ground nearest the middle, so the grove doesn't hollow out. You can drag open ground (its middle moves it, its edge resizes it) or address it as `open:N`, its position in `show --json`'s `open` list. A block moved, resized or dropped over open ground takes that ground over.
-- **A tree that goes leaves a bare tree, with no leaves, in its spot.** The spot is kept for 30 days in case its session comes back; the next new tree in that block takes the oldest free spot. You can move a bare tree or clear it away (see [Gardening](#gardening)).
+- **A tree that goes leaves a bare tree, with no leaves, in its spot,** of the same kind it was. The spot is kept for 30 days in case its session comes back; the next new tree in that block takes the oldest free spot. You can move a bare tree or clear it away (see [Gardening](#gardening)).
 - **New trees start small.** A tree whose oldest lemon is less than a day old is a sapling, and under three days a young tree. Every tree in a crowded block is drawn smaller, and grows again as the block empties.
 - **A group keeps its block's number.** A group with lemons the first time lemonaid sees it takes the lowest number no group holds, and keeps it however many other groups come and go. A group left with no lemons holds its number for 5 days (`grove_number_hold_days` under `[tui]`), then frees it. To close a gap, move a group into it: in the window's block menu, **Earlier number** and **Later number**; in [select mode](#select-mode), `[` and `]` with the block zoomed. A move onto a group with lemons trades numbers with it (and their places in the inbox's group order); onto a free number, or one only an empty group holds, the group takes it and nothing else is renumbered. Numbers are saved in `grove.json`, so they differ per machine.
 

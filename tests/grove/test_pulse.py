@@ -2,10 +2,12 @@ import asyncio
 import dataclasses
 import types
 
+import pytest
 from textual import events
 
 from lemonaid.brief import store
 from lemonaid.grove.draw import canvas, colors, trees
+from lemonaid.grove.kinds import citrus, conifers
 from lemonaid.grove.tui import pulse, screen
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.frame import render
@@ -117,9 +119,10 @@ def test_a_shorter_pulse_cycles_faster_and_never_redraws_faster_than_twenty_time
     assert pulse.tick(60.0) == 1 / 12
 
 
-def test_every_statuss_dot_is_distinguishable_from_every_crown_shade_at_rest():
+@pytest.mark.parametrize("kind", (citrus.CITRUS, *conifers.ALL), ids=lambda kind: kind.name)
+def test_every_statuss_dot_is_distinguishable_from_every_crown_shade_at_rest(kind):
     for status in store.states():
         dot = _rgb(colors.lemon_color(dataclasses.replace(lemon("test", status=status)), 0.0))
-        for leaf in colors.LEAF:
+        for leaf in kind.leaf:
             gap = sum(abs(a - b) for a, b in zip(dot, _rgb(leaf), strict=True))
             assert gap >= 40, (status, leaf)

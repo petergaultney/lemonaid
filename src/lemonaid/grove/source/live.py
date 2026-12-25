@@ -15,15 +15,32 @@ from ...config import Config
 from ...inbox import db
 from ...inbox.tui.live import inbox_frame
 from ..draw import card
+from ..kinds import choosing
 from ..layout import arrange, landmarks, state
 from ..model import Block
 from ..tui.frame import Grove
-from . import blocks, digits, inputs, lemon_cards
+from . import blocks, digits, inputs, lemon_cards, tree_kinds
 
 
 def home(saved: dict[str, Any]) -> str:
     """The group drawn as block 0 with the lemons in no group, as `lemonaid grove home` saved it."""
     return saved.get("home", "")
+
+
+def _blocks(
+    read: inputs.Inputs, config: Config, saved: dict[str, Any], now: float | None = None
+) -> tuple[Block, ...]:
+    found = blocks.blocks(
+        read,
+        config.tui.context_threshold,
+        now,
+        home=home(saved),
+        first=config.tui.grove_first_block,
+        saved_digits=saved.get("digits", {}),
+        hold=config.tui.grove_number_hold_days * 86400.0,
+        half_life=config.tui.unread_half_life_hours * 3600.0,
+    )
+    return choosing.grown(found, choosing.kinds(tree_kinds.chosen(saved, config.tui.grove_trees)))
 
 
 def _arranged(
@@ -33,16 +50,7 @@ def _arranged(
     read = dataclasses.replace(read, jump_problems=go.jump_problems(read.rows)) if cards else read
     now = time.time()
     laid = state.load(where)
-    found = blocks.blocks(
-        read,
-        config.tui.context_threshold,
-        now,
-        home=home(laid),
-        first=config.tui.grove_first_block,
-        saved_digits=laid.get("digits", {}),
-        hold=config.tui.grove_number_hold_days * 86400.0,
-        half_life=config.tui.unread_half_life_hours * 3600.0,
-    )
+    found = _blocks(read, config, laid, now)
     live = blocks.live_groups(read, home(laid))
     arranged: list[tuple[arrange.Arrangement, dict[str, Any]]] = []
 
@@ -104,16 +112,7 @@ def _current(
     with db.connect() as conn:
         read = inputs.read(conn, config, switch_source, caches)
     read = dataclasses.replace(read, jump_problems=go.jump_problems(read.rows))
-    saved = state.load()
-    return read, blocks.blocks(
-        read,
-        config.tui.context_threshold,
-        home=home(saved),
-        first=config.tui.grove_first_block,
-        saved_digits=saved.get("digits", {}),
-        hold=config.tui.grove_number_hold_days * 86400.0,
-        half_life=config.tui.unread_half_life_hours * 3600.0,
-    )
+    return read, _blocks(read, config, state.load())
 
 
 def current_blocks(

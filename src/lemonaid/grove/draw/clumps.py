@@ -1,10 +1,59 @@
 """Where a crown's leaf clumps go, each lit by where it is on the crown."""
 
+import dataclasses
+import functools
 import math
 from collections import abc
 
 # (dx, dy, rx, ry) around the crown's center, and how much of the light reaches it, 0 to 1
 Blob = tuple[float, float, float, float, float]
+
+
+def _front(blobs: abc.Sequence[Blob], dx: float, dy: float) -> tuple[float, float, float] | None:
+    """Where (*dx*, *dy*) falls on the frontmost blob that covers it, as fractions of its radii,
+    and that blob's light.
+    """
+    for bx, by, brx, bry, lit in reversed(blobs):
+        u, v = (dx - bx) / brx, (dy - by) / bry
+        if u * u + v * v <= 1:
+            return u, v, lit
+
+    return None
+
+
+def _leaf(u: float, v: float, lit: float, low: float) -> int:
+    """The shade at (*u*, *v*) on a clump that gets *lit* of the light, *low* of the way down the
+    crown: a lit cap toward the light, a shaded crescent away from it, darkest underneath.
+    """
+    if (u + 0.3) ** 2 + (v + 0.42) ** 2 < 0.22 * lit - 0.03:
+        return 3
+
+    if (u + 0.1) ** 2 + (v + 0.25) ** 2 < 0.5 + 0.35 * lit:
+        return 2
+
+    return 0 if low > 0.8 else 1
+
+
+@dataclasses.dataclass(frozen=True)
+class Clumped:
+    """A crown's leaves (`crown.Leaves`), as clumps back to front."""
+
+    blobs: tuple[Blob, ...]
+    forks: bool = True
+
+    @functools.cached_property
+    def extent(self) -> tuple[float, float, float, float]:
+        return (
+            min(bx - brx for bx, _, brx, _, _ in self.blobs),
+            min(by - bry for _, by, _, bry, _ in self.blobs),
+            max(bx + brx for bx, _, brx, _, _ in self.blobs),
+            max(by + bry for _, by, _, bry, _ in self.blobs),
+        )
+
+    def shade(self, dx: float, dy: float) -> int | None:
+        on = _front(self.blobs, dx, dy)
+        _, top, _, bottom = self.extent
+        return _leaf(*on, (dy - top) / (bottom - top)) if on else None
 
 
 # The largest a clump grows: a grown tree's, so a bigger crown gets more clumps rather than

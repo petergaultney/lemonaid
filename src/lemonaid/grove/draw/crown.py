@@ -4,9 +4,9 @@ most two colors a cell.
 """
 
 import functools
+import typing as ty
 from collections import abc
 
-from . import clumps
 from .canvas import QUADRANTS
 
 # A pixel's paint: a leaf shade, 0 darkest to 3 lightest; bark lit or shaded; or none.
@@ -14,51 +14,41 @@ BARK, BARK_SHADE, NONE = 4, 5, -1
 _QUARTERS = ((0.25, 0.25, 1), (0.75, 0.25, 2), (0.25, 0.75, 4), (0.75, 0.75, 8))
 
 
-def _front(
-    blobs: abc.Sequence[clumps.Blob], dx: float, dy: float
-) -> tuple[float, float, float] | None:
-    """Where (*dx*, *dy*) falls on the frontmost blob that covers it, as fractions of its radii,
-    and that blob's light.
-    """
-    for bx, by, brx, bry, lit in reversed(blobs):
-        u, v = (dx - bx) / brx, (dy - by) / bry
-        if u * u + v * v <= 1:
-            return u, v, lit
+class Leaves(ty.Protocol):
+    """A crown's leaves, wherever its center is: what a kind of crown is to the drawing."""
 
-    return None
+    @property
+    def forks(self) -> bool:
+        """Whether the trunk shows between the leaves, forking upward."""
+        ...
 
+    @property
+    def extent(self) -> tuple[float, float, float, float]:
+        """The box the leaves reach, from the center: (left, top, right, bottom)."""
+        ...
 
-def _leaf(u: float, v: float, lit: float, low: float) -> int:
-    """The shade at (*u*, *v*) on a clump that gets *lit* of the light, *low* of the way down the
-    crown: a lit cap toward the light, a shaded crescent away from it, darkest underneath.
-    """
-    if (u + 0.3) ** 2 + (v + 0.42) ** 2 < 0.22 * lit - 0.03:
-        return 3
-
-    if (u + 0.1) ** 2 + (v + 0.25) ** 2 < 0.5 + 0.35 * lit:
-        return 2
-
-    return 0 if low > 0.8 else 1
+    def shade(self, dx: float, dy: float) -> int | None:
+        """The leaf shade at (*dx*, *dy*) from the center, 0 darkest to 3, or None where bare."""
+        ...
 
 
 def _paint(
-    blobs: abc.Sequence[clumps.Blob],
+    leaves: Leaves,
     dx: float,
     dy: float,
-    depth: tuple[float, float],
     trunk: float,
     bark: int,
 ) -> int:
-    """A pixel's paint; *depth* is the crown's top and bottom, and *trunk* the trunk's middle,
-    all relative to the crown's center, and *bark* its width in half cells. Between the clumps
-    the trunk shows, forking upward.
+    """A pixel's paint; *trunk* is the trunk's middle, relative to the crown's center, and *bark*
+    its width in half cells.
     """
-    on = _front(blobs, dx, dy)
-    if on:
-        return _leaf(*on, (dy - depth[0]) / (depth[1] - depth[0]))
+    shade = leaves.shade(dx, dy)
+    if shade is not None:
+        return shade
 
-    spread = bark / 4 + max(0.0, depth[1] - 0.8 - dy) * 0.9
-    if not 0 <= dy <= depth[1] or abs(dx - trunk) > spread:
+    bottom = leaves.extent[3]
+    spread = bark / 4 + max(0.0, bottom - 0.8 - dy) * 0.9
+    if not leaves.forks or not 0 <= dy <= bottom or abs(dx - trunk) > spread:
         return NONE
 
     return _bark(dx, trunk)
@@ -104,9 +94,8 @@ def _pack(paints: abc.Sequence[int]) -> tuple[int, int, int]:
 
 
 def _shaded(
-    blobs: abc.Sequence[clumps.Blob],
+    leaves: Leaves,
     center: tuple[float, float],
-    depth: tuple[float, float],
     trunk: int,
     bark: int,
     left: int,
@@ -118,7 +107,7 @@ def _shaded(
     for y in range(top, bottom + 1):
         for x in range(left, right + 1):
             paints = [
-                _paint(blobs, x + qx - ax, y + qy - ay, depth, trunk + 0.5 - ax, bark)
+                _paint(leaves, x + qx - ax, y + qy - ay, trunk + 0.5 - ax, bark)
                 for qx, qy, _ in _QUARTERS
             ]
             if max(paints) == NONE:
@@ -130,22 +119,18 @@ def _shaded(
 
 @functools.lru_cache(maxsize=1024)
 def cells(
-    blobs: abc.Sequence[clumps.Blob],
+    leaves: Leaves,
     center: tuple[float, float],
     reach: tuple[int, int, int, int],
     trunk: int,
     bark: int = 2,
 ) -> tuple[tuple[int, int, str, int, int], ...]:
-    """Each crown cell as (x, y, char, paint drawn, paint behind or NONE), with *blobs* back to
-    front around *center*, and the trunk in column *trunk*, *bark* half cells wide. *reach* bounds the cells to look
-    at, (left, top, right, bottom).
+    """Each crown cell as (x, y, char, paint drawn, paint behind or NONE), with *leaves* around
+    *center*, and the trunk in column *trunk*, *bark* half cells wide. *reach* bounds the cells to
+    look at, (left, top, right, bottom).
     """
-    depth = (
-        min(by - bry for _, by, _, bry, _ in blobs),
-        max(by + bry for _, by, _, bry, _ in blobs),
-    )
     left, top, right, bottom = reach
-    return tuple(_shaded(blobs, center, depth, trunk, bark, left, top, right, bottom))
+    return tuple(_shaded(leaves, center, trunk, bark, left, top, right, bottom))
 
 
 def bare(picture: abc.Sequence[str], trunk: float) -> abc.Iterator[tuple[int, int, str, int, int]]:

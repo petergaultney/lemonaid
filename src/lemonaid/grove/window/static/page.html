@@ -64,7 +64,7 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 window.onerror = (m, src, line, col) => { try { window.pywebview.api.log(`error ${m} at ${line}:${col}`); } catch (_) {} };
 // ---- palette and ports of the terminal grove's shapes (src/lemonaid/grove/draw/) ----
 const BG = "#0b0e13", TEXT = "#e6ebf2", TAG = "#4a5260", TRUNK = "#8a6239", TRUNK_SHADE = "#5a3c24", OUTLINE = "#14241a";
-const LEAF = ["#2b5230", "#3d7039", "#548f45", "#79b25a"], LEAD_LEAF = ["#33602f", "#4a8540", "#66a850", "#93cc68"];
+const GOLD = "#e0b84c";  // an ornament's cap
 const STATUS = {alert:"#e5534b", blocked:"#ffd60a", merge:"#5fbf6a", approve:"#a98bff", outside:"#a8794f", running:"#39c5d8", done:"#4a86f0"};
 const shortParty = (party, room) => { if (party.length <= room) return party; const first = party.split(/\s+/)[0]; return first.length <= room ? first : first.slice(0, room - 1) + "…"; };  // an `outside` lemon's status shows who it waits on
 const shownStatus = (l, room) => l.status === "outside" && l.party ? shortParty(l.party, room) : l.status;
@@ -90,12 +90,6 @@ function inside(p, x, y) {
   return dx * dx + dy * dy <= 1;
 }
 
-// Smooth noise, 0 to 1, varying over about a unit: hashed corners blended across each unit square.
-function patchy(x, y, seed) {
-  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, ease = f => f * f * (3 - 2 * f);
-  const at = (i, j) => noise(x0 + i + seed, y0 + j), u = ease(fx), v = ease(fy);
-  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
-}
 const GAP = 4;
 // Smooth noise with no lattice showing: patchy at two scales, each turned off the axes.
 const organic = (x, y, seed) => 0.65 * patchy(0.8 * x + 0.6 * y, 0.8 * y - 0.6 * x, seed) + 0.35 * patchy(2.1 * (0.6 * x - 0.8 * y), 2.1 * (0.6 * y + 0.8 * x), seed + 29);
@@ -109,7 +103,6 @@ function leafShade(i, j, across, low, seed) {
 
   return t > 0.78 ? 3 : t > 0.48 ? 2 : t > 0.2 ? 1 : 0;
 }
-const covered = (blobs, dx, dy) => blobs.some(([bx, by, brx, bry]) => ((dx - bx) / brx) ** 2 + ((dy - by) / bry) ** 2 <= 1);
 
 // ---- view ----
 const cv = document.getElementById("c"), card = document.getElementById("card"), bg = document.createElement("canvas");
@@ -556,14 +549,6 @@ function stamp(img, x, y, px) {
   sprite.width = img.width; sprite.height = img.height; sprite.getContext("2d").putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(sprite, x, y, img.width * px, img.height * px); ctx.imageSmoothingEnabled = true;
 }
-// Lemons, a cell a character: lit (h), plain (f), shaded (s) or bare (.). Each tree mixes them.
-// Lemon shapes from smallest to largest; only one near the top of its tree is ever the smallest.
-const LEMONS = [
-  [".hff.", "hfffs", ".sss."],
-  [".hff.", "hffff", "ffffs", ".sss."],
-  [".hfff.", "hfffff", "ffffss", ".ssss."],
-  [".hff..", "hfffff", "ffffss", ".sss.."],  // tapering to one end
-];
 const PENNANT = ["hf....", "hfff..", "ffffff", "fffs..", "fs...."];
 const MOST_LEMONS = 6;  // drawn on one tree
 // Where a tree's first *n* lemons hang, each (across, down) from -1 to 1 within the part of its crown
@@ -587,12 +572,16 @@ function lemonSpots(seed, n) {
   }
   return spots;
 }
-// A small *shape* in one color (a lemon, a pennant) at (x, y), its top left, with a thin outline. *rims*
+// A kind's sprite of *size*, 0 the smallest, or its largest if it has fewer.
+function spriteAt(sprites, size) {
+  return sprites[Math.min(size, sprites.length - 1)];
+}
+// A small *shape*, a cell a character, lit (h), plain (f), shaded (s), gold (g) or bare (.), in one color (a lemon, a pennant) at (x, y), its top left, with a thin outline. *rims*
 // gives the outline's colors on top, at the sides and underneath (none where null), and the rows its left
 // and right sides' outline start at.
 function drawPixels(x, y, px, color, flip, shape, rims = {top: BG, side: BG, bottom: BG, left: 0, right: 0}) {
   const w = shape[0].length, img = new ImageData(w, shape.length), cells = [];
-  const tone = {h: mix(color, "#ffffff", 0.35), f: color, s: mix(color, BG, 0.3)}, o = Math.max(1, Math.round(px / 2));
+  const tone = {h: mix(color, "#ffffff", 0.35), f: color, s: mix(color, BG, 0.3), g: GOLD}, o = Math.max(1, Math.round(px / 2));
   shape.forEach((row, j) => [...row].forEach((c, i) => {
     if (c === ".") return;
     const k = 4 * (j * w + (flip ? w - 1 - i : i));
@@ -621,16 +610,16 @@ function hollow(grid, cols, ci, cj, r) {
 
 function drawTree(b, t, cx, cy, scale) {
   const s = crownShape(t, scale), cw = CW * view.treeZ, rh = RH * view.treeZ;
-  const leaf = t.lead ? LEAD_LEAF : LEAF, px = Math.max(2, Math.round(cw / 3));
-  const {top, bottom, left, right} = crownExtent(s), box = treeBox(t, s, cx, cy, cw, rh), groundY = Math.round(box.groundY);
+  const leaf = t.lead ? t.kind.lead_leaf : t.kind.leaf, [lit, dark] = t.kind.bark, sprites = t.kind.fruit.sprites, px = Math.max(2, Math.round(cw / 3));
+  const {top, bottom, left, right} = s.extent, box = treeBox(t, s, cx, cy, cw, rh), groundY = Math.round(box.groundY);
   // Each leaf cell's shade, -1 where bare, with a cell of room on the top and sides for leaves sticking out.
   const x0 = Math.round(cx + left * cw) - px, y0 = Math.round(cy + top * rh) - px;
   const cols = Math.ceil((right - left) * cw / px) + 2, rows = Math.ceil((bottom - top) * rh / px) + 1;
   const grid = new Int8Array(cols * rows).fill(-1);
   const at = (i, j) => i < 0 || j < 0 || i >= cols || j >= rows ? -1 : grid[j * cols + i];
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const dx = (x0 + (i + 0.5) * px - cx) / cw, dy = (y0 + (j + 0.5) * px - cy) / rh, on = covered(s.blobs, dx, dy);
-    if (on) grid[j * cols + i] = leafShade(i, j, dx / s.rx, (dy - top) / (bottom - top), seedOf(t));
+    const dx = (x0 + (i + 0.5) * px - cx) / cw, dy = (y0 + (j + 0.5) * px - cy) / rh, on = s.covers(dx, dy);
+    if (on) grid[j * cols + i] = s.tone(dx, dy, leafShade(i, j, dx / s.half(dy), (dy - top) / (bottom - top), seedOf(t)));
   }
   const edge = [];  // a few leaves sticking out past the crown's edge, except underneath
   for (let j = 0; j < 0.8 * rows; j++) for (let i = 0; i < cols; i++)
@@ -640,31 +629,31 @@ function drawTree(b, t, cx, cy, scale) {
   const bark = Math.max(2, Math.round(s.bark * cw / 4 / px)) * px, trunkTop = Math.round(cy + bottom * rh * 0.6), tx = Math.round(cx - bark / 2);
   // Two limbs fork from the trunk just under the crown and reach up into it.
   const forkY = Math.round(cy + bottom * rh + 0.35 * (groundY - cy - bottom * rh)), reach = Math.max(2, Math.round(0.3 * s.rx * cw / px));
-  for (const d of [-1, 1]) for (let k = 0; k <= reach; k++) {
+  for (const d of s.forks ? [-1, 1] : []) for (let k = 0; k <= reach; k++) {
     const lx = d < 0 ? tx - (k + 1) * px : tx + bark + k * px, ly = forkY - (k + 1) * px;
     ctx.fillStyle = OUTLINE; ctx.fillRect(lx - px / 2, ly - px / 2, 2 * px, 2 * px);
-    ctx.fillStyle = d < 0 ? TRUNK : TRUNK_SHADE; ctx.fillRect(lx, ly, px, px);
+    ctx.fillStyle = d < 0 ? lit : dark; ctx.fillRect(lx, ly, px, px);
   }
   ctx.fillStyle = OUTLINE; ctx.fillRect(tx - px, trunkTop, bark + 2 * px, groundY - trunkTop + px / 2);
-  ctx.fillStyle = TRUNK; ctx.fillRect(tx, trunkTop, bark / 2, groundY - trunkTop);
-  ctx.fillStyle = TRUNK_SHADE; ctx.fillRect(tx + bark / 2, trunkTop, bark / 2, groundY - trunkTop);
+  ctx.fillStyle = lit; ctx.fillRect(tx, trunkTop, bark / 2, groundY - trunkTop);
+  ctx.fillStyle = dark; ctx.fillRect(tx + bark / 2, trunkTop, bark / 2, groundY - trunkTop);
   ctx.fillRect(tx - px, groundY - px, px, px); ctx.fillRect(tx + bark, groundY - px, px, px);  // roots
   // The rows lemons hang in: none perched right at the top, and the lowest may overhang the underside a little.
-  const hang = {top: top + Math.min(0.25 * (bottom - top), 0.6), bottom: bottom - 0.15};
+  const hang = {top: top + s.bald, bottom: bottom - 0.15};
   const solid = [];  // the cells a lemon may hang in: leaves with leaves above them, not the crown's rim
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const dx = (x0 + (i + 0.5) * px - cx) / cw, dy = (y0 + (j + 0.5) * px - cy) / rh;
-    if (at(i, j) >= 0 && at(i, j) !== GAP && Math.abs(dx) < s.rx * 0.75 && dy > hang.top && dy < hang.bottom && at(i, j - 3) >= 0) solid.push([i, j]);
+    if (at(i, j) >= 0 && at(i, j) !== GAP && Math.abs(dx) < s.half(dy) * 0.75 && dy > hang.top && dy < hang.bottom && at(i, j - 3) >= 0) solid.push([i, j]);
   }
   const seed = wordHash(t.key), lemons = t.lemons.slice(0, MOST_LEMONS), spots = lemonSpots(seed, lemons.length);
   const fruit = lemons.map((l, i) => {
-    const tx = cx + 0.7 * spots[i][0] * s.rx * cw, ty = cy + ((hang.top + hang.bottom) / 2 + spots[i][1] * (hang.bottom - hang.top) / 2) * rh;
+    const down = (hang.top + hang.bottom) / 2 + spots[i][1] * (hang.bottom - hang.top) / 2, tx = cx + 0.7 * spots[i][0] * s.half(down) * cw, ty = cy + down * rh;
     const far = ([i, j]) => Math.hypot(x0 + (i + 0.5) * px - tx, y0 + (j + 0.5) * px - ty);
     const [ci, cj] = solid.reduce((best, c) => far(c) < far(best) ? c : best, solid[0] || [Math.round((tx - x0) / px), Math.round((ty - y0) / px)]);
     const lx = x0 + ci * px, ly = y0 + cj * px;
     const base = l.jump_problem ? "#8b949e" : STATUS[l.status] || "#b4bcc6", flip = noise(seed, 20 + i) < 0.5;
     // A lemon's cells are a little smaller than the leaves', so it doesn't crowd its tree.
-    const size = 1 + Math.floor(noise(seed, 30 + i) * (LEMONS.length - 1)) - (spots[i][1] < -0.4 ? 1 : 0), shape = LEMONS[size], lp = 0.68 * px;
+    const size = 1 + Math.floor(noise(seed, 30 + i) * (sprites.length - 1)) - (spots[i][1] < -0.4 ? 1 : 0), shape = spriteAt(sprites, size), lp = 0.68 * px;
     // It meets the leaves with no outline but underneath, where a dark one wraps a row or two up its
     // shaded right side, and less up its lit left.
     return {l, x: lx + px / 2 - shape[0].length * lp / 2, y: ly + px / 2 - shape.length * lp / 2, px: lp, base, flip, shape, rims: {top: null, side: OUTLINE, bottom: OUTLINE, left: shape.length - (noise(seed, 50 + i) < 0.5 ? 1 : 0), right: shape.length - (noise(seed, 60 + i) < 0.5 ? 2 : 1)}, ci, cj};
@@ -733,7 +722,7 @@ function drawFocus() {
   hits.push({x: 0, y: 0, w: W(), h: H(), unfocus: true});
   // The rows take what they need, at a finger's size while that fits, and the tree the rest.
   const n = f.t.lemons.length, rows = (n + 1.3) * RH * 1.4 * 1.25, treeRoom = Math.max(0.15 * H(), Math.min(0.4 * H(), H() - 3 * RH - rows));
-  const scale = 1.6, e = crownExtent(crownShape(f.t, scale)), was = view.treeZ;
+  const scale = 1.6, e = crownShape(f.t, scale).extent, was = view.treeZ;
   view.treeZ = Math.min(0.7 * W() / ((e.right - e.left) * CW), treeRoom / ((e.bottom - e.top) * RH));
   const z = RH * view.treeZ, cx = W() / 2 - (e.left + e.right) / 2 * CW * view.treeZ, cy = RH - e.top * z;
   const box = drawTree(f.b, f.t, cx, cy, scale);
@@ -767,15 +756,15 @@ function drawFocus() {
 // In select mode a block's tree titles show `$` before the letter, as the terminal grove's do: what to
 // type, after `$`, to choose the whole tree.
 const selectable = (t, parts) => selecting && zoomed ? {...parts, key: parts.key.replace(t.letter, "$" + t.letter)} : parts;
-// A bare tree where a tree whose session ended stood (the terminal's plots.stump), within the crown
+// A bare tree where a tree whose session ended stood (the terminal's bare_trees.draw), within the crown
 // a one-lemon tree would have at (cx, cy) and on the same ground, with a few brown and yellow leaves
 // left. With a *label*, its tree went recently: it keeps more leaves and shows the tree's name, at
 // label size *k*. Returns its box.
 const DEAD_LEAVES = ["#b8925e", "#c9a446", "#8a6a3a"];
 function drawStump(stump, cx, cy, k) {
-  const ghost = {key: stump.key, lemons: [{}], lead: false}, s = crownShape(ghost, treeScale(ghost, zoomed));
+  const ghost = {key: stump.key, kind: stump.kind, lemons: [{}], lead: false}, s = crownShape(ghost, treeScale(ghost, zoomed));
   const cw = CW * view.treeZ, rh = RH * view.treeZ, px = Math.max(2, Math.round(cw / 3)), seed = wordHash(stump.key);
-  const {top, bottom, left, right} = crownExtent(s), ground = Math.round(treeBox(ghost, s, cx, cy, cw, rh).groundY);
+  const {top, bottom, left, right} = s.extent, ground = Math.round(treeBox(ghost, s, cx, cy, cw, rh).groundY);
   const x0 = Math.round(cx + left * cw), y0 = Math.round(cy + top * rh);
   const w = Math.max(5, Math.round((right - left) * cw / px)), h = Math.max(4, Math.round((ground - y0) / px)), crown = (bottom - top) * rh / px;
   const grid = new Int8Array(w * h).fill(-1), at = (i, j) => i < 0 || j < 0 || i >= w || j >= h ? -1 : grid[j * w + i];
@@ -806,17 +795,35 @@ function drawStump(stump, cx, cy, k) {
       }
     }
   };
-  const limbs = 2 + (r(1) < 0.5 ? 1 : 0), reach = 0.42 * w;
-  [...Array(limbs).keys()].forEach(n => {
-    const angle = -Math.PI / 2 + (n - (limbs - 1) / 2) * (1.9 / limbs) * (0.8 + 0.4 * r(2 + n));
-    grow(mid - 0.5 + 0.5 * Math.sign(Math.cos(angle)), fork, angle, Math.round(reach * (0.7 + 0.5 * r(6 + n))), true, r(10 + n) < 0.7);
-  });
+  // Where a crown had an outline its trunk ran on up through it: snapped off near the top, with broken
+  // boughs sagging to either side, about as long as the crown was wide there.
+  const snag = () => {
+    const tip = Math.round((0.04 + 0.1 * r(1)) * crown), low = 0.92 * crown;
+    for (let j = tip; j < fork; j++) { set(mid - 1, j, 0); if (j > tip + 0.3 * crown) set(mid, j, 1); }
+    set(mid, tip + 1, 1);
+    for (let j = tip + 2, n = 0; j < low; j += 1 + (r(200 + n) < 0.45 ? 1 : 0), n++) {
+      const side = n % 2 ? 1 : -1, whole = s.half(top + (j + 0.5) * px / rh) * cw / px;
+      const long = Math.max(1, Math.round(whole * (r(300 + n) < 0.25 ? 0.35 : 0.65 + 0.35 * r(400 + n))));
+      for (let k = 1; k <= long; k++) {
+        const c = [side < 0 ? mid - 1 - k : mid + k - (j > tip + 0.3 * crown ? 0 : 1), j + Math.floor(0.3 * k + 0.4 * r(500 + n))];
+        set(...c, side < 0 ? 0 : 1); if (k > 1) cells.push(c);
+      }
+    }
+  };
+  if (stump.kind.outline.length) snag();
+  else {
+    const limbs = 2 + (r(1) < 0.5 ? 1 : 0), reach = 0.42 * w;
+    [...Array(limbs).keys()].forEach(n => {
+      const angle = -Math.PI / 2 + (n - (limbs - 1) / 2) * (1.9 / limbs) * (0.8 + 0.4 * r(2 + n));
+      grow(mid - 0.5 + 0.5 * Math.sign(Math.cos(angle)), fork, angle, Math.round(reach * (0.7 + 0.5 * r(6 + n))), true, r(10 + n) < 0.7);
+    });
+  }
   const hanging = stump.label ? 7 : 3;  // leaves still on its limbs
   for (let n = 0; n < hanging && cells.length; n++) {
     const [x, y] = cells[Math.floor(noise(seed, 20 + n) * cells.length)], leaf = 2 + Math.floor(noise(seed, 30 + n) * DEAD_LEAVES.length);
     set(x + (noise(seed, 40 + n) < 0.5 ? -1 : 1), y, leaf); if (noise(seed, 50 + n) < 0.4) set(x, y - 1, leaf);
   }
-  const paints = [mix(TRUNK, BG, 0.3), mix(TRUNK_SHADE, BG, 0.3), ...DEAD_LEAVES], edge = mix(TRUNK_SHADE, BG, 0.65);
+  const [lit, dark] = stump.kind.bark, paints = [mix(lit, BG, 0.3), mix(dark, BG, 0.3), ...DEAD_LEAVES], edge = mix(dark, BG, 0.65);
   const img = new ImageData(w + 2, h + 2), paint = (i, j, c) => img.data.set([...hex(c), 255], 4 * ((j + 1) * (w + 2) + i + 1));
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
     if (at(i, j) >= 0) paint(i, j, paints[at(i, j)]);
@@ -970,7 +977,8 @@ function drawHouse(b, P, k0) {
       const room2 = Math.floor(w / cw) - cap.length - dots - 5, label = t.label.length > room2 ? t.label.slice(0, room2 - 1) + "…" : t.label;
       txtAt(label, bx + (cap.length + 1) * cw, by, TEXT, null, 700, k);
       const lp = 0.68 * Math.max(2, Math.round(rh / 7)), base = l => STATUS[l.status] || "#9aa3ad";
-      t.lemons.forEach((l, j) => drawPixels(Math.round(x + w - cw * (dots + 1.5 - 2 * j)), Math.round(by + (rh - 4 * lp) / 2), lp, base(l), false, LEMONS[1]));
+      const shape = spriteAt(t.kind.fruit.sprites, 1);
+      t.lemons.forEach((l, j) => drawPixels(Math.round(x + w - cw * (dots + 1.5 - 2 * j)), Math.round(by + (rh - shape.length * lp) / 2), lp, base(l), false, shape));
       hits.push({x: bx, y: by, w: w - 3 * cw, h: rh, block: b, tree: t});
     });
     return;
@@ -1629,6 +1637,7 @@ function landed(d) {
 window.groveData = async () => {
   const d = await window.pywebview.api.data();
   if (!d) return;
+  d.blocks.forEach(b => [...b.trees, ...(b.stumps || [])].forEach(t => { t.kind = d.kinds[t.kind]; }));  // each tree, and bare tree, holds its own kind from here on
   window.groveGroves?.heard(d.named);
   const stood = zoomed && DATA?.blocks.find(b => b.digit === zoomed)?.group;
   const renumbered = stood && d.blocks.find(b => b.group === stood);  // a group traded digits: keep the block it showed
@@ -1637,7 +1646,7 @@ window.groveData = async () => {
   for (const size of Object.values(views)) for (const key of Object.keys(size)) if (key !== "grove" && !groups.has(key)) delete size[key];  // its block is gone
   for (const key of Object.keys(shortKept)) if (!groups.has(key)) delete shortKept[key];
   const moved = zoomed && DATA && DATA.blocks.find(b => b.digit === zoomed)?.group !== d.blocks.find(b => b.digit === zoomed)?.group;
-  const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length])]), d.open]);
+  const shape = JSON.stringify([d.blocks.map(b => [b.digit, b.plot, b.trees.map(t => [t.key, t.spot, t.label, t.lemons.length, t.kind?.name])]), d.open]);
   const first = !DATA;
   const sizes = JSON.stringify(d.blocks.map(b => b.trees.map(t => shortShape(t, ageCols))));  // apart from the shape, so a new status doesn't draw the ground again
   if (shape !== window.groveShape || sizes !== shortSizes) { layouts = {}; window.groveShape = shape; shortSizes = sizes; }

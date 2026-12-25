@@ -123,3 +123,20 @@ test("a tree's border takes the age color of its newest lemon, passing over a bo
   assert.equal(newestFresh({lemons: [at(10, "#2b4170"), at(30, "#5fd38a"), at(20, "#22a6b3"), at(40, "#d8f25a", true)]}), "#5fd38a");
   assert.equal(newestFresh({lemons: [at(40, "#d8f25a", true)]}), "");
 });
+
+test("a kind with an outline gives its tree that silhouette, stepping in at each tier, in the round crown's width", () => {
+  const plain = {key: "t", lemons: [{}, {}], lead: false}, fir = {...plain, kind: {boughs: true, outline: [[0, 0], [0.5, 0.6], [0.5, 0.2], [1, 0.9]]}};
+  const round = crownShape(plain, 1), s = crownShape(fir, 1), {top, bottom, right} = s.extent, step = (top + bottom) / 2;
+
+  assert.equal(s.rx, round.rx);
+  assert.ok(Math.abs(right - 0.9 * s.rx) < 1e-9 && s.half(bottom) <= right + 1e-9);
+  assert.ok(s.covers(0.5 * s.rx, step - 0.06 * (bottom - top)) && !s.covers(0.5 * s.rx, step + 0.02));
+  const tones = [...Array(100).keys()].map(i => top + (i + 0.5) / 100 * (bottom - top)).filter(y => s.covers(0, y)).map(y => [y, s.tone(0, y, 2)]);
+  assert.ok(tones.some(([y, tone]) => tone < 2 && y < step + 0.02) && tones.every(([y, tone]) => tone >= 2 || Math.abs(y - step) < 0.2 * (bottom - top)), "a tier shades only what is just below it");
+  assert.ok(!s.covers(0, top) && s.covers(0, top + 0.1), "a pointed tip has no width to shade across");
+  assert.deepEqual(crownShape({...plain, kind: {outline: []}}, 1).extent, round.extent);
+
+  const smooth = crownShape({...fir, kind: {...fir.kind, boughs: false}}, 1);
+  assert.ok(tones.every(([y]) => smooth.tone(0, y, 2) === 2), "without boughs no tier shades another");
+  assert.ok(smooth.covers(0.59 * s.rx, step - 0.01) && !smooth.covers(0.21 * s.rx, step), "and the edge is the outline itself");
+});

@@ -1069,6 +1069,7 @@ tree, at places that stay put. To see it, or help the person arrange it:
 ```bash
 lemonaid grove show --json             # blocks, plots, trees, letters, lemons
 lemonaid grove show --plain 2          # block 2 drawn as text
+lemonaid grove trees                   # the kinds of tree it grows; name some to change them, "" for the config's
 lemonaid grove move 2 40 10            # move block 2's corner; resize, reshape, clear-open too
 ```
 
