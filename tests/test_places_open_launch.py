@@ -128,6 +128,7 @@ def _args(**kwargs) -> argparse.Namespace:
             "key": "feat/new",
             "root": None,
             "detach": True,
+            "switch": False,
             "json": True,
             "harness": "default",
             "prompt": "",

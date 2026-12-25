@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from lemonaid import groups
+from lemonaid.audit import actor
 from lemonaid.brief import attached, identity, store
 from lemonaid.config import Config, PlaceRoot, PlacesConfig, TmuxSessionConfig
 from lemonaid.inbox import db
@@ -27,6 +28,7 @@ def _args(**kwargs) -> argparse.Namespace:
             "key": "thing",
             "root": None,
             "detach": False,
+            "switch": False,
             "json": False,
             "harness": "default",
             "prompt": "",
@@ -38,6 +40,11 @@ def _args(**kwargs) -> argparse.Namespace:
             **kwargs,
         }
     )
+
+
+@pytest.fixture(autouse=True)
+def _run_by_a_person(monkeypatch):
+    monkeypatch.setattr(actor, "in_lemon_session", lambda: False)
 
 
 def _config(*roots: PlaceRoot) -> Config:

@@ -305,7 +305,7 @@ to set a place up for them to attach to later.
 
 ```bash
 lemonaid place open <key> --json           # acquire if needed, then open a session
-lemonaid place open <key> --detach --json  # ... without stealing the terminal
+lemonaid place open <key> --switch --json  # ... and take the user's terminal there
 lemonaid place open <key> --preset codex --prompt 'read .z/brief.md' --json
 ```
 
@@ -313,9 +313,9 @@ Always safe to run without checking first. `--json` returns
 `{"key", "session", "dir", "root", "brief", "lemon_id", "parent", "error"}`, where
 `session` is the tmux session opened or switched to.
 
-`--detach` still creates the session, it just doesn't switch to it — so it is not the polite
-way to acquire a directory. Use it when a session is wanted but the terminal shouldn't move.
-An unattached session nobody asked for is worse than no session: it clutters the session
+Your `place open` and `tmux new` leave the user's terminal where it is, so `--detach` is
+implied. Pass `--switch` only when the user asked to be taken there. Not switching still
+creates the session, so it is not the polite way to acquire a directory. An unattached session nobody asked for is worse than no session: it clutters the session
 list and competes for the directory when something later tries to resolve who works there.
 
 `--preset NAME` selects a named lemon from `[launch.presets.NAME]`. `--harness NAME` preserves existing `[tmux-session.templates].NAME` entries, then tries preset names, and otherwise names an executable directly. With neither, `[launch] default` selects the lemon or the legacy `default` template applies; with no preset or template in config at all, it is `claude`.
