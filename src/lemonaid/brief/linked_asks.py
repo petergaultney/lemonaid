@@ -38,9 +38,9 @@ def headings(text: str) -> list[str]:
     return [found["text"] for _, found in _lines(text) if found]
 
 
-def span(text: str, heading: str) -> tuple[int, int] | None:
-    """Where the body under the first heading named *heading* (case ignored) is, or None when
-    absent."""
+def span(text: str, heading: str, *, heading_level: int | None = None) -> tuple[int, int] | None:
+    """Where the body under the first heading named *heading* (case ignored), of *heading_level* if
+    given, is; None when absent."""
     start: int | None = None
     at = level = 0
     for line, found in _lines(text):
@@ -48,15 +48,20 @@ def span(text: str, heading: str) -> tuple[int, int] | None:
             return start, at
 
         at += len(line)
-        if start is None and found and found["text"].casefold() == heading.casefold():
+        if (
+            start is None
+            and found
+            and found["text"].casefold() == heading.casefold()
+            and (heading_level is None or len(found["hashes"]) == heading_level)
+        ):
             start, level = at, len(found["hashes"])
 
     return None if start is None else (start, at)
 
 
-def section(text: str, heading: str) -> str | None:
+def section(text: str, heading: str, *, heading_level: int | None = None) -> str | None:
     """The body `span` finds, or None when absent."""
-    found = span(text, heading)
+    found = span(text, heading, heading_level=heading_level)
     return None if found is None else text[slice(*found)].strip()
 
 
