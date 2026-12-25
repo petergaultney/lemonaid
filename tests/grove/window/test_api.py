@@ -203,12 +203,3 @@ def test_naming_the_grove_saves_it_for_every_view_and_offers_it_by_that_name():
     assert page_api.groves() == [{"name": "desk", "url": ""}]
     assert page_api.named() == {"name": "desk", "color": "#2e7d5b"}
     assert "not a color" in page_api.name_grove("desk", "blue")
-
-
-def test_choosing_the_kinds_of_tree_redraws_the_grove_unless_refused():
-    page_api, calls = _api()
-
-    assert page_api.choose_tree_kinds(["christmas"]) == ""
-    assert page_api.tree_kinds()["saved"] == ["christmas"]
-    assert "oak" in page_api.choose_tree_kinds(["oak"])
-    assert calls == ["refresh"]

@@ -504,21 +504,31 @@ def _group_colors(raw: object) -> dict[str, str]:
     return colors
 
 
-@functools.cache
-def _statuses_as_of(path: Path, changed: float) -> tuple[status_registry.Status, ...]:
-    return load_config(path).brief.statuses
+@functools.lru_cache(maxsize=1)
+def _config_as_of(path: Path, changed: float) -> Config:
+    return load_config(path)
 
 
-def brief_statuses() -> tuple[status_registry.Status, ...]:
-    """The configured statuses, read again only when the config file changes; for drawing,
-    which happens too often to load the config each time."""
+def _current_config() -> Config:
+    """The config, read again only when its file changes; for drawing, which happens too often
+    to load it each time."""
     path = get_config_path()
     try:
         changed = path.stat().st_mtime
     except OSError:
-        return status_registry.DEFAULTS
+        return Config()
 
-    return _statuses_as_of(path, changed)
+    return _config_as_of(path, changed)
+
+
+def brief_statuses() -> tuple[status_registry.Status, ...]:
+    """The configured statuses, as the config file says now."""
+    return _current_config().brief.statuses
+
+
+def grove_trees() -> tuple[str, ...]:
+    """`[tui] grove_trees` as the config file says now."""
+    return _current_config().tui.grove_trees
 
 
 def load_config(config_path: Path | None = None) -> Config:

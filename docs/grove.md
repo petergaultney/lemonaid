@@ -29,17 +29,15 @@ The popup is lemonaid's fast tmux popup, which any app can use: the grove keeps 
 
 ## Kinds of tree
 
-The grove grows lemon trees. It can grow Christmas trees instead, with your lemons as ornaments:
+The grove grows lemon trees. It can grow Christmas trees instead, with your lemons as ornaments. Choose with `grove_trees` under `[tui]` in the [config](config.md):
 
-```sh
-lemonaid grove trees christmas    # a mix of conifers, each tree one species
-lemonaid grove trees fir pine     # each tree one of these two
-lemonaid grove trees citrus       # lemon trees
-lemonaid grove trees ""           # whatever the config says
-lemonaid grove trees              # print the kinds it grows
+```toml
+[tui]
+grove_trees = "christmas"          # a mix of conifers, each tree one species
+# grove_trees = ["fir", "pine"]    # each tree one of these two
 ```
 
-The kinds are `citrus`, `fir`, `spruce`, `pine`, `cypress` and `cedar`, and `christmas` is a mix of the last five. With several, each tree keeps its species as others come and go. The stand's settings page has the same choice, and every view of the grove follows it. To set it in the config instead, use `grove_trees` under `[tui]` ([config](config.md)); a choice made here or on the settings page wins over it.
+The kinds are `citrus`, `fir`, `spruce`, `pine`, `cypress` and `cedar`, and `christmas` is a mix of the last five. With several, each tree keeps its species as others come and go. Every view of the grove follows an edit within a few seconds, without a restart.
 
 A kind changes only how a tree looks. No tree moves, and a lemon's color, its pulse mid-turn, its hollow center when `done` and its `x` when it can't be jumped to mean the same on every kind.
 
