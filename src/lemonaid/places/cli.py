@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .. import brief, docs, launch
 from ..config import Config, PlaceRoot, load_config
+from ..front_end import take_terminal
 from ..launch import options
 from ..watch import children_waiter
 from . import audit, lifecycle, log_cli, ownership, toss_cli
@@ -90,7 +91,7 @@ def cmd_open(args: argparse.Namespace) -> None:
         args.key,
         config,
         root,
-        attach=not args.detach,
+        attach=take_terminal.wanted(args),
         harness=args.harness,
         prompt=prompt,
         title=title,
@@ -104,7 +105,7 @@ def cmd_open(args: argparse.Namespace) -> None:
         key=args.key,
         directory=str(directory) if directory else "",
         session=session or "",
-        flags=[f"--{f}" for f, on in (("detach", args.detach), ("json", args.json)) if on],
+        flags=[f"--{f}" for f in ("detach", "switch", "json") if getattr(args, f)],
         reason=error or "",
     )
     if session and not error and (given.brief or prompt):
@@ -317,12 +318,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="With a first prompt, don't wait to check the harness window for a startup dialog",
     )
-    open_parser.add_argument(
-        "-d",
-        "--detach",
-        action="store_true",
-        help="Create the session without switching to it (still creates one)",
-    )
+    take_terminal.add_arguments(open_parser)
     open_parser.add_argument("--json", action="store_true", help="Print the result as JSON")
     open_parser.set_defaults(func=cmd_open)
 

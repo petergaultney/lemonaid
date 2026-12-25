@@ -59,6 +59,13 @@ def _ps(pid: int, field: str) -> str:
     return result.stdout.strip()
 
 
+def in_lemon_session() -> bool:
+    """Whether a harness's session variables are set: a lemon ran this, or someone ran it
+    through one, such as with Claude Code's `!`."""
+    # OPENCODE marks OpenCode's shell commands but names no channel, so it isn't in _HARNESS_ENV.
+    return any(os.environ.get(name) for name in (*_HARNESS_ENV, "OPENCODE"))
+
+
 def _harness_channel(conn: sqlite3.Connection) -> str:
     if not any(os.environ.get(name) for name in _HARNESS_ENV):
         return ""

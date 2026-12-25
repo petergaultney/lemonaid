@@ -448,7 +448,7 @@ Each entry in `windows` creates a window, and an empty string is a shell. `lemon
 
 ### Legacy templates and `tmux new`
 
-`lemonaid tmux new` creates a session from a `[tmux-session.templates]` entry; it does not read shapes or presets yet. The same entries still work as `place open --harness NAME`, the old form of `--preset`.
+`lemonaid tmux new` creates a session from a `[tmux-session.templates]` entry and takes your terminal to it, unless you pass `-d` or a lemon runs it without `--switch`; it does not read shapes or presets yet. The same entries still work as `place open --harness NAME`, the old form of `--preset`.
 
 ```toml
 [tmux-session.templates]

@@ -140,7 +140,7 @@ one, it refuses and lists the configured roots rather than guessing that the cur
 directory is the intended place. Pass `--root` to select a root explicitly. A root with no
 `list` and no `path_of` has no key vocabulary, so it cannot be selected implicitly.
 
-Add `--detach` to skip switching to it, and `--json` to any of these for machine-readable
+`place open` takes your terminal to the session. Add `--detach` to stay where you are. When a lemon runs it (a harness's session variable is set, as under Claude Code's `!` too), staying is the default, and `--switch` takes your terminal there. Add `--json` to any of these for machine-readable
 output. `list --json` includes each place's key and its live tmux session name (empty when
 nothing is running there), which is what an agent needs to act on a listed place. See
 [for-lemons.md](for-lemons.md#places) for the full programmatic surface, or `lemonaid for-lemons places`, `open` and `toss`.

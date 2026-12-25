@@ -8,6 +8,7 @@ from ...config import BackendConfig, load_config
 from ...harness.codex import daemon_setup
 from ...inbox import doctor
 from ...restore import cli as restore_cli
+from .. import take_terminal
 from . import grove_follow, labels_cli, popup_cli, scratch, scratch_brief, scratch_geometry
 from . import restart as tmux_restart
 from .navigation import go_back, swap_back_location
@@ -97,7 +98,7 @@ def cmd_new(args: argparse.Namespace) -> None:
         directory=directory,
         claude_rename=args.rename,
         claude_submit_key=config.backends.get("claude", BackendConfig()).submit_key,
-        attach=not args.detach,
+        attach=take_terminal.wanted(args),
     )
     if not success:
         sys.exit(1)
@@ -273,12 +274,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Send /rename to claude windows (usually not needed, lemonaid uses tmux session name)",
     )
-    new_parser.add_argument(
-        "-d",
-        "--detach",
-        action="store_true",
-        help="Don't attach to the session after creation",
-    )
+    take_terminal.add_arguments(new_parser)
     new_parser.set_defaults(func=cmd_new)
 
     adopt_parser = tmux_subparsers.add_parser(
