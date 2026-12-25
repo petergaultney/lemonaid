@@ -346,3 +346,14 @@ def test_a_reloader_reuses_its_caches_and_a_one_shot_load_does_not(monkeypatch):
 
     assert seen[0] is seen[1]
     assert seen[2] is not seen[0]
+
+
+def test_the_window_draws_each_status_in_the_colors_the_config_gives_it(monkeypatch, tmp_path):
+    (tmp_path / "config.toml").write_text(
+        '[[brief.statuses]]\nname = "blocked"\nfill = "#ffffff"\non_fill = "#000000"\n'
+    )
+    statuses = {s["name"]: s for s in data.shown(_grove(monkeypatch))["statuses"]}
+
+    assert (statuses["blocked"]["fill"], statuses["blocked"]["on_fill"]) == ("#ffffff", "#000000")
+    names = list(statuses)
+    assert (names[0], names[-1]) == ("alert", "done")  # most urgent first

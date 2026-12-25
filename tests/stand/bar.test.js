@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const {groveStatuses} = require("../grove/window/statuses_stand_in.js");
 
 const bar = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/bar.js"), "utf8");
 
@@ -12,7 +13,7 @@ const lemon = (channel, updated) => ({channel, updated, name: channel, emoji: ""
 function draw(lemons, pins, width = 400) {
   const context = {
     innerWidth: width, localStorage: {getItem: () => null, setItem: () => {}},
-    encodeURIComponent, window: {},
+    encodeURIComponent, window: {groveStatuses: groveStatuses()},
   };
   vm.createContext(context);
   vm.runInContext(bar, context);

@@ -3,9 +3,8 @@
 // page inlines this file after layout.js.
 
 // Statuses a lemon's line names, in a list too, and that keep a reviewer from being folded into the count.
-const ASKS = ["blocked", "alert", "merge", "approve", "outside", "running"];
 const STATUS_COLS = 8, NAME_COLS = 40;
-const isNamed = l => ASKS.includes(l.status);
+const isNamed = l => groveStatuses.asks(l.status);
 // A reviewer's brief is hidden. One with a status to show, or that counts as unread, isn't folded.
 const folds = l => !!l.hidden && !isNamed(l) && !(l.unread && (l.counts_unread ?? true));
 

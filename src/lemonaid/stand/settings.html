@@ -219,7 +219,7 @@ const drawBar = () => { $("nav").innerHTML = window.groveBar.draw(blocks, pins, 
 const refreshBar = async () => {
   try {
     const [data, pinned] = await Promise.all([call("data"), call("pins")]);
-    if (!data.error) blocks = data.blocks;
+    if (!data.error) { blocks = data.blocks; groveStatuses.take(data.statuses); }
     pins = pinned;
   } catch (error) {
     if (window.groveNote) window.groveNote("problem", {message: String(error)});

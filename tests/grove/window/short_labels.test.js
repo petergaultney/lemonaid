@@ -5,13 +5,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const {groveStatuses} = require("./statuses_stand_in.js");
 
 const file = name => fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static", name), "utf8");
 const SCREEN = {W: 1600, H: 900, CW: 8, RH: 16, YS: 2};
 const lemon = (name, more = {}) => ({name, session: name, brief_id: "RiverOak", age: "4m ago", status: "", hidden: false, unread: false, ...more});
 const review = (name, more = {}) => lemon(name, {hidden: true, counts_unread: false, ...more});
 const tree = (letter, spot, ...lemons) => ({letter, key: `work/${letter}`, label: `${lemons[0].name} work`, spot, lead: false, lemons});
-const pure = vm.createContext({module: undefined});
+const pure = vm.createContext({module: undefined, groveStatuses: groveStatuses()});
 vm.runInContext(`${file("layout.js")}\n${file("short_labels.js")}`, pure);
 const own = value => JSON.parse(JSON.stringify(value));  // out of the other context, for deepEqual
 
@@ -92,7 +93,7 @@ function painted(kind, {main = {status: "blocked", working: true}, others = [], 
   const t = tree("a", [0, 0], lemon("main", main), ...others), at = {kind, wx: 5, wy: 5, w: 320, h: 40, side: "", parts: {key: " a ", body: " main "}, ...where};
   let origin = 0;
   const context = vm.createContext({
-    module: undefined, CW: 8, RH: 16, MIN_TEXT: 0.6, BG: "", TEXT: "", STATUS: {}, LIST_COLS: 40, view: {k: 10}, zoomed: "1", flipped: false, selecting: null, pending: null, raised: null, unfolded: null,
+    module: undefined, CW: 8, RH: 16, MIN_TEXT: 0.6, BG: "", TEXT: "", groveStatuses: groveStatuses(), LIST_COLS: 40, view: {k: 10}, zoomed: "1", flipped: false, selecting: null, pending: null, raised: null, unfolded: null,
     hits: [], listMarks: [], pulsers: {tags: [], labels: []}, sx: x => x * 10, sy: y => y * 20, textScale: () => 1, scaleKey: () => "block", selectable: (_, parts) => parts, worst: () => "blocked",
     layout: () => Object.assign(new Map([["1/work/a", at]]), {k0: 10, ls: 1}), ctx: {save() {}, restore() {}, scale() {}, fillRect() {}, translate: x => { origin = x; }}, frame: (x, y, w, h) => borders.push({x, y, w, h}), mix: a => a, txt: (text, x, y) => { texts.push([text, y]); spots.push([text.trim(), x]); }, markHits() {}, shownStatus: l => l.status,
     drawTag: (_b, _t, x) => titles.push(origin + x), document: {addEventListener() {}}, isHouse: () => false,
@@ -169,7 +170,7 @@ function page(more = {}) {
   const context = vm.createContext({
     module: undefined, DATA: {blocks: [{digit: "1", plot: {}, trees: []}, {digit: "0", plot: {texture: "house"}, trees: []}]},
     zoomed: "1", selecting: null, pending: null, drawn: 0, isHouse: b => b.plot.texture === "house", viewKey: d => `block:${d}`,
-    document: {addEventListener() {}}, setTimeout: f => timers.push(f), clearTimeout: () => { timers.length = 0; }, keepSettings: () => saved.push(1), ...more,
+    document: {addEventListener() {}}, setTimeout: f => timers.push(f), clearTimeout: () => { timers.length = 0; }, keepSettings: () => saved.push(1), groveStatuses: groveStatuses(), ...more,
   });
   vm.runInContext(`${file("short_labels.js")}\n${file("short_view.js")}\nfunction draw() { unfolded = wantsUnfolded(); drawn++; }`, context);
   return {context, timers, saved, run: code => vm.runInContext(code, context)};

@@ -5,7 +5,8 @@ Reads the live grove without saving anything; only a drop writes the layout.
 
 from collections import abc
 
-from ...config import Config
+from ... import status_registry
+from ...config import Config, brief_statuses
 from ...inbox import watcher_service
 from ...lemon_watchers.common import detect_terminal_switch_source
 from .. import as_json
@@ -45,6 +46,7 @@ def shown(grove: Grove) -> dict:
         "roads": roads.drawn(grove.arrangement.roads, houses),
         "summary": frame.summary(grove),
         "attention": bars.chips(frame.attention(grove)),
+        "statuses": status_registry.shown(brief_statuses()),
     }
 
 
