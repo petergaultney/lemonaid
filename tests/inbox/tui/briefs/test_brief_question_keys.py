@@ -1,6 +1,7 @@
 """Choosing a question in a brief view and answering it, sent as `lemonaid tell` sends."""
 
 import asyncio
+import re
 from pathlib import Path
 
 from textual.widgets import Input
@@ -27,19 +28,18 @@ Status: blocked
 
 ### Needs you
 
-- retry policy: which one?
-- rename the flag
+- [retry policy](decisions.md#Retry%20policy): which one?
+- [rename the flag](decisions.md#Rename%20the%20flag)
 - an aside
+"""
+_DECISIONS = """\
+## Retry policy
 
-## Questions
+**Context:** retries pile up.
 
-### retry policy
+## Rename the flag
 
-- **Context:** retries pile up.
-
-### rename the flag
-
-- **Context:** two names for one thing.
+**Context:** two names for one thing.
 """
 
 
@@ -47,7 +47,9 @@ def _attached_brief(text: str = _BRIEF) -> tuple[Path, Path]:
     """A brief attached to a lemon, and the inbox its messages land in."""
     path = brief_store.briefs_dir() / "ship-it.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    decisions = path.with_name("decisions.md")
+    decisions.write_text(_DECISIONS)
+    path.write_text(text.replace("(decisions.md", f"({decisions}"))
     with db.connect() as conn:
         db.add(conn, "claude:ship", "", metadata={})
         attached.attach(conn, "claude:ship", path)
@@ -56,7 +58,11 @@ def _attached_brief(text: str = _BRIEF) -> tuple[Path, Path]:
 
 
 def _messages(inbox: Path) -> list[str]:
-    return [p.read_text().split("\n\n", 1)[1].strip() for p in sorted(inbox.glob("*.md"))]
+    """What the lemon was sent, each link in it as its text."""
+    return [
+        re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", p.read_text().split("\n\n", 1)[1].strip())
+        for p in sorted(inbox.glob("*.md"))
+    ]
 
 
 def _popup(path: Path, cfg: config_mod.Config | None = None) -> brief_popup.BriefPopup:
@@ -76,13 +82,12 @@ def test_the_first_question_starts_selected_and_the_keys_move_and_ask():
         app = _popup(path)
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
-            assert "- ▶ retry policy: which one?" in _needs(app)
+            assert "- ▶ [retry policy](" in _needs(app)
             assert "**Context:** retries pile up." in _needs(app)
 
             await pilot.press("]", "]")
-            assert "- ▶ rename the flag" in _needs(app)  # an aside has no entry to land on
+            assert "- ▶ [rename the flag](" in _needs(app)  # an aside has no entry to land on
 
-            await pilot.press("D")
             await pilot.press("[", "a")
             assert isinstance(app.screen, AnswerScreen)
             app.screen.query_one(Input).value = "exponential, capped at 5"
@@ -92,26 +97,10 @@ def test_the_first_question_starts_selected_and_the_keys_move_and_ask():
     asyncio.run(run())
 
     assert _messages(inbox) == [
-        "More detail needed on rename the flag: rewrite that entry in ## Questions",
         "Answer to retry policy: exponential, capped at 5\n\n"
         'This answers "retry policy". Your brief says `blocked` on: "rename the flag", '
         '"an aside". Update Status if that changes.',
     ]
-
-
-def test_popup_flags_an_unmatched_question_without_needs():
-    path, _ = _attached_brief(
-        "# Ship it\n\nStatus: working\n\n## Questions\n\n### Lost decision\n\n- Context\n"
-    )
-
-    async def run() -> None:
-        app = _popup(path)
-        async with app.run_test(size=(100, 40)) as pilot:
-            await pilot.pause()
-            assert "**Unmatched Questions:** `### Lost decision`" in _needs(app)
-            assert app.query_one(BriefView)._needs
-
-    asyncio.run(run())
 
 
 def test_escape_in_the_answer_box_sends_nothing_and_keeps_the_popup():
@@ -159,7 +148,7 @@ def test_without_questions_the_answer_keys_do_nothing_and_no_hint_names_them():
         app = _popup(path)
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
-            await pilot.press("]", "D", "a", "Y")
+            await pilot.press("]", "a", "Y")
             await pilot.pause()
             assert not isinstance(app.screen, AnswerScreen)
             hint = app.query_one(".brief-question-keys")
@@ -182,9 +171,9 @@ def test_the_keys_come_from_config_and_the_hint_names_them():
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
             await pilot.press(")")
-            assert "- ▶ rename the flag" in _needs(app)
+            assert "- ▶ [rename the flag](" in _needs(app)
             hint = app.query_one(".brief-question-keys")
-            assert "( ) question · a answer · ctrl+y yes · D more detail" in str(hint.render())
+            assert "( ) question · a answer · ctrl+y yes" in str(hint.render())
 
     asyncio.run(run())
 
@@ -244,14 +233,14 @@ def test_the_popup_closes_on_the_configured_quit_key_and_escape():
 
 
 def test_a_key_bound_twice_in_one_view_is_reported(tmp_path, capsys):
-    (tmp_path / "c.toml").write_text('[tui.keybindings]\nup_down = "aD"\nquestion_next = ")"\n')
+    (tmp_path / "c.toml").write_text('[tui.keybindings]\nup_down = "aY"\nquestion_next = ")"\n')
 
     cfg = config_mod.load_config(tmp_path / "c.toml")
 
     assert cfg.tui.keybindings.question_next == ")"
     err = capsys.readouterr().err
     assert "in the brief view, 'a' is bound to up and answer" in err
-    assert "in the brief view, 'D' is bound to down and more_detail" in err
+    assert "in the brief view, 'Y' is bound to down and answer_yes" in err
 
 
 def test_the_defaults_collide_with_no_common_up_down_choice():

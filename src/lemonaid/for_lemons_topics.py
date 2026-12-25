@@ -137,8 +137,8 @@ TOPICS = (
     ),
     Topic(
         "show-brief",
-        "print a brief, or explain a Needs bullet under Questions",
-        ("Showing a brief, and Questions",),
+        "print a brief, or link a Needs bullet to the section that explains it",
+        ("Showing a brief, and what it needs",),
     ),
     Topic(
         "reply",

@@ -2,9 +2,8 @@
 
 The edits go through lemonaid rather than the file so a sandboxed lemon (Codex
 writes only inside its workspace) can keep its own brief current. Each one is
-checked: an edit whose result `brief check` fails is refused, except for
-Questions headings already unmatched before the edit. The error lists the
-problems. A brief that has already lost its `Parent:` line can still be edited,
+checked: an edit whose result `brief check` fails is refused, and the error
+lists the problems. A brief that has already lost its `Parent:` line can still be edited,
 but no edit may drop one.
 """
 
@@ -29,7 +28,6 @@ from . import (
     now_edit,
     pr,
     pr_table,
-    question_prune,
     status_guide,
     store,
     watching_cli,
@@ -46,18 +44,15 @@ def edit(
 ) -> str:
     """An error, or "" once *change* is written; *written* is as `store.edit` takes it."""
 
-    notices: list[str] = []
-
     def checked(before: str) -> str:
-        after, dropped = question_prune.pruned(before, change(before))
-        notices[:] = [question_prune.notice(dropped)] if dropped else []
-        existing_questions = {
-            *(check.structure(before) if preserve_existing else check.question_problems(before)),
+        after = change(before)
+        existing = {
+            *(check.structure(before) if preserve_existing else []),
             *check_outside.problems(before),
         }
         with db.connect() as conn:
             problems = [
-                *(p for p in check.structure(after) if p not in existing_questions),
+                *(p for p in check.structure(after) if p not in existing),
                 *check.recorded(conn, path, after),
             ]
         if check.has_parent_line(before) and not check.has_parent_line(after):
@@ -77,8 +72,6 @@ def edit(
         return str(e)
 
     foreign_edit.record(path.resolve(), editor)
-    for line in notices:
-        print(line, file=sys.stderr)
     return ""
 
 

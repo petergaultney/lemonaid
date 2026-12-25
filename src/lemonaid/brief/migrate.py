@@ -25,9 +25,7 @@ def layout(text: str) -> str:
             text.splitlines()[i] for i in range(h.start, h.end) if i in metadata
         ]
     remaining = "\n".join(source) + "\n"
-    headings = sections.scan(remaining)
-    questions = next((h for h in headings if h.level == 2 and h.name.lower() == "questions"), None)
     now = sections.find(remaining, "Now")
-    at = questions.end if questions else now.end if now else len(source)
+    at = now.end if now else len(source)
     source[at:at] = ["", *blocks, ""]
     return "\n".join(source).rstrip() + "\n"

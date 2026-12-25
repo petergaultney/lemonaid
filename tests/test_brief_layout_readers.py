@@ -13,7 +13,6 @@ from lemonaid.brief import (
     migrate,
     now,
     nudge,
-    questions,
     render,
     sections,
     status,
@@ -94,7 +93,7 @@ The lookup works.
     return migrate.layout(text), doc
 
 
-def test_status_questions_and_progress_read_promoted_sections(brief):
+def test_status_and_progress_read_promoted_sections(brief):
     text, _ = brief
     parts = status.split(text)
     parsed = now.parse(parts.now)
@@ -104,8 +103,8 @@ def test_status_questions_and_progress_read_promoted_sections(brief):
     assert parsed.waiting_on == "- reviewer"
     assert parsed.next == "- apply the color"
     assert parsed.done == "- implemented"
-    assert questions.entries(parts.questions) == {"Decision": "Pick blue or green."}
     assert "Keep the inbox useful." in parts.rest
+    assert parts.rest.endswith("## Questions\n\n### Decision\n\nPick blue or green.")
 
 
 def test_card_reads_now_without_absorbing_promoted_sections(brief, tmp_path):
@@ -169,7 +168,6 @@ def test_checks_and_answer_nudges_read_the_promoted_brief(brief, tmp_path):
     text, doc = brief
     assert check.structure(text) == []
     assert check.warnings(text) == []
-    assert check.question_problems(text) == []
     assert doc_warnings.warnings(text, [tmp_path]) == []
     assert str(doc) in doc_warnings.warnings(text.replace("## Docs", "## Unlisted"), [tmp_path])[0]
     assert '"Decision"' in nudge.note(text)
@@ -195,3 +193,9 @@ def test_card_shows_needs_without_comment_markers(tmp_path):
     )
 
     assert brief_cards.BriefCache().get(path).needs == "first step: decide"
+
+
+def test_an_empty_questions_section_is_left_out_of_the_brief():
+    parts = status.split("# T\n\n## Now\n\n- x\n\n## Questions\n\n## Goal\n\nDone.\n")
+
+    assert parts.rest == "## Goal\n\nDone."

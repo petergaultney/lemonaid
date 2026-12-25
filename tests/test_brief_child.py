@@ -74,7 +74,6 @@ def test_a_child_brief_has_the_header_and_canonical_sections(capsys, parent):
     assert frontmatter.split(text)[1].startswith("# Fix the widget\n\n## Now\n")
     assert (
         text.index("## Now")
-        < text.index("## Questions")
         < text.index("## Next")
         < text.index("## PRs")
         < text.index("## Docs")

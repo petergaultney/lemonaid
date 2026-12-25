@@ -77,18 +77,18 @@ def test_there_is_no_settling_a_thread_that_is_not_there(brief):
 
 _BUDGET = _BRIEF.replace(
     "- approve the plan\n\n",
-    "- T1: Pick a budget\n\n## Questions\n\n### T1\n\n- **Context:** two quotes.\n\n",
+    "- T1: Pick a budget\n\n",
 )
 
 
-def test_a_thread_never_takes_the_label_of_a_question(brief):
+def test_a_thread_never_takes_the_label_of_a_needs_bullet(brief):
     brief.write_text(_BUDGET)
     _run("ask", "--self", "Merge?")
 
     assert [entry.number for entry in reading.entries(brief.read_text())] == [2]
 
 
-def test_settling_leaves_a_question_that_shares_the_threads_label(brief):
+def test_settling_leaves_a_needs_bullet_that_shares_the_threads_label(brief):
     thread = "## Threads\n\n### T1: Note\n\n#### Ada (2026-12-24 14:50)\n\nNote\n\n## Goal"
     brief.write_text(_BUDGET.replace("## Goal", thread))
     _run("settle", "--self", "1")
@@ -96,4 +96,3 @@ def test_settling_leaves_a_question_that_shares_the_threads_label(brief):
     text = brief.read_text()
     assert reading.entries(text)[0].settled
     assert "- T1: Pick a budget" in text
-    assert "- **Context:** two quotes." in text

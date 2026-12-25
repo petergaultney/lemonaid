@@ -220,20 +220,12 @@ lemon shows its whole `## Now`, the others only their `Needs` and one line each 
 
 ### Questions
 
-A brief can explain what its lemon needs from you in a `## Questions` section after
-`## Now`: one `###` entry per `Needs` bullet that asks something, named with that bullet's
-label. A bullet's label is its text up to its first colon, or the whole bullet, ignoring
-bold and case, so `- **retry policy:** which one?` is explained by `### retry policy`.
-Both views show each entry under its bullet, and mark the first question selected with `▶`.
-Bullets with no entry, and briefs with no `## Questions`, show as before.
-An entry whose heading matches no Needs bullet appears as a warning in the brief view;
-`brief check` reports the same mismatch.
-
-A `Needs` bullet can instead link to a heading in a Markdown file, as a path
-(`decisions.md#Retry policy`) or an `obsidian://` link resolved through `[brief] vaults`.
-That section's body, up to the next heading of the same or a higher level, is the bullet's entry,
-and the question keys work on it unchanged. A `## Questions` entry for the same bullet wins.
-`brief check` warns when a linked heading does not exist.
+A lemon asks you something with a [thread](briefs.md#threads-in-a-brief), or with a `Needs`
+bullet that links to a heading in a Markdown file, as a path (`decisions.md#Retry policy`) or an
+`obsidian://` link resolved through `[brief] vaults`. The brief shows that section under the
+bullet, up to the next heading of the same or a higher level. `brief check` warns when a linked
+heading does not exist. The first thing you can answer is selected, marked with `▶`; a bullet
+that does neither shows as written.
 
 | Key | Action |
 |-----|--------|
@@ -241,7 +233,6 @@ and the question keys work on it unchanged. A `## Questions` entry for the same 
 | `]` | Select the next question |
 | `a` | Answer it: type one line, Enter sends it, Escape cancels |
 | `Y` | Send `Yes, approved` for the selected question immediately |
-| `D` | Ask the lemon for more detail |
 | `t` | Start a thread with a question for the lemon: type one line, Enter sends it, Escape cancels |
 | `v` | Go to each of the brief's threads in turn |
 | `R` | Reply in the thread `v` went to |
@@ -252,11 +243,10 @@ An answer to a need that a thread asks goes into [that thread](briefs.md#threads
 other goes to the brief's lemon the way `lemonaid tell` sends it, as
 `Answer to <label>: <text>`, from your `$USER`. When the brief's Status is `blocked`,
 `alert`, `merge` or `approve`, the answer ends with a line naming what else is under `Needs`, so the
-lemon remembers to update its Status. More detail sends
-`More detail needed on <label>: rewrite that entry in ## Questions`. Neither needs tmux,
-and a lemon not running yet gets them when it starts. A line along the bottom of the view
+lemon remembers to update its Status. A bullet's label is its text up to its first colon, or the
+whole bullet. This needs no tmux, and a lemon not running yet gets the answer when it starts. A line along the bottom of the view
 names the keys that apply, only a thread's own once `v` has gone to one. They are set by `question_previous`, `question_next`, `answer`,
-`answer_yes`, `more_detail`, `new_thread`, `next_thread`, `reply_thread`, `fold_thread` and
+`answer_yes`, `new_thread`, `next_thread`, `reply_thread`, `fold_thread` and
 `delete_thread`, each one key (see [Keys given by name](#keys-given-by-name)).
 
 See [threads in a brief](briefs.md#threads-in-a-brief). In a view of several briefs, `t` starts one with the lemon whose brief is at the top of the view.
@@ -380,7 +370,6 @@ question_previous = "["  # in a brief view, the previous question
 question_next = "]"  # in a brief view, the next question
 answer = "a"  # in a brief view, answer the selected question
 answer_yes = "Y"  # in a brief view, send "Yes, approved" immediately
-more_detail = "D"  # in a brief view, ask for more detail on it
 new_thread = "t"  # in a brief view, start a thread with a question for the lemon
 next_thread = "v"  # in a brief view, go to the next thread
 reply_thread = "R"  # in a brief view, reply in that thread
@@ -400,7 +389,7 @@ select = "o"
 ### Keys given by name
 
 `brief_key`, `group_key`, `dialog_accept`, `move_pin_up`, `move_pin_down`, `first`, `last`, `question_previous`, `question_next`, `answer`,
-`answer_yes`, `more_detail`, `new_thread`, `next_thread`, `reply_thread`, `fold_thread` and `delete_thread` name one key each, written the way Textual writes it - `"tab"`,
+`answer_yes`, `new_thread`, `next_thread`, `reply_thread`, `fold_thread` and `delete_thread` name one key each, written the way Textual writes it - `"tab"`,
 `"shift+up"`, `"ctrl+k"`, `"K"` - or as the character itself (`"("` is
 `"left_parenthesis"`). They are the exception to the rule below: their value is a single key
 name, not a set of one-character alternatives. Set any of them to `""` to leave it unbound.

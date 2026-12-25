@@ -188,7 +188,6 @@ class KeybindingsConfig:
     question_next: str = "]"
     answer: str = "a"  # Type an answer, sent to the lemon with `lemonaid tell`
     answer_yes: str = "Y"  # Immediately answer the selected question "Yes, approved"
-    more_detail: str = "D"  # Ask the lemon to rewrite the selected question
     # In a brief view, your threads with the lemon, which stand in its brief.
     new_thread: str = "t"  # Type a question that starts one
     reply_thread: str = "R"  # Reply in the thread `next_thread` went to

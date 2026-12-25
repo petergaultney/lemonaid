@@ -83,15 +83,7 @@ def test_every_verb_keeps_the_parent_line(brief, verb):
 
     assert out.count(_PARENT) == 1
     assert ("Area: lemonaid" in out) == ("Area: lemonaid" in _BRIEFS[brief])
-    assert check.structure(out) == (
-        [
-            "`### merge #12` in ## Questions has no matching bullet under ### Needs"
-            ' (remove it with `lemonaid brief section rm --self "merge #12"`, or add a Needs'
-            " bullet starting `merge #12:`)"
-        ]
-        if brief == "rules template" and verb == "now"
-        else []
-    )
+    assert check.structure(out) == []
 
 
 def test_a_new_now_goes_below_the_header_lines():

@@ -3,7 +3,7 @@
 import urllib.parse
 from pathlib import Path
 
-from lemonaid.brief import doc_warnings, linked_asks, now, questions, status
+from lemonaid.brief import doc_warnings, linked_asks, needs_bullets, now, status
 from lemonaid.doc_plugins import plugin
 
 _DOC = """\
@@ -50,22 +50,11 @@ def test_a_linked_bullet_gets_its_section_as_an_entry(tmp_path: Path):
     (tmp_path / "decisions.md").write_text(_DOC)
     needs = _needs(f"- {_link(tmp_path, 'Retry policy')}: which one?")
 
-    [item] = questions.items(needs, {}, linked_asks.reader([tmp_path], plugin.defaults()))
+    [item] = needs_bullets.items(needs, [], linked_asks.reader([tmp_path], plugin.defaults()))
 
     assert item.label == "Retry policy"
     assert item.entry.startswith("Which one?")
-    assert questions.labels(needs, without="Retry policy") == []
-
-
-def test_a_questions_entry_wins_over_the_link(tmp_path: Path):
-    (tmp_path / "decisions.md").write_text(_DOC)
-    needs = _needs(f"- {_link(tmp_path, 'Retry policy')}")
-
-    [item] = questions.items(
-        needs, {"Retry policy": "mine"}, linked_asks.reader([tmp_path], plugin.defaults())
-    )
-
-    assert item.entry == "mine"
+    assert needs_bullets.labels(needs, without="Retry policy") == []
 
 
 def test_a_missing_heading_gives_no_entry_and_a_check_warning(tmp_path: Path):
@@ -73,9 +62,9 @@ def test_a_missing_heading_gives_no_entry_and_a_check_warning(tmp_path: Path):
     brief = f"# T\n\nStatus: blocked\n\n## Now\n\n### Needs\n\n- {_link(tmp_path, 'Gone')}\n"
 
     assert (
-        questions.items(
+        needs_bullets.items(
             _needs(f"- {_link(tmp_path, 'Gone')}"),
-            {},
+            [],
             linked_asks.reader([tmp_path], plugin.defaults()),
         )
         == ()
@@ -109,9 +98,10 @@ def test_a_longer_fence_is_not_closed_by_a_shorter_one():
 def test_parentheses_in_an_angle_bracket_destination_do_not_end_the_link():
     needs = "[Retry policy](</tmp/notes (draft).md#Retry policy>): which one?"
 
-    [item] = questions.items(needs, {"Retry policy": "mine"}, lambda text: "linked")
+    [item] = needs_bullets.items(needs, [], lambda text: "linked")
 
-    assert item.entry == "mine"
+    assert (item.label, item.entry) == ("Retry policy", "linked")
+    assert needs_bullets.labels(needs, without="Retry policy") == []
 
 
 def test_a_linked_section_shows_highlights_without_comment_blocks(tmp_path: Path):
@@ -123,7 +113,7 @@ def test_a_linked_section_shows_highlights_without_comment_blocks(tmp_path: Path
     )
     needs = _needs(f"- {_link(tmp_path, 'Retry policy')}: which one?")
 
-    [item] = questions.items(needs, {}, linked_asks.reader([tmp_path], plugin.defaults()))
+    [item] = needs_bullets.items(needs, [], linked_asks.reader([tmp_path], plugin.defaults()))
 
     assert "{" not in item.entry
     assert item.entry.startswith("Keep the old one here.")

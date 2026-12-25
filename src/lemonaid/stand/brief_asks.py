@@ -12,9 +12,10 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from ..brief import invisible, linked_asks, now, questions, status
+from ..brief import invisible, linked_asks, needs_bullets, now, status
 from ..doc_plugins import document
 from ..plugins.command import Plugins
+from ..threads import reading, record
 from . import brief_passages, vault_notes
 
 
@@ -76,7 +77,8 @@ def _sections(brief: str, roots: tuple[Path, ...]) -> list[_Section]:
             return section
         return None
 
-    questions.items(now.parse(parts.now).needs, questions.entries(parts.questions), linked)
+    waiting = record.asking_labels(reading.entries(brief))
+    needs_bullets.items(now.parse(parts.now).needs, waiting, linked)
     return found
 
 

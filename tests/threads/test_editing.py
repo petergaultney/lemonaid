@@ -22,12 +22,6 @@ Brief-ID: MotorHoe.ship-it
 
 - retry policy: which one?
 
-## Questions
-
-### retry policy
-
-- **Context:** retries pile up.
-
 ## Next
 
 - test it
@@ -46,11 +40,11 @@ def _replied(text: str, number: int, said: str) -> str:
     return editing.replied(text, number, said, "MotorHoe", _LATER)
 
 
-def test_a_question_goes_under_the_lemons_own_and_keeps_the_brief_valid():
+def test_a_question_goes_under_now_and_keeps_the_brief_valid():
     text = _asked("Why 30 seconds?", "Which server?")
 
     assert (
-        "- **Context:** retries pile up.\n\n## Threads\n\n### T1: Why 30 seconds?\n\n"
+        "- retry policy: which one?\n\n## Threads\n\n### T1: Why 30 seconds?\n\n"
         "#### Ada (2026-12-24 14:50)\n\nWhy 30 seconds?\n\n### T2: Which server?\n\n"
         "#### Ada (2026-12-24 14:50)\n\nWhich server?\n\n## Next\n"
     ) in text

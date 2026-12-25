@@ -2,8 +2,6 @@ Hidden: yes
 
 ## Now
 
-## Questions
-
 ## Next
 
 ## PRs

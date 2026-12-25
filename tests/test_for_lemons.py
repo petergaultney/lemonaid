@@ -109,7 +109,7 @@ def test_a_heading_in_a_fenced_example_starts_no_section(capsys):
     _run("status")
 
     out = capsys.readouterr().out
-    assert "\n## Questions\n" in out
+    assert "\n## Next\n" in out
     assert "`brief status` takes only the state" in out
 
 
