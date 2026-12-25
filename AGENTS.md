@@ -30,6 +30,10 @@ Other people run lemonaid with their own setups. A default that suits the mainta
 
 When a setting is unset, lemonaid does nothing or says nothing. It never falls back to one way of working, such as a brief's Needs, a control center or a particular session, on every user's behalf.
 
+## A preference is a config key, read again when it changes
+
+A setting the user would carry to another machine is a key in `config.toml`, and running views pick up an edit without a restart, as `brief_statuses()` and `grove_trees()` in `src/lemonaid/config.py` do. Don't add a command or a stored choice that sets the same thing beside the key or wins over it. A choice about this machine's own data, such as a group's color, is stored with that data and has no config key.
+
 ## Terminology
 
 **Mailbox vs inbox.** A lemon's *mailbox* holds the messages sent to it (`tell`,
