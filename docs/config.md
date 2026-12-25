@@ -265,7 +265,6 @@ The name may come from the interpreter's command line or the pane title. Add
 | `mid_turn_working` | `false` | Draw a session that is mid-turn as `active` even when its brief sets a status, in the place its brief gives it (see below). |
 | `brief_names_in_inbox` | `false` | Show each attached brief's name after its session name (`lemonaid HQ · BlessBar`), in both layouts. Sessions without an attached brief have none. |
 | `project_name_colors` | `false` | Give project labels stable colors in both inbox layouts, chosen like tmux window labels from the generated whole-hue-wheel palette (see [Name colors](tmux.md#name-colors)) with directory overrides. Timing labels become neutral grey. |
-| `group_colors` | `{}` | A table of group name to `#rrggbb`, used instead of the group's automatic color. A color saved with `lemonaid group color` or the inbox's `C` wins over it. See [Group colors](#group-colors). |
 | `active_row_color` | *(unset)* | Override the selected inbox row background with any Textual colour, applied at startup. By default, dark themes use a deeper blue; light themes keep their current highlight. |
 | `inactive_row_color` | *(unset)* | The selected inbox row background while the scratch pane is not receiving keys. By default, the selected row's colour blended 70% toward the background. Has no effect outside scratch mode, where the pane cannot be asked. |
 | `fold_statuses` | `[]` | Brief statuses whose sessions fold into one group at the bottom of the list (see below). |
@@ -426,19 +425,9 @@ it fits on its own.
 
 A group's header fill and rail take a color from the same generated palette as project labels (see [Name colors](tmux.md#name-colors)). Headers use contrasting black or white text and show a status-colored symbol badge with a count per represented brief status (see [Groups](groups.md)). Each group starts from the slot its name hashes to. Groups are taken in name order, and one whose slot is within a perceptual distance of 0.08 (OKLab) of a color already given out moves to the nearest slot that isn't, so no two groups share a look. Unless you choose one, nothing is stored: the colors depend only on the current set of group names.
 
-There are two ways to choose one. A group chosen either way keeps that color, and the others keep clear of it.
+Choose one with `lemonaid group color webapp "#e0a227"` (or a CSS name such as `teal`), or `C` on the group in the inbox. It's stored in the database, not the config, since it describes this machine's groups. It is drawn at once without a restart, keeps its group when renamed, and the other groups keep clear of it. `lemonaid group color webapp --clear` forgets it.
 
-- **Save it from lemonaid:** `lemonaid group color webapp "#e0a227"` (or a CSS name such as `teal`), or `C` on the group in the inbox. It's stored in the database, drawn at once without a restart, and follows the group when it's renamed. `lemonaid group color webapp --clear` forgets it.
-- **Set it in the config** by name:
-
-  ```toml
-  [tui.group_colors]
-  webapp = "#e0a227"
-  ```
-
-  A value that isn't `#rrggbb` is reported at start-up and ignored.
-
-A saved color wins over the config's for the same group, and the config's over the automatic one. Clearing a saved color brings back the config's.
+An older `[tui.group_colors]` table is no longer read. The first run of this version copied its colors into the database, for groups that existed then and had no saved color.
 
 Set `project_name_colors = true` to color each project label with the same
 selection used by tmux window labels: a stable hash into the generated palette,

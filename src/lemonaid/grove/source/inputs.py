@@ -114,7 +114,7 @@ def _read(
         active, rows=[n for n in active.rows if n.switch_source is not None]
     )
     group_list = groups.store.all_groups(conn)
-    colors = groups.color.drawn(group_list, config.tui.group_colors)
+    colors = groups.color.drawn(group_list)
     return Inputs(
         rows=list(active.rows),
         cards=dict(active.cards),

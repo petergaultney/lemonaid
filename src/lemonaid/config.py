@@ -20,7 +20,6 @@ from . import (
     keys,
     launch_config,
     messages_config,
-    palette,
     po_box_config,
     restore_config,
     rules_config,
@@ -219,9 +218,6 @@ class TuiConfig:
     # Show each attached brief's short name after its session name.
     brief_names_in_inbox: bool = False
     project_name_colors: bool = False
-    # Group name -> `#rrggbb`, used instead of the group's automatic color
-    # unless `lemonaid group color` or the inbox saved one.
-    group_colors: dict[str, str] = field(default_factory=dict)
     # Override the selected inbox row background. Otherwise dark themes use a deeper blue.
     active_row_color: str | None = None
     # Override the selected inbox row background while the scratch pane is not
@@ -488,20 +484,6 @@ class Config:
             if fnmatch(channel, pattern):
                 return handler
         return None
-
-
-def _group_colors(raw: object) -> dict[str, str]:
-    if not isinstance(raw, dict):
-        return {}
-
-    colors = {str(k): v for k, v in raw.items() if isinstance(v, str) and palette.is_color(v)}
-    for name in raw.keys() - colors.keys():
-        print(
-            f"Warning: [tui.group_colors] {name!r} is not a #rrggbb colour; ignored",
-            file=sys.stderr,
-        )
-
-    return colors
 
 
 @functools.lru_cache(maxsize=1)
@@ -893,7 +875,6 @@ def _parse_config(data: dict[str, Any]) -> Config:
         mid_turn_working=tui_data.get("mid_turn_working", False),
         brief_names_in_inbox=tui_data.get("brief_names_in_inbox", False),
         project_name_colors=tui_data.get("project_name_colors", False),
-        group_colors=_group_colors(tui_data.get("group_colors")),
         active_row_color=tui_data.get("active_row_color"),
         inactive_row_color=tui_data.get("inactive_row_color"),
         fold_statuses=[

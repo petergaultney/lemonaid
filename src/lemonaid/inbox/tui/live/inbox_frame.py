@@ -200,7 +200,7 @@ def load(
         dataclasses.replace(g, members=tuple(m for m in g.members if m in current_members))
         for g in groups.store.all_groups(conn)
     ]
-    colors = groups.color.drawn(group_list, config.tui.group_colors)
+    colors = groups.color.drawn(group_list)
     # Lower pane: live sessions from other switchable terminals.
     # Headless sessions (switch_source IS NULL) are excluded — they can't be
     # switched to from anywhere, so they belong in history instead.
