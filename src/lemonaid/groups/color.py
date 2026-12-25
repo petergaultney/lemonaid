@@ -1,6 +1,6 @@
 """A group's saved color: what `lemonaid group color` and the inbox set.
 
-It outranks `[tui.group_colors]`, which outranks the palette's choice.
+It outranks the palette's choice.
 """
 
 __lazy_modules__ = ["textual.color"]
@@ -39,10 +39,9 @@ def save(conn: sqlite3.Connection, group: store.Group, color: str) -> store.Grou
     return store.find(conn, group.name)
 
 
-def drawn(groups: abc.Iterable[store.Group], configured: abc.Mapping[str, str]) -> dict[str, str]:
-    """The color each group is drawn in: saved, else *configured* by name, else the palette's."""
+def drawn(groups: abc.Iterable[store.Group]) -> dict[str, str]:
+    """The color each group is drawn in: saved, else the palette's."""
     listed = list(groups)
     return palette.assign_groups(
-        (g.name for g in listed),
-        {**configured, **{g.name: g.saved_color for g in listed if g.saved_color}},
+        (g.name for g in listed), {g.name: g.saved_color for g in listed if g.saved_color}
     )

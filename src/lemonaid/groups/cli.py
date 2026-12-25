@@ -309,8 +309,7 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
         group_subparsers.add_parser(
             "color",
             help="Save the color a group is drawn in, shown at once",
-            description="Saves the group's color in the database. It outranks "
-            "[tui.group_colors] in the config, which outranks the automatic one.",
+            description="Saves the group's color in the database. It outranks the automatic one.",
         )
     )
     recolor.add_argument("name")

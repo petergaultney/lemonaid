@@ -19,19 +19,15 @@ def test_anything_but_an_opaque_rgb_color_is_refused(text):
         groups.color.parsed(text)
 
 
-def test_a_saved_color_outranks_the_config_which_outranks_the_palette():
+def test_a_saved_color_is_drawn_and_the_palette_colors_the_rest():
     with db.connect() as conn:
         saved = groups.color.save(conn, groups.store.create(conn, "saved"), "#112233")
-        configured = groups.store.create(conn, "configured")
         automatic = groups.store.create(conn, "automatic")
 
-        drawn = groups.color.drawn(
-            [saved, configured, automatic], {"saved": "#445566", "configured": "#778899"}
-        )
+        drawn = groups.color.drawn([saved, automatic])
 
     assert drawn["saved"] == "#112233"
-    assert drawn["configured"] == "#778899"
-    assert drawn["automatic"] not in {"#112233", "#778899", ""}
+    assert drawn["automatic"] not in {"#112233", ""}
 
 
 def test_a_saved_color_follows_a_rename_and_clears():
