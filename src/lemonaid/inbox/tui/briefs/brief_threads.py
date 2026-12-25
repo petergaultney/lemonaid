@@ -1,4 +1,4 @@
-"""The questions you asked a lemon and its answers, as a brief view draws them."""
+"""A brief's threads, as a brief view draws them."""
 
 from collections import abc
 from pathlib import Path
@@ -10,10 +10,11 @@ from textual.screen import ModalScreen
 from textual.widget import Widget
 from textual.widgets import Collapsible, Label, Static
 
-from ....brief import render, threads
+from ....brief import render
 from ....config import KeybindingsConfig
+from ....threads import record
 
-Place = tuple[Path, int]  # a section's brief, and the number of a question in it
+Place = tuple[Path, int]  # a section's brief, and the number of a thread in it
 
 
 def places(sections: abc.Iterable[render.Section]) -> list[Place]:
@@ -21,7 +22,7 @@ def places(sections: abc.Iterable[render.Section]) -> list[Place]:
 
 
 def following(available: abc.Sequence[Place], current: Place | None) -> Place | None:
-    """The question after *current*, back to the first after the last."""
+    """The thread after *current*, back to the first after the last."""
     if not available:
         return None
 
@@ -34,6 +35,7 @@ def hint(kb: KeybindingsConfig, available: abc.Sequence[Place], current: Place |
         for part in (
             kb.new_thread and f"{kb.new_thread} start a thread",
             kb.next_thread and available and f"{kb.next_thread} threads ({len(available)})",
+            kb.reply_thread and current in available and f"{kb.reply_thread} reply",
             kb.fold_thread and current in available and f"{kb.fold_thread} collapse",
             kb.delete_thread and current in available and f"{kb.delete_thread} delete",
         )
@@ -41,7 +43,7 @@ def hint(kb: KeybindingsConfig, available: abc.Sequence[Place], current: Place |
     )
 
 
-def _turn(turn: threads.Turn, text: Widget, yours: bool) -> tuple[Widget, Widget]:
+def _turn(turn: record.Turn, text: Widget, yours: bool) -> tuple[Widget, Widget]:
     who = Static(Content(f"{'You' if yours else turn.who} \u00b7 {turn.at}"), classes="who")
     for widget in (who, text):
         widget.set_class(yours, "yours")
@@ -76,15 +78,19 @@ class Entry(Collapsible):
     }
     """
 
-    def __init__(self, path: Path, entry: threads.Entry, said: abc.Sequence[Widget]) -> None:
+    def __init__(self, path: Path, entry: record.Entry, said: abc.Sequence[Widget]) -> None:
         super().__init__(
             *(
                 widget
                 for turn, text in zip(entry.turns, said, strict=True)
-                for widget in _turn(turn, text, turn.who == entry.turns[0].who)
+                for widget in _turn(turn, text, not turn.lemon)
             ),
-            *([Static("No answer yet", classes="brief-unanswered")] if entry.waiting else []),
-            title=Content(f"T{entry.number}: {entry.question}"),  # a str would be read as markup
+            *(
+                [Static(Content(note), classes="brief-unanswered")]
+                if (note := record.note(entry))
+                else []
+            ),
+            title=Content(f"T{entry.number}: {entry.title}"),  # a str would be read as markup
             collapsed=entry.collapsed,
         )
         self.place: Place = (path, entry.number)
@@ -119,14 +125,15 @@ class DeleteScreen(ModalScreen[bool]):
         ("escape", "dismiss(False)", "Cancel"),
     ]
 
-    def __init__(self, entry: threads.Entry) -> None:
+    def __init__(self, entry: record.Entry) -> None:
         super().__init__()
         self._entry = entry
 
     def compose(self) -> ComposeResult:
-        what = "tell the lemon it is withdrawn" if self._entry.waiting else "its answer"
+        open_still = self._entry.waiting or self._entry.asks
+        what = "tell the lemon it is withdrawn" if open_still else "all that was said in it"
         with Vertical():
             yield Label(
-                f"Delete T{self._entry.number} and {what}? {self._entry.question}", markup=False
+                f"Delete T{self._entry.number} and {what}? {self._entry.title}", markup=False
             )
             yield Label("Enter to delete for good, Escape to keep it", classes="hint")

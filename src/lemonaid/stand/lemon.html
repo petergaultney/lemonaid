@@ -3,6 +3,7 @@
 <title>lemon</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js" integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" integrity="sha512-EBLzUL8XLl+va/zAsmXwS7Z2B1F9HUHkZwyS/VKwh3S7T/U0nF4BaU29EP/ZSf6zgiIxYAnKLu6bJ8dqpmX5uw==" crossorigin="anonymous"></script>
 <style>
 html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
 /* Prose reads in the system font; what is laid out by the character (code, drawn cards, tool calls) stays monospaced. */
@@ -56,24 +57,30 @@ body.brief-tab:not(:has(#brief.reading, #brief.paged)) nav.tabs .briefcomments:n
 #keylist { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:max-content; max-width:94vw; z-index:4; max-height:90vh; overflow:auto; background:var(--surface); border:2px solid var(--accent); border-radius:var(--r-m); padding:10px 16px 12px; font-size:var(--t-s); }
 #keylist h1 { font-size:var(--t-m); margin:0 0 6px; text-align:center; }
 #keylist th { color:var(--accent); text-align:left; vertical-align:top; padding:2px 16px 2px 0; }
-#keylist td { border:0; padding:2px 0; }
+#keylist td { padding:2px 0; }
+#keylist :is(table, tr, th, td) { border:0; background:none; }
 .thread-entry.current { background:var(--surface); }
 #askbar { flex:1; min-width:0; display:flex; flex-wrap:wrap; gap:6px; }
-#askbar[hidden], #askbar form[hidden] { display:none; }
-#briefbar button { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
+#askbar[hidden], .threadform[hidden] { display:none; }
+#briefbar button, .threadform button { font:600 12px/18px var(--sans); color:var(--accent); background:var(--raised); border:0; border-radius:var(--r-pill); padding:3px 12px; cursor:pointer; }
 #briefbar .briefcomments { margin-left:auto; }
-#askbar form { flex:1 0 100%; padding:0; }
-#askbar textarea { font-size:16px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:var(--r-m); padding:7px 10px; }
-#askbar .act { display:flex; align-items:center; gap:8px; }
-#askbar button.go { color:var(--accent-ink); background:var(--accent); }
-#askbar .said:empty { display:none; }
-#askbar .said { flex-basis:100%; color:#f2c14e; font-size:12px; }
+.threadform { flex:1 0 100%; padding:0; }
+.thread-entry .threadform { padding:0 8px 8px 0; }
+.threadform textarea { font-size:16px; background:var(--surface); border:1px solid var(--raised-hi); border-radius:var(--r-m); padding:7px 10px; }
+.threadform .act { display:flex; align-items:center; gap:8px; }
+#briefbar button.go, .threadform button.go { color:var(--accent-ink); background:var(--accent); }
+.threadform + .said:empty { display:none; }
+.threadform + .said { display:block; flex-basis:100%; color:#f2c14e; font-size:12px; }
 #brief section.threads, .thread-entry, .thread-entry summary { scroll-margin-top:44px; }
 .thread-entry { margin:0 0 10px; padding:0 0 0 12px; border-left:3px solid var(--accent); font-size:var(--t-m); overflow-wrap:anywhere; }
 .thread-entry summary { cursor:pointer; font-weight:600; color:var(--text); }
 .thread-delete { float:right; margin:0 0 4px 10px; padding:3px 11px; background:none; border:1px solid var(--danger); border-radius:var(--r-pill); color:var(--danger); font:600 12px/18px var(--sans); cursor:pointer; }
 .thread-delete.armed { background:var(--danger); color:#fff; }
 .thread-entry.waiting { border-left-color:var(--faint); }
+.thread-entry.asks { border-left-color:#ffd60a; }
+.thread-reply { margin:4px 0 6px; padding:3px 11px; background:none; border:1px solid var(--faint); border-radius:var(--r-pill); color:var(--text-2); font:600 12px/18px var(--sans); cursor:pointer; }
+.thread-entry.current { box-shadow:0 0 0 2px var(--accent); border-radius:var(--r-s); }
+.thread-entry:has(> .threadform:not([hidden])) > .thread-reply { display:none; }
 .thread-entry .unanswered { color:var(--muted); font-style:italic; }
 .thread-entry[open] > summary { margin-bottom:6px; }
 .thread-entry[open] > summary .title { display:none; }  /* the first turn says it in full */
@@ -123,10 +130,10 @@ header, form, nav.tabs { flex-shrink:0; }
 #notepane .notemeta { font-size:12px; color:var(--muted); margin-bottom:8px; overflow-wrap:anywhere; }
 #notepane .note { overflow-wrap:anywhere; }
 #notepane .note pre { overflow:auto; }
-#notepane .note li:has(> .tick:first-child) { list-style:none; margin-left:-1.3em; }
-#notepane .tick { display:inline-block; width:1.1em; margin-right:.2em; color:var(--muted); }
-#notepane .tick::before { content:"\2610"; }
-#notepane .tick[aria-checked="true"]::before { content:"\2611"; }
+li:has(> .tick:first-child) { list-style:none; margin-left:-1.3em; }
+.tick { display:inline-block; width:1.1em; margin-right:.2em; color:var(--muted); }
+.tick::before { content:"\2610"; }
+.tick:is([aria-checked="true"], [data-done="true"])::before { content:"\2611"; }
 #notepane .tick.live { color:var(--accent); cursor:pointer; }
 #notepane .tick.busy { opacity:.5; cursor:progress; }
 #notepane .said, #notepane .problem { font-size:12px; margin-bottom:8px; }
@@ -192,13 +199,38 @@ pre.drawn { white-space:pre-wrap; margin:0 0 12px; font-size:inherit; font-famil
 #brief details.summary summary { cursor:pointer; color:#aab3c2; }
 pre, code { font-family:var(--mono); }
 pre { background:var(--surface); padding:8px 10px; border-radius:var(--r-s); overflow:auto; white-space:pre-wrap; }
-code { background:var(--surface); padding:1px 4px; border-radius:4px; font-size:0.92em; }
-pre code { padding:0; background:none; font-size:inherit; }
-h1,h2,h3,h4 { color:#f2d94e; margin:12px 0 4px; font-size:14px; }
-ul { margin:4px 0; padding-left:20px; }
-blockquote { margin:8px 0; padding:2px 12px; border-left:3px solid #f2c14e; background:var(--surface); border-radius:0 var(--r-s) var(--r-s) 0; }
-p { margin:6px 0; }
-table { border-collapse:collapse; margin:4px 0; } td { border:1px solid #3a4250; padding:1px 6px; }
+code { background:var(--raised); padding:1px 5px; border-radius:4px; font-size:0.9em; overflow-wrap:anywhere; }
+pre code { padding:0; background:none; font-size:inherit; overflow-wrap:normal; }
+/* Rendered Markdown: briefs, threads, chat messages and vault notes. */
+pre:has(> code) { margin:10px 0; padding:10px 12px; border:1px solid var(--line); background:#0b0f16; font-size:12px; line-height:1.55; white-space:pre; tab-size:4; }
+h1,h2,h3,h4,h5,h6 { color:var(--text); font-weight:700; line-height:1.3; letter-spacing:-0.01em; text-wrap:balance; }
+h1 { margin:22px 0 8px; font-size:20px; }
+h2 { margin:22px 0 8px; font-size:17px; padding-bottom:4px; border-bottom:1px solid var(--raised-hi); }
+h3 { margin:18px 0 6px; font-size:15px; }
+h4 { margin:14px 0 4px; font-size:var(--t-s); }
+h5,h6 { margin:12px 0 4px; font-size:var(--t-s); color:var(--text-2); }
+p { margin:8px 0; }
+ul,ol { margin:8px 0; padding-left:22px; }
+li { margin:3px 0; }
+li > :is(ul, ol) { margin:3px 0; }
+li::marker { color:var(--muted); }
+blockquote { margin:10px 0; padding:2px 12px; border-left:3px solid #f2c14e; background:var(--surface); border-radius:0 var(--r-s) var(--r-s) 0; }
+table { display:block; width:max-content; max-width:100%; overflow-x:auto; border-collapse:collapse; margin:10px 0; font-variant-numeric:tabular-nums; }
+th,td { border:1px solid var(--raised-hi); padding:4px 10px; text-align:left; vertical-align:top; }
+th { background:var(--raised); font-weight:600; }
+tbody tr:nth-child(even) { background:var(--surface); }
+img { max-width:100%; }
+:is(.body, .said-here, .note, #briefbody, blockquote, li, td) > :first-child { margin-top:0; }
+:is(.body, .said-here, blockquote, li) > :last-child { margin-bottom:0; }
+.hljs-comment, .hljs-quote { color:#8b96a8; font-style:italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag { color:#ff9580; }
+.hljs-string, .hljs-regexp, .hljs-addition { color:#a5d99b; }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable, .hljs-template-variable { color:#f0c674; }
+.hljs-title, .hljs-section, .hljs-name { color:#d2b0ff; }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-built_in, .hljs-type, .hljs-meta { color:#86c8ff; }
+.hljs-deletion { color:#f19990; }
+.hljs-emphasis { font-style:italic; }
+.hljs-strong { font-weight:700; }
 /* The composer, as chat apps draw one: what's attached above a rounded box that grows with what you
    type, a paperclip at its left and a round send at its right. */
 form { display:flex; flex-direction:column; gap:6px; padding:var(--s2) 10px; }
@@ -294,7 +326,7 @@ textarea::placeholder { color:#6b7484; }
 </style></head><body class="chat-tab">
 <header><a class="home" href="./" data-groves onclick="event.preventDefault(); window.groveKey()" title="the grove"><img src="icon.svg" alt="lemonaid"></a><span id="dot" title="mid-turn" hidden></span><span class="group" id="group"></span><h1 id="name"></h1><span class="status" id="status"></span><span class="bid" id="bid"></span><button id="edit" type="button" hidden>edit</button></header>
 <main>
-<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button><button type="button" class="keys" title="this page's keys (?)" aria-label="this page's keys">?</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
+<section id="brief" tabindex="-1"><div id="pagechips" hidden></div><div id="briefbar"><div id="askbar" hidden><button type="button" class="ask">Start a thread</button><button type="button" class="threads" title="go to its threads" hidden></button><form class="threadform" hidden><textarea rows="2" placeholder="Your question, answered in this brief" aria-label="your question"></textarea><div class="act"><button class="go">Ask</button><button type="button" class="quiet">Cancel</button></div></form><span class="said"></span></div><button type="button" class="briefcomments" hidden>Comments</button><button type="button" class="keys" title="this page's keys (?)" aria-label="this page's keys">?</button></div><div id="briefbody"></div><div id="pagebox"><iframe id="pageframe" sandbox="allow-scripts allow-downloads" referrerpolicy="no-referrer" title="the lemon's page" hidden></iframe></div><div id="notepane" hidden></div></section>
 <div id="keylist" hidden></div>
 <div id="divider" title="drag to size the brief"></div>
 <section id="chat"><div id="logwrap"><div id="log"></div><div id="pinned" hidden title="go to the message this answers"></div><div id="rail" hidden></div></div>
@@ -359,13 +391,17 @@ const markdown = text => {
 };
 // Full Markdown, as the tmux sidebar renders it, when the libraries loaded; the small renderer
 // above when the browser couldn't reach them.
-const rich = (text, breaks = false) => window.marked && window.DOMPurify
-  ? DOMPurify.sanitize(marked.parse(text, {gfm: true, breaks}), {
+const full = window.marked && new marked.Marked({gfm: true}).use({renderer: {
+  checkbox: checked => `<span class="tick" role="img" aria-label="${checked ? "done" : "not done"}" data-done="${Boolean(checked)}"></span>`,
+}});
+const rich = (text, breaks = false) => full && window.DOMPurify
+  ? DOMPurify.sanitize(full.parse(text, {breaks}), {
       ALLOWED_URI_REGEXP: /^(?:https?|mailto|obsidian):/i,
       SANITIZE_NAMED_PROPS: true,  // a rendered id or name can't stand in for one of the page's own
       FORBID_TAGS: ["form", "input", "textarea", "button", "select"],
     })
   : markdown(text);
+const colorCode = window.groveCodeColors();  // code_colors.js
 const time = at => at ? new Date(at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
 const day = at => {
   if (!at) return "";
@@ -476,8 +512,8 @@ const clean = html => window.DOMPurify
   : escape(new DOMParser().parseFromString(html, "text/html").body.textContent);
 const drawn = (html, kind = "") => `<pre class="drawn ${kind}">${clean(html)}</pre>`;
 const drawTurn = t => `<div class="turn${t.yours ? " yours" : ""}"><div class="who"><b>${escape(t.yours ? "you" : t.who)}</b> ${escape(t.at)}</div><div class="said-here">${rich(t.text, t.yours)}</div></div>`;
-const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}" data-number="${e.number}" data-question="${escape(e.question)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.question)}</span></summary>`
-  + `${e.turns.map(drawTurn).join("")}${e.waiting ? '<div class="unanswered">No answer yet</div>' : ""}</details>`;
+const drawAsked = e => `<details class="thread-entry${e.waiting ? " waiting" : ""}${e.asks ? " asks" : ""}" data-number="${e.number}" data-title="${escape(e.title)}"${e.collapsed ? "" : " open"}><summary><button type="button" class="thread-delete">Delete</button>T${e.number}<span class="title">: ${escape(e.title)}</span></summary>`
+  + `${e.turns.map(drawTurn).join("")}${e.note ? `<div class="unanswered">${escape(e.note)}</div>` : ""}<button type="button" class="thread-reply">Reply</button></details>`;
 const drawSection = s => [
   drawn(s.card),
   s.summary ? `<details class="summary"${s.summary_open ? " open" : ""}><summary>${escape(s.summary_title)}</summary>${rich(s.summary)}</details>` : "",
@@ -574,8 +610,9 @@ const showView = v => {
   if (Boolean(v.working) !== working) { working = Boolean(v.working); if (lastTalk) showTalk(lastTalk); }
   const brief = JSON.stringify(v.brief);
   if (brief !== shownBrief) {
+    briefThreads.hold();
     shownBrief = brief;
-    $("briefbody").innerHTML = drawBrief(v.brief);
+    window.groveSideways($("briefbody"), () => { $("briefbody").innerHTML = drawBrief(v.brief); colorCode($("briefbody")); });
     briefDraws += 1;
     briefThreads.show(v.brief);
     if (!briefPanel && v.brief && (v.brief.sections || v.brief.fallback)) {
@@ -656,7 +693,7 @@ const showTalk = c => {
                    [...pending, ...(unsent ? [unsent] : [])].map(p => [new Date(p.at).toISOString(), renderPending(p)])))
     + (working ? `<div class="entry working"><i></i><i></i><i></i>working...</div>` : "");
   if (html !== shownLog) {
-    $("log").innerHTML = shownLog = html;
+    window.groveSideways($("log"), () => { $("log").innerHTML = shownLog = html; colorCode($("log")); });
     followEnd();
     landmarks.draw();
   }
@@ -867,7 +904,7 @@ const onBrief = act => () => { if (!$("brief").getClientRects().length) briefThr
 window.groveBriefKeys({  // brief_keys.js
   keys: window.groveThreadKeys, stand: window.groveKeys, panel: $("keylist"), button: document.querySelector("#briefbar .keys"), escape,
   can: () => !$("askbar").hidden && !$("brief").matches(".paged, .reading"),  // a page or a note covers the brief
-  actions: {new_thread: onBrief(briefThreads.start), next_thread: onBrief(briefThreads.next), fold_thread: onBrief(briefThreads.fold), delete_thread: onBrief(briefThreads.remove)},
+  actions: {new_thread: onBrief(briefThreads.start), next_thread: onBrief(briefThreads.next), reply_thread: onBrief(briefThreads.reply), fold_thread: onBrief(briefThreads.fold), delete_thread: onBrief(briefThreads.remove)},
 });
 // The brief's share of the width, dragged on the divider and kept in this browser.
 const sizeKey = "lemonaid-brief-width";

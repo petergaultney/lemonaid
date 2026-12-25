@@ -7,6 +7,7 @@ const vm = require("node:vm");
 
 const script = fs.readFileSync(path.join(__dirname, "../../src/lemonaid/stand/user_threads.js"), "utf8");
 
+let focused = null;
 const element = (found = {}) => {
   const heard = {}, classes = new Set();
   return {
@@ -15,7 +16,10 @@ const element = (found = {}) => {
     querySelector: each => found[each],
     querySelectorAll: () => [],
     addEventListener: (kind, run) => { heard[kind] = run; },
-    focus() {},
+    focus() { focused = this; },
+    append(...added) { for (const each of added) each.parent = this; },
+    scrollIntoView() {},
+    setSelectionRange(...ends) { [this.selectionStart, this.selectionEnd] = ends; },
     fire: (kind, event = {}) => heard[kind]({preventDefault() {}, ...event}),
   };
 };
@@ -26,7 +30,7 @@ const page = (reply = async () => "") => {
   const ask = element(), go = element(), within = element(), sent = [];
   const bar = element({"button.ask": ask, "button.threads": go, form, ".said": said});
   let changes = 0, now = 0;
-  const context = {Date: {now: () => now}, setTimeout: () => 0, clearTimeout() {}};
+  const context = {Date: {now: () => now}, setTimeout: () => 0, clearTimeout() {}, document: {get activeElement() { return focused; }}};
   context.window = context;
   vm.runInNewContext(script, context);
   const threads = context.groveBriefThreads({
@@ -73,7 +77,7 @@ test("what you type while a question is sent stays in the box", async () => {
 const clicked = (entry, on) => ({preventDefault() {}, target: {closest: each => ({".thread-entry": entry, [on.is]: on.element})[each] || null}});
 
 test("deleting takes a second tap, and a double tap is one", async () => {
-  const p = page(), entry = {...element(), dataset: {number: "3", question: "Why?"}};
+  const p = page(), entry = {...element(), dataset: {number: "3", title: "Why?"}};
   const button = clicked(entry, {is: ".thread-delete", element: element()});
   p.within.fire("click", button);
   p.wait(100);
@@ -87,7 +91,7 @@ test("deleting takes a second tap, and a double tap is one", async () => {
 });
 
 test("a tap on an open answer's question collapses it", async () => {
-  const p = page(), entry = {...element(), open: true, dataset: {number: "1", question: "Why?"}};
+  const p = page(), entry = {...element(), open: true, dataset: {number: "1", title: "Why?"}};
   p.within.fire("click", clicked(entry, {is: "summary", element: element()}));
   await settled();
 
@@ -95,7 +99,7 @@ test("a tap on an open answer's question collapses it", async () => {
 });
 
 test("a thread still waiting for an answer is kept collapsed too", async () => {
-  const p = page(), entry = {...element(), open: true, dataset: {number: "2", question: "Which?"}};
+  const p = page(), entry = {...element(), open: true, dataset: {number: "2", title: "Which?"}};
   entry.classList = {...entry.classList, contains: name => name === "waiting"};
   p.within.fire("click", clicked(entry, {is: "summary", element: element()}));
   await settled();
@@ -116,7 +120,7 @@ test("a key asks again before deleting a question you went away from", async () 
   const p = page();
   const entries = ["1", "2"].map(number => {
     const button = element(), summary = {scrollIntoView() {}};
-    const entry = {...element({summary, ".thread-delete": button}), dataset: {number, question: "Why?"}, scrollIntoView() {}};
+    const entry = {...element({summary, ".thread-delete": button}), dataset: {number, title: "Why?"}, scrollIntoView() {}};
     button.click = () => p.within.fire("click", clicked(entry, {is: ".thread-delete", element: button}));
     return {entry, button};
   });
@@ -139,4 +143,89 @@ test("a key asks again before deleting a question you went away from", async () 
   p.threads.remove();
   await settled();
   assert.deepEqual(p.sent, [["delete_thread", 1, "Why?"]]);
+});
+
+test("Reply puts what is typed in that thread, and the next question starts its own", async () => {
+  const p = page(), entry = {...element(), dataset: {number: "2", title: "Which?"}};
+  p.within.fire("click", clicked(entry, {is: ".thread-reply", element: element()}));
+  assert.equal(p.form.querySelector("button.go").textContent, "Reply in T2");
+  p.box.value = "The second";
+  p.form.fire("submit");
+  await settled();
+
+  p.ask.fire("click");
+  p.box.value = "Why?";
+  p.form.fire("submit");
+  await settled();
+
+  assert.deepEqual(p.sent, [["reply_thread", 2, "Which?", "The second"], ["start_thread", "Why?"]]);
+});
+
+test("what you typed for one thread never goes to another, and waits for you there", async () => {
+  const p = page();
+  const reply = number => p.within.fire("click", clicked({...element(), dataset: {number, title: `Q${number}`}}, {is: ".thread-reply", element: element()}));
+  reply("1");
+  p.box.value = "Yes to Q1";
+  p.box.fire("keydown", {key: "Escape"});
+  reply("2");
+  assert.equal(p.box.value, "");
+  p.form.fire("submit");
+  p.box.value = "No to Q2";
+  p.form.fire("submit");
+  await settled();
+  reply("1");
+
+  assert.equal(p.box.value, "Yes to Q1");
+  assert.deepEqual(p.sent, [["reply_thread", 2, "Q2", "No to Q2"]]);
+});
+
+test("a reply still being sent leaves the next thread's draft alone", async () => {
+  let answer;
+  const p = page(() => new Promise(resolve => { answer = resolve; }));
+  const reply = number => p.within.fire("click", clicked({...element(), dataset: {number, title: "Q"}}, {is: ".thread-reply", element: element()}));
+  reply("1");
+  p.box.value = "One";
+  p.form.fire("submit");
+  reply("2");
+  p.box.value = "Two";
+  answer("");
+  await settled();
+
+  assert.deepEqual([p.box.value, p.form.hidden], ["Two", false]);
+  reply("1");
+  assert.equal(p.box.value, "");
+});
+
+test("the reply box opens in its thread, which is marked, and stays there with your cursor when the brief is redrawn", () => {
+  const p = page();
+  const drawn = () => { const entry = {...element(), open: false, dataset: {number: "2", title: "Which?"}}; p.within.querySelectorAll = each => (each === ".thread-entry" ? [entry] : []); return entry; };
+  const first = drawn();
+  p.within.fire("click", clicked(first, {is: ".thread-reply", element: element()}));
+  assert.deepEqual([p.form.parent === first, first.open, first.classList.contains("current"), p.ask.hidden], [true, true, true, false]);
+
+  p.box.setSelectionRange(3, 5);
+  p.threads.hold();
+  focused = null;
+  const second = drawn();
+  p.show({sections: [{askable: true, asked: [{}]}]});
+  assert.deepEqual([p.form.parent === second, second.open, focused === p.box, p.box.selectionStart], [true, true, true, 3]);
+
+  p.box.fire("keydown", {key: "Escape"});
+  assert.equal(p.form.parent, p.bar);
+});
+
+test("collapsing the thread you are replying in closes the box and keeps what you typed", async () => {
+  const p = page(), entry = {...element(), open: false, dataset: {number: "2", title: "Which?"}};
+  p.within.querySelectorAll = each => (each === ".thread-entry" ? [entry] : []);
+  const reply = () => p.within.fire("click", clicked(entry, {is: ".thread-reply", element: element()}));
+  reply();
+  p.box.value = "The sec";
+  p.within.fire("click", clicked(entry, {is: "summary", element: element()}));
+  entry.open = false;
+  p.show({sections: [{askable: true, asked: [{}]}]});
+  await settled();
+  assert.deepEqual([entry.open, p.form.hidden, p.sent], [false, true, [["fold_thread", 2, "Which?", true]]]);
+
+  reply();
+  assert.deepEqual([p.box.value, entry.open], ["The sec", true]);
 });

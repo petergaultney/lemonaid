@@ -17,7 +17,7 @@ from ..log import LOG_PATH, get_logger
 from . import batch_text, codex_waiter, delivery, process_exit, push_scout
 
 _log = get_logger("watch.codex_scout")
-_NEXT = "queues the next batch into this thread"
+_NEXT = "queues the next batch into this Codex thread"
 _ALIVE_EVERY = 30.0
 
 
@@ -76,7 +76,7 @@ def to_thread(thread: str) -> delivery.Deliver:
 
     def deliver(message: str) -> None:
         if not thread_alive(thread):
-            raise delivery.Failed(f"no live Codex process owns thread {thread}")
+            raise delivery.Failed(f"no live Codex process owns Codex thread {thread}")
 
         queue(message)
 
@@ -85,9 +85,9 @@ def to_thread(thread: str) -> delivery.Deliver:
 
 def status_line(thread: str) -> str:
     return (
-        f"thread {thread}: batches are queued into it with `codex queue`"
+        f"Codex thread {thread}: batches are queued into it with `codex queue`"
         if thread_alive(thread)
-        else f"thread {thread}: no Codex process has it open; batches wait for its next session"
+        else f"Codex thread {thread}: no Codex process has it open; batches wait for its next session"
     )
 
 

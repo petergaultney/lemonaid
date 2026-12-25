@@ -4,10 +4,10 @@ import asyncio
 
 from textual.widgets import Input, Markdown
 
-from lemonaid.brief import threads
 from lemonaid.inbox.tui.briefs import brief_threads
 from lemonaid.inbox.tui.briefs.brief_questions import AnswerScreen
 from lemonaid.inbox.tui.briefs.brief_view import BriefView
+from lemonaid.threads import reading
 
 from .test_brief_question_keys import _attached_brief, _messages, _popup
 
@@ -34,7 +34,7 @@ def test_a_typed_question_goes_into_the_brief_and_to_the_lemon():
 
     asyncio.run(run())
 
-    assert [e.question for e in threads.unanswered(path.read_text())] == ["Why [30] seconds?"]
+    assert [e.title for e in reading.unanswered(path.read_text())] == ["Why [30] seconds?"]
     [message] = _messages(inbox)
     assert message.startswith("T1, a thread from your brief view: Why [30] seconds?")
     assert "lemonaid brief reply --self 1 -" in message
@@ -53,7 +53,7 @@ def test_escape_asks_nothing():
 
     asyncio.run(run())
 
-    assert threads.entries(path.read_text()) == ()
+    assert reading.entries(path.read_text()) == ()
     assert _messages(inbox) == []
 
 
@@ -61,9 +61,9 @@ def test_the_key_goes_through_the_answers_drawn_as_markdown():
     text = _BRIEF.replace(
         "## Goal",
         "## Threads\n\n### T1: Why?\n\n#### Ada (2026-12-24 14:50)\n\nWhy?\n\n"
-        f"#### MotorHoe (2026-12-24 15:05)\n\n{_LONG}\n\n"
+        f"#### lemon (2026-12-24 15:05)\n\n{_LONG}\n\n"
         "### T2: Which?\n\n#### Ada (2026-12-24 14:51)\n\nWhich?\n\n"
-        "#### MotorHoe (2026-12-24 15:06)\n\n**The second** one.\n\n## Goal",
+        "#### lemon (2026-12-24 15:06)\n\n**The second** one.\n\n## Goal",
     )
     path, _ = _attached_brief(text)
 
@@ -76,7 +76,7 @@ def test_the_key_goes_through_the_answers_drawn_as_markdown():
             assert [m.source for m in second.query(Markdown)] == ["Which?", "**The second** one."]
             assert [str(w.render()) for w in second.query(".who")] == [
                 "You \u00b7 2026-12-24 14:51",
-                "MotorHoe \u00b7 2026-12-24 15:06",
+                "lemon \u00b7 2026-12-24 15:06",
             ]
 
             for entry in (first, second, first):
@@ -91,7 +91,7 @@ def test_the_key_goes_through_the_answers_drawn_as_markdown():
 def test_an_answer_is_collapsed_in_the_brief_and_deleted_once_confirmed():
     text = _BRIEF.replace(
         "## Goal",
-        "## Threads\n\n### T1: Why?\n\n#### Ada (2026-12-24 14:50)\n\nWhy?\n\n#### MotorHoe (2026-12-24 15:05)\n\nBecause.\n\n"
+        "## Threads\n\n### T1: Why?\n\n#### Ada (2026-12-24 14:50)\n\nWhy?\n\n#### lemon (2026-12-24 15:05)\n\nBecause.\n\n"
         "### T2: Which?\n\n#### Ada (2026-12-24 14:51)\n\nWhich?\n\n## Goal",
     )
     path, inbox = _attached_brief(text)
@@ -106,18 +106,18 @@ def test_an_answer_is_collapsed_in_the_brief_and_deleted_once_confirmed():
 
             await pilot.press("v", "z")
             await pilot.pause()
-            assert [e.collapsed for e in threads.entries(path.read_text())] == [True, False]
+            assert [e.collapsed for e in reading.entries(path.read_text())] == [True, False]
             app.query_one(BriefView).update_brief(app._found)
             await pilot.pause()
             assert [e.collapsed for e in app.query(brief_threads.Entry)] == [True, False]
 
             await pilot.press("X", "escape")
             await pilot.pause()
-            assert len(threads.entries(path.read_text())) == 2
+            assert len(reading.entries(path.read_text())) == 2
 
             await pilot.press("X", "enter")
             await pilot.pause()
-            assert [e.number for e in threads.entries(path.read_text())] == [2]
+            assert [e.number for e in reading.entries(path.read_text())] == [2]
             app.query_one(BriefView).update_brief(app._found)
             await pilot.pause()
             await pilot.press("v", "X", "enter")
@@ -126,7 +126,7 @@ def test_an_answer_is_collapsed_in_the_brief_and_deleted_once_confirmed():
     asyncio.run(run())
 
     assert "Threads" not in path.read_text()
-    assert _messages(inbox) == ["T2 is withdrawn, so don't answer it: Which?"]
+    assert _messages(inbox) == ["T2 is withdrawn, so do nothing more on it: Which?"]
 
 
 def test_a_thread_still_waiting_for_an_answer_is_kept_collapsed_too():
@@ -142,6 +142,58 @@ def test_a_thread_still_waiting_for_an_answer_is_kept_collapsed_too():
 
     asyncio.run(run())
 
-    [entry] = threads.entries(path.read_text())
+    [entry] = reading.entries(path.read_text())
     assert entry.collapsed
     assert entry.waiting
+
+
+def test_a_reply_goes_into_the_thread_the_key_went_to():
+    thread = (
+        "## Threads\n\n### T1: Why?\n\n#### Ada (2026-12-24 14:50)\n\nWhy?\n\n"
+        "#### lemon (2026-12-24 15:05)\n\nBecause.\n\n## Goal"
+    )
+    path, inbox = _attached_brief(_BRIEF.replace("## Goal", thread))
+
+    async def run() -> None:
+        app = _popup(path)
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.pause()
+            await pilot.press("R")  # no thread is chosen yet
+            assert not isinstance(app.screen, AnswerScreen)
+            await pilot.press("v", "R")
+            app.screen.query_one(Input).value = "Since when?"
+            await pilot.press("enter")
+            await pilot.pause()
+
+    asyncio.run(run())
+
+    [entry] = reading.entries(path.read_text())
+    assert [turn.text for turn in entry.turns] == ["Why?", "Because.", "Since when?"]
+    assert entry.waiting
+    [message] = _messages(inbox)
+    assert message.startswith("T1, your user replied in your brief: Since when?")
+
+
+def test_answering_a_need_that_a_thread_asks_replies_in_the_thread():
+    text = _BRIEF.replace("- Building.", "### Needs Ada\n\n- T1: Merge #12?").replace(
+        "## Goal",
+        "## Threads\n\n### T1: Merge #12?\n\n#### lemon (2026-12-24 14:50)\n\nMerge #12?\n\n## Goal",
+    )
+    path, inbox = _attached_brief(text)
+
+    async def run() -> None:
+        app = _popup(path)
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.pause()
+            assert "Waiting for you" in [str(w.render()) for w in app.query(".brief-unanswered")]
+            await pilot.press("a")
+            app.screen.query_one(Input).value = "Yes, go"
+            await pilot.press("enter")
+            await pilot.pause()
+
+    asyncio.run(run())
+
+    [entry] = reading.entries(path.read_text())
+    assert [turn.text for turn in entry.turns] == ["Merge #12?", "Yes, go"]
+    [message] = _messages(inbox)
+    assert "Answer to" not in message

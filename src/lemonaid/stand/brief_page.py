@@ -14,6 +14,7 @@ from rich.text import Text
 
 from ..brief import links, render
 from ..inbox.tui.briefs import brief_detail
+from ..threads import record
 
 WIDTH = 80  # characters, when the page doesn't say how wide its brief pane is
 
@@ -52,17 +53,19 @@ def _section(
         "asked": [
             {
                 "number": entry.number,
-                "question": entry.question,
+                "title": entry.title,
                 "turns": [
                     {
                         "who": turn.who,
-                        "yours": turn.who == entry.turns[0].who,
+                        "yours": not turn.lemon,
                         "at": turn.at,
                         "text": marked(turn.text),
                     }
                     for turn in entry.turns
                 ],
                 "waiting": entry.waiting,
+                "asks": entry.asks,
+                "note": record.note(entry),
                 "collapsed": entry.collapsed,
             }
             for entry in section.asked

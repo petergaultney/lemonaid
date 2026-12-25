@@ -68,7 +68,7 @@ def _print(result: dict, as_json: bool) -> None:
     for line in [
         *([f"stop its harness, pid {source['pid']}"] if source else []),
         *(
-            f"interrupt its thread {thread} on the Codex daemon"
+            f"interrupt its Codex thread {thread} on the Codex daemon"
             for thread in planned.get("hosted") or {}
         ),
         *(["archive its inbox card"] if planned["card"] else []),

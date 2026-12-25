@@ -14,7 +14,7 @@ def cmd_deliver(args: argparse.Namespace) -> None:
 def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "deliver",
-        help="Queue pending messages into Codex lemons' threads until none are left",
+        help="Queue pending messages into lemons' Codex threads until none are left",
     )
     parser.add_argument(
         "--interval", type=float, default=1.0, help="Seconds between passes (default: 1)"

@@ -6,7 +6,8 @@ heading, at any level, is never asked about, wherever else the brief links it.
 
 from collections import abc
 
-from . import pr, sections, threads
+from ..threads import reading
+from . import pr, sections
 
 NO_NUDGE = "No nudge"
 
@@ -18,7 +19,7 @@ def _targets(lines: abc.Iterable[str]) -> set[tuple[str, str]]:
 def nudged(text: str) -> set[tuple[str, str]]:
     """(`owner/repo`, number) of each PR the brief links outside code fences, `No nudge` and the
     answers to its user's questions."""
-    text = threads.without(text)
+    text = reading.without(text)
     lines = dict(sections.unfenced_lines(text))
     quiet = {
         i

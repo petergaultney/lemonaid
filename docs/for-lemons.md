@@ -212,7 +212,7 @@ archives the lost row as `replaced`, so no restore brings back the old conversat
 Each restore, and each lemon it starts, is recorded in `lemonaid audit`.
 
 Last, restore points every active row at the pane its lemon's process runs in: the Claude process
-running that session (checked against its pid's start time), or the Codex process with that thread
+running that session (checked against its pid's start time), or the process with that Codex thread
 open, never a tty alone. That includes rows in sessions it skipped, so re-running it after a restore
 repairs rows without starting anything. A lemon that isn't running forgets its recorded pane only when
 another running lemon holds that tty; its session and window stay. Both JSON results list these under
@@ -557,7 +557,7 @@ for a lemon that has since started.
 | Fact | Where it comes from | How it misleads |
 |---|---|---|
 | `state`, `state_detail` | The same check `tell` makes | See [messages](messages.md#will-it-be-read) |
-| `harness_running` | A `claude` or `codex` process on the terminal the lemon last reported, and not another lemon's (by its Claude session file or Codex open thread); cmux is asked where its session is now | `null` when the terminal can't be checked |
+| `harness_running` | A `claude` or `codex` process on the terminal the lemon last reported, and not another lemon's (by its Claude session file or open Codex thread); cmux is asked where its session is now | `null` when the terminal can't be checked |
 | `mailbox_waiter` | The lock its `mailbox watch` holds; `inbox_waiter` repeats it for older readers | Codex lemons don't need one |
 | `pane` | `empty prompt`, `dialog: <what>`, or `other`, from a capture of its tmux pane | `other` covers working, a draft, and a permission prompt alike |
 | `exited_at`, `exit_reason` | The `SessionEnd` hook (`hooks install`), cleared when the session next registers or reports | `clear` ends a session id while the process carries on; Claude's `other` is a signal, not a quit; missing when the hook isn't installed and for a session that was killed |
@@ -835,7 +835,7 @@ For `approve`, name the PR under `Needs`; it sorts and reminds like `merge`. For
 and its tmux `session:window` under `Running`, whose first line its card shows.
 
 While your Status is `blocked`, `alert`, `merge` or `approve`, lemonaid reminds you what it waits on once a turn: a
-Codex lemon at the end of each message queued into its thread, and a Claude lemon on the first
+Codex lemon at the end of each message queued into its Codex thread, and a Claude lemon on the first
 tool call of each turn, when the `status-note` hook is installed. Update Status if the turn
 answers or changes one of them; otherwise ignore it.
 
@@ -1361,22 +1361,31 @@ leaves it. A lemon working in a subdirectory finds the place's `.z/`, but a `.z/
 in a lemon's working directory outside it, belongs to other work, so a place without a `.z/` of its
 own has no brief.
 
-### Replying in your user's threads
+### Threads with your user
 
-Your user can start a thread with you while reading your brief, by typing a question. It arrives in
-your mailbox and stands in your brief's `## Threads`, the reverse of `## Questions`:
+Your brief's `## Threads` holds conversations between you and your user, each a `### T<number>`. Either
+of you starts one: your user from their brief view, or by starting a chat message with `t:`, and you
+with `brief ask`:
 
 ```bash
-lemonaid brief reply --self 3 -            # reply in T3, Markdown on stdin
-lemonaid brief reply --self 3 "Because."   # or as an argument
+lemonaid brief ask --self -                # start a thread, Markdown on stdin
+lemonaid brief reply --self 3 -            # reply in T3; a short reply can be an argument instead
+lemonaid brief settle --self 3 "a remark"  # T3 needs nothing more from you; the reason is optional
 ```
 
-Your reply goes last in the thread, under your name and the time. To add to what you said, reply again.
-A heading in it becomes a bold line, so it can't split the brief; a reply that leaves a code fence or HTML comment open is refused.
-The Stop hook sends your turn back while a question has no answer, up to five times. If you can't
-answer yet, say what you know and what you are waiting for, and reply again later. The edit verbs
-refuse to remove a thread you haven't answered; your user deletes the ones they are done with.
-PRs an answer links are not watched.
+- **`brief ask`** also adds a bullet under `### Needs`, such as `- T5: Merge #12 now?`, that points your
+  user to the thread. It doesn't set your Status, so set `blocked` yourself if you can't go on. Your
+  turn can end while the thread waits for them. Their reply comes to your mailbox.
+- **`brief reply`** adds your words last, under your name and the time. To add to what you said, reply
+  again. A heading in it becomes a bold line, so it can't split the brief; a reply that leaves a code
+  fence or HTML comment open is refused.
+- **`brief settle`** collapses the thread and removes its `Needs` bullet. Use it for a message that
+  needs no reply, or once a thread you started is answered. Your user's next reply opens it again.
+
+While your user has the last word in a thread, the Stop hook sends your turn back, up to five times.
+If you can't answer yet, say what you know and what you are waiting for, and reply again later. The
+edit verbs refuse to remove such a thread; your user deletes the ones they are done with. PRs a
+thread links are not watched.
 
 ## Tasks
 
@@ -1405,7 +1414,7 @@ queued, so don't send it again. Each such message is also logged to
 A Codex lemon with an armed mailbox waiter can receive queued messages while
 idle. Without one, `tell` treats it as deaf and prompts it to read its mailbox.
 During an active turn, lemonaid's delivery service queues messages into the
-thread with `codex queue`.
+Codex thread with `codex queue`.
 A lemon with children gets their status changes in the same `lemonaid watch --self` batches as
 its other sources. `brief new --child`, `place open --brief` and `lemon start --brief` print a
 reminder to stderr when they link a child, saying to check
@@ -1651,7 +1660,7 @@ Run `lemonaid go <Lemon-ID | channel>` to switch to a lemon's recorded tmux pane
 Read the current state first, then check `lemonaid watch --self --status`.
 
 `push scout running` means lemonaid is watching for you and pushes each batch into your
-session (Claude) or queues it into your thread (Codex); handle each as it arrives.
+session (Claude) or queues it into your Codex thread (Codex); handle each as it arrives.
 `no watcher running`, or `watcher deaf` (a waiter that stopped polling), means run
 `lemonaid watch --self --push`, which replaces a deaf one, starts a detached scout and returns; a Codex lemon runs it with escalated permissions. If that prints
 `not started` and a reason, a Claude lemon runs `lemonaid watch --self` as a background

@@ -142,8 +142,8 @@ TOPICS = (
     ),
     Topic(
         "reply",
-        "reply in a thread your user started from your brief view (`## Threads`)",
-        ("Replying in your user's threads",),
+        "ask your user something in a thread in your brief, reply in one, or settle it (`## Threads`)",
+        ("Threads with your user",),
     ),
     Topic(
         "child-briefs",

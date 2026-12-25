@@ -189,8 +189,9 @@ class KeybindingsConfig:
     answer: str = "a"  # Type an answer, sent to the lemon with `lemonaid tell`
     answer_yes: str = "Y"  # Immediately answer the selected question "Yes, approved"
     more_detail: str = "D"  # Ask the lemon to rewrite the selected question
-    # In a brief view, your threads with the lemon: questions it answers in its brief.
+    # In a brief view, your threads with the lemon, which stand in its brief.
     new_thread: str = "t"  # Type a question that starts one
+    reply_thread: str = "R"  # Reply in the thread `next_thread` went to
     next_thread: str = "v"  # Go to the brief's threads, each in turn
     fold_thread: str = "z"  # Collapse or open the thread `next_thread` went to
     delete_thread: str = "X"  # Delete that thread, after you confirm

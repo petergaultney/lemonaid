@@ -148,6 +148,8 @@ def lemon(
             "user_threads.js",
             "brief_keys.js",
             "note_places.js",
+            "code_colors.js",
+            "sideways.js",
             "vault_comments.js",
             "vault_reader.js",
             "question.js",

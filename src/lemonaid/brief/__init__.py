@@ -18,7 +18,6 @@ from . import (
     status,
     store,
     target,
-    threads,
     window_lemon,
 )
 
@@ -36,7 +35,6 @@ __all__ = [
     "parent",
     "popup",
     "pr",
-    "threads",
     "reroll",
     "session",
     "sidebar",
