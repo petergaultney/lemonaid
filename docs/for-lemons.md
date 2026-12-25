@@ -1450,6 +1450,12 @@ restart`) with the lemon and pid that ran it, or "a process outside lemonaid" fo
 `pkill` pattern or the harness. If you didn't stop it yourself, rearm it, unless it says your
 watcher follows it from your brief's `## Watching`.
 
+## Sending your user a file
+
+`lemonaid send-file [--caption TEXT] FILE...` shows your user files in your conversation on the stand: an image as a picture that opens full size, any other file as a link. It works in any harness. Each file is copied, so a later change to the original or a cleared scratch directory doesn't affect it, and it is kept for 30 days. A file over 20 MB is refused.
+
+The `send-file` skill says when to use it. A Claude lemon's own `SendUserFile` shows the same way.
+
 ## Rule checks at the end of your turn
 
 When your user's config names a pattern file (`[rules] patterns`), lemonaid's Stop hook checks the message you end your turn with against it. A match may be reported to the lemon `[rules] report_to` names, with your channel as the return address; you aren't told. A `tell` pattern also holds your stop once, with the rule and what to do now. Do that, then end your turn; if your message doesn't break the rule, end it as it was.
