@@ -14,10 +14,9 @@ from pathlib import Path
 from .. import brief, lineage
 from ..brief import archive
 from ..config import load_config
-from ..harness.openclaw import sessions
 from ..launch.restart import state
 from ..log import get_logger
-from ..watch import openclaw_scout, push_scout
+from ..watch import harness_scouts
 from . import autoresume, bring_back, recipient, recreate, service, store, wake
 
 _log = get_logger("messages.tell_delivery")
@@ -131,12 +130,11 @@ def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
         return Delivery(path, f"queued for {to.lemon_id}: restart in progress", True, False, "")
 
     if not (found_state := recipient.ended(row)):
-        if channel.startswith("codex:"):
+        scout, session = harness_scouts.of(channel)
+        if scout.mail_by_service:
             service.ensure_running()
-        elif channel.startswith("claude:") and row is not None:
-            push_scout.ensure(channel.removeprefix("claude:"), to.lemon_id)
-        elif channel.startswith(sessions.PREFIX) and row is not None:
-            openclaw_scout.ensure(channel, to.lemon_id, str(row.metadata.get("cwd") or ""))
+        elif row is not None:
+            scout.ensure(session, to.lemon_id, str(row.metadata.get("cwd") or ""))
         found_state = recipient.probe(channel, row, mailbox)
     if found_state.state not in recipient.UNREAD:
         return Delivery(

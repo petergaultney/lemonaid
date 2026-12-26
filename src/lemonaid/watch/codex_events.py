@@ -9,6 +9,7 @@ import tempfile
 import typing as ty
 
 from ..harness.codex import channels, processes
+from ..harness.openclaw import sessions
 from ..launch.restart import gates
 from ..log import get_logger
 from . import delivery
@@ -62,6 +63,15 @@ def thread_of(arg: str | None) -> tuple[str, str]:
 
     thread = os.environ.get("CODEX_THREAD_ID", "")
     return thread, "" if thread else "--codex-thread without a THREAD_ID needs CODEX_THREAD_ID set"
+
+
+def own_thread(channel: str) -> str:
+    """This process's own thread when a Codex lemon runs it, or "". *channel* is the lemon it
+    was told to act for, if any."""
+    if channel.startswith("claude:") or sessions.hosted():  # OpenClaw's thread isn't its lemon's
+        return ""
+
+    return os.environ.get("CODEX_THREAD_ID", "")
 
 
 def queue_text(thread: str, kind: str, text_of: ty.Callable[[str], str]) -> delivery.Deliver:

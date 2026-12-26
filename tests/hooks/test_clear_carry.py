@@ -11,6 +11,7 @@ from lemonaid.brief.handoff import state as handoff_state
 from lemonaid.harness.claude import notify, session_end
 from lemonaid.hooks import session_start
 from lemonaid.inbox import db, pins
+from lemonaid.watch import push_scout
 
 _OLD = "6f3198c7-1111-4222-8333-444444444444"
 _NEW = "fb0730c2-5555-4666-8777-888888888888"
@@ -23,7 +24,8 @@ def lemon(monkeypatch, tmp_path):
     """A named, pinned Claude lemon with a brief, on a terminal."""
     for module in (notify, session_start):
         monkeypatch.setattr(module, "get_tty", lambda: _TTY)
-    monkeypatch.setattr(session_start, "_pushed", lambda path, session_id: True)
+    monkeypatch.setattr(push_scout, "ensure", lambda *a, **k: True)
+    monkeypatch.setattr(push_scout, "running", lambda *a: True)
     path = brief_store.briefs_dir() / "helpdesk.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("# Helpdesk\n\n## Now\n\nAnswering.\n")

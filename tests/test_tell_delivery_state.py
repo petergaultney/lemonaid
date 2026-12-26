@@ -17,7 +17,7 @@ from lemonaid.harness.codex import processes as codex_processes
 from lemonaid.harness.codex import queued
 from lemonaid.inbox import db
 from lemonaid.messages import autoresume, cli, recipient, store, tell_delivery, waiter
-from lemonaid.watch import scout_failures, scout_roster
+from lemonaid.watch import push_scout, scout_failures, scout_roster
 
 
 @pytest.fixture(autouse=True)
@@ -290,7 +290,7 @@ def test_an_idle_claude_whose_scout_starts_is_listening(capsys, monkeypatch):
         scout.enter_context(waiter.armed(store.mailbox_for_id(recipient_id)))
         return True
 
-    monkeypatch.setattr(tell_delivery.push_scout, "ensure", ensure)
+    monkeypatch.setattr(push_scout, "ensure", ensure)
 
     with scout:
         assert _tell("claude:pushed") == 0
