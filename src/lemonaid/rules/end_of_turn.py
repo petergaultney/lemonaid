@@ -18,7 +18,6 @@ from pathlib import Path
 
 from .. import brief, rules_config
 from ..config import load_config
-from ..harness.claude import notify, print_mode
 from ..hooks import session_brief
 from ..inbox import db
 from ..log import get_logger
@@ -61,21 +60,12 @@ def matches(patterns: abc.Iterable[Pattern], text: str, cwd: str, deadline: floa
     return Checked(found, too_slow)
 
 
-def _final_message(data: dict, harness: str) -> str:
-    if harness == "claude":
-        return notify.final_message(data)
-
-    said = data.get("last_assistant_message")
-    return said if isinstance(said, str) else ""
-
-
 def _ran(transcript: str, harness: str) -> abc.Iterable[str]:
     """The session's commands, read from *transcript* only when iterated."""
     if not transcript:
         return ()
 
-    read = commands.claude if harness == "claude" else commands.codex
-    return transcripts.commands_in(Path(transcript), read)
+    return transcripts.commands_in(Path(transcript), transcripts.of(harness).commands)
 
 
 def _is_report_address(conn: sqlite3.Connection, address: str, channel: str) -> bool:
@@ -137,7 +127,8 @@ def check(
 
 
 def _check(data: dict, harness: str, config: rules_config.RulesConfig, now: float) -> str:
-    if config.patterns is None or (harness == "claude" and print_mode.is_print_session()):
+    turns = transcripts.of(harness)
+    if config.patterns is None or turns.unattended():
         return ""
 
     transcript = data.get("transcript_path") or ""
@@ -146,7 +137,7 @@ def _check(data: dict, harness: str, config: rules_config.RulesConfig, now: floa
         harness,
         data.get("cwd") or "",
         transcript,
-        _final_message(data, harness),
+        turns.final_message(data),
         config,
         now,
         ran=_ran(transcript, harness),

@@ -8,18 +8,14 @@ import os
 
 from ..config import Config
 from ..grove.source import blocks
-from ..harness.claude import statusline
 from ..inbox import context_color, db, model_label, provider_color
+from . import harness_pages
 
 
 def _asked(row: db.Notification) -> float:
     """When the lemon's user last sent it a message, in epoch seconds, or 0 where nothing
     recorded it."""
-    sent = (
-        statusline.last_message_time(statusline.get_session_timestamp_file(row.metadata))
-        if row.channel.startswith("claude:")
-        else row.metadata.get("turn_started_at")
-    )
+    sent = harness_pages.of(row.channel).asked(row)
     return sent if isinstance(sent, int | float) and 0 < sent < math.inf else 0
 
 
