@@ -18,10 +18,9 @@ from typing import Literal, Protocol
 
 from .. import auto_read
 from ..front_end import tmux
-from ..harness.codex import processes
+from ..harness.codex import processes, untracked
 from ..launch.restart import state
 from ..log import get_logger
-from . import untracked
 from .common import ContextReading, ModelInfo
 
 _log = get_logger("watcher")

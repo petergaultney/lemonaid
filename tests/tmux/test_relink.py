@@ -1,6 +1,8 @@
 """`lemonaid restore relink`: rows follow the lemon's own process, never a bare tty."""
 
 from lemonaid.front_end.tmux import relink
+from lemonaid.harness.claude import live_sessions
+from lemonaid.harness.codex import processes
 from lemonaid.inbox import db
 
 _HQ_PANE = {
@@ -79,10 +81,8 @@ def test_a_survey_of_claude_rows_never_scans_for_codex_processes(monkeypatch):
         raise AssertionError("scanned for Codex processes")
 
     monkeypatch.setattr(relink.recorded_pane, "pane_metadata", lambda: _PANES)
-    monkeypatch.setattr(
-        relink.lemon_owners.live_sessions, "by_tty", lambda: {"/dev/ttys001": {"b7396389-full"}}
-    )
-    monkeypatch.setattr(relink.lemon_owners.processes, "thread_ttys", codex_scan)
+    monkeypatch.setattr(live_sessions, "by_tty", lambda: {"/dev/ttys001": {"b7396389-full"}})
+    monkeypatch.setattr(processes, "thread_ttys", codex_scan)
 
     with db.connect() as conn:
         [result] = relink.survey(conn, [hq]) or []

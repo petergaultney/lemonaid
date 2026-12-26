@@ -11,7 +11,7 @@ from lemonaid.messages import autoresume_tmux, press_tmux
 def checks(monkeypatch):
     seen = []
     monkeypatch.setattr(press_tmux, "_trusted", {})
-    monkeypatch.setattr(press_tmux, "_foreground", lambda row: True)
+    monkeypatch.setattr(press_tmux, "_foreground", lambda row, holds: True)
     monkeypatch.setattr(autoresume_tmux, "pane_of", lambda row: "%1")
     monkeypatch.setattr(autoresume_tmux, "press", lambda row, pane, *keys: True)
 
@@ -63,7 +63,7 @@ def test_a_pane_that_moved_is_checked_again(checks, monkeypatch):
 def test_a_lemon_that_left_the_pane_is_checked_in_full_at_once(checks, monkeypatch):
     row = _row()
     press_tmux.press(row, [interface.Press("1")])
-    monkeypatch.setattr(press_tmux, "_foreground", lambda row: False)
+    monkeypatch.setattr(press_tmux, "_foreground", lambda row, holds: False)
 
     refused = press_tmux.press(row, [interface.Press("2")])
 
@@ -73,6 +73,6 @@ def test_a_lemon_that_left_the_pane_is_checked_in_full_at_once(checks, monkeypat
 
 def test_a_full_check_alone_does_not_approve_a_lemon_that_lost_the_foreground(checks, monkeypatch):
     row = _row()
-    monkeypatch.setattr(press_tmux, "_foreground", lambda row: False)
+    monkeypatch.setattr(press_tmux, "_foreground", lambda row, holds: False)
 
     assert "foreground" in press_tmux.press(row, [interface.Press("1")])

@@ -15,7 +15,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import handlers, process_table
-from ..harness import mailers, resumable
+from ..harness import mailers, programs, resumable
 from ..harness.mail import Mail
 from ..inbox import db, no_turn, turns, unreachable
 from ..lemon_watchers import owners
@@ -35,18 +35,10 @@ PARKED = "parked"  # its harness runs but holds its messages (`Mail.held`)
 
 UNREAD = frozenset({ASKING, DEAF, DEAD, GONE, PARKED})
 
-_HARNESSES = ("claude", "codex")
-
 
 class State(ty.NamedTuple):
     state: str
     detail: str
-
-
-def is_harness(command: str) -> bool:
-    """Claude Code may title itself with its version number rather than its name."""
-    name = Path(command).name
-    return name in _HARNESSES or (name.replace(".", "").isdigit() and "." in name)
 
 
 def _tty_commands(tty: str) -> list[str] | None:
@@ -116,7 +108,7 @@ def harness_alive(
     if running is None:
         return False if row.is_archived else None
 
-    return any(is_harness(command) for command in running)
+    return any(programs.is_harness(command) for command in running)
 
 
 def ended(row: db.Notification | None) -> State | None:

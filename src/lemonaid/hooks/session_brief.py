@@ -3,22 +3,18 @@
 from pathlib import Path
 
 from .. import brief
+from ..harness import programs
 from ..inbox import db
-from ..inbox.channel import UnidentifiedSession, channel_id, full_channel_id
+from ..inbox.channel import UnidentifiedSession
 
 
 def channel(harness: str, session_id: str | None) -> str:
     """Raises `UnidentifiedSession` without a session ID."""
+    found = programs.named(harness).channel(session_id)
     if harness == "codex":
-        found = full_channel_id(harness, session_id)  # Keep rejecting unidentified hooks.
         with db.connect() as conn:
             brief.attached.claim_pending(conn)
-        return found
-    return (
-        channel_id("claude", session_id)
-        if harness == "claude"
-        else full_channel_id(harness, session_id)
-    )
+    return found
 
 
 def attached(data: dict, harness: str = "claude") -> Path | None:

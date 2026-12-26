@@ -15,7 +15,7 @@ import typing as ty
 from collections import abc
 
 from .. import handlers
-from ..harness import mailers
+from ..harness import mailers, programs
 from ..lemon_watchers import tty_processes
 from ..log import get_logger
 from ..messages import recipient, store
@@ -38,7 +38,7 @@ def _harness_ttys() -> frozenset[str] | None:
     if listed is None:
         return None
 
-    return frozenset(tty for tty, command in listed if recipient.is_harness(command))
+    return frozenset(tty for tty, command in listed if programs.is_harness(command))
 
 
 def _alive(row: db.Notification, ttys: frozenset[str] | None, listed_at: float) -> bool | None:

@@ -8,10 +8,10 @@ from pathlib import Path
 
 from ...brief import identity, lemon
 from ...config import Config
+from ...harness import programs
 from ...harness.claude import launch_args
 from ...harness.codex import daemon
 from ...inbox import db
-from ...messages import recipient
 from ...restore import carried, launch
 from ...watch import registry
 from .. import command, hosted
@@ -65,7 +65,7 @@ def owned(row: db.Notification) -> Owned:
         or source.tty != target_pane.tty.removeprefix("/dev/")
     ):
         raise ValueError("The native process no longer owns the recorded pane")
-    if sum(recipient.is_harness(p.executable) for p in lineage[: lineage.index(root) + 1]) != 1:
+    if sum(programs.is_harness(p.executable) for p in lineage[: lineage.index(root) + 1]) != 1:
         raise ValueError("Multiple harnesses share the terminal ancestry")
 
     return Owned(target_pane, source, root, lineage)
