@@ -17,6 +17,7 @@ from ..inbox import db
 from . import (
     brief_record,
     briefs_events,
+    codex_events,
     cursors,
     delivery,
     notes,
@@ -50,7 +51,7 @@ def _wait(
 
 
 def run(a: argparse.Namespace) -> int:
-    thread, problem = delivery.codex_thread(a.codex_thread)
+    thread, problem = codex_events.thread_of(a.codex_thread)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -96,18 +97,15 @@ def run(a: argparse.Namespace) -> int:
         )
         return 3
     try:
-        if thread and (problem := delivery.codex_setup_problem()):
+        problem, deliver = codex_events.output(
+            thread,
+            "lemonaid watch briefs",
+            "Read the changed children's briefs, handle the changes, then rearm the waiter.",
+        )
+        if problem:
             print(f"not started: {problem}")
             return 2
-        deliver = (
-            delivery.to_codex(
-                thread,
-                "lemonaid watch briefs",
-                "Read the changed children's briefs, handle the changes, then rearm the waiter.",
-            )
-            if thread
-            else delivery.to_stdout
-        )
+
         if error := brief_record.record(a, "briefs", thread):
             print(f"not started: could not record waiter: {error}")
             return 2
@@ -195,7 +193,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="seconds with no further selected-state changes before delivery",
     )
     ap.add_argument("--once", action="store_true", help="print the first batch and exit")
-    delivery.add_codex_thread_argument(ap)
+    codex_events.add_argument(ap)
     ap.add_argument(
         "--state-dir",
         type=pathlib.Path,

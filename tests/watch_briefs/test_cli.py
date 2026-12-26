@@ -3,6 +3,7 @@ import pytest
 from lemonaid.watch import (
     briefs_cli,
     briefs_events,
+    codex_events,
     delivery,
     push_scout,
     wait_state,
@@ -40,11 +41,11 @@ def test_cli_codex_delivery_is_one_shot_and_releases_lock(family, monkeypatch):
     open_watch(family, me="")
     path.write_text(path.read_text().replace("working", "done"))
     monkeypatch.setenv("CODEX_THREAD_ID", "thread")
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
     sent = []
     monkeypatch.setattr(
-        delivery,
-        "to_codex",
+        codex_events,
+        "to_thread",
         lambda thread, kind, instruction: lambda message: sent.append((thread, kind, message)),
     )
     assert briefs_cli.run(args(state_dir, parent, "--codex-thread")) == 0
@@ -59,12 +60,12 @@ def test_cli_failed_delivery_does_not_consume_change(family, monkeypatch):
     parent, _, path, state_dir = family
     open_watch(family, me="")
     path.write_text(path.read_text().replace("working", "done"))
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
 
     def fail(message):
         raise delivery.Failed("queue failed")
 
-    monkeypatch.setattr(delivery, "to_codex", lambda *args: fail)
+    monkeypatch.setattr(codex_events, "to_thread", lambda *args: fail)
     assert briefs_cli.run(args(state_dir, parent, "--codex-thread", "thread")) == 1
     assert poll(open_watch(family, me=""))
 

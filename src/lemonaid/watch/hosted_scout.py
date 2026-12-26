@@ -19,6 +19,7 @@ from ..messages import store, waiter
 from . import (
     attachment,
     batch_wait,
+    codex_events,
     codex_scout,
     cursors,
     delivery,
@@ -62,7 +63,7 @@ class _Harness(ty.NamedTuple):
 def _harness(registration: scout_roster.Registration) -> _Harness | str:
     """How to deliver to the lemon's harness, or why it can't be."""
     if thread := registration.thread:
-        if problem := delivery.codex_setup_problem(delivery.codex_executable(thread)):
+        if problem := codex_events.setup_problem(codex_events.executable(thread)):
             return problem
 
         alive, pids = codex_scout.liveness(thread)

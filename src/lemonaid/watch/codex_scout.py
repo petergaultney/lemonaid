@@ -16,7 +16,7 @@ from ..harness.codex import channels, processes
 from ..launch.restart import process
 from ..log import LOG_PATH, get_logger
 from ..messages import codex_steer
-from . import batch_text, codex_waiter, delivery, process_exit, push_scout
+from . import batch_text, codex_events, codex_waiter, delivery, process_exit, push_scout
 
 _log = get_logger("watch.codex_scout")
 _NEXT = "queues the next batch into this Codex thread"
@@ -25,7 +25,7 @@ _ALIVE_EVERY = 30.0
 
 def thread_alive(thread: str) -> bool:
     """False only when no Codex process, the shared daemon included, runs *thread*."""
-    open_threads = processes.open_threads(delivery.LISTED_WITHIN)
+    open_threads = processes.open_threads(codex_events.LISTED_WITHIN)
     return open_threads is None or thread in open_threads
 
 
@@ -35,7 +35,7 @@ def _follow(thread: str) -> tuple[processes.Running | None, abc.Callable[[], boo
     The listing may be two seconds old, so once its pid is watched, a process that took the
     pid since counts as the owner having exited.
     """
-    owner = processes.owner(thread, delivery.LISTED_WITHIN)
+    owner = processes.owner(thread, codex_events.LISTED_WITHIN)
     exited = process_exit.watch(owner.pid) if owner else None
     if owner is None or exited is None or exited():
         return owner, exited
@@ -95,7 +95,7 @@ def _hand_over(
 def to_thread(thread: str, rearm: str = "") -> delivery.Deliver:
     """Each batch into *thread*, ending with *rearm* for a one-shot watcher the lemon
     rearms, else saying the scout delivers the next one."""
-    queue = delivery.queue_text(thread, "lemonaid watch", lambda text: text)
+    queue = codex_events.queue_text(thread, "lemonaid watch", lambda text: text)
 
     def deliver(message: str) -> abc.Callable[[], None] | None:
         if not thread_alive(thread):

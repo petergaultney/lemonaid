@@ -2,18 +2,18 @@
 
 import threading
 
-from lemonaid.watch import delivery
+from lemonaid.watch import codex_events
 
 
 def test_concurrent_probes_all_find_a_writable_codex_home(monkeypatch, tmp_path):
     monkeypatch.setenv("CODEX_HOME", str(tmp_path))
-    monkeypatch.setattr(delivery.shutil, "which", lambda name: "/usr/bin/codex")
+    monkeypatch.setattr(codex_events.shutil, "which", lambda name: "/usr/bin/codex")
     start = threading.Barrier(16)
     problems: list[str] = []
 
     def probe() -> None:
         start.wait()
-        problems.extend(delivery.codex_setup_problem() for _ in range(50))
+        problems.extend(codex_events.setup_problem() for _ in range(50))
 
     threads = [threading.Thread(target=probe) for _ in range(16)]
     for thread in threads:

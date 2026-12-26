@@ -11,6 +11,7 @@ from lemonaid.inbox import db
 from lemonaid.watch import (
     brief_record,
     briefs_cli,
+    codex_events,
     cursors,
     delivery,
     doc_cli,
@@ -81,7 +82,7 @@ def test_relative_paths_and_bare_codex_thread_are_preserved(brief, tmp_path, mon
     a = args(
         "doc", tmp_path, "--wait", "relative doc.md", "--codex-thread", "--no-edits", "--quiet", "0"
     )
-    thread, error = delivery.codex_thread(a.codex_thread)
+    thread, error = codex_events.thread_of(a.codex_thread)
     assert not error
     assert brief_record.record(a, "doc", thread) == ""
     words = shlex.split(waiters.commands(brief.read_text())[0])
@@ -151,7 +152,7 @@ def test_cli_registers_before_waiting_and_keeps_entry_after_one_shot(
 
 @pytest.mark.parametrize("codex", [False, True])
 def test_pr_ci_startup_and_rearm_record_the_supplied_flags(brief, tmp_path, monkeypatch, codex):
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
     mode = ["--codex-thread", "owner"] if codex else ["--once"]
     for head, ci in [("abcdef0", True), ("1234567", True), ("1234567", False)]:
         a = args("pr", tmp_path, "--head", head, "--comments", *mode, *(["--ci"] if ci else []))
@@ -169,11 +170,11 @@ def test_pr_ci_startup_and_rearm_record_the_supplied_flags(brief, tmp_path, monk
 
 def test_refused_delivery_setup_and_duplicate_do_not_change_brief(brief, tmp_path, monkeypatch):
     a = args("doc", tmp_path, "--codex-thread", "owner")
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "queue unavailable")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "queue unavailable")
     before = brief.read_text()
     assert doc_cli.run(a) == 2
     assert brief.read_text() == before
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
     from lemonaid.watch import doc_events
 
     lock = waiter_lock.acquire(
@@ -271,7 +272,7 @@ def test_saved_child_self_command_and_explicit_defaults_are_replaced(brief, tmp_
 
 def test_failed_delivery_keeps_recorded_command_for_rearm(brief, tmp_path, monkeypatch):
     a = args("doc", tmp_path, "--codex-thread", "owner")
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
 
     def fail(*args):
         raise delivery.Failed("queue failed")
