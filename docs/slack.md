@@ -4,7 +4,7 @@ A lemon can follow a Slack thread or channel the way it follows a PR: list `lemo
 
 Slack is a [watch source](source-plugins.md): a plugin, `lemonaid-slack`, that lemonaid runs and talks to only through that protocol. It ships with lemonaid and is configured by default, so nothing needs setting up beyond signing in.
 
-Signing in is macOS only for now (a Linux host can use a session copied from a Mac, [below](#using-a-session-on-a-linux-host)). Both need the `slack` extra:
+Signing in is macOS only for now (a Mac can sign a Linux host in, [below](#using-a-session-on-a-linux-host)). Both need the `slack` extra:
 
 ```bash
 uv tool install 'lemonaid-inbox[slack]'
@@ -32,7 +32,23 @@ lemonaid slack signout   # remove the session
 
 ### Using a session on a Linux host
 
-Sign-in opens a native window, so it runs on a Mac only. To follow Slack from a Linux host, sign in on the Mac, then pipe the session across:
+Sign-in opens a native window, so it runs on a Mac only. To follow Slack from a Linux host, sign in for it on the Mac and pipe the session across.
+
+First check that SSH reaches the host and finds lemonaid there, so a broken connection doesn't waste the sign-in:
+
+```bash
+ssh <host> lemonaid slack import --help
+```
+
+If that says `lemonaid: command not found`, SSH's non-login shell doesn't have lemonaid on its PATH; use its full path, such as `~/.local/bin/lemonaid`, below. Then sign in:
+
+```bash
+lemonaid slack signin --print | ssh <host> lemonaid slack import
+```
+
+`--print` opens the sign-in window with an empty web store kept only in memory, so you sign in from scratch, and prints the session instead of saving it; it refuses to print to a terminal. The Mac saves nothing, and the host gets a Slack session of its own: ending either one in Slack's list of your sessions leaves the other signed in. If the pipe fails after you sign in, Slack lists that sign-in among your sessions until it expires. When the host's session expires, run the command again.
+
+To give a host the Mac's own session instead, pipe it across:
 
 ```bash
 lemonaid slack export | ssh <host> lemonaid slack import
