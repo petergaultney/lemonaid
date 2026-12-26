@@ -15,8 +15,10 @@ def hours(now: float) -> tuple[float, hourly.Hours]:
 
     return hourly.hours(
         paths.usage_dir() / "hourly.json",
-        [claude / "projects"],
-        [codex / "sessions", codex / "archived_sessions"],
+        [
+            hourly.claude(claude / "projects"),
+            hourly.codex(codex / "sessions", codex / "archived_sessions"),
+        ],
         now,
     )
 

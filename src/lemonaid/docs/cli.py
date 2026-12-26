@@ -22,9 +22,8 @@ from pathlib import Path
 
 from .. import brief
 from ..config import load_config
-from ..harness import own_session
+from ..harness import own_session, programs
 from ..inbox import db
-from ..inbox.channel import channel_id, full_channel_id
 from . import deliveries, index, lemons, mode_cli, paths, views
 
 
@@ -85,9 +84,7 @@ def _same_doc(wanted: str) -> abc.Callable[[str], bool]:
 
 
 def _channel(harness: str, session: str) -> str:
-    return (
-        channel_id(harness, session) if harness == "claude" else full_channel_id(harness, session)
-    )
+    return programs.named(harness).channel(session)
 
 
 def _who(wanted: str, everyone: bool) -> None:

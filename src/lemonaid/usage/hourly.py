@@ -6,6 +6,7 @@ for a lot. The cache keeps its own hours, so the history outlives Claude Code's 
 are read again, and their hours replace the cached ones from that point on.
 """
 
+import dataclasses
 import datetime as dt
 import json
 import os
@@ -100,24 +101,32 @@ def _changed_since(roots: abc.Iterable[Path], since: float) -> abc.Iterator[Path
                 continue
 
 
-def _read(claude_roots: abc.Iterable[Path], codex_roots: abc.Iterable[Path], since: float) -> Hours:
-    totals: dict[str, Counter[int]] = {"claude": Counter(), "codex": Counter()}
-    claude_seen: set[str] = set()
-    codex_seen: set[str] = set()
-    calls = {
-        "claude": (
-            c for p in _changed_since(claude_roots, since) for c in _claude_calls(p, claude_seen)
-        ),
-        "codex": (
-            c for p in _changed_since(codex_roots, since) for c in _codex_calls(p, codex_seen)
-        ),
-    }
-    for harness, found in calls.items():
-        for at, usage in found:
-            if at >= since:
-                totals[harness][int(at // 3600 * 3600)] += usage
+@dataclasses.dataclass(frozen=True)
+class Source:
+    """One harness's transcripts."""
 
-    return {harness: dict(hours) for harness, hours in totals.items()}
+    harness: str
+    roots: abc.Sequence[Path]
+    calls: abc.Callable[[Path, set[str]], abc.Iterator[tuple[float, float]]]
+    """One (time, usage) per API call in a transcript that isn't among those already seen."""
+
+
+def claude(*roots: Path) -> Source:
+    return Source("claude", roots, _claude_calls)
+
+
+def codex(*roots: Path) -> Source:
+    return Source("codex", roots, _codex_calls)
+
+
+def _read(source: Source, since: float) -> dict[int, float]:
+    totals: Counter[int] = Counter()
+    seen: set[str] = set()
+    for path in _changed_since(source.roots, since):
+        for at, usage in source.calls(path, seen):
+            if at >= since:
+                totals[int(at // 3600 * 3600)] += usage
+    return dict(totals)
 
 
 def _load(cache: Path) -> tuple[float, Hours]:
@@ -165,9 +174,7 @@ def _locked(lock: Path, now: float) -> bool:
     return False
 
 
-def hours(
-    cache: Path, claude_roots: abc.Sequence[Path], codex_roots: abc.Sequence[Path], now: float
-) -> tuple[float, Hours]:
+def hours(cache: Path, sources: abc.Iterable[Source], now: float) -> tuple[float, Hours]:
     """When the cache was built, and its hours, which hold all usage before then (the last one
     partly). Rebuilt first if it was last built before today; while another process rebuilds,
     the cache as it stands."""
@@ -183,7 +190,8 @@ def hours(
     try:
         started = time.monotonic()
         since = max(0, built_at - _REREAD_MARGIN_S) // 3600 * 3600
-        merged = _merge(cached, _read(claude_roots, codex_roots, since), since, now - _KEEP_S)
+        found = {source.harness: _read(source, since) for source in sources}
+        merged = _merge(cached, found, since, now - _KEEP_S)
         _save(cache, now, merged)
         _log.info("rebuilt hourly usage in %.1fs", time.monotonic() - started)
     finally:
