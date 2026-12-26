@@ -26,7 +26,19 @@ from pathlib import Path
 from ..config import Config, load_config
 from ..hooks import tool_calls
 from ..log import get_logger
-from . import begin, compose, deliveries, index, lemons, mode, offers, paths, triggers, window
+from . import (
+    begin,
+    compose,
+    deliveries,
+    harness_docs,
+    index,
+    lemons,
+    mode,
+    offers,
+    paths,
+    triggers,
+    window,
+)
 
 _log = get_logger("docs.hook")
 
@@ -53,9 +65,7 @@ def _action(data: dict, harness: str) -> triggers.Action:
     if event == "UserPromptSubmit":
         return triggers.Action(prompt=str(data.get("prompt") or ""))
     if event == "PostToolUse":
-        return triggers.Action(
-            created=tuple(tool_calls.created(data)) if harness == "claude" else ()
-        )
+        return triggers.Action(created=tuple(harness_docs.named(harness).created(data)))
 
     return triggers.Action(
         commands=tuple(tool_calls.commands(data.get("tool_input"))),
@@ -93,7 +103,7 @@ def act(
                     lambda doc, shadow: f"{doc.path}#" not in state[window.ledger(shadow)],
                 ),
             ],
-            compose.limit(harness),
+            harness_docs.named(harness).limit,
         )
     return compose.Outcome(given.entries, given.context(), given.refusal())
 

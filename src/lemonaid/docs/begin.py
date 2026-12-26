@@ -13,7 +13,7 @@ from pathlib import Path
 from ..config import Config
 from ..hooks import context_docs
 from ..log import get_logger
-from . import compose, frontmatter, index, lemons, mode, offers, paths, start, window
+from . import compose, frontmatter, harness_docs, index, lemons, mode, offers, paths, start, window
 
 _log = get_logger("docs.begin")
 
@@ -57,9 +57,15 @@ def changed(state: dict, doc: frontmatter.Doc, shadow: bool) -> bool:
 
 
 def _classic_fallback(harness: str, docs_mode: str, given: compose.Given, config: Config) -> str:
-    """The always-loaded docs, for a Codex `packages` lemon that no package is for."""
+    """The always-loaded docs, for a `packages` lemon that no package is for, in a harness
+    that loads none itself."""
     root = mode.classic_root(config)
-    if harness != "codex" or docs_mode != "packages" or given.texts or not root:
+    if (
+        not harness_docs.named(harness).given_classic
+        or docs_mode != "packages"
+        or given.texts
+        or not root
+    ):
         return ""
 
     _log.warning("no package is for this packages lemon; giving it the classic docs")
@@ -82,13 +88,14 @@ def session(data: dict, harness: str, config: Config, base: dict) -> compose.Out
         harness,
     )
     source = str(data.get("source") or "startup")
-    manifest = start.claim(base["session"], source) if harness == "claude" else {}
+    in_prompt = harness_docs.named(harness).in_prompt
+    manifest = start.claim(base["session"], source) if in_prompt else {}
     launched = _launched(manifest)
     with window.opened(harness, base["session"]) as state:
-        if harness == "claude" and source not in _NEW_PROCESS and state["mode"]:
+        if in_prompt and source not in _NEW_PROCESS and state["mode"]:
             base = {**base, "mode": state["mode"]}  # its process keeps the docs it loaded
         chosen = offers.packages(docs, lemon, base["mode"])
-        if launched or (harness == "claude" and source in _NEW_PROCESS):
+        if launched or (in_prompt and source in _NEW_PROCESS):
             state["prompt"] = {key: entry["mtime"] for key, entry in launched.items()}
         began = window.begin(state, source, base["mode"], chosen.given + chosen.shadow)
         if began:
@@ -98,7 +105,7 @@ def session(data: dict, harness: str, config: Config, base: dict) -> compose.Out
             state,
             base,
             offers.members(docs, chosen, lambda doc, shadow: began and changed(state, doc, shadow)),
-            compose.limit(harness),
+            harness_docs.named(harness).limit,
         )
     fallback = _classic_fallback(harness, base["mode"], given, config) if began else ""
     window_line = {

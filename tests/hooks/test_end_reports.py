@@ -6,7 +6,7 @@ import pytest
 
 from lemonaid.harness.claude import install_hooks
 from lemonaid.harness.codex import hook_trust
-from lemonaid.hooks import end_reports, install
+from lemonaid.hooks import claude_hooks, codex_hooks, end_reports, install
 
 _REPORTED = end_reports.reported
 
@@ -14,7 +14,7 @@ _REPORTED = end_reports.reported
 @pytest.fixture
 def homes(tmp_path, monkeypatch):
     monkeypatch.setattr(install_hooks, "settings_path", lambda: tmp_path / "settings.json")
-    monkeypatch.setattr(end_reports, "_CLAUDE_MANAGED", tmp_path / "managed.json")
+    monkeypatch.setattr(claude_hooks, "_MANAGED", tmp_path / "managed.json")
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex"))
     (tmp_path / "codex").mkdir()
     return tmp_path
@@ -54,7 +54,7 @@ class _Codex:
 
 
 @pytest.fixture
-def codex_hooks(homes, monkeypatch):
+def codex_answers(homes, monkeypatch):
     """Set what Codex says about the hooks it would run; lemonaid's daemon check passes."""
     hook_trust._runs.cache_clear()
     (homes / "codex" / "config.toml").write_text("[features]\ndaemon_auto_start = false\n")
@@ -70,8 +70,8 @@ def codex_hooks(homes, monkeypatch):
         answers.hooks = [
             {
                 "eventName": "sessionEnd",
-                "sourcePath": str(install.settings_path("codex")),
-                "statusMessage": install.status_message("session-end"),
+                "sourcePath": str(codex_hooks.HOOKS.settings_path()),
+                "statusMessage": codex_hooks.status_message("session-end"),
                 "enabled": True,
                 "trustStatus": "trusted",
                 **fields,
@@ -92,16 +92,18 @@ def codex_hooks(homes, monkeypatch):
         ({"eventName": "stop"}, False),
     ],
 )
-def test_codex_reports_only_with_lemonaids_hook_trusted_and_enabled(codex_hooks, fields, expected):
+def test_codex_reports_only_with_lemonaids_hook_trusted_and_enabled(
+    codex_answers, fields, expected
+):
     install.install("codex", events=["SessionEnd"])
-    codex_hooks(**fields)
+    codex_answers(**fields)
 
     assert _REPORTED("codex", "") is expected
 
 
-def test_codex_with_its_daemon_on_reports_nothing(homes, codex_hooks):
+def test_codex_with_its_daemon_on_reports_nothing(homes, codex_answers):
     install.install("codex", events=["SessionEnd"])
-    codex_hooks()
+    codex_answers()
     (homes / "codex" / "config.toml").write_text("[features]\ndaemon_auto_start = true\n")
 
     assert not _REPORTED("codex", "")
@@ -111,9 +113,9 @@ def test_other_harnesses_never_report(homes):
     assert not _REPORTED("opencode", "")
 
 
-def test_codex_that_could_not_be_asked_is_asked_again(homes, codex_hooks, monkeypatch):
+def test_codex_that_could_not_be_asked_is_asked_again(homes, codex_answers, monkeypatch):
     install.install("codex", events=["SessionEnd"])
-    codex_hooks()
+    codex_answers()
     healthy = hook_trust.app_server.once
     monkeypatch.setattr(
         hook_trust.app_server, "once", lambda question, about, unanswered, timeout: unanswered

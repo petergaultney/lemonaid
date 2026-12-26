@@ -1,0 +1,283 @@
+{
+ "claude": {
+  "hooks": {
+   "SessionStart": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude session-start"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks session-start --harness claude"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks docs --harness claude"
+      }
+     ]
+    }
+   ],
+   "UserPromptSubmit": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude submit"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks docs --harness claude"
+      }
+     ]
+    }
+   ],
+   "Stop": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude notify"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude waiter-check"
+      }
+     ]
+    }
+   ],
+   "PermissionRequest": [
+    {
+     "matcher": "AskUserQuestion",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude notify"
+      }
+     ]
+    }
+   ],
+   "Notification": [
+    {
+     "matcher": "permission_prompt",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude notify"
+      }
+     ]
+    }
+   ],
+   "PreToolUse": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "sh -c 'd=$(cat); v() { printf \"%s\" \"$d\" | tr \",{\" \"\\n\\n\" | sed -n \"s/^ *\\\"$1\\\" *: *\\\"\\([^\\\"]*\\)\\\".*/\\1/p\" | sort -u; }; s=$(v session_id | head -n1); w=\"${LEMONAID_STATE_DIR:-$HOME/.local/state/lemonaid}/own-edits/claude-$s\"; [ -n \"$s\" ] && [ -d \"$w\" ] || exit 0; set -- \"$w\"/*.doc; [ -e \"$w/brief\" ] || [ -e \"$1\" ] || case \"$d\" in *git*push*) ;; *) exit 0 ;; esac; printf \"%s\" \"$d\" | exec lemonaid hooks own-change --harness claude'"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks docs --harness claude"
+      }
+     ]
+    }
+   ],
+   "PostToolUse": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "sh -c 'd=$(cat); v() { printf \"%s\" \"$d\" | tr \",{\" \"\\n\\n\" | sed -n \"s/^ *\\\"$1\\\" *: *\\\"\\([^\\\"]*\\)\\\".*/\\1/p\" | sort -u; }; s=$(v session_id | head -n1); w=\"${LEMONAID_STATE_DIR:-$HOME/.local/state/lemonaid}/own-edits/claude-$s\"; [ -n \"$s\" ] && [ -d \"$w\" ] || exit 0; set -- \"$w\"/*.doc; [ -e \"$w/brief\" ] || [ -e \"$1\" ] || case \"$d\" in *git*push*) ;; *) exit 0 ;; esac; printf \"%s\" \"$d\" | exec lemonaid hooks own-change --harness claude'"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "sh -c 'd=$(cat); case \"$d\" in *'\"'\"'\"type\":\"create\"'\"'\"'*) ;; *) exit 0 ;; esac; printf \"%s\" \"$d\" | exec lemonaid hooks docs --harness claude'"
+      }
+     ]
+    }
+   ],
+   "SessionEnd": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid claude session-end"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "codex": {
+  "hooks": {
+   "PreToolUse": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "sh -c 'd=$(cat); v() { printf \"%s\" \"$d\" | tr \",{\" \"\\n\\n\" | sed -n \"s/^ *\\\"$1\\\" *: *\\\"\\([^\\\"]*\\)\\\".*/\\1/p\" | sort -u; }; s=$(v session_id | head -n1); w=\"${LEMONAID_STATE_DIR:-$HOME/.local/state/lemonaid}/own-edits/codex-$s\"; [ -n \"$s\" ] && [ -d \"$w\" ] || exit 0; set -- \"$w\"/*.doc; [ -e \"$w/brief\" ] || [ -e \"$1\" ] || case \"$d\" in *git*push*) ;; *) exit 0 ;; esac; printf \"%s\" \"$d\" | exec lemonaid hooks own-change --harness codex'",
+       "statusMessage": "lemonaid: own-change"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks docs --harness codex",
+       "statusMessage": "lemonaid: docs",
+       "additionalContextLimit": 0
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid codex turn",
+       "statusMessage": "lemonaid: turn",
+       "async": true
+      }
+     ]
+    }
+   ],
+   "PostToolUse": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "sh -c 'd=$(cat); v() { printf \"%s\" \"$d\" | tr \",{\" \"\\n\\n\" | sed -n \"s/^ *\\\"$1\\\" *: *\\\"\\([^\\\"]*\\)\\\".*/\\1/p\" | sort -u; }; s=$(v session_id | head -n1); w=\"${LEMONAID_STATE_DIR:-$HOME/.local/state/lemonaid}/own-edits/codex-$s\"; [ -n \"$s\" ] && [ -d \"$w\" ] || exit 0; set -- \"$w\"/*.doc; [ -e \"$w/brief\" ] || [ -e \"$1\" ] || case \"$d\" in *git*push*) ;; *) exit 0 ;; esac; printf \"%s\" \"$d\" | exec lemonaid hooks own-change --harness codex'",
+       "statusMessage": "lemonaid: own-change"
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid codex turn",
+       "statusMessage": "lemonaid: turn",
+       "async": true
+      }
+     ]
+    }
+   ],
+   "Stop": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks stop --harness codex",
+       "statusMessage": "lemonaid: stop"
+      }
+     ]
+    }
+   ],
+   "SessionStart": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks session-start --harness codex",
+       "statusMessage": "lemonaid: session-start",
+       "additionalContextLimit": 0
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks docs --harness codex",
+       "statusMessage": "lemonaid: docs",
+       "additionalContextLimit": 0
+      }
+     ]
+    }
+   ],
+   "SessionEnd": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid codex session-end",
+       "statusMessage": "lemonaid: session-end",
+       "timeout": 3
+      }
+     ]
+    }
+   ],
+   "UserPromptSubmit": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid hooks docs --harness codex",
+       "statusMessage": "lemonaid: docs",
+       "additionalContextLimit": 0
+      }
+     ]
+    },
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid codex turn",
+       "statusMessage": "lemonaid: turn",
+       "async": true
+      }
+     ]
+    }
+   ],
+   "Interrupt": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid codex turn",
+       "statusMessage": "lemonaid: turn",
+       "async": true
+      }
+     ]
+    }
+   ],
+   "PostModelRequest": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "lemonaid codex turn",
+       "statusMessage": "lemonaid: turn",
+       "async": true
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
