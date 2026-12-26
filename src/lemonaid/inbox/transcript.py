@@ -2,33 +2,19 @@
 
 from collections import abc
 
-from ..harness.claude import session_socket
-from ..harness.codex import channels, threads
-from . import db
-
-
-def _claude_missing(row: db.Notification) -> bool:
-    session = str(row.metadata.get("session_id") or "")
-    return not session or not any(session_socket.claude_dir().glob(f"projects/*/{session}.jsonl"))
+from . import db, session_kinds
 
 
 def missing(rows: abc.Iterable[db.Notification]) -> set[str]:
     """The channels of *rows* whose conversation is gone, so a resume would start an empty one
-    under the lemon's name. Codex answers for all the Codex rows at once."""
+    under the lemon's name."""
     rows = list(rows)
-    codex = {
-        row.channel: channels.thread(row.channel)
-        for row in rows
-        if row.channel.startswith("codex:")
-    }
-    gone = threads.gone(codex.values())
     return {
-        *(channel for channel, thread in codex.items() if thread in gone),
-        *(
-            row.channel
-            for row in rows
-            if row.channel.startswith("claude:") and _claude_missing(row)
-        ),
+        channel
+        for each in session_kinds.every()
+        for channel in each.gone(
+            [row for row in rows if row.channel.partition(":")[0] == each.name]
+        )
     }
 
 

@@ -20,7 +20,7 @@ from lemonaid.hooks import stop_check
 from lemonaid.inbox import db
 from lemonaid.lineage import links
 from lemonaid.messages import cli, store, waiter
-from lemonaid.rules import end_of_turn, patterns, snapshot
+from lemonaid.rules import claude_turns, end_of_turn, patterns, snapshot
 from lemonaid.threads import editing, reading, user
 from lemonaid.watch import children_waiter, registry
 from tests.rules import shared
@@ -323,7 +323,7 @@ def test_a_tell_pattern_holds_the_stop_once_beside_the_waiter_reason(monkeypatch
     snapshot.promote(source, patterns.load(source).patterns, dt.datetime.now(dt.UTC))
     shared.configure(Path(os.environ["LEMONAID_CONFIG"]), source)
     monkeypatch.setattr(
-        end_of_turn, "print_mode", types.SimpleNamespace(is_print_session=lambda: False)
+        claude_turns, "print_mode", types.SimpleNamespace(is_print_session=lambda: False)
     )
     _briefed()
 
