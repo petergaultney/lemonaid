@@ -13,6 +13,21 @@ from lemonaid.front_end.tmux import restore as tmux_restore
 from lemonaid.inbox import db
 
 
+def _tmux(socket: str, *args: str) -> str:
+    return subprocess.run(
+        ["tmux", "-S", socket, *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def _until(check, timeout: float = 5) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(0.05)
+    return False
+
+
 @pytest.fixture
 def server(monkeypatch):
     if not shutil.which("tmux"):
@@ -34,15 +49,15 @@ def server(monkeypatch):
         ],
         check=True,
     )
-    monkeypatch.setenv("TMUX", f"{socket},0,0")
-    yield socket
-    subprocess.run(["tmux", "-S", socket, "kill-server"], check=False)
-
-
-def _tmux(socket: str, *args: str) -> str:
-    return subprocess.run(
-        ["tmux", "-S", socket, *args], capture_output=True, text=True, check=True
-    ).stdout.strip()
+    try:
+        monkeypatch.setenv("TMUX", f"{socket},0,0")
+        pane, started = _tmux(socket, "display-message", "-p", "#{pane_id} #{start_time}").split()
+        assert _until(
+            lambda: own_pane._at_shell(pane, int(started)) is not None
+        )  # sh at its prompt
+        yield socket
+    finally:
+        subprocess.run(["tmux", "-S", socket, "kill-server"], check=False)
 
 
 def _row(channel: str, socket: str, pane: str) -> db.Notification:
@@ -65,15 +80,6 @@ def _row(channel: str, socket: str, pane: str) -> db.Notification:
         row = db.get_by_channel(conn, channel, unread_only=False)
     assert row is not None
     return row
-
-
-def _until(check, timeout: float = 5) -> bool:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if check():
-            return True
-        time.sleep(0.05)
-    return False
 
 
 def test_an_idle_pane_is_reused_in_the_lemons_directory(server, tmp_path):
