@@ -8,15 +8,24 @@ unified watcher.
 import subprocess
 import time
 from collections import abc
-from pathlib import Path
 
 from .. import slots
-from ..brief import identity
 from ..harness.codex import channels, processes
+from ..inbox import db
 from ..launch.restart import process
 from ..log import LOG_PATH, get_logger
 from ..messages import codex_steer
-from . import batch_text, codex_events, codex_waiter, delivery, process_exit, push_scout
+from . import (
+    batch_text,
+    codex_events,
+    codex_waiter,
+    delivery,
+    process_exit,
+    push_scout,
+    scout_roster,
+    wait_state,
+)
+from .harness_scout import HarnessScout, Reach, Status
 
 _log = get_logger("watch.codex_scout")
 _NEXT = "queues the next batch into this Codex thread"
@@ -115,18 +124,10 @@ def status_line(thread: str) -> str:
     )
 
 
-def ensure_for(thread: str, path: Path) -> bool:
-    """Whether a scout pushes into *thread* for the lemon whose brief is *path*, starting one if none runs."""
-    try:
-        lemon_id = identity.read(path.read_text())
-    except (OSError, ValueError):
-        return False
-
-    channel = channels.channel(thread)
-    return (
-        bool(lemon_id)
-        and codex_waiter.ensure(channel, thread, lemon_id)
-        and push_scout.running(lemon_id)
+def ensure_for(thread: str, lemon_id: str) -> bool:
+    """Whether a scout pushes into *thread* for the lemon, starting one if none runs."""
+    return codex_waiter.ensure(channels.channel(thread), thread, lemon_id) and push_scout.running(
+        lemon_id
     )
 
 
@@ -137,3 +138,58 @@ def start(channel: str, thread: str, lemon_id: str) -> int:
 
     print(f"not started: the scout did not take its lock; see {LOG_PATH}")
     return 2
+
+
+def _reach(registration: scout_roster.Registration) -> Reach | str:
+    thread = registration.thread
+    if problem := codex_events.setup_problem(codex_events.executable(thread)):
+        return problem
+
+    alive, pids = liveness(thread)
+    return Reach(to_thread(thread), alive, f"codex-{thread}", ((), pids))
+
+
+def _start(thread: str, lemon_id: str, cwd: str) -> int:
+    return start(channels.channel(thread), thread, lemon_id)
+
+
+def _ensure(thread: str, lemon_id: str, cwd: str) -> bool:
+    return codex_waiter.ensure(channels.channel(thread), thread, lemon_id)
+
+
+def _at_start(thread: str, lemon_id: str) -> bool:
+    return ensure_for(thread, lemon_id)
+
+
+def _at_stop(thread: str, lemon_id: str, cwd: str, grace: float) -> bool:
+    return bool(thread) and ensure_for(thread, lemon_id)
+
+
+def _subscribed(row: db.Notification, lemon_id: str) -> bool:
+    if thread := channels.thread(row.channel):
+        codex_waiter.ensure(row.channel, thread, lemon_id)
+    return wait_state.is_armed(lemon_id)
+
+
+def _status(thread: str, lemon_id: str) -> Status:
+    return Status(status_line(thread))
+
+
+SCOUT = HarnessScout(
+    "codex",
+    "Run `lemonaid watch --self --push` with escalated permissions, which starts "
+    "lemonaid's push scout and returns; only if it prints `not started`, start "
+    "`lemonaid watch --self --codex-thread` as an escalated exec_command session and rearm it "
+    "after each batch.",
+    _reach,
+    _start,
+    ensure=_ensure,
+    at_start=_at_start,
+    at_stop=_at_stop,
+    subscribed=_subscribed,
+    status=_status,
+    mail_by_service=True,
+    needs_waiter=False,
+    reaches_at_once=True,
+    retries=True,
+)

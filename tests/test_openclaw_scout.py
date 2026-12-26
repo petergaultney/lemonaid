@@ -14,7 +14,7 @@ from lemonaid.harness import mailers
 from lemonaid.harness.openclaw import run_records, sessions
 from lemonaid.inbox import db, no_turn
 from lemonaid.messages import cli, recipient, store, tell_delivery, waiter
-from lemonaid.watch import hosted_scout, openclaw_scout, scout_roster, wait_cli, wait_state
+from lemonaid.watch import openclaw_scout, scout_roster, wait_cli, wait_state
 
 KEY = "agent:garden:matrix:channel:!g4rd3n:grove.example"
 CHANNEL = f"openclaw:{KEY}"
@@ -135,7 +135,7 @@ def fake_openclaw(tmp_path, monkeypatch):
 def test_the_hosted_scout_delivers_a_batch_as_one_gateway_turn(fake_openclaw):
     registration = scout_roster.Registration("Barn.deck", CHANNEL, "", "/srv", "", "t")
 
-    found = hosted_scout._harness(registration)
+    found = openclaw_scout.SCOUT.reach(registration)
     assert not isinstance(found, str)
     assert found.alive() is True
     assert found.writer == f"openclaw-{KEY}"
@@ -194,10 +194,10 @@ def test_a_session_counts_as_mid_turn_from_the_moment_the_scout_sends_it_a_batch
 ):
     with db.connect() as conn:
         db.add(conn, channel=CHANNEL, message="hi")
-    found = openclaw_scout.harness(CHANNEL)
+    found = openclaw_scout.reach(CHANNEL)
     assert found.latest_turn() is None  # the fake gateway lists no turn
 
-    found.deliver("mail from HQ")
+    found.output("mail from HQ")
 
     assert found.latest_turn().running is True
 
@@ -212,8 +212,8 @@ def test_a_turn_that_ended_before_its_send_was_recorded_stays_over():
 
 
 def test_own_edits_count_by_turn_only_without_the_plugin(fake_openclaw, monkeypatch):
-    assert openclaw_scout.harness(CHANNEL).edits_by_turn is True
+    assert openclaw_scout.reach(CHANNEL).edits_by_turn is True
 
     monkeypatch.setattr(openclaw_scout.plugin_install, "installed", lambda: True)
 
-    assert openclaw_scout.harness(CHANNEL).edits_by_turn is False
+    assert openclaw_scout.reach(CHANNEL).edits_by_turn is False

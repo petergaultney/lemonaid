@@ -20,26 +20,13 @@ from ..messages import store, waiter
 from ..rules import end_of_turn
 from ..watch import (
     children_waiter,
-    codex_scout,
-    openclaw_scout,
-    push_scout,
+    harness_scouts,
     wait_requirements,
     wait_state,
 )
 from . import session_brief
 
 _log = get_logger("hooks.stop_check")
-
-ARM = {
-    "claude": "Run `lemonaid watch --self --push`, which starts lemonaid's push scout and returns; "
-    "only if it prints `not started`, start `lemonaid watch --self` as a background Bash task "
-    "(run_in_background, timeout: 2147483647).",
-    "codex": "Run `lemonaid watch --self --push` with escalated permissions, which starts "
-    "lemonaid's push scout and returns; only if it prints `not started`, start "
-    "`lemonaid watch --self --codex-thread` as an escalated exec_command session and rearm it "
-    "after each batch.",
-    "openclaw": "Run `lemonaid watch --self --push`, which starts lemonaid's push scout and returns.",
-}
 
 _BROKEN = (
     "`lemonaid brief check --self` finds {brief} broken:\n{problems}\n"
@@ -61,27 +48,16 @@ def _missing_waiter(
         return ""
     if lemon_id and wait_state.is_armed(lemon_id, grace):
         return ""
-    if lemon_id and harness == "claude" and push_scout.ensure(session_id, lemon_id, max(grace, 3)):
+    scout = harness_scouts.named(harness)
+    if lemon_id and scout.at_stop(session_id, lemon_id, cwd, grace):
         return ""
-    if harness == "codex" and session_id and codex_scout.ensure_for(session_id, path):
-        return ""
-    if (
-        harness == "openclaw"
-        and lemon_id
-        and openclaw_scout.ensure(session_brief.channel(harness, session_id), lemon_id, cwd)
-    ):
-        return ""
-    if not required and harness in ("codex", "openclaw"):
+    if not required and not scout.needs_waiter:
         return ""
     if not required and lemon_id and waiter.is_armed(store.mailbox_for_id(lemon_id), grace):
         return ""
 
-    why = (
-        f"{push_scout.not_pushing(session_id, lemon_id)} "
-        if lemon_id and harness == "claude"
-        else ""
-    )
-    return f"{why}No unified watcher is armed for {lemon_id or path.name}. Stop separate waiters with `lemonaid watch stop --self --keep-subscriptions` first. {ARM[harness]} Then end your turn."
+    why = scout.not_pushing(session_id, lemon_id) if lemon_id else ""
+    return f"{f'{why} ' if why else ''}No unified watcher is armed for {lemon_id or path.name}. Stop separate waiters with `lemonaid watch stop --self --keep-subscriptions` first. {scout.arm} Then end your turn."
 
 
 def _broken(path: Path, text: str) -> str:

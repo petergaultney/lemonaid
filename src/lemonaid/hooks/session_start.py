@@ -17,8 +17,8 @@ from ..inbox.channel import channel_id
 from ..launch.restart import native
 from ..lemon_watchers import get_tty
 from ..log import get_logger
-from ..watch import codex_scout, own_edits, push_scout
-from . import context_docs, session_brief, session_gate, stop_check
+from ..watch import harness_scouts, own_edits
+from . import context_docs, session_brief, session_gate
 
 _log = get_logger("hooks.session_start")
 
@@ -56,30 +56,11 @@ def _carry_across_clear(session_id: str) -> str:
     return source
 
 
-def _pushed(path: Path, session_id: str) -> bool:
+def _lemon_id(path: Path) -> str:
     try:
-        lemon_id = brief.identity.read(path.read_text())
-    except (OSError, ValueError):
-        return False
-
-    # The session normally lists its socket before this hook runs; allow a moment in case it lags.
-    return (
-        bool(lemon_id)
-        and push_scout.ensure(session_id, lemon_id, grace=3, wait=2)
-        and push_scout.running(lemon_id, session_id)
-    )
-
-
-def _not_pushing(path: Path, session_id: str, harness: str) -> str:
-    try:
-        lemon_id = brief.identity.read(path.read_text())
+        return brief.identity.read(path.read_text())
     except (OSError, ValueError):
         return ""
-
-    notice = (
-        push_scout.not_pushing(session_id, lemon_id) if harness == "claude" and lemon_id else ""
-    )
-    return f"{notice} " if notice else ""
 
 
 def _tasks(path: Path) -> str:
@@ -89,9 +70,8 @@ def _tasks(path: Path) -> str:
 
 
 def _watching(harness: str, path: Path, session: str, moved: str) -> str:
-    if (harness == "claude" and _pushed(path, session)) or (
-        harness == "codex" and session and codex_scout.ensure_for(session, path)
-    ):
+    scout, lemon_id = harness_scouts.named(harness), _lemon_id(path)
+    if session and lemon_id and scout.at_start(session, lemon_id):
         return (
             moved + f"Your brief is {path}. Read it and the current state of your work first. "
             "lemonaid is watching for you: it reads your Watching section, PRs, Docs, children "
@@ -100,11 +80,12 @@ def _watching(harness: str, path: Path, session: str, moved: str) -> str:
             "Keep document rows watched while this session exists, including when its Status is done."
         )
 
+    notice = scout.not_pushing(session, lemon_id) if lemon_id else ""
     return (
         moved
-        + _not_pushing(path, session, harness)
+        + (f"{notice} " if notice else "")
         + f"Your brief is {path}. Read it and the current state of your work first. "
-        f"Check `lemonaid watch --self --status`; if none is running, {stop_check.ARM[harness]} "
+        f"Check `lemonaid watch --self --status`; if none is running, {scout.arm} "
         "It reads your Watching section, PRs, Docs, children and mailbox, reports every pending "
         "change together, and exits. Handle the whole batch and rearm it before ending that turn. "
         "Keep document rows watched while this session exists, including when its Status is done."

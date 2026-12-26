@@ -317,10 +317,7 @@ def test_a_scout_that_keeps_failing_reports_why(tmp_path, monkeypatch, capsys):
     with hosted.hosting():
         assert hosted.run("task.IndexElf", "codex:test", "test") == "retry"
         assert hosted.run("task.IndexElf", "codex:test", "test") == "retry"
-    assert (
-        wait_status.report("task.IndexElf", "codex:test", "test", store.briefs_dir() / "task.md")
-        == 1
-    )
+    assert wait_status.report("task.IndexElf", "codex:test", store.briefs_dir() / "task.md") == 1
     assert capsys.readouterr().out.startswith(
         "push scout failing: codex queue exited 1: mise ERROR No version is set for shim: codex"
         " (2 attempts in a row since "
