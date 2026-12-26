@@ -37,7 +37,7 @@ Run `--curve` first: it shows whether your week is regular enough for the typica
 
 ## Alerts
 
-`--watch` prints one line per alert and exits, so a Claude background Bash task wakes its session once. Rearm it after each wake.
+`--watch` prints one line per alert and exits, so a Claude background Bash task wakes its session once. Rearm it after each wake. To stop it, run `lemonaid watch stop --self usage`; never use `pkill` ([why](watch.md#never-pkill-a-waiter)). It registers as your `usage` waiter only if it has a lemon identity. Without one, it prints that on stderr. Then stop it by its task or pid.
 
 - **A step crossing.** Usage crosses a multiple of `step_percent` (20 by default) in any window, at or above `step_min_percent` (0 by default). The line also gives the elapsed share of the window and either the projected percentage at reset or the projected run-out time. A window seen for the first time, or after it resets, is baselined silently at its current step. A step alerts once per window: a lower reading after a higher one (for example from a different session's older capture) does not re-arm it.
 - **Over pace.** Usage divided by the elapsed share of the window projects past `pace_over_percent` (100 by default) at reset. The line says when it would run out and how long before the reset that is. It fires once per window.

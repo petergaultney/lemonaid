@@ -640,11 +640,15 @@ lemonaid watch stop --self pr 12        # one kind and target: a PR number, a pa
 lemonaid watch stop --self mailbox        # your `lemonaid mailbox watch --self`
 ```
 
-While it runs, each waiter (`mailbox watch` and every `watch` kind but `openclaw`) keeps a file under `$LEMONAID_STATE_DIR/waiters/` locked. The file holds its pid, the channel and Lemon-ID of the lemon that started it, what it watches, and the command that rearms it. `stop` signals only waiters registered under the caller's channel whose file is still locked, so it never reaches another lemon's waiter or a process that has since reused the pid. It waits for each to exit, then removes the stopped waiters from the caller's `## Watching`. Waiters started by lemonaid before 0.90.1 aren't registered; stop those by their task or pid.
+While it runs, each waiter (`mailbox watch`, `usage --watch` and every `watch` kind but `openclaw`) keeps a file under `$LEMONAID_STATE_DIR/waiters/` locked. The file holds its pid, the channel and Lemon-ID of the lemon that started it, what it watches, and the command that rearms it. `stop` signals only waiters registered under the caller's channel whose file is still locked, so it never reaches another lemon's waiter or a process that has since reused the pid. It waits for each to exit, then removes the stopped waiters from the caller's `## Watching`. Waiters started by lemonaid before 0.90.1 aren't registered; stop those by their task or pid.
 
-A waiter stopped by SIGTERM, from `stop` or anything else, prints which waiter it was, who stopped it and the command that rearms it, then exits 143. Who is the command (`watch stop` or `watch restart`) with the lemon and pid that ran it, or "a process outside lemonaid" for a `kill`, a `pkill` pattern or the harness; the lemonaid log records the same line. Never `pkill -f` a waiter command: the pattern matches every lemon's waiter on the machine.
+A waiter stopped by SIGTERM, from `stop` or anything else, prints which waiter it was, who stopped it and the command that rearms it, then exits 143. Who is the command (`watch stop` or `watch restart`) with the lemon and pid that ran it, or "a process outside lemonaid" for a `kill`, a `pkill` pattern or the harness; the lemonaid log records the same line. Never `pkill -f` a waiter command ([why](#never-pkill-a-waiter)).
 
 `watch stop` takes only the caller's own waiters. To reset another lemon's waiters, use [`watch restart <Lemon-ID>`](#restarting-one-lemons-waiters), which leaves that lemon watching what its brief lists. To end one of its watches for good, remove the line from its brief with `lemonaid brief waiter rm --channel <its channel> "<part of the command>"`, then restart it.
+
+### Never pkill a waiter
+
+On macOS, `pkill` reads options only before its first pattern. In `pkill -f "lemonaid usage --watch" -U $(id -u) -n`, the `-U`, the uid and the `-n` are three more patterns. They match every process of yours whose command line contains `-U`, the uid or `-n`. This sent SIGTERM to about 16 lemons and several apps. Stop a waiter with `lemonaid watch stop --self [KIND]`. For `lemonaid usage --watch`, KIND is `usage`. A `usage` waiter has no line in your brief, so `stop` removes nothing for it. If a waiter is not registered, stop it by its task or `kill <pid>`.
 
 ## A brief's subscriptions
 

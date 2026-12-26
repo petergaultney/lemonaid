@@ -12,7 +12,7 @@ from . import brief_record, own_edits, registry, stopping
 
 _HELP = """\
 Stop your own running waiters of any kind - mailbox watch, watch pr, doc, file,
-briefs, watch sources and the rest - and remove each from your brief's `## Waiters`. With no
+briefs, `usage --watch`, watch sources and the rest - and remove each from your brief's `## Waiters`. With no
 KIND, stops all of them; with a KIND and TARGET (a PR number, a path, a Lemon-ID, a
 word a watch source names its target by), only that one. To restart another lemon's waiters, use
 `lemonaid watch restart <Lemon-ID>`.
