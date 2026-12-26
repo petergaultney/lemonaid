@@ -1,74 +1,76 @@
-"""`stand serve --lan` on a phone's hotspot."""
+"""The certificate `stand serve --lan` serves on each home network when it makes its own."""
 
 import datetime
-import socket
-import ssl
-import threading
-
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
+import ipaddress
 
 from lemonaid.stand import lan_place
+from lemonaid.stand.pairing import certs, lan
+
+_NOW = datetime.datetime.now(datetime.UTC)
+_HOME = lan.Spot(
+    "10.20.30.40", ipaddress.IPv4Network("10.20.30.0/24"), "02:00:5e:0a:0b:0c", "10.20.30.1", False
+)
 
 
-def _context(tmp_path, stem, san):
-    key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, stem)])
-    now = datetime.datetime.now(datetime.UTC)
-    cert = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - datetime.timedelta(days=1))
-        .not_valid_after(now + datetime.timedelta(days=1))
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName(san)]), critical=False)
-        .sign(key, hashes.SHA256())
+def _issued(tmp_path, spot):
+    where = certs.folder(tmp_path, spot.router)
+    certs.issue(where, certs.Network("grove-host.local", spot.address, spot.network, "x"), _NOW)
+    return where
+
+
+def test_a_network_without_its_certificate_gets_none(tmp_path):
+    assert lan_place.own_tls(tmp_path, "grove-host.local", _HOME) is None
+
+
+def test_the_same_certificate_is_the_same_context_until_it_is_reissued(tmp_path, monkeypatch):
+    _issued(tmp_path, _HOME)
+    first = lan_place.own_tls(tmp_path, "Grove-Host.local", _HOME)
+    assert first is not None
+    assert lan_place.own_tls(tmp_path, "grove-host.local", _HOME) is first
+
+    with monkeypatch.context() as expired:
+        expired.setattr(certs, "covers", lambda *args: False)
+        _issued(tmp_path, _HOME)
+    assert lan_place.own_tls(tmp_path, "grove-host.local", _HOME) is not first
+
+
+def test_a_certificate_that_fails_to_load_is_tried_again(tmp_path, monkeypatch):
+    _issued(tmp_path, _HOME)
+    loads = iter([OSError("caught mid-read")])
+
+    def flaky(cert, key):
+        failure = next(loads, None)
+        if failure:
+            raise failure
+        return real(cert, key)
+
+    real = lan_place.context
+    monkeypatch.setattr(lan_place, "context", flaky)
+    assert lan_place.own_tls(tmp_path, "grove-host.local", _HOME) is None
+    assert lan_place.own_tls(tmp_path, "grove-host.local", _HOME) is not None
+
+
+def test_a_new_lease_in_the_same_slash_24_keeps_the_certificate(tmp_path):
+    _issued(tmp_path, _HOME)
+    moved = lan.Spot("10.20.30.200", _HOME.network, _HOME.router, _HOME.gateway, False)
+    elsewhere = lan.Spot(
+        "10.20.31.5", ipaddress.IPv4Network("10.20.0.0/16"), _HOME.router, "", False
     )
-    (tmp_path / f"{stem}.crt").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    (tmp_path / f"{stem}.key").write_bytes(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-    )
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(tmp_path / f"{stem}.crt", tmp_path / f"{stem}.key")
-    return context
+
+    assert lan_place.own_tls(tmp_path, "grove-host.local", moved) is not None
+    assert lan_place.own_tls(tmp_path, "grove-host.local", elsewhere) is None
 
 
-def _served_name(server: ssl.SSLContext, asked: str) -> str:
-    """The common name of the certificate *server* shows a client asking for *asked*."""
-    ours, theirs = socket.socketpair()
-    accepting = threading.Thread(
-        target=lambda: server.wrap_socket(ours, server_side=True).close(), daemon=True
-    )
-    accepting.start()
-    client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    client.check_hostname, client.verify_mode = False, ssl.CERT_NONE
-    with client.wrap_socket(theirs, server_hostname=asked) as wrapped:
-        shown = x509.load_der_x509_certificate(wrapped.getpeercert(binary_form=True))
-    accepting.join(2)
-    return shown.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
+def test_a_generation_replaced_mid_load_is_read_again(tmp_path, monkeypatch):
+    _issued(tmp_path, _HOME)
+    real = lan_place.context
+    first = [True]
 
+    def replaced(cert, key):
+        if first.pop() if first else False:
+            _issued(tmp_path, _HOME)
+            raise FileNotFoundError(cert)
+        return real(cert, key)
 
-def test_a_hotspot_name_gets_the_hotspot_certificate_and_any_other_the_home_one(tmp_path):
-    home = _context(tmp_path, "home", "grove-host.local")
-    template = "{address}.sslip.io"
-    lan_place.answer_hotspot_names(home, _context(tmp_path, "hotspot", "*.sslip.io"), template)
-
-    assert _served_name(home, lan_place.hotspot_name(template, "10.66.12.7")) == "hotspot"
-    assert _served_name(home, "grove-host.local") == "home"
-    assert _served_name(home, "evil.sslip.io") == "home"
-
-
-def test_a_fixed_hotspot_name_gets_the_hotspot_certificate(tmp_path):
-    home = _context(tmp_path, "home", "grove-host.local")
-    lan_place.answer_hotspot_names(home, _context(tmp_path, "hotspot", "x"), "stand.example.net")
-
-    assert _served_name(home, "Stand.Example.NET") == "hotspot"
-    assert _served_name(home, "other.example.net") == "home"
+    monkeypatch.setattr(lan_place, "context", replaced)
+    assert lan_place.own_tls(tmp_path, "grove-host.local", _HOME) is not None

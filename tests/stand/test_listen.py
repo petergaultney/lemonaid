@@ -54,7 +54,7 @@ def _answers(port: int, context: ssl.SSLContext | None = None) -> bool:
         connection.close()
 
 
-def _running(places, port, tls=None):
+def _running(places, port):
     """`listen.run` in a thread, with what it was told and a way to stop it."""
     told, stop = [], threading.Event()
     seen = threading.Event()
@@ -65,7 +65,7 @@ def _running(places, port, tls=None):
 
     thread = threading.Thread(
         target=listen.run,
-        args=(places, port, lambda g: _Hello, tls, heard, 0.02, stop.is_set),
+        args=(places, port, lambda g: _Hello, heard, 0.02, stop.is_set),
         daemon=True,
     )
     thread.start()
@@ -78,7 +78,7 @@ def test_it_listens_only_while_there_is_a_place_and_says_so():
     try:
         assert not seen.wait(0.1) and not _answers(port)
 
-        here["place"] = ("127.0.0.1", gate.OPEN)
+        here["place"] = listen.Place("127.0.0.1", gate.OPEN)
         assert seen.wait(2) and _answers(port)
 
         seen.clear()
@@ -88,13 +88,13 @@ def test_it_listens_only_while_there_is_a_place_and_says_so():
         stop.set()
         thread.join(2)
 
-    assert told == [("127.0.0.1", gate.OPEN), None]
+    assert told == [listen.Place("127.0.0.1", gate.OPEN), None]
 
 
 def test_a_connection_past_the_limit_is_closed_until_one_ends(monkeypatch):
     monkeypatch.setattr(listen, "CONNECTIONS", 1)
     port = _free_port()
-    told, seen, stop, thread = _running(lambda: ("127.0.0.1", gate.OPEN), port)
+    _, seen, stop, thread = _running(lambda: listen.Place("127.0.0.1", gate.OPEN), port)
     try:
         assert seen.wait(2)
         slow = socket.create_connection(("127.0.0.1", port))
@@ -144,7 +144,7 @@ def test_with_a_certificate_it_speaks_https_and_a_broken_handshake_spoils_nothin
     tls.load_cert_chain(cert, key)
     trusting = ssl.create_default_context(cafile=str(cert))
     port = _free_port()
-    _, seen, stop, thread = _running(lambda: ("127.0.0.1", gate.OPEN), port, tls)
+    _, seen, stop, thread = _running(lambda: listen.Place("127.0.0.1", gate.OPEN, tls), port)
     try:
         assert seen.wait(2)
         with socket.create_connection(("127.0.0.1", port)) as plain:
@@ -163,7 +163,7 @@ def test_a_peer_outside_the_gates_network_gets_no_tls_handshake(tmp_path):
     tls.load_cert_chain(cert, key)
     phone_only = gate.Gate(network=ipaddress.IPv4Network("10.66.12.1/32"))
     port = _free_port()
-    _, seen, stop, thread = _running(lambda: ("127.0.0.1", phone_only), port, tls)
+    _, seen, stop, thread = _running(lambda: listen.Place("127.0.0.1", phone_only, tls), port)
     try:
         assert seen.wait(2)
         trusting = ssl.create_default_context(cafile=str(cert))
@@ -178,7 +178,7 @@ def test_a_peer_outside_the_gates_network_gets_no_tls_handshake(tmp_path):
 
 
 def test_leaving_a_place_ends_the_connections_opened_there():
-    port, here = _free_port(), {"place": ("127.0.0.1", gate.OPEN)}
+    port, here = _free_port(), {"place": listen.Place("127.0.0.1", gate.OPEN)}
     _, seen, stop, thread = _running(lambda: here["place"], port)
     try:
         assert seen.wait(2)
@@ -205,8 +205,8 @@ def test_a_connection_still_shaking_hands_ends_with_its_place(tmp_path):
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(cert, key)
     trusting = ssl.create_default_context(cafile=str(cert))
-    port, here = _free_port(), {"place": ("127.0.0.1", gate.OPEN)}
-    _, seen, stop, thread = _running(lambda: here["place"], port, tls)
+    port, here = _free_port(), {"place": listen.Place("127.0.0.1", gate.OPEN, tls)}
+    _, seen, stop, thread = _running(lambda: here["place"], port)
     try:
         assert seen.wait(2)
         waiting = socket.create_connection(("127.0.0.1", port), timeout=2)  # no ClientHello yet
