@@ -1,5 +1,6 @@
 import dataclasses
 
+from lemonaid.harness.codex import processes
 from lemonaid.launch.restart import native, process
 
 from . import shared
@@ -43,9 +44,9 @@ def test_a_hook_under_codex_s_daemon_records_the_terminal_not_the_daemon(monkeyp
         ),
     )
     monkeypatch.setattr(
-        native.processes,
+        processes,
         "running",
-        lambda: [native.processes.Running(shared.SESSION, "ttys009", "codex", 8, terminal.started)],
+        lambda: [processes.Running(shared.SESSION, "ttys009", "codex", 8, terminal.started)],
     )
 
     native.observe({"session_id": shared.SESSION}, "codex")
@@ -57,7 +58,7 @@ def test_a_hook_under_codex_s_daemon_with_no_terminal_records_nothing(monkeypatc
     daemon = dataclasses.replace(shared.SOURCE, pid=7, tty="??")
     monkeypatch.setattr(process, "ancestry", lambda *a: [daemon])
     monkeypatch.setattr(native.launch_args, "argv", lambda pid: ["codex", "app-server"])
-    monkeypatch.setattr(native.processes, "running", lambda: [])
+    monkeypatch.setattr(processes, "running", lambda: [])
 
     native.observe({"session_id": shared.SESSION}, "codex")
 

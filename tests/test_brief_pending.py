@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from lemonaid.brief import attached, selector, store, write_cli
+from lemonaid.harness.codex import program
 from lemonaid.inbox import db
 from lemonaid.inbox.migrations import (
     m011_pending_briefs_live_before,
@@ -283,7 +284,7 @@ def test_a_window_already_running_two_lemons_is_refused(capsys, tmux, monkeypatc
 
 def _ps(monkeypatch, out: str) -> None:
     monkeypatch.setattr(
-        selector.subprocess,
+        program.subprocess,
         "run",
         lambda *args, **kwargs: subprocess.CompletedProcess(args, 0, out, ""),
     )
@@ -292,19 +293,19 @@ def _ps(monkeypatch, out: str) -> None:
 def test_only_the_codex_process_arguments_say_it_is_local(monkeypatch):
     _ps(monkeypatch, "xonsh -c 'echo --no-daemon'\nnode /bin/codex\n/vendor/bin/codex\n")
 
-    assert selector._codex_on_daemon("/dev/ttys1")
+    assert program._on_daemon("/dev/ttys1")
 
 
 def test_a_codex_started_with_no_daemon_is_local(monkeypatch):
     _ps(monkeypatch, "xonsh -c codex --no-daemon\n/vendor/bin/codex --no-daemon go\n")
 
-    assert not selector._codex_on_daemon("/dev/ttys1")
+    assert not program._on_daemon("/dev/ttys1")
 
 
 def test_a_tty_with_no_codex_process_counts_as_on_the_daemon(monkeypatch):
     _ps(monkeypatch, "xonsh\n")
 
-    assert selector._codex_on_daemon("/dev/ttys1")
+    assert program._on_daemon("/dev/ttys1")
 
 
 def test_a_lemon_that_records_the_launch_token_gets_the_brief_in_any_terminal():
