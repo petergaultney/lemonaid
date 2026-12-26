@@ -3,15 +3,12 @@
 import dataclasses
 import os
 import subprocess
-from pathlib import Path
 
+from ...harness import programs
 from ...harness.claude import launch_args
-from ...harness.codex import channels, processes
+from ...harness.program import Program
 from ...inbox import db
-from ...inbox.channel import channel_id
-from ...lemon_watchers import untracked
 from ...log import get_logger
-from ...messages import recipient
 from . import process, state
 
 
@@ -26,16 +23,9 @@ def _record(channel: str, session: str, source: process.Identity) -> None:
     )
 
 
-def _terminal(thread: str) -> process.Identity | None:
-    """The terminal process showing *thread*, which Codex's shared daemon runs.
-
-    The daemon itself is never recorded as a thread's process: it runs every thread on
-    it, and stopping it to restart one lemon would stop them all.
-    """
-    found = next(
-        (each for each in processes.running() or [] if each.thread == thread and each.tty), None
-    )
-    return None if found is None else process.inspect(found.pid)
+def _showing(program: Program, session: str) -> process.Identity | None:
+    pid = program.showing(session) if program.showing else None
+    return None if pid is None else process.inspect(pid)
 
 
 def _observe(data: dict, harness: str) -> None:
@@ -43,15 +33,15 @@ def _observe(data: dict, harness: str) -> None:
     if not isinstance(session, str) or not session:
         return
     ancestors = process.ancestry(os.getppid())
-    source = next((entry for entry in ancestors if recipient.is_harness(entry.executable)), None)
-    if source is None or (Path(source.executable).name == "codex") != (harness == "codex"):
+    source = next((entry for entry in ancestors if programs.is_harness(entry.executable)), None)
+    program = programs.named(harness)
+    if source is None or not program.runs(source.executable):
         return
-    if untracked.is_app_server(launch_args.argv(source.pid)):
-        source = _terminal(session)
+    if program.is_shared_server(launch_args.argv(source.pid)):
+        source = _showing(program, session)
         if source is None:
             return
-    target = channel_id(harness, session) if harness == "claude" else channels.channel(session)
-    _record(target, session, source)
+    _record(program.channel(session), session, source)
 
 
 def binding(channel: str) -> dict | None:
@@ -59,22 +49,19 @@ def binding(channel: str) -> dict | None:
 
 
 def refresh(channel: str) -> bool:
-    """Record the terminal now showing Codex *channel*'s thread, if a hook hasn't; whether one
-    does.
+    """Record the terminal now showing *channel*'s session, if a hook hasn't; whether one does.
 
-    A terminal joining a thread Codex's shared daemon already runs fires no hook to say
-    so, but its command line resumes the thread, which names it.
+    A terminal joining a session its harness's shared server already runs fires no hook to
+    say so, but its command line resumes the session, which names it.
     """
-    if not channel.startswith("codex:"):
-        return False
-
-    thread = channels.thread(channel)
-    source = _terminal(thread)
+    program = programs.of(channel)
+    session = channel.partition(":")[2]
+    source = _showing(program, session)
     if source is None:
         return False
 
     if (binding(channel) or {}).get("identity") != dataclasses.asdict(source):
-        _record(channel, thread, source)
+        _record(channel, session, source)
     return True
 
 
@@ -117,7 +104,7 @@ def replacement(channel: str, original: dict) -> process.Identity | None:
 
 
 def replaced(channel: str, original: dict) -> process.Identity | None:
-    """`replacement`, or for a Codex terminal that hasn't run a hook, the one showing the thread."""
+    """`replacement`, or the terminal showing the session when it has run no hook."""
     found = replacement(channel, original)
     if found is None and refresh(channel):
         return replacement(channel, original)

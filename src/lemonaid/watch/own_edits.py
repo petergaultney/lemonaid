@@ -48,10 +48,7 @@ def writer_from_env(env: abc.Mapping[str, str], codex_thread: str = "") -> str:
         return f"codex-{codex_thread}"
 
     harness, session_id = own_session.own(env)
-    if harness == "claude":
-        return claude_writer(session_id)
-
-    return f"codex-{session_id}" if harness == "codex" else ""
+    return f"{harness}-{session_id}" if harness else ""
 
 
 def root() -> pathlib.Path:

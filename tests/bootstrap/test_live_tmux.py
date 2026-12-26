@@ -41,7 +41,6 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     (tmp_path / "briefs").mkdir()
     settings = tmp_path / ".claude" / "settings.json"
     monkeypatch.setattr(install_hooks, "settings_path", lambda: settings)
-    monkeypatch.setattr(hooks_install, "settings_path", lambda harness: settings)
     _tmux("-f", "/dev/null", "new-session", "-d", "-s", "work", "sh")
     yield tmp_path
     subprocess.run(["tmux", "kill-server"], capture_output=True)

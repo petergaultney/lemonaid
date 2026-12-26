@@ -15,7 +15,7 @@ from lemonaid.brief import attached, identity, store
 from lemonaid.inbox import db
 from lemonaid.watch import (
     batch_wait,
-    lemon_restart,
+    codex_waiter,
     registry,
     restart,
     restart_cli,
@@ -319,7 +319,7 @@ def test_a_watcher_that_stays_registered_is_stopped_and_its_scout_started_again(
         lambda session, lemon: started.append((session, lemon)) or True,
     )
     monkeypatch.setattr(
-        lemon_restart.codex_waiter,
+        codex_waiter,
         "ensure",
         lambda channel, thread, lemon: started.append((channel, thread, lemon)) or True,
     )

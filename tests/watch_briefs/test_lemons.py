@@ -235,7 +235,7 @@ def test_a_codex_lemon_whose_messages_codex_holds_is_reported_once_as_deaf(grove
     clock, held = [0.0], [{}]
     monkeypatch.setattr(briefs_events.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(lemon_liveness.recipient.waiter, "is_armed", lambda mailbox: True)
-    monkeypatch.setattr(lemon_liveness.recipient, "unrun_codex", lambda: held[0])
+    monkeypatch.setattr(lemon_liveness.mailers, "held", lambda: held[0])
     w = _watch(grove)
     assert _poll(w) == []
 

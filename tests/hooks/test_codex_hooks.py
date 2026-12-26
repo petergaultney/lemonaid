@@ -10,7 +10,7 @@ from lemonaid.hooks import session_start, stop_check
 from lemonaid.inbox import db
 from lemonaid.lineage import links
 from lemonaid.messages import store, waiter
-from lemonaid.watch import codex_scout, own_edits, wait_state, waiter_lock
+from lemonaid.watch import codex_scout, own_edits, push_scout, wait_state, waiter_lock
 
 _THREAD = "019a0000-1111-2222-3333-444444444444"
 
@@ -57,7 +57,7 @@ def test_a_codex_parent_whose_scout_starts_may_stop(capsys, monkeypatch):
     child.write_text("# child\n\nStatus: working\n")
     with db.connect() as conn:
         links.set_parent(conn, identity.ensure(conn, child), parent)
-    monkeypatch.setattr(codex_scout, "ensure_for", lambda thread, path: thread == _THREAD)
+    monkeypatch.setattr(codex_scout, "ensure_for", lambda thread, lemon_id: thread == _THREAD)
 
     assert _stop(capsys) is None
 
@@ -124,7 +124,8 @@ def test_inbox_only_is_not_enough_for_a_brief_with_pr_subscriptions(capsys, harn
 
 def test_a_claude_lemon_with_a_push_scout_is_told_what_lemonaid_does_for_it(monkeypatch):
     _briefed(channel="claude:abcd1234")
-    monkeypatch.setattr(session_start, "_pushed", lambda path, session_id: True)
+    monkeypatch.setattr(push_scout, "ensure", lambda *a, **k: True)
+    monkeypatch.setattr(push_scout, "running", lambda *a: True)
 
     text = session_start.context({"session_id": "abcd1234-0000"}, "claude")
 
@@ -135,7 +136,7 @@ def test_a_claude_lemon_with_a_push_scout_is_told_what_lemonaid_does_for_it(monk
 
 def test_a_codex_lemon_with_a_push_scout_is_told_what_lemonaid_does_for_it(monkeypatch):
     _briefed()
-    monkeypatch.setattr(codex_scout, "ensure_for", lambda thread, path: thread == _THREAD)
+    monkeypatch.setattr(codex_scout, "ensure_for", lambda thread, lemon_id: thread == _THREAD)
 
     text = session_start.context({"session_id": _THREAD}, "codex")
 

@@ -29,7 +29,16 @@ import pathlib
 import sys
 import time
 
-from . import brief_record, cursors, deadline, delivery, file_events, registry, waiter_lock
+from . import (
+    brief_record,
+    codex_events,
+    cursors,
+    deadline,
+    delivery,
+    file_events,
+    registry,
+    waiter_lock,
+)
 
 
 def _wait(w: file_events.FileWatch, deliver: delivery.Deliver, once: bool, interval: float) -> None:
@@ -41,7 +50,7 @@ def _wait(w: file_events.FileWatch, deliver: delivery.Deliver, once: bool, inter
 
 
 def run(a: argparse.Namespace) -> int:
-    a.codex_thread, problem = delivery.codex_thread(a.codex_thread)
+    a.codex_thread, problem = codex_events.thread_of(a.codex_thread)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -67,13 +76,9 @@ def run(a: argparse.Namespace) -> int:
         )
         return 3
 
-    if a.codex_thread:
-        problem = delivery.codex_setup_problem()
-        deliver = delivery.to_codex(
-            a.codex_thread, "lemonaid watch file", "Handle it, then rearm the waiter."
-        )
-    else:
-        problem, deliver = "", delivery.to_stdout
+    problem, deliver = codex_events.output(
+        a.codex_thread, "lemonaid watch file", "Handle it, then rearm the waiter."
+    )
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -150,7 +155,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "2h) or an ISO time; the watch continues",
     )
     ap.add_argument("--once", action="store_true", help="print the first event and exit")
-    delivery.add_codex_thread_argument(ap)
+    codex_events.add_argument(ap)
     ap.add_argument(
         "--state-dir",
         type=pathlib.Path,

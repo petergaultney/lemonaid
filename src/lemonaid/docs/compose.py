@@ -1,7 +1,7 @@
 """Turn an event's offers into what the lemon is given now, and the log lines for them.
 
 Claude cuts hook context over 10,000 characters to a preview, so a Claude delivery
-stays under `CLAUDE_LIMIT`. What doesn't fit is given as its reminder line, or as a
+stays under `harness_docs.CLAUDE_LIMIT`. What doesn't fit is given as its reminder line, or as a
 line naming the doc, and stays undelivered so its next match tries again. A package
 doc that doesn't fit waits for the next tool call. A doc too long ever to fit is named
 once, for the lemon to read, with its reminder line if that fits too.
@@ -18,8 +18,6 @@ from . import offers, sections, start, window
 
 _log = get_logger("docs.compose")
 
-CLAUDE_LIMIT = 9_500  # leaves room under Claude's 10,000 for the wrapper text
-
 _REFUSAL = (
     "lemonaid refused this call once, so that you read the rule below before making it. "
     "Make the call again, changed if the rule says so, and it will run.\n\n"
@@ -31,10 +29,6 @@ class Outcome:
     entries: list[dict]  # log lines
     context: str = ""  # added to the lemon's context
     refusal: str = ""  # refuses the tool call, with this as the reason
-
-
-def limit(harness: str) -> int | None:
-    return CLAUDE_LIMIT if harness == "claude" else None
 
 
 @dataclass

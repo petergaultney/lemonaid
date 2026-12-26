@@ -19,7 +19,7 @@ from ..front_end import interface, location, openclaw_chat, pick, reach
 from ..grove import model
 from ..grove.draw import colors
 from ..harness import askers, switchers
-from ..harness.openclaw import failures, gateway, sessions
+from ..harness.openclaw import gateway
 from ..inbox import db, pins, turns, unreachable
 from ..messages import tell_delivery
 from ..pages import state, store
@@ -30,6 +30,7 @@ from . import (
     brief_asks,
     brief_page,
     drafts,
+    harness_pages,
     models,
     questions,
     sent_attachments,
@@ -37,7 +38,6 @@ from . import (
     vault_notes,
 )
 
-LIMIT = 200  # messages a page shows, with the tool calls among them
 MAIL = "mail"
 
 _HOW = {
@@ -51,47 +51,6 @@ _HOW = {
 def _front_end(row: db.Notification) -> tuple[str, interface.FrontEnd | None]:
     name = location.of(row.metadata, row.switch_source).front_end
     return name, pick.named(name)
-
-
-def _named(session_key: str) -> str:
-    """The name of the lemon on another OpenClaw session."""
-    with db.connect() as conn:
-        row = db.get_by_channel(conn, sessions.channel(session_key), unread_only=False)
-    return (row.name if row else "") or "the session that started it"
-
-
-def _transcript(row: db.Notification) -> Path:
-    return Path(str(row.metadata.get("transcript_path") or row.metadata.get("session_path") or ""))
-
-
-def _mark(row: db.Notification) -> str:
-    """What changes whenever the lemon's conversation does, much cheaper to learn than the
-    conversation. Raises OSError when it can't be learned."""
-    if row.channel.startswith(sessions.PREFIX):
-        key = sessions.session_key(row.channel)
-        failed = failures.read(key)
-        return (
-            f"{conversation.openclaw.mark(key, sessions.cli())}:{failed[-1].at_ms if failed else 0}"
-        )
-
-    found = _transcript(row).stat()
-    return f"{found.st_mtime_ns}:{found.st_size}"
-
-
-def _conversation(row: db.Notification) -> list[conversation.entry.Entry]:
-    """Raises OSError when the harness's record can't be read."""
-    if row.channel.startswith(sessions.PREFIX):
-        return conversation.openclaw.read(
-            sessions.session_key(row.channel), sessions.cli(), LIMIT, _named
-        )
-
-    if row.channel.startswith("claude:"):
-        return conversation.claude.read(Path(str(row.metadata.get("transcript_path") or "")), LIMIT)
-
-    if row.channel.startswith("codex:"):
-        return conversation.codex.read(Path(str(row.metadata.get("session_path") or "")), LIMIT)
-
-    raise OSError(f"lemonaid can't read a conversation on {row.channel}")
 
 
 def _unreachable(row: db.Notification, found: interface.FrontEnd | None) -> str:
@@ -265,7 +224,7 @@ def mark(channel: str) -> str:
         return "gone"
 
     try:
-        talked = _mark(row)
+        talked = harness_pages.of(row.channel).mark(row)
     except OSError as error:
         talked = str(error)
     try:
@@ -288,16 +247,17 @@ _read: dict[str, tuple[str, list[conversation.entry.Entry]]] = {}  # by channel,
 def _unless_unchanged(row: db.Notification) -> list[conversation.entry.Entry]:
     """The conversation as last read while its mark is the same: a page asks every few seconds,
     and a busy OpenClaw session's conversation is megabytes to read back."""
+    page = harness_pages.of(row.channel)
     try:
-        now = _mark(row)
+        now = page.mark(row)
     except OSError:
-        return _conversation(row)
+        return page.conversation(row)
 
     kept = _read.get(row.channel)
     if kept and kept[0] == now:
         return kept[1]
 
-    entries = _conversation(row)
+    entries = page.conversation(row)
     _read[row.channel] = (now, entries)
     return entries
 
@@ -320,11 +280,8 @@ def talk(channel: str) -> dict:
         return {"error": f"No live lemon on {channel}"}
 
     try:
-        entries, problem = sent_log.merged(channel, _unless_unchanged(row)), ""
-        if row.channel.startswith(sessions.PREFIX):
-            entries = conversation.openclaw.with_failures(
-                entries, sessions.session_key(row.channel)
-            )
+        read = sent_log.merged(channel, _unless_unchanged(row))
+        entries, problem = harness_pages.of(row.channel).current(row, read), ""
     except OSError as error:
         entries, problem = sent_log.merged(channel, []), str(error)
     shown, kept = sent_attachments.of(channel, entries)

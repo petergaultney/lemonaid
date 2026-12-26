@@ -12,6 +12,7 @@ from lemonaid.harness.openclaw import agent_gone, lemons, sessions, sync
 from lemonaid.inbox import db
 from lemonaid.messages import tell_delivery
 from lemonaid.stand import lemon as stand_lemon
+from lemonaid.watch import openclaw_scout
 
 NOW = 1_800_000_000_000
 DAY = 86_400_000
@@ -371,7 +372,7 @@ def test_tell_does_not_report_a_message_to_a_gone_lemon_as_read():
 
 def test_tell_starts_no_scout_and_tries_no_wake_for_a_gone_lemon(monkeypatch):
     started = []
-    monkeypatch.setattr(tell_delivery.openclaw_scout, "ensure", lambda *a: started.append(a))
+    monkeypatch.setattr(openclaw_scout, "ensure", lambda *a: started.append(a))
     monkeypatch.setattr(tell_delivery, "_woken", lambda *a: started.append(a) or ("", True, False))
     found = [_session(BARN_ROOM)]
     _synced(AGENTS, found)

@@ -9,8 +9,6 @@ seen during its turn counts as its own.
 """
 
 import time
-import typing as ty
-from collections import abc
 from pathlib import Path
 
 from ..harness.openclaw import plugin_install, run_records, sessions
@@ -20,13 +18,14 @@ from . import (
     batch_text,
     deaf_waiter,
     delivery,
+    openclaw_events,
     push_scout,
     scout_roster,
     scout_start,
-    turns,
     wait_state,
     waiter_lock,
 )
+from .harness_scout import HarnessScout, Reach
 
 _log = get_logger("watch.openclaw_scout")
 
@@ -48,31 +47,23 @@ def _recording_sends(send: delivery.Deliver, session_key: str) -> delivery.Deliv
     return sending
 
 
-class Harness(ty.NamedTuple):
-    deliver: delivery.Deliver
-    alive: abc.Callable[[], bool]
-    writer: str
-    latest_turn: turns.Turns
-    edits_by_turn: bool  # no plugin records own edits per tool call, so a turn's changes count
-
-
-def harness(channel: str) -> Harness:
+def reach(channel: str) -> Reach:
     """How the scout of the lemon on *channel* reaches its session and tells when it is busy."""
     key = sessions.session_key(channel)
     exists = sessions.exists_checker(sessions.cli(), _LIST_EVERY)
-    send = delivery.openclaw_turn(  # waiting out the turn would stall the scout's heartbeat
+    send = openclaw_events.turn(  # waiting out the turn would stall the scout's heartbeat
         key,
         sessions.cli(),
         _ACCEPT_TIMEOUT_MS,
         lambda m: batch_text.compose(m, _NEXT),
         until_final=False,
     )
-    return Harness(
+    return Reach(
         _recording_sends(send, key),
         lambda: exists(key) is not False,
         f"openclaw-{key}",
-        sessions.recorded_turns(key),
-        not plugin_install.installed(),
+        latest_turn=sessions.recorded_turns(key),
+        edits_by_turn=not plugin_install.installed(),
     )
 
 
@@ -117,3 +108,31 @@ def start(channel: str, lemon_id: str, cwd: str) -> int:
 
     print(f"not started: the scout did not take its lock; see {LOG_PATH}")
     return 2
+
+
+def _reach(registration: scout_roster.Registration) -> Reach | str:
+    return reach(registration.channel)
+
+
+def _start(session: str, lemon_id: str, cwd: str) -> int:
+    return start(sessions.channel(session), lemon_id, cwd)
+
+
+def _ensure(session: str, lemon_id: str, cwd: str) -> bool:
+    return ensure(sessions.channel(session), lemon_id, cwd)
+
+
+def _at_stop(session: str, lemon_id: str, cwd: str, grace: float) -> bool:
+    return ensure(sessions.channel(session), lemon_id, cwd)
+
+
+SCOUT = HarnessScout(
+    "openclaw",
+    "Run `lemonaid watch --self --push`, which starts lemonaid's push scout and returns.",
+    _reach,
+    _start,
+    ensure=_ensure,
+    at_stop=_at_stop,
+    needs_waiter=False,
+    restartable=False,
+)

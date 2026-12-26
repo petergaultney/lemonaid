@@ -13,10 +13,9 @@ from collections import abc
 
 from ..brief import identity, lemon
 from ..config import load_config
-from ..harness.codex import channels
 from ..log import get_logger
 from . import (
-    codex_waiter,
+    harness_scouts,
     push_scout,
     registry,
     scout_roster,
@@ -151,23 +150,14 @@ def stop_hand_started(lemon: Lemon, by: str, wait: float) -> abc.Iterator[str]:
 
 
 def start_scout(channel: str, lemon_id: str) -> bool | None:
-    """Have the scout host push into *channel* for the lemon; None for a channel neither Claude's nor Codex's."""
-    if channel.startswith("claude:"):
-        return push_scout.ensure(channel.removeprefix("claude:"), lemon_id)
-
-    if channel.startswith("codex:"):
-        return codex_waiter.ensure(channel, channels.thread(channel), lemon_id)
-
-    return None
+    """Have the scout host push into *channel* for the lemon; None when its harness has no scout to restart."""
+    kind, session = harness_scouts.of(channel)
+    return kind.ensure(session, lemon_id, "") if kind.restartable else None
 
 
 def _why_not(channel: str) -> str:
-    if channel.startswith("claude:"):
-        session = push_scout.session(channel.removeprefix("claude:"))
-        if why := push_scout.problem(session):
-            return why
-
-    return f"see {scout_roster.log_path()}"
+    kind, session = harness_scouts.of(channel)
+    return kind.why_not(session) or f"see {scout_roster.log_path()}"
 
 
 def start_watcher(lemon: Lemon) -> str:

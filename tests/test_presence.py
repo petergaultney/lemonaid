@@ -2,6 +2,7 @@ import dataclasses
 import threading
 
 from lemonaid.brief import attached, identity
+from lemonaid.harness import mailers
 from lemonaid.inbox import db, presence
 from lemonaid.inbox.tui.rows import brief_cards
 from lemonaid.inbox.view import ordered_active
@@ -71,7 +72,7 @@ def test_a_parked_claude_lemon_is_deaf_at_once_although_its_scout_holds_the_lock
     rows = [_row("claude:a", "ttys001", created_at=10.0), _row("claude:b", "ttys002", 10.0)]
     monkeypatch.setattr(presence, "_harness_ttys", lambda: frozenset({"ttys001", "ttys002"}))
     monkeypatch.setattr(presence, "_armed", lambda lemon_id, host_settling: True)
-    monkeypatch.setattr(recipient, "parked_jobs", lambda: {"claude:a": "1eb3e867"})
+    monkeypatch.setattr(mailers, "held", lambda: {"claude:a": "Claude Code moved ..."})
     probe = presence.Probe(presence.DEAF_AFTER_SECONDS)
 
     assert _MARKS(probe, rows, {"claude:a": "a.QuickOdd", "claude:b": "b.QuickOdd"}, 1000.0) == {
@@ -85,7 +86,7 @@ def test_a_codex_lemon_whose_messages_codex_holds_is_deaf_at_once_with_its_scout
     rows = [_row("codex:a", "ttys001", created_at=10.0), _row("codex:b", "ttys002", 10.0)]
     monkeypatch.setattr(presence, "_harness_ttys", lambda: frozenset({"ttys001", "ttys002"}))
     monkeypatch.setattr(presence, "_armed", lambda lemon_id, host_settling: True)
-    monkeypatch.setattr(recipient, "unrun_codex", lambda: {"codex:a": "Codex has held ..."})
+    monkeypatch.setattr(mailers, "held", lambda: {"codex:a": "Codex has held ..."})
     probe = presence.Probe(presence.DEAF_AFTER_SECONDS)
 
     assert _MARKS(probe, rows, {"codex:a": "a.QuickOdd", "codex:b": "b.QuickOdd"}, 1000.0) == {

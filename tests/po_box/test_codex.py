@@ -4,7 +4,7 @@ from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
 from lemonaid.inbox import db
 from lemonaid.po_box import cards, inbox
-from lemonaid.watch import codex_scout, delivery
+from lemonaid.watch import codex_events, codex_scout
 from tests.scout_host import shared as hosted
 from tests.wait import shared as waiting
 
@@ -20,11 +20,13 @@ def test_a_codex_lemon_gets_po_box_mail_through_its_scout(monkeypatch, tmp_path)
         db.add(conn, "codex:test", "", metadata={})
         attached.attach(conn, "codex:test", path)
     queued, alive = [], [True]
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda executable="codex": "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda executable="codex": "")
     monkeypatch.setattr(codex_scout, "_ALIVE_EVERY", 0)
     monkeypatch.setattr(codex_scout, "thread_alive", lambda thread, max_age=0.0: alive[0])
     monkeypatch.setattr(
-        delivery, "queue_text", lambda thread, kind, text_of: lambda m: queued.append(text_of(m))
+        codex_events,
+        "queue_text",
+        lambda thread, kind, text_of: lambda m: queued.append(text_of(m)),
     )
 
     with hosted.hosting():

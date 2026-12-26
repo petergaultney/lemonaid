@@ -38,6 +38,7 @@ import sys
 from .. import config, pr_url, watch_config
 from . import (
     brief_record,
+    codex_events,
     cursors,
     delivery,
     own_edits,
@@ -92,7 +93,7 @@ def _pr_ref(value: str) -> tuple[str, int]:
 
 
 def run(a: argparse.Namespace, repo: str) -> int:
-    a.codex_thread, problem = delivery.codex_thread(a.codex_thread)
+    a.codex_thread, problem = codex_events.thread_of(a.codex_thread)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -118,15 +119,11 @@ def run(a: argparse.Namespace, repo: str) -> int:
         )
         return 3
 
-    if a.codex_thread:
-        problem = delivery.codex_setup_problem()
-        deliver = delivery.to_codex(
-            a.codex_thread,
-            "watch-pr",
-            "Use $watch-pr to handle it, then rearm the waiter unless the PR is closed.",
-        )
-    else:
-        problem, deliver = "", delivery.to_stdout
+    problem, deliver = codex_events.output(
+        a.codex_thread,
+        "watch-pr",
+        "Use $watch-pr to handle it, then rearm the waiter unless the PR is closed.",
+    )
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -265,7 +262,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="another signature whose comments count as yours, e.g. an old one (repeatable)",
     )
     ap.add_argument("--once", action="store_true", help="print the first event and exit")
-    delivery.add_codex_thread_argument(ap)
+    codex_events.add_argument(ap)
     ap.add_argument(
         "--state-dir",
         type=pathlib.Path,

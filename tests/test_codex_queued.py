@@ -5,9 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.harness.codex import processes, queued
+from lemonaid.harness.codex import mail, processes, queued
 from lemonaid.inbox import db
-from lemonaid.messages import recipient
 
 _HELD = queued.held  # conftest stubs it for every other test
 _THREAD = "019a5a00-1111-7222-8333-444455556666"
@@ -189,7 +188,7 @@ def test_an_interrupted_thread_s_held_message_is_unrun_by_channel(monkeypatch, t
     now = time.time()
     _codex(monkeypatch, ("interrupted", now - 300), now - 120)
 
-    found = recipient.unrun_codex()
+    found = mail.unrun()
 
     assert list(found) == [f"codex:{_THREAD}"]
     assert "an interrupt (Esc)" in found[f"codex:{_THREAD}"]
@@ -199,11 +198,11 @@ def test_a_thread_no_codex_process_has_open_is_left_to_the_dead_check(monkeypatc
     now = time.time()
     _codex(monkeypatch, ("completed", now - 300), now - 120, set())
 
-    assert recipient.unrun_codex() == {}
+    assert mail.unrun() == {}
 
 
 def test_a_message_held_while_a_turn_runs_is_not_unrun(monkeypatch, tmp_path):
     now = time.time()
     _codex(monkeypatch, ("started", now - 600), now - 300)
 
-    assert recipient.unrun_codex() == {}
+    assert mail.unrun() == {}
