@@ -118,7 +118,7 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
 
       const since = sent.since || {digest: current.digest, key: keys.get(sent.thread)?.id};
       const send = where => call("vault_comment", [channel, {
-        vault: found.vault, file: found.file, ...where, body: sent.body, confirmed: sent.name,
+        vault: found.vault, file: found.file, ...where, ...(sent.do === "resolve" ? {resolve: true} : {body: sent.body}), confirmed: sent.name,
       }]);
       let answer = await send(sent.thread ? {thread: since.key} : {read: sent.read, start: sent.start, end: sent.end});
       // The note is another now, and the stand says where the passage seems to be in it.
@@ -131,7 +131,7 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
       if (answer.moved) throw new Error("the note keeps changing: send it again");
       if (answer.problem) throw new Error(answer.problem);
 
-      said(answer.watched ? "" : "nothing watches this note, so no lemon will see your comment");
+      said(answer.watched || sent.do === "resolve" ? "" : "nothing watches this note, so no lemon will see your comment");
       try {
         return await read("");
       } catch {
@@ -141,7 +141,7 @@ window.groveNoteComments = ({rendered, withoutFrontmatter}) => {
     return start({
       file: found.file, pass: "owner", name: note.author, within, ask, place,
       begin: thread => ({digest: current.digest, key: keys.get(thread)?.id}),
-      whole: "The whole note", settle: false, named: true,
+      whole: "The whole note", settle: thread => thread.resolvable, named: true,
       lift: () => { const bar = document.querySelector("nav.tabs").getBoundingClientRect(); return bar.height ? innerHeight - bar.top : 0; },  // a phone's bottom bar stays usable
       holder: within.closest("#notepane"),  // hidden with the note, as on a phone's chat tab
       openers: [...within.closest("#notepane").querySelectorAll(".notebar .comments")],
