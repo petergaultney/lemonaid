@@ -9,8 +9,6 @@ from pathlib import Path
 
 from .. import slots
 from ..brief import attached, identity
-from ..harness.claude import session_socket
-from ..harness.openclaw import sessions
 from ..hooks import session_gate
 from ..inbox import db
 from ..launch.restart import gates
@@ -19,18 +17,14 @@ from ..messages import store, waiter
 from . import (
     attachment,
     batch_wait,
-    codex_events,
-    codex_scout,
     cursors,
     delivery,
+    harness_scouts,
     notes,
-    openclaw_scout,
     own_edits,
     pr_poller,
-    push_scout,
     scout_failures,
     scout_roster,
-    turns,
     wait_state,
     waiter_lock,
     waits,
@@ -48,57 +42,6 @@ def _brief(channel: str, lemon_id: str) -> Path | None:
         return None
 
     return path
-
-
-class _Harness(ty.NamedTuple):
-    output: delivery.Deliver
-    alive: abc.Callable[[], bool]
-    writer: str
-    session: session_socket.Session | None
-    sources: tuple[tuple[Path, ...], tuple[int, ...]] = ((), ())  # whose changes wake the scout
-    latest_turn: turns.Turns | None = None  # holds batches while the lemon is mid-turn
-    edits_by_turn: bool = False  # no hook records its own edits, so its turns' changes count
-
-
-def _harness(registration: scout_roster.Registration) -> _Harness | str:
-    """How to deliver to the lemon's harness, or why it can't be."""
-    if thread := registration.thread:
-        if problem := codex_events.setup_problem(codex_events.executable(thread)):
-            return problem
-
-        alive, pids = codex_scout.liveness(thread)
-        return _Harness(codex_scout.to_thread(thread), alive, f"codex-{thread}", None, ((), pids))
-
-    if registration.channel.startswith(sessions.PREFIX):
-        found = openclaw_scout.harness(registration.channel)
-        return _Harness(
-            found.deliver,
-            found.alive,
-            found.writer,
-            None,
-            latest_turn=found.latest_turn,
-            edits_by_turn=found.edits_by_turn,
-        )
-
-    session = push_scout.session(registration.channel.removeprefix("claude:"), wait=30)
-    if problem := push_scout.problem(session):
-        return problem
-
-    assert session is not None  # problem() names a missing session
-    return _Harness(
-        push_scout.to_session(session),
-        functools.partial(push_scout.serving, session),
-        own_edits.claude_writer(session.session_id),
-        session,
-        ((session_socket.claude_dir() / "sessions" / f"{session.pid}.json",), (session.pid,)),
-    )
-
-
-def _notes_harness(registration: scout_roster.Registration) -> str:
-    if registration.thread:
-        return "codex"
-
-    return "openclaw" if registration.channel.startswith(sessions.PREFIX) else "claude"
 
 
 def run(
@@ -131,15 +74,15 @@ def run(
         )
         return "ended"
 
-    # Finding a Claude lemon's session can wait for it to start, so that takes no slot.
-    with pacing.slots if registration.thread else contextlib.nullcontext():
-        harness = _harness(registration)
-    if isinstance(harness, str):
-        _log.info("no scout for %s: %s", lemon_id, harness)
-        if not registration.thread:
+    kind, _ = harness_scouts.of(channel)
+    with pacing.slots if kind.reaches_at_once else contextlib.nullcontext():
+        reach = kind.reach(registration)
+    if isinstance(reach, str):
+        _log.info("no scout for %s: %s", lemon_id, reach)
+        if not kind.retries:
             return "ended"
 
-        scout_failures.record(lemon_id, harness)
+        scout_failures.record(lemon_id, reach)
         return "retry"
 
     settles_at = time.monotonic() + scout_failures.SETTLED_SECONDS
@@ -149,11 +92,11 @@ def run(
         if time.monotonic() >= settles_at:
             settles_at = float("inf")
             scout_failures.clear(lemon_id)
-        return not stopping() and harness.alive() and attached_here()
+        return not stopping() and reach.alive() and attached_here()
 
     def output(message: str) -> abc.Callable[[], None] | None:
         with slots.yielded():
-            settle = harness.output(message)
+            settle = reach.output(message)
         scout_failures.clear(lemon_id)
         return settle
 
@@ -163,41 +106,38 @@ def run(
         return "retry"
 
     mailbox = store.mailbox_for_id(lemon_id)
-    session_gate.mark(own_edits.root(), harness.writer, path)
+    session_gate.mark(own_edits.root(), reach.writer, path)
     try:
         wait_state.clear_delivery(lemon_id)
         with (
             attachment.checker(
-                path, channel, harness.alive, polling=pacing.idle is None
+                path, channel, reach.alive, polling=pacing.idle is None
             ) as attached_here,
             waiter.armed(mailbox),
-            push_scout.logged(lemon_id, harness.session, stopping)
-            if harness.session
-            else contextlib.nullcontext(),
+            reach.logged(lemon_id, stopping),
             pacing.slots,
         ):
-            if harness.session:
-                push_scout.announce(harness.session)
+            reach.announce()
             pr_poller.ensure_running()
             while still():
                 batch_wait.wait(
                     path,
                     mailbox,
                     cursors.root() / lemon_id,
-                    harness.writer,
+                    reach.writer,
                     gates.deliver(channel, output),
                     still,
                     cwd=Path(registration.cwd),
-                    notes=notes.reader(notes.default_dir(), _notes_harness(registration)),
+                    notes=notes.reader(notes.default_dir(), kind.name),
                     restart_requested=stopping,
                     beat=functools.partial(wait_state.beat, lemon_id),
                     pacing=pacing,
                     harness=(
-                        (*harness.sources[0], scout_roster.path(lemon_id)),
-                        harness.sources[1],
+                        (*reach.sources[0], scout_roster.path(lemon_id)),
+                        reach.sources[1],
                     ),
-                    latest_turn=harness.latest_turn,
-                    edits_by_turn=harness.edits_by_turn,
+                    latest_turn=reach.latest_turn,
+                    edits_by_turn=reach.edits_by_turn,
                 )
     except waiter.AlreadyArmed as error:
         _log.info("scout for %s waits: %s", lemon_id, error)

@@ -43,7 +43,7 @@ def codex(tmp_path, monkeypatch, codex_records):
     for module in (startup, notify):
         monkeypatch.setattr(module, "detect_terminal_switch_source", lambda: "tmux")
         monkeypatch.setattr(module, "get_git_branch", lambda cwd: "group-bar-status-dots")
-    monkeypatch.setattr(codex_scout, "ensure_for", lambda thread, path: False)
+    monkeypatch.setattr(codex_scout, "ensure_for", lambda thread, lemon_id: False)
     return stored
 
 

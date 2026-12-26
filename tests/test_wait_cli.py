@@ -164,3 +164,42 @@ def test_watch_self_and_wait_alias_use_the_same_backend(monkeypatch):
     assert all(args.use_self and args.status for args in calls)
     single = parser.parse_args(["watch", "doc", "--wait", "/tmp/review.md"])
     assert single.func is not wait_cli._cmd
+
+
+def _codex_lemon(status: bool, push: bool) -> argparse.Namespace:
+    path = store.briefs_dir() / "task.md"
+    path.parent.mkdir(parents=True)
+    path.write_text("# task\n\nBrief-ID: task.IndexElf\n\n## Watching\n")
+    with db.connect() as conn:
+        db.add(conn, "codex:test", "", metadata={})
+        attached.attach(conn, "codex:test", path)
+    return argparse.Namespace(
+        codex_thread="",
+        channel="codex:test",
+        status=status,
+        interval=0.01,
+        quiet=0,
+        push=push,
+        foreground=False,
+    )
+
+
+def test_push_for_a_codex_channel_from_outside_codex_starts_a_codex_scout(monkeypatch):
+    args = _codex_lemon(status=False, push=True)
+    started = []
+    monkeypatch.setattr(
+        codex_scout.codex_waiter, "ensure", lambda *found: started.append(found) or True
+    )
+
+    assert wait_cli.run(args) == 0
+    assert started == [("codex:test", "test", "task.IndexElf")]
+
+
+def test_status_reports_on_the_channel_it_names_and_not_the_thread_running_it(monkeypatch, capsys):
+    args = _codex_lemon(status=True, push=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "another")
+    monkeypatch.setattr(codex_scout, "thread_alive", lambda thread, max_age=0.0: True)
+
+    wait_cli.run(args)
+
+    assert "Codex thread test:" in capsys.readouterr().out

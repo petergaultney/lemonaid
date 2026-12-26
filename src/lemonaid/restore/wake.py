@@ -11,31 +11,12 @@ from collections import abc
 
 from ..brief import attached
 from ..config import Config
-from ..harness.codex import channels
 from ..inbox import db
 from ..messages import store
-from ..watch import codex_waiter, push_path, push_scout, wait_state
+from ..watch import harness_scouts
 from . import report, run
 
 Prompt = abc.Callable[[db.Notification, Config, str], str]  # types into the lemon; why not, or ""
-
-
-def _subscribed(lemon: run.Lemon, row: db.Notification) -> bool:
-    """Whether its watch events reach the lemon without a prompt, starting its scout if none runs.
-
-    A Claude scout can outlive the terminal, so one that runs is not enough: the
-    resumed session must take what it pushes.
-    """
-    harness = row.channel.partition(":")[0]
-    if harness == "claude" and (session := str(row.metadata.get("session_id") or "")):
-        push_scout.ensure(session, lemon.lemon_id)
-        found = push_path.gather(lemon.lemon_id, session)
-        return found.scout and not push_path.path_of(found).loud
-
-    if harness == "codex" and (thread := channels.thread(row.channel)):
-        codex_waiter.ensure(row.channel, thread, lemon.lemon_id)
-
-    return wait_state.is_armed(lemon.lemon_id)
 
 
 _READY_SECONDS = 30.0  # for a harness proven running to show its empty composer
@@ -77,7 +58,7 @@ def settle(
     if lemon.channel not in attached.by_channel(conn, [lemon.channel]):
         return _result(lemon, where, report.DETACHED, "its brief is no longer attached to it")
 
-    subscribed = _subscribed(lemon, row)
+    subscribed = harness_scouts.of(row.channel)[0].subscribed(row, lemon.lemon_id)
     if lemon.note:
         store.send(store.mailbox_for_id(lemon.lemon_id), lemon.note, "lemonaid restore")
     if subscribed:

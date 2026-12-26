@@ -97,8 +97,8 @@ def runtime(tmp_path, monkeypatch, request):
             [
                 sys.executable,
                 "-c",
-                "from unittest.mock import patch; from lemonaid.hooks import session_start\n"
-                "with patch.object(session_start.codex_scout, 'ensure_for', return_value=False):\n"
+                "from unittest.mock import patch; from lemonaid.hooks import session_start; from lemonaid.watch import codex_scout\n"
+                "with patch.object(codex_scout, 'ensure_for', return_value=False):\n"
                 "    session_start.handle('codex')",
             ]
         ),
