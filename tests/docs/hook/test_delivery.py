@@ -7,7 +7,7 @@ import json
 import pytest
 
 from lemonaid.config import load_config
-from lemonaid.docs import compose, deliveries, hook, index, lemons, mode, paths, start
+from lemonaid.docs import deliveries, harness_docs, hook, index, lemons, mode, paths, start
 
 from ..shared import configure, doc
 
@@ -148,7 +148,7 @@ def test_claude_gets_what_fits_and_the_rest_at_its_next_calls(tmp_path, monkeypa
     given = [e for o in (started, first, second) for e in o.entries if e["kind"] == "doc"]
     assert sorted(e["doc"].rsplit("/", 1)[1] for e in given) == ["a.md", "b.md", "c.md", "huge.md"]
     assert {e["delivery"] for e in given if e["doc"].endswith("huge.md")} == {"pointer"}
-    assert len(started.context) <= compose.CLAUDE_LIMIT
+    assert len(started.context) <= harness_docs.CLAUDE_LIMIT
 
 
 @pytest.mark.usefixtures("root")

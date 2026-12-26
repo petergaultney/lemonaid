@@ -5,7 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from lemonaid.hooks import install
+from lemonaid.hooks import claude_hooks
 
 
 def _received(tmp_path: Path, event: dict) -> str:
@@ -16,7 +16,7 @@ def _received(tmp_path: Path, event: dict) -> str:
     fake.chmod(0o755)
     received.unlink(missing_ok=True)
     subprocess.run(
-        install.docs_created_command(),
+        claude_hooks.docs_created_command(),
         shell=True,
         input=json.dumps(event, separators=(",", ":")),
         text=True,

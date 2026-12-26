@@ -5,7 +5,7 @@ import shlex
 
 import pytest
 
-from lemonaid.hooks import install
+from lemonaid.hooks import claude_hooks, harness_hooks, install
 
 _FOLDER_NOTES = {
     "matcher": "Read|Edit|Write",
@@ -56,7 +56,7 @@ def test_codex_hooks_go_beside_the_users_own(tmp_path, monkeypatch):
     assert _commands(hooks_json, "Stop") == ["lemonaid hooks stop --harness codex"]
     assert _commands(hooks_json, "PreToolUse") == [
         install.own_change_command("codex"),
-        install.docs_command("codex"),
+        harness_hooks.docs_command("codex"),
         "lemonaid codex turn",
     ]
     assert all("already installed" in line for line in again)
@@ -80,11 +80,11 @@ def test_claude_install_replaces_the_edit_and_write_only_hook(tmp_path):
 
     assert _commands(settings, "PreToolUse") == [
         install.own_change_command("claude"),
-        install.docs_command("claude"),
+        harness_hooks.docs_command("claude"),
     ]
     assert _commands(settings, "PostToolUse") == [
         install.own_change_command("claude"),
-        install.docs_created_command(),
+        claude_hooks.docs_created_command(),
     ]
     assert _commands(settings, "Stop") == [
         "lemonaid claude notify",
@@ -93,7 +93,7 @@ def test_claude_install_replaces_the_edit_and_write_only_hook(tmp_path):
     assert _commands(settings, "SessionStart") == [
         "lemonaid claude session-start",
         "lemonaid hooks session-start --harness claude",
-        install.docs_command("claude"),
+        harness_hooks.docs_command("claude"),
     ]
 
 
@@ -269,7 +269,7 @@ def test_the_harness_waits_for_every_docs_hook_and_codex_takes_all_its_context(t
 def test_reinstalling_makes_the_harness_wait_for_a_docs_session_start_hook_again(tmp_path):
     for harness in install.HARNESSES:
         path = tmp_path / harness
-        command = install.docs_command(harness)
+        command = harness_hooks.docs_command(harness)
         earlier = {"type": "command", "command": command, "async": True}
         path.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [earlier]}]}}))
 
