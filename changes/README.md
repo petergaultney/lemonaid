@@ -32,8 +32,8 @@ Codex's `/hooks`; until then the old hooks keep running, or Codex skips the new 
 
 A PR never adds a version to `pyproject.toml`, or edits `CHANGES.md` or a change file
 already on main. The `changes` workflow checks this, and that a PR changing
-`src/lemonaid/hooks/install.py` or `src/lemonaid/claude/install_hooks.py` mentions
-`hooks install` in its change file.
+what `lemonaid hooks install` writes (`_HOOK_DEFINITIONS` in `scripts/changecheck.py`)
+mentions `hooks install` in its change file.
 
 ## Releasing
 
