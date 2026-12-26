@@ -11,7 +11,7 @@ import pytest
 
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
-from lemonaid.harness import mailers
+from lemonaid.harness import mailers, programs
 from lemonaid.harness.claude import mail, session_socket
 from lemonaid.harness.codex import processes as codex_processes
 from lemonaid.harness.codex import queued
@@ -165,7 +165,7 @@ def test_message_is_queued_even_when_it_will_not_be_read(capsys):
     [("claude", True), ("2.1.295", True), ("/opt/bin/codex", True), ("-fish", False), ("1", False)],
 )
 def test_harness_names(command, expected):
-    assert recipient.is_harness(command) is expected
+    assert programs.is_harness(command) is expected
 
 
 def test_dead_harness_outranks_an_armed_waiter():

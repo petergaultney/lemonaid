@@ -4,42 +4,41 @@ import time
 from collections import abc
 
 from ..front_end import interface
-from ..harness.claude import live_sessions
+from ..harness import programs
+from ..harness.program import Program
 from ..inbox import db
 from . import autoresume_tmux
 
 _TRUST_SECONDS = 3.0  # how long a full check covers the keys after it
 _trusted: dict[str, tuple[str, float]] = {}  # channel -> (pane, when it was checked)
+Holds = abc.Callable[[str, str], bool | None]  # `Program.holds`
 
 
-def _foreground(row: db.Notification) -> bool:
-    """Whether *row*'s own Claude process holds its recorded tty's foreground now, which `ps` on
-    that one process says in a few milliseconds. False for any other harness."""
+def _foreground(row: db.Notification, holds: Holds) -> bool:
+    """Whether *row*'s own process holds its recorded tty's foreground now, which `ps` on that
+    one process says in a few milliseconds."""
     session = str(row.metadata.get("session_id") or row.channel.partition(":")[2])
     tty = str(row.metadata.get("tty") or "")
-    return (
-        row.channel.startswith("claude:")
-        and bool(tty)
-        and live_sessions.holds(session, tty) is True
-    )
+    return bool(tty) and holds(session, tty) is True
 
 
-def _typable(row: db.Notification) -> tuple[str, str]:
-    """`autoresume_tmux.typable` and, for a Claude lemon, that its process holds the terminal's
-    foreground. The full check is skipped for a pane it vouched for a moment ago, since it lists
-    every process, which takes longer than the rest of a key press."""
+def _typable(row: db.Notification, program: Program) -> tuple[str, str]:
+    """`autoresume_tmux.typable` and, where its harness can be asked, that its process holds the
+    terminal's foreground. The full check is skipped for a pane it vouched for a moment ago,
+    since it lists every process, which takes longer than the rest of a key press."""
     trusted = _trusted.get(row.channel)
     if (
         trusted
         and time.monotonic() - trusted[1] < _TRUST_SECONDS
         and autoresume_tmux.pane_of(row) == trusted[0]
-        and _foreground(row)
+        and program.holds
+        and _foreground(row, program.holds)
     ):
         return trusted[0], ""
 
     pane, why = autoresume_tmux.typable(row)
-    if not why and row.channel.startswith("claude:") and not _foreground(row):
-        pane, why = "", "its Claude process doesn't hold the terminal's foreground"
+    if not why and program.holds and not _foreground(row, program.holds):
+        pane, why = "", f"its {program.name.title()} process doesn't hold the terminal's foreground"
     if why:
         _trusted.pop(row.channel, None)
     else:
@@ -48,7 +47,7 @@ def _typable(row: db.Notification) -> tuple[str, str]:
 
 
 def press(row: db.Notification, presses: abc.Sequence[interface.Press]) -> str:
-    pane, why = _typable(row)
+    pane, why = _typable(row, programs.of(row.channel))
     if why:
         return why
 

@@ -13,10 +13,10 @@ import time
 
 import pytest
 
-from lemonaid.harness.codex import hosting, processes
+from lemonaid.harness.codex import hosting, processes, untracked
 from lemonaid.harness.codex import notify as codex_notify
 from lemonaid.inbox import db
-from lemonaid.lemon_watchers import untracked, watcher
+from lemonaid.lemon_watchers import watcher
 from tests import codex_fakes
 
 _DAEMON = (

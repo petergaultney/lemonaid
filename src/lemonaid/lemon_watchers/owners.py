@@ -8,41 +8,29 @@ reported (`harness/codex/processes.py`).
 
 from collections import abc
 
-from ..harness.claude import live_sessions
-from ..harness.codex import channels as codex_channels
-from ..harness.codex import processes
+from ..harness import programs
 from ..inbox import db
 
 Owners = abc.Mapping[str, set[str]]  # a session or thread id, and the ttys running it
 
 
-def running(
-    harnesses: abc.Set[str] = frozenset({"claude", "codex"}),
-) -> dict[str, set[str]] | None:
-    """The ttys each running lemon of *harnesses* is on, or None if `ps` couldn't say."""
-    claude = live_sessions.by_tty() if "claude" in harnesses else {}
-    codex = processes.thread_ttys() if "codex" in harnesses else {}
-    if claude is None or codex is None:
-        return None
+def running(harnesses: abc.Container[str] | None = None) -> dict[str, set[str]] | None:
+    """The ttys each running lemon of *harnesses* (None for all) is on, or None if `ps`
+    couldn't say."""
+    found: dict[str, set[str]] = {}
+    for program in programs.every():
+        by_session = program.ttys() if harnesses is None or program.name in harnesses else {}
+        if by_session is None:
+            return None
 
-    found = {thread: set(ttys) for thread, ttys in codex.items()}
-    for tty, sessions in claude.items():
-        for session in sessions:
-            found.setdefault(session, set()).add(tty)
+        for session, ttys in by_session.items():
+            found.setdefault(session, set()).update(ttys)
     return found
 
 
 def owner(row: db.Notification, owners: Owners) -> str:
     """The id *owners* would know *row*'s lemon by."""
-    if row.channel.startswith("codex:"):
-        return codex_channels.thread(row.channel)
-
-    if session_id := row.metadata.get("session_id"):
-        return session_id
-
-    prefix = row.channel.partition(":")[2]
-    matches = [o for o in owners if o.startswith(prefix)] if prefix else []
-    return matches[0] if len(matches) == 1 else row.channel
+    return programs.of(row.channel).session(row, owners)
 
 
 def ttys(row: db.Notification, owners: Owners) -> set[str]:
