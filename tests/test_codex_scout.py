@@ -11,6 +11,7 @@ from lemonaid.inbox import db
 from lemonaid.messages import codex_steer
 from lemonaid.watch import (
     batch_wait,
+    codex_events,
     codex_scout,
     delivery,
     push_scout,
@@ -74,11 +75,11 @@ def _args(push: bool) -> argparse.Namespace:
 def test_the_scout_keeps_queueing_batches_until_its_thread_dies(monkeypatch):
     _briefed()
     queued, commands, alive = [], [], [True]
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
     monkeypatch.setattr(codex_scout, "_ALIVE_EVERY", 0)
     monkeypatch.setattr(codex_scout, "thread_alive", lambda thread, max_age=0.0: alive[0])
     monkeypatch.setattr(
-        delivery,
+        codex_events,
         "queue_text",
         lambda thread, kind, text_of: lambda m: queued.append(text_of(m)),
     )
@@ -101,7 +102,7 @@ def test_the_scout_keeps_queueing_batches_until_its_thread_dies(monkeypatch):
 def test_a_batch_for_a_dead_thread_is_not_queued(monkeypatch):
     queued = []
     monkeypatch.setattr(codex_scout, "thread_alive", lambda thread, max_age=0.0: False)
-    monkeypatch.setattr(delivery, "queue_text", lambda *args: queued.append)
+    monkeypatch.setattr(codex_events, "queue_text", lambda *args: queued.append)
 
     with pytest.raises(delivery.Failed):
         codex_scout.to_thread("test")("batch")
@@ -118,7 +119,7 @@ def test_a_batch_with_mail_is_steered_and_returns_the_wait_for_its_turn(
 ):
     queued, steered_into, waited = [], [], []
     monkeypatch.setattr(codex_scout, "thread_alive", lambda thread, max_age=0.0: True)
-    monkeypatch.setattr(delivery, "queue_text", lambda *args: queued.append)
+    monkeypatch.setattr(codex_events, "queue_text", lambda *args: queued.append)
 
     def steer(thread, text, queue):
         steered_into.append((thread, text))
@@ -259,7 +260,7 @@ def test_without_kqueue_a_scout_lists_at_each_check(monkeypatch):
 def test_a_scout_is_woken_by_its_threads_process_exiting(monkeypatch):
     _briefed()
     _, exited = _owned_by(monkeypatch, 4321, None)
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
     watched = []
 
     def wait(*args, **kwargs):
@@ -297,7 +298,7 @@ def test_the_scout_queues_with_the_codex_that_has_its_thread_open(tmp_path, monk
     _briefed()
     _broken_codex_on_path(tmp_path, monkeypatch)
     real = _codex(tmp_path / "real", 'echo "$@" > "$(dirname "$0")/args"')
-    monkeypatch.setattr(delivery.processes, "executable", lambda thread, max_age=0.0: str(real))
+    monkeypatch.setattr(codex_events.processes, "executable", lambda thread, max_age=0.0: str(real))
     _one_batch_then(monkeypatch, [True], still_alive=False)
     scout_failures.record("task.IndexElf", "an earlier failure")
 
@@ -310,7 +311,7 @@ def test_the_scout_queues_with_the_codex_that_has_its_thread_open(tmp_path, monk
 def test_a_scout_that_keeps_failing_reports_why(tmp_path, monkeypatch, capsys):
     _briefed()
     _broken_codex_on_path(tmp_path, monkeypatch)
-    monkeypatch.setattr(delivery.processes, "executable", lambda thread, max_age=0.0: "")
+    monkeypatch.setattr(codex_events.processes, "executable", lambda thread, max_age=0.0: "")
     _one_batch_then(monkeypatch, [True], still_alive=True)
 
     with hosted.hosting():

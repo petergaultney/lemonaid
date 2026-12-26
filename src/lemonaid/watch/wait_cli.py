@@ -17,6 +17,7 @@ from ..messages import store, waiter
 from . import (
     attachment,
     batch_wait,
+    codex_events,
     codex_scout,
     cursors,
     deaf_waiter,
@@ -35,7 +36,7 @@ from . import (
 
 
 def run(args: argparse.Namespace) -> int:
-    thread, problem = delivery.codex_thread(args.codex_thread)
+    thread, problem = codex_events.thread_of(args.codex_thread)
     if (
         args.push
         and not thread
@@ -72,7 +73,7 @@ def run(args: argparse.Namespace) -> int:
             else push_scout.start(channel.removeprefix("claude:"), lemon_id)
         )
 
-    if thread and (problem := delivery.codex_setup_problem()):
+    if thread and (problem := codex_events.setup_problem()):
         print(f"not started: {problem}")
         return 2
     wait_state.lock_path(lemon_id).parent.mkdir(parents=True, exist_ok=True)
@@ -189,5 +190,5 @@ def add_arguments(parser: argparse.ArgumentParser, *, require_self: bool = False
         "socket; Codex: `codex queue`), unless a watcher already runs",
     )
     parser.add_argument("--foreground", action="store_true", help=argparse.SUPPRESS)
-    delivery.add_codex_thread_argument(parser)
+    codex_events.add_argument(parser)
     parser.set_defaults(func=_cmd)

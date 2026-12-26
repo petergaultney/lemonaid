@@ -4,7 +4,15 @@ import threading
 from lemonaid.brief import attached, store
 from lemonaid.inbox import db
 from lemonaid.messages import store as messages
-from lemonaid.watch import batch_wait, cli, codex_scout, delivery, wait_cli, wait_state, waiter_lock
+from lemonaid.watch import (
+    batch_wait,
+    cli,
+    codex_events,
+    codex_scout,
+    wait_cli,
+    wait_state,
+    waiter_lock,
+)
 from tests.scout_host import shared as hosted
 
 
@@ -72,7 +80,7 @@ def test_a_scout_keeps_watching_an_archived_session_whose_thread_runs(monkeypatc
         conn.execute("UPDATE notifications SET status = 'archived' WHERE channel = 'codex:test'")
         conn.commit()
     alive = [True]
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
     monkeypatch.setattr(codex_scout, "liveness", lambda thread: (lambda: alive[0], ()))
     watched = []
 
@@ -106,7 +114,7 @@ def test_codex_rearm_waits_for_an_old_waiter_that_is_delivering(monkeypatch):
     )
     releasing, next_armed, stop_next = threading.Event(), threading.Event(), threading.Event()
     runs, results, threads = [], [], []
-    monkeypatch.setattr(delivery, "codex_setup_problem", lambda *_: "")
+    monkeypatch.setattr(codex_events, "setup_problem", lambda *_: "")
 
     def queue(message):
         assert wait_state.delivering("task.IndexElf")
@@ -115,7 +123,7 @@ def test_codex_rearm_waits_for_an_old_waiter_that_is_delivering(monkeypatch):
         thread.start()
         threading.Timer(0.15, releasing.set).start()
 
-    monkeypatch.setattr(delivery, "queue_text", lambda *args: queue)
+    monkeypatch.setattr(codex_events, "queue_text", lambda *args: queue)
 
     def wait(*args, **kwargs):
         runs.append(True)

@@ -20,6 +20,7 @@ from . import (
     batch_text,
     deaf_waiter,
     delivery,
+    openclaw_events,
     push_scout,
     scout_roster,
     scout_start,
@@ -60,7 +61,7 @@ def harness(channel: str) -> Harness:
     """How the scout of the lemon on *channel* reaches its session and tells when it is busy."""
     key = sessions.session_key(channel)
     exists = sessions.exists_checker(sessions.cli(), _LIST_EVERY)
-    send = delivery.openclaw_turn(  # waiting out the turn would stall the scout's heartbeat
+    send = openclaw_events.turn(  # waiting out the turn would stall the scout's heartbeat
         key,
         sessions.cli(),
         _ACCEPT_TIMEOUT_MS,

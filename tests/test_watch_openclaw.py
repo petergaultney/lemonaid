@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from lemonaid.brief import lemon
-from lemonaid.watch import delivery, openclaw_cli, watch_list
+from lemonaid.watch import delivery, openclaw_cli, openclaw_events, watch_list
 
 _FAKE_OPENCLAW = """#!/bin/sh
 printf '%s\\n' "$@" > "$FAKE_OPENCLAW_ARGS"
@@ -110,7 +110,7 @@ def fake_openclaw(tmp_path, monkeypatch):
 def test_openclaw_delivery_runs_one_idempotent_turn(fake_openclaw):
     cli, args_file = fake_openclaw
 
-    delivery.to_openclaw("agent:main:x", "Ada", str(cli), 1000)("an event")
+    openclaw_events.to_session("agent:main:x", "Ada", str(cli), 1000)("an event")
 
     argv = args_file.read_text().splitlines()
     assert argv[:5] == ["gateway", "call", "agent", "--json", "--expect-final"]
@@ -140,13 +140,13 @@ def test_openclaw_delivery_fails_on_an_unsuccessful_turn(fake_openclaw, monkeypa
     monkeypatch.setenv("FAKE_OPENCLAW_EXIT", code)
 
     with pytest.raises(delivery.Failed):
-        delivery.to_openclaw("agent:main:x", "Ada", str(cli), 1000)("e")
+        openclaw_events.to_session("agent:main:x", "Ada", str(cli), 1000)("e")
 
 
 def test_openclaw_setup_needs_the_cli(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
 
-    assert delivery.openclaw_setup_problem("openclaw") == "`openclaw` is not on PATH"
+    assert openclaw_events.setup_problem("openclaw") == "`openclaw` is not on PATH"
 
 
 def _start_args(*argv: str):
