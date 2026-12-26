@@ -112,6 +112,24 @@ The Needs heading is `### Needs` with an optional one-word name after it (`### N
 A person's name belongs only in test data, as an example, and a new test that depends on the Needs heading should not use the maintainer's name for it.
 Opinions about how one person works go in that person's own overlays and instructions, not here.
 
+## Keeping harnesses replaceable
+
+A module that isn't named for a harness doesn't compare against a harness's name. It asks an interface, a small frozen dataclass whose fields are the questions that part of lemonaid has for a harness, and each harness supplies its answers in a module of its own. A harness that supplies none gets the interface's defaults.
+
+| Interface | Answers | Looked up in |
+|---|---|---|
+| `harness/program.py` | which processes are the harness's, and which sessions they run | `harness/programs.py` |
+| `harness/mail.py` | how a lemon reads its mailbox | `harness/mailers.py` |
+| `watch/harness_scout.py` | how its push scout starts and delivers | `watch/harness_scouts.py` |
+| `hooks/harness_hooks.py` | which hooks lemonaid installs, and whether they run | `hooks/harnesses.py` |
+| `hooks/harness_start.py` | what a session's start does around claiming its brief | the same module |
+| `docs/harness_docs.py` | how it takes the docs lemonaid gives | the same module |
+| `rules/harness_turns.py` | its transcripts' turns and commands | `rules/transcripts.py` |
+| `inbox/harness_sessions.py` | whether a conversation can still be resumed | `inbox/session_kinds.py` |
+| `stand/harness_page.py` | a lemon page's conversation and commands | `stand/harness_pages.py` |
+
+`tests/test_harness_ratchet.py` fails when a module outside `harness/` compares against a harness's name more often than its `_ALLOWED` count, which holds the modules that still do. Lower a count, or delete its line, when you remove a comparison; the test also fails on a count that is too high. Never raise one.
+
 ## Keeping tmux replaceable
 
 A harness that knows a lemon's conversation is gone records why in the row's `unreachable` metadata (`inbox/unreachable.py`). Callers ask `front_end/reach.py` whether text can reach a lemon, which uses the front end's own `reach` when it has one and that recorded reason otherwise, and `harness/resumable.py` whether a restart could resume it. Neither names a harness.

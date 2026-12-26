@@ -57,11 +57,13 @@ from ..doc_plugins import configured
 from ..harness.openclaw import plugin_install, sessions
 from . import (
     brief_record,
+    codex_events,
     cursors,
     delivery,
     doc_events,
     doc_signature,
     doc_wait,
+    openclaw_events,
     own_edits,
     registry,
     shared_signer,
@@ -105,7 +107,7 @@ def run(a: argparse.Namespace) -> int:
         print("not started: --me is required")
         return 2
 
-    a.codex_thread, problem = delivery.codex_thread(a.codex_thread)
+    a.codex_thread, problem = codex_events.thread_of(a.codex_thread)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -170,24 +172,18 @@ def run(a: argparse.Namespace) -> int:
     if warning := shared_signer.warning(a.me):
         print(warning, file=sys.stderr)
 
-    if a.codex_thread:
-        problem, deliver, once = (
-            delivery.codex_setup_problem(),
-            delivery.to_codex(
-                a.codex_thread,
-                "watch-doc",
-                "Use $watch-doc to handle every pending thread, then rearm the waiter.",
-            ),
-            True,
-        )
-    elif a.openclaw_session:
-        problem = delivery.openclaw_setup_problem(a.openclaw_cli)
-        deliver = delivery.to_openclaw(
+    if a.openclaw_session:
+        problem = openclaw_events.setup_problem(a.openclaw_cli)
+        deliver = openclaw_events.to_session(
             a.openclaw_session, a.me, a.openclaw_cli, _OPENCLAW_TURN_TIMEOUT_MS
         )
-        once = a.once
     else:
-        problem, deliver, once = "", delivery.to_stdout, a.once
+        problem, deliver = codex_events.output(
+            a.codex_thread,
+            "watch-doc",
+            "Use $watch-doc to handle every pending thread, then rearm the waiter.",
+        )
+    once = a.once or bool(a.codex_thread)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -291,7 +287,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="seconds of no further change before a body edit is reported",
     )
     ap.add_argument("--once", action="store_true", help="print the first event and exit")
-    delivery.add_codex_thread_argument(ap)
+    codex_events.add_argument(ap)
     ap.add_argument(
         "--openclaw-session",
         default="",

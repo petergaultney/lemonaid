@@ -24,6 +24,7 @@ import time
 
 from . import (
     brief_record,
+    codex_events,
     cursors,
     delivery,
     notification_events,
@@ -34,7 +35,7 @@ from . import (
 
 
 def run(a: argparse.Namespace) -> int:
-    a.codex_thread, problem = delivery.codex_thread(a.codex_thread)
+    a.codex_thread, problem = codex_events.thread_of(a.codex_thread)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -60,15 +61,11 @@ def run(a: argparse.Namespace) -> int:
         )
         return 3
 
-    if a.codex_thread:
-        problem = delivery.codex_setup_problem()
-        deliver = delivery.to_codex(
-            a.codex_thread,
-            "lemonaid watch notifications",
-            "Triage the notifications, then rearm the waiter.",
-        )
-    else:
-        problem, deliver = "", delivery.to_stdout
+    problem, deliver = codex_events.output(
+        a.codex_thread,
+        "lemonaid watch notifications",
+        "Triage the notifications, then rearm the waiter.",
+    )
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -133,7 +130,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     ap.add_argument("--me", default="", help="your lemon name, so two lemons' waiters stay apart")
     ap.add_argument("--once", action="store_true", help="print the first batch and exit")
-    delivery.add_codex_thread_argument(ap)
+    codex_events.add_argument(ap)
     ap.add_argument(
         "--state-dir",
         type=pathlib.Path,

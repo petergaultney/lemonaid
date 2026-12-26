@@ -9,29 +9,12 @@ process's ancestors decides.
 import os
 import subprocess
 from collections import abc
-from pathlib import Path
 
 from ..launch.restart import process
 from ..log import get_logger
+from . import programs
 
 _log = get_logger("harness.own_session")
-
-CLAUDE = "CLAUDE_CODE_SESSION_ID"
-CODEX = "CODEX_THREAD_ID"
-
-
-def _harness(executable: str) -> str:
-    """ "claude", "codex", or "" for an executable that is neither. Claude Code may name
-    itself by its version number; Codex runs commands from helpers such as
-    `codex-code-mode-host`."""
-    name = Path(executable).name
-    if name.startswith("codex"):
-        return "codex"
-
-    if name == "claude" or (name.replace(".", "").isdigit() and "." in name):
-        return "claude"
-
-    return ""
 
 
 def _ancestor_executables() -> list[str]:
@@ -44,28 +27,36 @@ def _ancestor_executables() -> list[str]:
 
 def _nearest(executables: abc.Iterable[str]) -> str:
     """The harness of the first of *executables*, nearest first, that is one; "" if none."""
-    return next((found for each in executables if (found := _harness(each))), "")
+    return next(
+        (
+            each.name
+            for path in executables
+            for each in programs.every()
+            if each.runs_commands(path)
+        ),
+        "",
+    )
 
 
 def own(
     env: abc.Mapping[str, str],
     ancestors: abc.Callable[[], abc.Iterable[str]] | None = None,
 ) -> tuple[str, str]:
-    """("claude" or "codex", its session ID) for the session *env* names, or ("", "").
+    """(its harness, its session ID) for the session *env* names, or ("", "").
 
     *ancestors* gives the ancestors' executables, nearest first (by default this process's);
-    it is asked only when *env* names a session of each harness. Codex wins when they don't
-    settle it.
+    it is asked only when *env* names a session of more than one harness. When they don't
+    settle it, the one whose server kept its starter's environment wins.
     """
-    claude, codex = env.get(CLAUDE, ""), env.get(CODEX, "")
-    if claude and codex:
-        return (
-            ("claude", claude)
-            if _nearest((ancestors or _ancestor_executables)()) == "claude"
-            else ("codex", codex)
-        )
+    found = {
+        each.name: session
+        for each in programs.every()
+        if (session := env.get(each.session_variable))
+    }
+    if len(found) > 1:
+        nearest = _nearest((ancestors or _ancestor_executables)())
+        if nearest not in found:
+            nearest = next(p.name for p in programs.every() if p.keeps_starters_environment)
+        return nearest, found[nearest]
 
-    if claude:
-        return "claude", claude
-
-    return ("codex", codex) if codex else ("", "")
+    return next(iter(found.items()), ("", ""))

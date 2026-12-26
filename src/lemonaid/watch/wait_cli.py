@@ -9,7 +9,6 @@ from pathlib import Path
 
 from ..brief import attached, identity, lemon
 from ..harness.codex import channels
-from ..harness.openclaw import sessions
 from ..hooks import session_gate
 from ..inbox import db
 from ..launch.restart import gates
@@ -17,12 +16,13 @@ from ..messages import store, waiter
 from . import (
     attachment,
     batch_wait,
+    codex_events,
     codex_scout,
     cursors,
     deaf_waiter,
     delivery,
+    harness_scouts,
     notes,
-    openclaw_scout,
     own_edits,
     pr_poller,
     push_scout,
@@ -35,14 +35,9 @@ from . import (
 
 
 def run(args: argparse.Namespace) -> int:
-    thread, problem = delivery.codex_thread(args.codex_thread)
-    if (
-        args.push
-        and not thread
-        and not args.channel.startswith("claude:")
-        and not sessions.hosted()  # an OpenClaw session's thread isn't its own
-    ):
-        thread = os.environ.get("CODEX_THREAD_ID", "")  # run by a Codex lemon itself
+    thread, problem = codex_events.thread_of(args.codex_thread)
+    if args.push and not thread:
+        thread = codex_events.own_thread(args.channel)
     if problem:
         print(f"not started: {problem}")
         return 2
@@ -59,20 +54,15 @@ def run(args: argparse.Namespace) -> int:
         print(f"not started: {error}")
         return 2
     if args.status:
-        return wait_status.report(lemon_id, channel, thread, path)
+        return wait_status.report(lemon_id, channel, path)
     if thread and not args.push and push_scout.running(lemon_id) and not wait_state.deaf(lemon_id):
         print("push scout running; nothing to rearm")
         return 0
-    if args.push and channel.startswith(sessions.PREFIX):
-        return openclaw_scout.start(channel, lemon_id, os.getcwd())
     if args.push:
-        return (
-            codex_scout.start(channel, thread, lemon_id)
-            if thread
-            else push_scout.start(channel.removeprefix("claude:"), lemon_id)
-        )
+        kind, session = harness_scouts.of(channel)
+        return kind.start(session, lemon_id, os.getcwd())
 
-    if thread and (problem := delivery.codex_setup_problem()):
+    if thread and (problem := codex_events.setup_problem()):
         print(f"not started: {problem}")
         return 2
     wait_state.lock_path(lemon_id).parent.mkdir(parents=True, exist_ok=True)
@@ -189,5 +179,5 @@ def add_arguments(parser: argparse.ArgumentParser, *, require_self: bool = False
         "socket; Codex: `codex queue`), unless a watcher already runs",
     )
     parser.add_argument("--foreground", action="store_true", help=argparse.SUPPRESS)
-    delivery.add_codex_thread_argument(parser)
+    codex_events.add_argument(parser)
     parser.set_defaults(func=_cmd)

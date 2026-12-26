@@ -15,6 +15,7 @@ import typing as ty
 from collections import abc
 
 from .. import handlers
+from ..harness import mailers, programs
 from ..lemon_watchers import tty_processes
 from ..log import get_logger
 from ..messages import recipient, store
@@ -37,7 +38,7 @@ def _harness_ttys() -> frozenset[str] | None:
     if listed is None:
         return None
 
-    return frozenset(tty for tty, command in listed if recipient.is_harness(command))
+    return frozenset(tty for tty, command in listed if programs.is_harness(command))
 
 
 def _alive(row: db.Notification, ttys: frozenset[str] | None, listed_at: float) -> bool | None:
@@ -61,8 +62,7 @@ class _Listing(ty.NamedTuple):
     at: float
     ttys: frozenset[str] | None
     confirmed: dict[str, tuple[db.Notification, bool | None]]
-    parked: dict[str, str]  # `recipient.parked_jobs`
-    unrun: dict[str, str]  # `recipient.unrun_codex`
+    held: dict[str, str]  # `mailers.held`
 
 
 def _confirming(row: db.Notification, listing: _Listing) -> bool:
@@ -73,8 +73,7 @@ def _confirming(row: db.Notification, listing: _Listing) -> bool:
 
 
 class Probe:
-    """Caches the `ps` listing, the parked sessions and the held Codex messages the marks come
-    from for `_TTL_SECONDS`; waiter locks are read every time.
+    """Caches the `ps` listing, and why harnesses hold messages, which the marks come from, for `_TTL_SECONDS`; waiter locks are read every time.
 
     A lemon is marked `deaf` once it has been deaf for *deaf_after* seconds of calls.
     Batch misses are confirmed with the same recipient probe as `lemon doctor`.
@@ -85,7 +84,7 @@ class Probe:
     """
 
     def __init__(self, deaf_after: float = 0.0, background: bool = False) -> None:
-        self._listing = _Listing(float("-inf"), None, {}, {}, {})
+        self._listing = _Listing(float("-inf"), None, {}, {})
         self._listing_pending = False
         self._background = background
         self._deaf_after = deaf_after
@@ -93,9 +92,7 @@ class Probe:
 
     def _list(self, rows: abc.Sequence[db.Notification], now: float) -> None:
         try:
-            listing = _Listing(
-                now, _harness_ttys(), {}, recipient.parked_jobs(), recipient.unrun_codex()
-            )
+            listing = _Listing(now, _harness_ttys(), {}, mailers.held())
             for row in rows:
                 if _confirming(row, listing):
                     listing.confirmed[row.channel] = (row, recipient.harness_alive(row))
@@ -107,9 +104,7 @@ class Probe:
 
     def _relist(self, rows: abc.Sequence[db.Notification], now: float) -> None:
         if not self._background:
-            self._listing = _Listing(
-                now, _harness_ttys(), {}, recipient.parked_jobs(), recipient.unrun_codex()
-            )
+            self._listing = _Listing(now, _harness_ttys(), {}, mailers.held())
             return
 
         if not self._listing_pending:
@@ -153,13 +148,13 @@ class Probe:
         deaf_since = {}
         for row, lemon_id, armed in candidates:
             state = recipient.classify(
+                mailers.of(row.channel),
                 row.channel,
                 row,
                 self._alive(row),
                 armed,
                 now,
-                self._listing.parked.get(row.channel, ""),
-                self._listing.unrun.get(row.channel, ""),
+                self._listing.held.get(row.channel, ""),
                 recipient.scout_failure(lemon_id),
             )
             if state.state == recipient.DEAF:

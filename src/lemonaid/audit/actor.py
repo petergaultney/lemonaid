@@ -24,12 +24,10 @@ import subprocess
 from pathlib import Path
 
 from ..brief import identity, lemon
-from ..harness import own_session
+from ..harness import own_session, programs
 from ..inbox import db, self_session
-from ..inbox.channel import channel_id
 from ..launch.restart import process
 from ..log import get_logger
-from ..messages import recipient
 
 _log = get_logger("audit.actor")
 
@@ -75,7 +73,7 @@ def _harness_channel(conn: sqlite3.Connection) -> str:
 
 def _under_harness() -> bool:
     try:
-        return any(recipient.is_harness(p.executable) for p in process.ancestry(os.getppid()))
+        return any(programs.is_harness(p.executable) for p in process.ancestry(os.getppid()))
     except (OSError, subprocess.SubprocessError) as e:
         _log.info("could not read this process's ancestry: %s", e)
         return False
@@ -105,10 +103,7 @@ def _env_channel() -> str:
         return channel
 
     harness, session_id = own_session.own(os.environ)
-    if harness == "claude":
-        return channel_id("claude", session_id)
-
-    return f"codex:{session_id}" if harness == "codex" else ""
+    return programs.named(harness).channel(session_id) if harness else ""
 
 
 def _lemon_read_only() -> tuple[str, str, str]:

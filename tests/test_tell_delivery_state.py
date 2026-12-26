@@ -11,12 +11,13 @@ import pytest
 
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
-from lemonaid.harness.claude import session_socket
+from lemonaid.harness import mailers, programs
+from lemonaid.harness.claude import mail, session_socket
 from lemonaid.harness.codex import processes as codex_processes
 from lemonaid.harness.codex import queued
 from lemonaid.inbox import db
 from lemonaid.messages import autoresume, cli, recipient, store, tell_delivery, waiter
-from lemonaid.watch import scout_failures, scout_roster
+from lemonaid.watch import push_scout, scout_failures, scout_roster
 
 
 @pytest.fixture(autouse=True)
@@ -164,17 +165,23 @@ def test_message_is_queued_even_when_it_will_not_be_read(capsys):
     [("claude", True), ("2.1.295", True), ("/opt/bin/codex", True), ("-fish", False), ("1", False)],
 )
 def test_harness_names(command, expected):
-    assert recipient.is_harness(command) is expected
+    assert programs.is_harness(command) is expected
 
 
 def test_dead_harness_outranks_an_armed_waiter():
     row = db.Notification(id=1, channel="claude:x", message="")
 
-    assert recipient.classify("claude:x", row, False, True, time.time()).state == recipient.DEAD
+    assert (
+        recipient.classify(mailers.of("claude:x"), "claude:x", row, False, True, time.time()).state
+        == recipient.DEAD
+    )
 
 
 def test_unattached_recipient_has_not_started():
-    assert recipient.classify("", None, None, False, time.time()).state == recipient.NOT_STARTED
+    assert (
+        recipient.classify(mailers.of(""), "", None, None, False, time.time()).state
+        == recipient.NOT_STARTED
+    )
 
 
 def _ps_fails(monkeypatch, returncode: int, stderr: str) -> None:
@@ -234,7 +241,10 @@ def test_other_harnesses_are_unknown_even_without_a_process():
     row = db.Notification(id=1, channel="opencode:x", message="")
 
     assert (
-        recipient.classify("opencode:x", row, False, False, time.time()).state == recipient.UNKNOWN
+        recipient.classify(
+            mailers.of("opencode:x"), "opencode:x", row, False, False, time.time()
+        ).state
+        == recipient.UNKNOWN
     )
 
 
@@ -248,7 +258,10 @@ def test_claude_stopped_at_a_question_is_asking():
         turn_at=time.time() - 6 * 3600,
     )
 
-    assert recipient.classify("claude:x", row, True, False, time.time()).state == recipient.ASKING
+    assert (
+        recipient.classify(mailers.of("claude:x"), "claude:x", row, True, False, time.time()).state
+        == recipient.ASKING
+    )
 
 
 def test_a_restored_claude_with_a_turn_left_open_is_not_asking():
@@ -261,7 +274,10 @@ def test_a_restored_claude_with_a_turn_left_open_is_not_asking():
         turn_at=time.time() - 3600,
     )
 
-    assert recipient.classify("claude:x", row, True, True, time.time()).state == recipient.LISTENING
+    assert (
+        recipient.classify(mailers.of("claude:x"), "claude:x", row, True, True, time.time()).state
+        == recipient.LISTENING
+    )
 
 
 def test_an_idle_claude_whose_scout_starts_is_listening(capsys, monkeypatch):
@@ -274,7 +290,7 @@ def test_an_idle_claude_whose_scout_starts_is_listening(capsys, monkeypatch):
         scout.enter_context(waiter.armed(store.mailbox_for_id(recipient_id)))
         return True
 
-    monkeypatch.setattr(tell_delivery.push_scout, "ensure", ensure)
+    monkeypatch.setattr(push_scout, "ensure", ensure)
 
     with scout:
         assert _tell("claude:pushed") == 0
@@ -320,18 +336,22 @@ def test_a_parked_claude_will_not_read_even_while_its_scout_holds_the_lock(capsy
 def test_parked_outranks_an_armed_waiter_and_a_listing_without_a_job_does_not():
     row = db.Notification(id=1, channel="claude:x", message="")
 
-    parked = recipient.classify("claude:x", row, True, True, time.time(), "1eb3e867")
-    listening = recipient.classify("claude:x", row, True, True, time.time(), "")
+    parked = recipient.classify(
+        mailers.of("claude:x"), "claude:x", row, True, True, time.time(), "Claude Code moved ..."
+    )
+    listening = recipient.classify(
+        mailers.of("claude:x"), "claude:x", row, True, True, time.time(), ""
+    )
 
     assert (parked.state, listening.state) == (recipient.PARKED, recipient.LISTENING)
-    assert "background job 1eb3e867" in parked.detail
+    assert parked.detail == "Claude Code moved ..."
 
 
 def test_parked_jobs_are_keyed_by_channel_and_skip_sessions_in_their_pane():
     _parked("abcd1234-1111-2222-3333-444455556666", "1eb3e867")
     _parked("ffff0000-1111-2222-3333-444455556666", "", pid=os.getppid())
 
-    assert recipient.parked_jobs() == {"claude:abcd1234": "1eb3e867"}
+    assert mail.parked() == {"claude:abcd1234": session_socket.parked_reason("1eb3e867")}
 
 
 def _codex_holds(monkeypatch, thread: str, queued_at: float) -> None:
@@ -397,8 +417,12 @@ def test_a_codex_lemon_whose_queue_drains_still_listens(
 def test_held_codex_messages_outrank_an_armed_waiter_and_none_do_not():
     row = db.Notification(id=1, channel="codex:x", message="")
 
-    held = recipient.classify("codex:x", row, True, True, time.time(), "", "Codex has held ...")
-    listening = recipient.classify("codex:x", row, True, True, time.time(), "", "")
+    held = recipient.classify(
+        mailers.of("codex:x"), "codex:x", row, True, True, time.time(), "Codex has held ..."
+    )
+    listening = recipient.classify(
+        mailers.of("codex:x"), "codex:x", row, True, True, time.time(), ""
+    )
 
     assert (held.state, held.detail) == (recipient.PARKED, "Codex has held ...")
     assert listening.state == recipient.LISTENING
@@ -412,6 +436,7 @@ def test_a_claude_whose_scout_host_is_restarting_is_listening(monkeypatch):
     row = db.Notification(id=1, channel="claude:restarting", message="", status="read")
 
     state = recipient.classify(
+        mailers.of("claude:restarting"),
         "claude:restarting",
         row,
         True,
