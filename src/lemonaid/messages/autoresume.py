@@ -13,6 +13,7 @@ from pathlib import Path
 
 from ..brief import name_clash, status
 from ..config import Config
+from ..harness import mailers
 from ..inbox import db, no_turn
 from . import recipient, revive, wake
 
@@ -24,13 +25,6 @@ ASKING = "asking"  # stopped at a question for its user: typing would answer it
 
 CHANNEL = "lemonaid:autoresume"
 
-_CLAUDE_RECOVERY = (
-    'To bring it back and move its brief, see docs/recovery.md, under "A parked Claude lemon".'
-)
-_CODEX_RECOVERY = (
-    "To make it read its messages, see docs/recovery.md, under "
-    '"A Codex lemon whose messages Codex holds".'
-)
 _NO_TURN_RECOVERY = (
     "To find out why and bring it back, see docs/recovery.md, under "
     '"A lemon whose harness starts no turn for a message".'
@@ -166,16 +160,13 @@ def post(conn: sqlite3.Connection, line: str) -> None:
 
 def respond(found: Recipient, state: recipient.State, config: Config) -> tuple[str, bool]:
     """What to tell the sender about a recipient in *state*, and whether it will now read the message."""
-    state = recipient.confirmed(found.row, state)
+    mail = mailers.of(found.row.channel)
+    state = recipient.confirmed(mail, found.row, state)
     if state.state == recipient.PARKED:
         return parked(
             found.lemon_id,
             state,
-            _NO_TURN_RECOVERY
-            if no_turn.reason(found.row)
-            else _CODEX_RECOVERY
-            if found.row.channel.startswith("codex:")
-            else _CLAUDE_RECOVERY,
+            _NO_TURN_RECOVERY if no_turn.reason(found.row) else mail.recovery if mail else "",
         ), False
 
     if state.state == recipient.GONE:

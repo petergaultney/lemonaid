@@ -17,6 +17,7 @@ import time
 from collections import abc
 
 from ..brief import attached, lemon, now_edit
+from ..harness import mailers
 from ..inbox import ended
 from ..launch.restart import state
 from ..log import get_logger
@@ -75,8 +76,7 @@ def _problem(
     status: str,
     sessions: abc.Callable[[str], abc.Set[str] | None],
     commands: abc.Callable[[str], list[str] | None] | None,
-    parked: abc.Callable[[], abc.Mapping[str, str]],
-    unrun: abc.Callable[[], abc.Mapping[str, str]],
+    held: abc.Callable[[], abc.Mapping[str, str]],
     restoring: abc.Callable[[], bool],
     host_settling: abc.Callable[[], bool],
 ) -> Problem | None:
@@ -112,13 +112,13 @@ def _problem(
         return None
 
     found_state = recipient.classify(
+        mailers.of(entry.channel),
         entry.channel,
         row,
         alive,
         recipient.armed(store.mailbox_for_id(lemon_id), host_settling()),
         time.time(),
-        parked().get(entry.channel, ""),
-        unrun().get(entry.channel, ""),
+        held().get(entry.channel, ""),
         recipient.scout_failure(lemon_id),
     )
     if found_state.state in (recipient.DEAF, recipient.PARKED):
@@ -145,8 +145,7 @@ def probe(
 
     sessions = functools.cache(sessions or briefs_orphans.live_sessions)
     listing = functools.cache(recipient.tty_commands)
-    parked = functools.cache(recipient.parked_jobs)
-    unrun = functools.cache(recipient.unrun_codex)
+    held = functools.cache(mailers.held)
     restoring = functools.cache(auto.running)
     host_settling = functools.cache(scout_roster.host_settling)
     attached.claim_pending(conn)
@@ -175,8 +174,7 @@ def probe(
                 status,
                 sessions,
                 commands if len(statuses) > 1 else None,
-                parked,
-                unrun,
+                held,
                 restoring,
                 host_settling,
             )

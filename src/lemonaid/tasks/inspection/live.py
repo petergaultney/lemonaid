@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ... import brief
 from ...config import load_config
+from ...harness import mailers
 from ...lemon_facts import facts
 from ...lemon_watchers import owners
 from ...lineage import links
@@ -52,7 +53,7 @@ def lemons(conn: sqlite3.Connection) -> dict[str, facts.Facts]:
     """What lemonaid sees about every lemon with an attached brief, by Lemon-ID."""
     window = load_config().messages.autoresume_window
     running, waiters, commands = owners.running(), registry.by_lemon(), recipient.tty_commands()
-    parked, unrun = recipient.parked_jobs(), recipient.unrun_codex()
+    held = mailers.held()
     found: dict[str, facts.Facts] = {}
     for entry in brief.attached.everything(conn):
         if not entry.channel:
@@ -72,8 +73,7 @@ def lemons(conn: sqlite3.Connection) -> dict[str, facts.Facts]:
             running,
             waiters(entry.channel),
             commands,
-            parked,
-            unrun,
+            held,
         )
     return found
 

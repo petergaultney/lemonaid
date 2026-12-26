@@ -14,6 +14,7 @@ import typing as ty
 
 from .. import brief
 from ..config import load_config
+from ..harness import mailers
 from ..inbox import db
 from ..lemon_watchers import owners
 from ..lineage import links
@@ -132,7 +133,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
         gathered, skipped = [], []
         running, attachment = owners.running(), brief.lemon.finder(conn)
         waiters, commands = registry.by_lemon(), recipient.tty_commands()
-        parked, unrun = recipient.parked_jobs(), recipient.unrun_codex()
+        held = mailers.held()
         for lemon_id in ids:
             try:
                 found = attachment(lemon_id)
@@ -149,8 +150,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
                     running,
                     waiters(found.channel),
                     commands,
-                    parked,
-                    unrun,
+                    held,
                 )
             )
 

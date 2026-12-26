@@ -15,14 +15,9 @@ from collections import abc
 from pathlib import Path
 
 from .. import handlers, process_table
-from ..harness import resumable
-from ..harness.claude import session_socket
-from ..harness.codex import channels as codex_channels
-from ..harness.codex import daemon_setup, processes, queued
-from ..harness.codex import turns as codex_turns
-from ..harness.openclaw import sessions
+from ..harness import mailers, resumable
+from ..harness.mail import Mail
 from ..inbox import db, no_turn, turns, unreachable
-from ..inbox.channel import channel_id
 from ..lemon_watchers import owners
 from ..watch import scout_failures, scout_roster
 from . import waiter
@@ -36,7 +31,7 @@ DEAF = "deaf"
 DEAD = "dead"
 MOVED = "moved"  # its harness runs, but not on the terminal its row records
 GONE = "gone"  # its harness no longer has the conversation
-PARKED = "parked"  # a background job runs its Claude conversation, or Codex holds its messages
+PARKED = "parked"  # its harness runs but holds its messages (`Mail.held`)
 
 UNREAD = frozenset({ASKING, DEAF, DEAD, GONE, PARKED})
 
@@ -124,45 +119,6 @@ def harness_alive(
     return any(is_harness(command) for command in running)
 
 
-def parked_jobs() -> dict[str, str]:
-    """The background job of each parked Claude lemon, by channel."""
-    return {
-        channel_id("claude", entry.session_id): entry.parked_job
-        for entry in session_socket.live()
-        if entry.parked_job and entry.session_id
-    }
-
-
-def unrun_codex() -> dict[str, str]:
-    """Why each Codex lemon will not read what Codex holds in its queue, by channel.
-
-    Only a thread that a Codex process has open counts. No process runs one that none
-    has open, so it is `dead`, and resuming it starts its turns.
-    """
-    now = time.time()
-    held = queued.held(daemon_setup.codex_home())
-    with db.connect() as conn:
-        rows = {
-            thread: row
-            for thread in held
-            if (row := db.get_by_channel(conn, codex_channels.channel(thread), unread_only=False))
-        }
-    reasons = {
-        row.channel: reason
-        for thread, row in rows.items()
-        if (reason := queued.unrun(held[thread], codex_turns.last_end(row), now))
-    }
-    open_threads = processes.open_threads() if reasons else None
-    if not open_threads:
-        return {}
-
-    return {
-        rows[thread].channel: reasons[rows[thread].channel]
-        for thread in rows
-        if rows[thread].channel in reasons and thread in open_threads
-    }
-
-
 def ended(row: db.Notification | None) -> State | None:
     """The state of a recipient nothing can bring back, which needs no delivery service started
     for it, or None."""
@@ -173,31 +129,29 @@ def ended(row: db.Notification | None) -> State | None:
 
 
 def classify(
+    mail: Mail | None,
     channel: str,
     row: db.Notification | None,
     alive: bool | None,
     armed: bool,
     now: float,
-    parked: str = "",
-    unrun: str = "",
+    held: str = "",
     scout_failure: str = "",
 ) -> State:
     """The recipient's state, from facts already gathered.
 
-    *alive* is None when the terminal can't be checked; *armed* is whether a
-    waiter holds the recipient's mailbox lock; *parked* is the background job
-    holding its conversation (see `parked_jobs`), and *unrun* why Codex starts
-    no turn from the messages it holds for it (see `unrun_codex`), and *scout_failure*
-    why its push scout keeps failing (see `scout_failure`). A parked
-    lemon's scout may still hold the lock for a moment, and a Codex lemon's
-    scout holds it while Codex holds its messages, so both outrank *armed*.
-    *unrun* also outranks the row's turn: Codex's hooks say no turn is open. A message the
-    row records as having started no turn (`inbox.no_turn`) counts as *unrun* too.
+    *mail* is its harness's (`mailers.of`). *alive* is None when the terminal can't be
+    checked; *armed* is whether a waiter holds the recipient's mailbox lock; *held* is why
+    its harness won't give it its messages (`Mail.held`), and *scout_failure* why its push
+    scout keeps failing (see `scout_failure`). A scout may hold the lock of a lemon whose
+    messages are held, so *held* outranks *armed*. It also outranks the row's turn, since
+    the harness says no turn is open. A message the row records as having started no turn
+    (`inbox.no_turn`) counts as *held* too.
     """
     if not channel:
         return State(NOT_STARTED, "it reads its mailbox when it starts")
 
-    if not channel.startswith(("claude:", "codex:", sessions.PREFIX)):
+    if mail is None:
         return State(UNKNOWN, "lemonaid can't tell whether this harness reads its mailbox")
 
     if gone := ended(row):
@@ -206,19 +160,11 @@ def classify(
     if row is None or alive is False:
         return State(DEAD, "its harness is not running")
 
-    if parked:
-        return State(PARKED, session_socket.parked_reason(parked))
-
-    if unrun := unrun or no_turn.reason(row):
-        return State(PARKED, unrun)
+    if held := held or no_turn.reason(row):
+        return State(PARKED, held)
 
     if turns.mid_turn(row, now):
-        detail = (
-            "the delivery service queues messages into its Codex thread"
-            if channel.startswith("codex:")
-            else "it reads its mailbox when this turn ends"
-        )
-        return State(MID_TURN, detail)
+        return State(MID_TURN, mail.mid_turn)
 
     if row.asks:  # however old: it may have sat at a permission prompt for hours
         return State(ASKING, "it stopped mid-turn to ask its user something")
@@ -229,23 +175,18 @@ def classify(
     if armed:
         return State(LISTENING, "its mailbox waiter is armed")
 
-    detail = (
-        "it is idle with no mailbox waiter to start a turn from queued messages"
-        if channel.startswith("codex:")
-        else "it is idle with no mailbox waiter"
-    )
-    return State(DEAF, detail)
+    return State(DEAF, mail.unarmed)
 
 
-def confirmed(row: db.Notification, state: State) -> State:
+def confirmed(mail: Mail | None, row: db.Notification, state: State) -> State:
     """*state*, checked against the lemon's own process before acting on it.
 
     `harness_alive` judges by the row's tty, and ttys are reused: a lemon called
     deaf may have exited with another lemon now on its terminal, and one called
     dead may be running on a terminal its row doesn't record yet.
     """
-    if state.state not in (DEAF, DEAD) or row.channel.startswith(sessions.PREFIX):
-        return state  # an OpenClaw session runs in its gateway, on no terminal
+    if state.state not in (DEAF, DEAD) or (mail is not None and not mail.on_terminal):
+        return state
 
     running = owners.running()
     if running is None:
@@ -282,17 +223,18 @@ def armed(mailbox: Path, host_settling: bool) -> bool:
 
 
 def probe(channel: str, row: db.Notification | None, mailbox: Path) -> State:
+    mail = mailers.of(channel)
     if not channel:
-        return classify(channel, row, None, False, time.time())
+        return classify(mail, channel, row, None, False, time.time())
 
     return classify(
+        mail,
         channel,
         row,
         harness_alive(row) if row is not None else False,
         armed(mailbox, scout_roster.host_settling()),
         time.time(),
-        parked_jobs().get(channel, "") if channel.startswith("claude:") else "",
-        unrun_codex().get(channel, "") if channel.startswith("codex:") else "",
+        mail.held().get(channel, "") if mail is not None else "",
         scout_failure(mailbox.name),  # a mailbox is named by its Lemon-ID
     )
 

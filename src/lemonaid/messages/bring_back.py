@@ -17,6 +17,7 @@ from pathlib import Path
 from .. import brief
 from ..brief import archive, archived_channel
 from ..config import Config
+from ..harness import mailers
 from ..inbox import db, ended, transcript
 from ..log import get_logger
 from ..places import audit
@@ -198,7 +199,9 @@ def _resume(
         )
 
     mailbox = store.mailbox_for_id(lemon_id)
-    state = recipient.confirmed(row, recipient.probe(found.channel, row, mailbox))
+    state = recipient.confirmed(
+        mailers.of(row.channel), row, recipient.probe(found.channel, row, mailbox)
+    )
     if state.state in _NOTHING_TO_DO:
         return Resumed(
             lemon_id,

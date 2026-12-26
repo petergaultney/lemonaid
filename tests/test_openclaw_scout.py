@@ -10,6 +10,7 @@ import lemonaid.watch.cli
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
 from lemonaid.front_end import openclaw_chat
+from lemonaid.harness import mailers
 from lemonaid.harness.openclaw import run_records, sessions
 from lemonaid.inbox import db, no_turn
 from lemonaid.messages import cli, recipient, store, tell_delivery, waiter
@@ -77,10 +78,10 @@ def test_an_openclaw_lemon_without_a_scout_is_deaf_not_dead():
         row = db.get_by_channel(conn, CHANNEL, unread_only=False)
     assert row is not None
 
-    state = recipient.classify(CHANNEL, row, None, False, 0.0)
+    state = recipient.classify(mailers.of(CHANNEL), CHANNEL, row, None, False, 0.0)
 
     assert state.state == recipient.DEAF
-    assert recipient.confirmed(row, state) == state
+    assert recipient.confirmed(mailers.of(CHANNEL), row, state) == state
 
 
 def test_tell_to_a_lemon_whose_message_started_no_turn_says_why_and_how_to_recover(

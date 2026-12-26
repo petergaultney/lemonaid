@@ -7,6 +7,8 @@ import pytest
 
 from lemonaid.brief import attached, identity
 from lemonaid.brief import store as brief_store
+from lemonaid.harness import mailers
+from lemonaid.harness.claude import session_socket
 from lemonaid.inbox import db
 from lemonaid.lemon_facts import cli
 from lemonaid.lineage import links
@@ -125,7 +127,9 @@ def test_a_lemon_asking_its_user_is_not_listed(capsys, monkeypatch):
 
 def test_a_parked_child_is_listed_with_its_job_although_its_waiter_is_armed(capsys, monkeypatch):
     monkeypatch.setattr(recipient, "_tty_commands", lambda tty: ["claude"])
-    monkeypatch.setattr(recipient, "parked_jobs", lambda: {"claude:parked": "1eb3e867"})
+    monkeypatch.setattr(
+        mailers, "held", lambda: {"claude:parked": session_socket.parked_reason("1eb3e867")}
+    )
     lemon_id = _child("parked", "claude:parked", "Status: review")
 
     with waiter.armed(store.mailbox_for_id(lemon_id)):
@@ -140,7 +144,7 @@ def test_a_codex_child_whose_messages_codex_holds_is_listed_although_its_waiter_
 ):
     monkeypatch.setattr(recipient, "_tty_commands", lambda tty: ["codex"])
     held = "Codex has held a queued message for 3 minutes on an idle thread and started no turn"
-    monkeypatch.setattr(recipient, "unrun_codex", lambda: {"codex:held": held})
+    monkeypatch.setattr(mailers, "held", lambda: {"codex:held": held})
     lemon_id = _child("held", "codex:held", "Status: review")
 
     with waiter.armed(store.mailbox_for_id(lemon_id)):
