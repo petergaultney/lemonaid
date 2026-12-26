@@ -108,6 +108,7 @@ def test_the_page_gets_each_comment_or_the_threads_text_when_the_plugin_gives_no
             "plugin": "marj",
             "span": [0, 1],
             "resolved": True,
+            "resolvable": False,
             "comments": [
                 {
                     "author": "Mo (Author)",
@@ -122,6 +123,7 @@ def test_the_page_gets_each_comment_or_the_threads_text_when_the_plugin_gives_no
             "plugin": "fake",
             "span": None,
             "resolved": False,
+            "resolvable": False,
             "comments": [{"author": "Ada", "at": "", "by": "", "body": "Ada: why?"}],
         },
     ]
