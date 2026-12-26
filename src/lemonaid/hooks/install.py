@@ -30,14 +30,14 @@ Codex trusts a hook by a hash of it (`[hooks.state]` in its `config.toml`), so a
 adds or changes runs only once it is trusted again in Codex's `/hooks`.
 """
 
-import os
 import shlex
 import typing as ty
 from pathlib import Path
 
 from ..harness.claude import install_hooks
+from . import harness_hooks, harnesses
 
-HARNESSES = ("claude", "codex")
+HARNESSES = tuple(harnesses.ALL)
 
 
 def _ungated_script(harness: str) -> str:
@@ -88,13 +88,6 @@ def previous_own_change_command(harness: str) -> str:
     return f"sh -c {shlex.quote(script)}"
 
 
-_CLAUDE_INBOX = (
-    ("SessionStart", install_hooks.REGISTER_COMMAND, "register"),
-    ("UserPromptSubmit", install_hooks.SUBMIT_COMMAND, "working"),
-    ("Stop", install_hooks.NOTIFY_COMMAND, "needs-you"),
-    ("PermissionRequest", install_hooks.NOTIFY_COMMAND, "needs-you"),
-    ("Notification", install_hooks.NOTIFY_COMMAND, "needs-you"),
-)
 _MATCHERS = {"PermissionRequest": "AskUserQuestion", "Notification": "permission_prompt"}
 _PURPOSES = {
     "register": "add each session to the inbox when it starts",
@@ -108,131 +101,27 @@ _PURPOSES = {
     "turn": "record a lemon's turns and what it is doing",
 }
 
-_CODEX_TURN_COMMAND = "lemonaid codex turn"
-_CODEX_TOOL_USED_COMMAND = "lemonaid codex tool-used"  # before the turn hook took its place
-SESSION_END_CODEX = "lemonaid codex session-end"
-
-
-def stop_command(harness: str) -> str:
-    return (
-        install_hooks.WAITER_CHECK_COMMAND
-        if harness == "claude"
-        else f"lemonaid hooks stop --harness {harness}"
-    )
-
 
 def session_start_command(harness: str) -> str:
     return f"lemonaid hooks session-start --harness {harness}"
 
 
-def session_end_command(harness: str) -> str:
-    return install_hooks.SESSION_END_COMMAND if harness == "claude" else SESSION_END_CODEX
-
-
-def docs_command(harness: str) -> str:
-    return f"lemonaid hooks docs --harness {harness}"
-
-
-def docs_created_command() -> str:
-    """Claude's PostToolUse docs hook, which starts lemonaid only for a Write that created
-    a file."""
-    script = "; ".join(
-        [
-            "d=$(cat)",
-            'case "$d" in *\'"type":"create"\'*) ;; *) exit 0 ;; esac',
-            f'printf "%s" "$d" | exec {docs_command("claude")}',
-        ]
-    )
-    return f"sh -c {shlex.quote(script)}"
-
-
-def status_message(name: str) -> str:
-    """How Codex titles lemonaid's handler *name* in `/hooks`."""
-    return f"lemonaid: {name}"
-
-
-def _handler_fields(harness: str, event: str, name: str) -> dict[str, object]:
-    """Codex titles a hook in `/hooks`, and while it runs, by its `statusMessage`."""
-    # None clears `async` from a docs hook an earlier install made async: it delivers now.
-    waits = {"async": True if name == "turn" else None} if name in ("turn", "docs") else {}
-    if harness != "codex":
-        return waits
-
-    return {
-        "statusMessage": status_message(name),
-        **({"additionalContextLimit": 0} if event == "SessionStart" or name == "docs" else {}),
-        **({"timeout": 3} if event == "SessionEnd" else {}),  # Codex's longest; 1s by default
-        **waits,
-    }
-
-
-def hooks(harness: str) -> list[tuple[str, str, str]]:
-    """(event, command, name) for every hook lemonaid installs in `harness`."""
+def hooks(harness: harness_hooks.HarnessHooks) -> list[harness_hooks.Hook]:
+    """Every hook lemonaid installs in *harness*."""
+    name = harness.name
     return [
-        *(_CLAUDE_INBOX if harness == "claude" else ()),
-        ("PreToolUse", own_change_command(harness), "own-change"),
-        ("PostToolUse", own_change_command(harness), "own-change"),
-        ("Stop", stop_command(harness), "stop"),
-        ("SessionStart", session_start_command(harness), "session-start"),
-        ("SessionEnd", session_end_command(harness), "session-end"),
+        *harness.inbox,
+        ("PreToolUse", own_change_command(name), "own-change"),
+        ("PostToolUse", own_change_command(name), "own-change"),
+        ("Stop", harness.stop, "stop"),
+        ("SessionStart", session_start_command(name), "session-start"),
+        ("SessionEnd", harness.session_end, "session-end"),
         *(
-            (event, docs_command(harness), "docs")
+            (event, harness_hooks.docs_command(name), "docs")
             for event in ("SessionStart", "PreToolUse", "UserPromptSubmit")
         ),
-        *([("PostToolUse", docs_created_command(), "docs")] if harness == "claude" else []),
-        *(
-            [
-                (event, _CODEX_TURN_COMMAND, "turn")
-                for event in (
-                    "UserPromptSubmit",
-                    "PreToolUse",
-                    "PostToolUse",
-                    "Interrupt",
-                    "PostModelRequest",
-                )
-            ]
-            if harness == "codex"
-            else []
-        ),
+        *harness.own,
     ]
-
-
-def settings_path(harness: str) -> Path:
-    if harness == "claude":
-        return install_hooks.settings_path()
-
-    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "hooks.json"
-
-
-_LEGACY_OWN_EDIT_COMMAND = "sh -c " + shlex.quote(
-    "; ".join(
-        [
-            "d=$(cat)",
-            'v() { printf "%s" "$d" | tr ",{" "\\n\\n" | '
-            'sed -n "s/^ *\\"$1\\" *: *\\"\\([^\\"]*\\)\\".*/\\1/p" | sort -u; }',
-            "s=$(v session_id)",
-            '[ -n "$s" ] && [ -d "${TMPDIR:-/tmp}/watch-doc/own/claude-$s" ] || exit 0',
-            'case "$(v file_path)" in *.md*) ;; *) exit 0 ;; esac',
-            'printf "%s" "$d" | exec lemonaid claude own-edit',
-        ]
-    )
-)
-# What `lemonaid claude hooks --own-edits` installed before 0.110: Edit and Write only.
-
-
-def _without_legacy(path: Path, dry_run: bool) -> ty.Iterator[str]:
-    for event in ("PreToolUse", "PostToolUse"):
-        settings = install_hooks.load(path)
-        if not install_hooks.has_command(
-            settings.get("hooks", {}).get(event, []), _LEGACY_OWN_EDIT_COMMAND
-        ):
-            continue
-
-        yield (
-            f"would remove the Edit/Write-only own-edit {event} hook from {path}"
-            if dry_run
-            else install_hooks.uninstall(event, _LEGACY_OWN_EDIT_COMMAND, path)
-        )
 
 
 def install(
@@ -242,14 +131,15 @@ def install(
     events: ty.Collection[str] = (),
 ) -> list[str]:
     """Add lemonaid's hooks (only those for `events`, when given); the lines to print."""
-    path = path or settings_path(harness)
+    target = harnesses.ALL[harness]
+    path = path or target.settings_path()
     migrated = []
     for previous, event in (
         (command, event)
         for command in (
             previous_own_change_command(harness),
             f"sh -c {shlex.quote(_ungated_script(harness))}",
-            *([_CODEX_TOOL_USED_COMMAND] if harness == "codex" else []),
+            *target.replaced,
         )
         for event in ("PreToolUse", "PostToolUse")
     ):
@@ -263,7 +153,7 @@ def install(
             )
     return [
         *migrated,
-        *(_without_legacy(path, dry_run) if harness == "claude" else []),
+        *target.remove_older(path, dry_run),
         *(
             install_hooks.install(
                 event,
@@ -271,20 +161,21 @@ def install(
                 path,
                 dry_run,
                 matcher=_MATCHERS.get(event, ""),
-                fields=_handler_fields(harness, event, name),
+                fields=target.fields(event, name),
                 purpose=_PURPOSES[name],
-                keep_scope=(event, command, name) not in _CLAUDE_INBOX,
+                keep_scope=(event, command, name) not in target.inbox,
             )
-            for event, command, name in hooks(harness)
+            for event, command, name in hooks(target)
             if not events or event in events
         ),
     ]
 
 
 def uninstall(harness: str, path: Path | None = None, events: ty.Collection[str] = ()) -> list[str]:
-    path = path or settings_path(harness)
+    target = harnesses.ALL[harness]
+    path = path or target.settings_path()
     return [
         install_hooks.uninstall(event, command, path)
-        for event, command, _ in hooks(harness)
+        for event, command, _ in hooks(target)
         if not events or event in events
     ]
