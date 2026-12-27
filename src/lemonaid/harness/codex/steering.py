@@ -46,7 +46,7 @@ def address(thread: str) -> str:
     terminal shows it on a daemon.
 
     lemonaid starts a hosted lemon's terminal as `codex --remote unix://... resume
-    <thread>` (`launch/hosted.py`), so its command line names both.
+    <thread>` (`launch/codex_hosted.py`), so its command line names both.
     """
     try:
         rows = process_table.listing("args", timeout=_PS_TIMEOUT)

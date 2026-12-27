@@ -14,7 +14,7 @@ from ...harness.codex import daemon
 from ...inbox import db
 from ...restore import carried, launch
 from ...watch import registry
-from .. import command, hosted
+from .. import codex_hosted, command
 from . import native, pane, process, state
 
 PROMPT = (
@@ -120,7 +120,7 @@ def build(
             "The configured resume command cannot resume here with restart instructions"
         )
     if onto_daemon:
-        hosted.require_trust(planned.line, Path(planned.cwd), interactive)
+        codex_hosted.require_trust(planned.line, Path(planned.cwd), interactive)
     caller = process.ancestry(os.getpid())
     own_chain = caller[: caller.index(source)] if source in caller else []
     waiters = registry.mine(row.channel)

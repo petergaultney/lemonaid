@@ -5,7 +5,7 @@ whatever terminal that lemon runs in.
 
 A Codex lemon on Codex's shared daemon runs its hooks in the daemon's environment, not
 its launcher's, so the launcher records the token against the thread it created
-(`launch/hosted.py`) and the hooks read it from there.
+(`launch/codex_hosted.py`) and the hooks read it from there.
 """
 
 import os

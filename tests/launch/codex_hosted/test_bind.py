@@ -3,7 +3,7 @@ from pathlib import Path
 
 from lemonaid import launch_token, untracked
 from lemonaid.inbox import db
-from lemonaid.launch import command, hosted
+from lemonaid.launch import codex_hosted, command
 
 
 def test_the_line_resumes_the_thread_created_with_its_settings(monkeypatch):
@@ -13,8 +13,8 @@ def test_the_line_resumes_the_thread_created_with_its_settings(monkeypatch):
         created.append((address, start, name))
         return "thread-1", start
 
-    monkeypatch.setattr(hosted.daemon, "create_thread", create)
-    line = hosted.bind(
+    monkeypatch.setattr(codex_hosted.daemon, "create_thread", create)
+    line = codex_hosted.bind(
         "codex --remote unix:// -m small",
         command.codex_flags(None, [Path("/roots")]),
         Path("/w"),
@@ -44,10 +44,10 @@ def test_the_line_resumes_the_thread_created_with_its_settings(monkeypatch):
 
 def test_an_untracked_launch_marks_its_thread_before_the_terminal_starts(monkeypatch):
     monkeypatch.setattr(
-        hosted.daemon, "create_thread", lambda address, start, name: ("thread-u", start)
+        codex_hosted.daemon, "create_thread", lambda address, start, name: ("thread-u", start)
     )
 
-    hosted.bind("codex --remote unix://", [], Path("/w"), "", "", False)
+    codex_hosted.bind("codex --remote unix://", [], Path("/w"), "", "", False)
 
     with db.connect() as conn:
         assert untracked.is_marked(conn, "codex:thread-u")
@@ -56,12 +56,12 @@ def test_an_untracked_launch_marks_its_thread_before_the_terminal_starts(monkeyp
 def test_a_wrapped_line_keeps_its_wrapper_and_gives_the_daemon_only_codex_s_flags(monkeypatch):
     starts = []
     monkeypatch.setattr(
-        hosted.daemon,
+        codex_hosted.daemon,
         "create_thread",
         lambda address, start, name: (starts.append(start) or "t2", start),
     )
 
-    line = hosted.bind(
+    line = codex_hosted.bind(
         "env -u P codex --remote=unix:///s.sock -m small", [], Path("/w"), "", "", True
     )
 
@@ -81,19 +81,21 @@ def test_a_wrapped_line_keeps_its_wrapper_and_gives_the_daemon_only_codex_s_flag
 
 def test_a_sandbox_the_daemon_chose_goes_on_the_line_for_the_terminal_s_turns(monkeypatch):
     monkeypatch.setattr(
-        hosted.daemon,
+        codex_hosted.daemon,
         "create_thread",
         lambda address, start, name: ("t3", {**start, "sandbox": "workspace-write"}),
     )
 
-    line = hosted.bind("codex --remote unix://", [], Path("/w"), "", "", True)
+    line = codex_hosted.bind("codex --remote unix://", [], Path("/w"), "", "", True)
 
     assert shlex.split(line)[-4:] == ["--sandbox", "workspace-write", "resume", "t3"]
 
 
 def test_a_line_s_own_sandbox_is_not_repeated(monkeypatch):
-    monkeypatch.setattr(hosted.daemon, "create_thread", lambda address, start, name: ("t4", start))
+    monkeypatch.setattr(
+        codex_hosted.daemon, "create_thread", lambda address, start, name: ("t4", start)
+    )
 
-    line = hosted.bind("codex --remote unix:// -s read-only", [], Path("/w"), "", "", True)
+    line = codex_hosted.bind("codex --remote unix:// -s read-only", [], Path("/w"), "", "", True)
 
     assert shlex.split(line) == ["codex", "--remote", "unix://", "-s", "read-only", "resume", "t4"]

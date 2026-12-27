@@ -13,10 +13,10 @@ from ..harness.claude import launch_args
 from ..harness.codex import daemon, location, processes
 from ..inbox import db
 from ..log import get_logger
-from . import hosted
+from . import codex_hosted
 from .restart import native
 
-_log = get_logger("launch.hosted_stop")
+_log = get_logger("launch.codex_hosted_stop")
 
 _PREFIX = "codex:"
 
@@ -27,7 +27,7 @@ def _address(thread: str, terminal: int | None) -> str:
     argv = (launch_args.argv(terminal) if terminal else []) or native.recorded_argv(
         _PREFIX + thread
     )
-    return hosted.address(shlex.join(argv)) or daemon.SCHEME
+    return codex_hosted.address(shlex.join(argv)) or daemon.SCHEME
 
 
 def find(rows: abc.Iterable[db.Notification]) -> dict[str, str]:

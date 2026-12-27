@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.launch import hosted
+from lemonaid.launch import codex_hosted
 
 
 def test_a_line_s_flags_become_the_daemon_s_thread_settings():
@@ -23,7 +23,7 @@ def test_a_line_s_flags_become_the_daemon_s_thread_settings():
         "workspace-write",
         "--no-alt-screen",
     ]
-    assert hosted.start_params(words, Path("/w")) == {
+    assert codex_hosted.start_params(words, Path("/w")) == {
         "cwd": "/w",
         "model": "gpt-6.2-sol",
         "sandbox": "workspace-write",
@@ -37,11 +37,11 @@ def test_a_line_s_flags_become_the_daemon_s_thread_settings():
 
 
 def test_a_value_that_isn_t_toml_is_passed_as_the_string_codex_would_read():
-    assert hosted.start_params(["codex", "-c", "model=gpt-x"], Path("/w"))["config"] == {
+    assert codex_hosted.start_params(["codex", "-c", "model=gpt-x"], Path("/w"))["config"] == {
         "model": "gpt-x"
     }
 
 
 def test_a_flag_the_daemon_can_t_take_is_refused_rather_than_dropped():
     with pytest.raises(ValueError, match="--no-daemon"):
-        hosted.start_params(["codex", "--remote", "unix://", "--no-daemon"], Path("/w"))
+        codex_hosted.start_params(["codex", "--remote", "unix://", "--no-daemon"], Path("/w"))

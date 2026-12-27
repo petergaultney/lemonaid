@@ -14,7 +14,7 @@ from collections import abc
 from pathlib import Path
 
 from ..front_end import tmux
-from ..launch import hosted_stop
+from ..launch import codex_hosted_stop
 from ..log import get_logger
 from . import escape, hooks, inbox_cleanup, ownership, windows
 
@@ -54,7 +54,7 @@ def _release_commands(places: abc.Sequence[ownership.Place], log: str) -> list[s
 
 
 def _interrupt_commands(hosted: abc.Mapping[str, str], log: str) -> list[str]:
-    """Interrupt each hosted thread ({thread: daemon address}) on its daemon; see `hosted_stop`."""
+    """Interrupt each hosted thread ({thread: daemon address}) on its daemon; see `codex_hosted_stop`."""
     return [
         shlex.join(
             [sys.executable, "-m", "lemonaid", "codex", "interrupt", thread, "--address", address]
@@ -174,7 +174,7 @@ def toss(
         return error
 
     snapshot = inbox_cleanup.capture(session, places, partial)
-    hosted = hosted_stop.find(inbox_cleanup.rows(snapshot))
+    hosted = codex_hosted_stop.find(inbox_cleanup.rows(snapshot))
 
     # The caller's own window is left to the reaper: closing it here would end
     # this process before the directory is released.

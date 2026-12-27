@@ -2,7 +2,7 @@
 
 A lemon hosted there runs its thread in the daemon, not in its terminal's process, so its
 hooks run under the daemon and carry no pane of their own. lemonaid therefore creates
-the thread itself and has the terminal resume it by ID (`launch/hosted.py`); the
+the thread itself and has the terminal resume it by ID (`launch/codex_hosted.py`); the
 terminal's command line then names the thread it shows.
 
 Nothing here stops or restarts the daemon: other lemons and the app share it.
