@@ -20,6 +20,7 @@ import lemonaid.front_end.wezterm.cli
 import lemonaid.groups.cli
 import lemonaid.grove.cli
 import lemonaid.harness.claude.cli
+import lemonaid.harness.claude.resume
 import lemonaid.harness.codex.cli
 import lemonaid.harness.codex.service
 import lemonaid.harness.openclaw.cli
@@ -55,7 +56,6 @@ import lemonaid.watch.wait_cli
 
 from . import errors, for_lemons, go, inbox
 from .config import ensure_config_exists, get_config_path
-from .harness import claude
 from .launch import passthrough
 
 
@@ -223,7 +223,7 @@ def main() -> None:
     # Forward `lemonaid claude --flag ...` to the real claude CLI.
     # Argparse can't forward unknown flags through a subparser, so this
     # intercepts before parse_args when the first arg after "claude" is a flag.
-    claude.resume.maybe_intercept(sys.argv[1:])
+    lemonaid.harness.claude.resume.maybe_intercept(sys.argv[1:])
 
     argv = lemonaid.messages.mailbox_command.canonical(sys.argv[1:])
     args = passthrough.parse_args(parser, argv)
