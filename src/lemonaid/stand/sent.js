@@ -43,7 +43,20 @@
     return whole.length > start.length && whole.startsWith(start);
   };
   const said = entries => entries.filter(e => e.role === "user" || e.role === "other");
-  const matching = (text, entries, exact = false) => said(entries).filter(e => holds(e.text, text, exact)).length;
+  // A send of files alone has no text to find in the record, so it is the record that names the
+  // same files, in order: by upload id where both sides have one, since a name can be reused, else
+  // by name. An exact record has no caption either.
+  const fileNames = e => [...(e.files || []).map(([name, , id]) => ({name, id})), ...withoutAttached(e.text).files];
+  const sameFiles = (e, files, exact) => {
+    const had = fileNames(e);
+    const same = had.length === files.length
+      && had.every((f, i) => f.name === files[i].name && (!f.id || !files[i].id || f.id === files[i].id));
+    return same && (!exact || !squeezed(withoutAttached(e.text).text.replace(mailHeader, "")));
+  };
+  const recordsSend = (e, p, exact = false) =>
+    p.text.trim() ? holds(e.text, p.text, exact) : Boolean(p.files && p.files.length) && sameFiles(e, p.files, exact);
+  const matching = (text, entries, exact = false, files = []) =>
+    said(entries).filter(e => recordsSend(e, {text, files}, exact)).length;
   // Each pending send ({text, seen}, oldest first) takes the first record holding its text after
   // the *seen* that already did when it was sent, and each record is taken once: a record taken by
   // one send counts toward the *seen* of each later send it also holds, so the later one waits
@@ -54,7 +67,7 @@
     const records = said(entries);
     const exact = p => Boolean(p.sending || p.check);
     const counted = p => exact(p) ? "exactly" : "seen";
-    const holding = p => records.flatMap((e, i) => holds(e.text, p.text, exact(p)) ? [i] : []);
+    const holding = p => records.flatMap((e, i) => recordsSend(e, p, exact(p)) ? [i] : []);
     const left = pending.map(p => ({...p, seen: p.seen ?? 0, exactly: p.exactly ?? p.seen ?? 0}));
     return left.filter((p, at) => {
       const taken = holding(p)[p[counted(p)]];
