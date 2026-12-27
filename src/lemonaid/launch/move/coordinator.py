@@ -13,17 +13,15 @@ from pathlib import Path
 
 from ...config import Config, load_config
 from ...front_end import pick
-from ...harness.claude import trust
-from ...harness.codex import channels, daemon
 from ...inbox import db
 from ...watch import registry, stopping
-from .. import codex_hosted, command
+from .. import command, harness_launches
+from ..harness_launch import SharedServer
 from ..restart import native, process, state
 from . import planning
 from .destination import Destination
 
 _REGISTER_SECONDS = 30  # a new window starts a shell before the harness
-_UNLOAD_SECONDS = 120  # Codex's daemon lets a thread go a minute after its last terminal
 
 
 class _Stopped(ValueError):
@@ -69,20 +67,17 @@ def _moved_row(plan: dict) -> db.Notification:
     return row
 
 
-def _rehost(plan: dict, config: Config) -> None:
-    """Load the lemon's thread on Codex's shared daemon in its new directory.
+def _rehost(server: SharedServer, plan: dict, config: Config) -> None:
+    """Load the lemon's session on its harness's shared *server* in its new directory.
 
-    The daemon keeps a thread's directory while it holds the thread, and lets it go
-    about a minute after its last terminal leaves; only then can it take a new one.
+    The server keeps a session's directory while it holds the session; only once it lets
+    go can the session take a new one.
     """
-    address = codex_hosted.address(plan["line"])
-    thread = channels.thread(plan["channel"])
     try:
-        daemon.wait_unloaded(address, thread, _UNLOAD_SECONDS)
-        cwd = Path(plan["cwd"])
-        writable = command.codex_writable_roots(config.tmux_session)
-        codex_hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
-    except (daemon.Unreachable, ValueError) as error:
+        server.released(plan["line"], plan["channel"])
+        writable = command.writable_roots(config.tmux_session)
+        server.load(plan["line"], writable, Path(plan["cwd"]))
+    except ValueError as error:
         raise _Stopped(str(error)) from error
 
 
@@ -95,7 +90,7 @@ def _execute(token: str, plan: dict) -> None:
         raise ValueError(f"lemonaid can't start a lemon in {destination.front_end}")
 
     if plan["claude_trust"]:
-        trust.grant(Path(destination.directory), trust.config_file())
+        harness_launches.of(plan["channel"]).grant_trust(Path(destination.directory))
     moving = front_end.relocation
     socket, old_tty = plan["from"]["instance"], plan["from"]["tty"]
     if moving:
@@ -111,8 +106,8 @@ def _execute(token: str, plan: dict) -> None:
     except (ValueError, OSError) as error:
         raise _Stopped(str(error)) from error
 
-    if codex_hosted.address(plan["line"]):
-        _rehost(plan, config)
+    if server := harness_launches.server(plan["line"]):
+        _rehost(server, plan, config)
     if why := front_end.start(row, config, plan["prompt"]):
         raise _Stopped(why)
 

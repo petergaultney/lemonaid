@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from lemonaid.launch import command
+from lemonaid.launch import command, harness_launches
 
 
 def _script(folder: Path, name: str, text: str) -> Path:
@@ -25,7 +25,12 @@ def _script(folder: Path, name: str, text: str) -> Path:
     ],
 )
 def test_a_script_that_becomes_claude_is_claude(tmp_path, text):
-    assert command.is_claude(f"{_script(tmp_path, 'my-agent', text)} --model opus", tmp_path)
+    assert (
+        harness_launches.starting(
+            f"{_script(tmp_path, 'my-agent', text)} --model opus", tmp_path
+        ).name
+        == "claude"
+    )
 
 
 @pytest.mark.parametrize(
@@ -46,11 +51,13 @@ def test_a_script_that_becomes_claude_is_claude(tmp_path, text):
     ],
 )
 def test_any_other_script_is_not(tmp_path, text):
-    assert not command.is_claude(str(_script(tmp_path, "claude-like", text)), tmp_path)
+    assert (
+        harness_launches.starting(str(_script(tmp_path, "claude-like", text)), tmp_path).name == ""
+    )
 
 
 def test_a_program_that_is_not_found_is_not_claude(tmp_path):
-    assert not command.is_claude("no-such-program-here --model opus", tmp_path)
+    assert harness_launches.starting("no-such-program-here --model opus", tmp_path).name == ""
 
 
 def test_a_relative_program_is_the_one_in_the_launch_directory(tmp_path, monkeypatch):
@@ -60,8 +67,8 @@ def test_a_relative_program_is_the_one_in_the_launch_directory(tmp_path, monkeyp
     _script(tmp_path / "wraps", "my-agent", becomes)
     _script(tmp_path / "differs", "my-agent", other)
 
-    assert command.is_claude("./my-agent", tmp_path / "wraps")
-    assert not command.is_claude("./my-agent", tmp_path / "differs")
+    assert harness_launches.starting("./my-agent", tmp_path / "wraps").name == "claude"
+    assert harness_launches.starting("./my-agent", tmp_path / "differs").name == ""
 
 
 def test_a_wrapper_on_the_path_gets_what_claude_gets(tmp_path, monkeypatch):
@@ -73,7 +80,7 @@ def test_a_wrapper_on_the_path_gets_what_claude_gets(tmp_path, monkeypatch):
         tmp_path,
         "go",
         title="Fix the cache",
-        claude_flags=["--append-system-prompt-file", "/s/a.md"],
+        docs_flags=["--append-system-prompt-file", "/s/a.md"],
     )
 
     assert shlex.split(line) == [

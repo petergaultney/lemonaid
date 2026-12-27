@@ -10,7 +10,9 @@ from collections import abc
 from pathlib import Path
 
 from ..config import Config
+from ..harness import resume_lines
 from ..inbox import db, ended, transcript
+from ..watch import harness_scouts
 from . import carried, launch, prompt, report, run
 
 
@@ -46,7 +48,7 @@ def build(
     rows = list(rows)
     gone = transcript.missing(rows)
     for row in rows:
-        harness = row.channel.partition(":")[0]
+        harness = resume_lines.of(row.channel)
         resumed = launch.launch(row, config, "", flags=carried.flags(harness, flags(row.channel)))
         if resumed is None:
             skipped.append(_skipped(row, "no working directory or resume command is recorded"))
@@ -60,7 +62,6 @@ def build(
     skipped += [_skipped(row, why) for row, why in unplaced]
     lemons: list[run.Lemon] = []
     for row, spot in placed:
-        harness = row.channel.partition(":")[0]
         resumed = launches[row.channel]
         brief = briefs.get(row.channel)
         lost_at = float((row.metadata.get(ended.KEY) or {}).get("at") or time.time())
@@ -70,7 +71,11 @@ def build(
                 spot,
                 resumed,
                 brief.lemon_id if brief else "",
-                prompt.rearm(brief.path, brief.text, harness) if brief else "",
+                prompt.rearm(
+                    brief.path, brief.text, harness_scouts.of(row.channel)[0].mail_by_service
+                )
+                if brief
+                else "",
                 prompt.lost_terminal(lost_at)
                 if brief and prompt.interrupted(brief.lemon_id, brief.text)
                 else "",

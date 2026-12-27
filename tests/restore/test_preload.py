@@ -2,13 +2,14 @@
 
 from pathlib import Path
 
+from lemonaid.harness.codex import daemon
 from lemonaid.restore import launch
 
 
 def test_a_hosted_resume_loads_its_thread_with_the_roots_its_terminal_can_t_pass(monkeypatch):
     loaded = []
     monkeypatch.setattr(
-        launch.codex_hosted.daemon,
+        daemon,
         "resume_thread",
         lambda address, resume: loaded.append((address, resume)),
     )
@@ -17,7 +18,7 @@ def test_a_hosted_resume_loads_its_thread_with_the_roots_its_terminal_can_t_pass
         'env -u P codex --remote unix:// -m small resume T "$P"',
         {},
         True,
-        daemon_flags=("-c", 'sandbox_workspace_write.writable_roots=["/roots"]'),
+        writable=(Path("/roots"),),
     )
 
     assert launch.preload(planned) == ""
@@ -29,15 +30,15 @@ def test_a_hosted_resume_loads_its_thread_with_the_roots_its_terminal_can_t_pass
 
 
 def test_a_resume_on_its_own_server_loads_nothing(monkeypatch):
-    monkeypatch.setattr(launch.codex_hosted.daemon, "resume_thread", lambda *a: 1 / 0)
+    monkeypatch.setattr(daemon, "resume_thread", lambda *a: 1 / 0)
     assert launch.preload(launch.Launch("/w", "codex --no-daemon resume T", {}, True)) == ""
 
 
 def test_a_daemon_that_can_t_load_the_thread_stops_the_resume(monkeypatch):
     def refuse(address, resume):
-        raise launch.codex_hosted.daemon.Unreachable("no daemon")
+        raise daemon.Unreachable("no daemon")
 
-    monkeypatch.setattr(launch.codex_hosted.daemon, "resume_thread", refuse)
+    monkeypatch.setattr(daemon, "resume_thread", refuse)
     planned = launch.Launch("/w", "codex --remote unix:// resume T", {}, True)
     assert launch.preload(planned) == "no daemon"
     assert Path(planned.cwd) == Path("/w")

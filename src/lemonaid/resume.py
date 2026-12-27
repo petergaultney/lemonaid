@@ -4,24 +4,14 @@ import shlex
 from pathlib import Path
 
 from .config import Config
-from .resume_directory import codex_directory, surviving_directory
-
-_DEFAULT_RESUME_COMMANDS: dict[str, str] = {
-    "claude": "lemonaid claude resume {session_id}",
-    "codex": "codex resume {session_id}",
-    "openclaw": "openclaw --session {session_key}",
-    "opencode": "opencode --session {session_id}",
-}
-
-
-def _backend_name(channel: str) -> str:
-    return channel.split(":")[0] if ":" in channel else channel
+from .harness import resume_lines
+from .resume_directory import surviving_directory
 
 
 def _resolve_template(config: Config, channel: str) -> str:
-    backend = _backend_name(channel)
-    bc = config.backends.get(backend)
-    return (bc.resume_command if bc else "") or _DEFAULT_RESUME_COMMANDS.get(backend, "")
+    resumed = resume_lines.of(channel)
+    bc = config.backends.get(resumed.name)
+    return (bc.resume_command if bc else "") or resumed.command
 
 
 def has_resume_command(config: Config, channel: str) -> bool:
@@ -57,16 +47,11 @@ def build_resume_command(
     if not argv:
         return None
 
-    backend = _backend_name(channel)
+    resumed = resume_lines.of(channel)
     if not Path(cwd).is_dir():
-        if backend not in {"claude", "codex"}:
+        if not resumed.outlives_directory:
             return None
 
         cwd = surviving_directory(cwd)
 
-    # Codex asks which directory to use when the session last worked somewhere
-    # else, as a moved lemon did, unless the command names one.
-    if backend == "codex":
-        cwd, argv = codex_directory(cwd, argv)
-
-    return (cwd, argv)
+    return resumed.in_directory(cwd, argv)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lemonaid.config import TmuxSessionConfig, _parse_config
 from lemonaid.inbox import db
-from lemonaid.launch import command
+from lemonaid.launch import command, harness_launches
 
 
 def test_codex_trusts_its_directory_and_skips_the_update_check():
@@ -66,9 +66,9 @@ def test_a_line_with_no_prompt_gets_none():
 
 
 def test_only_a_codex_on_the_shared_daemon_is_unclaimable():
-    assert "--no-daemon" in command.unclaimable("codex -m gpt")
-    assert command.unclaimable("codex --no-daemon") == ""
-    assert command.unclaimable("claude --remote-control") == ""
+    assert "--no-daemon" in harness_launches.unclaimable("codex -m gpt")
+    assert harness_launches.unclaimable("codex --no-daemon") == ""
+    assert harness_launches.unclaimable("claude --remote-control") == ""
 
 
 def test_only_a_one_command_line_drops_the_prompt_from_the_harness_environment():
@@ -103,7 +103,7 @@ def test_default_roots_are_the_database_and_state_directories_plus_configured(
     monkeypatch.setenv("LEMONAID_STATE_DIR", str(tmp_path / "state"))
     config = TmuxSessionConfig(codex_writable_roots=(tmp_path / "reviews",))
 
-    assert command.codex_writable_roots(config) == [
+    assert command.writable_roots(config) == [
         tmp_path / "db",
         tmp_path / "state",
         tmp_path / "reviews",
@@ -151,13 +151,13 @@ def test_quoted_harness_executable_paths_get_the_same_startup_flags():
 def test_a_claude_line_gets_its_docs_flags_and_others_do_not():
     flags = ["--append-system-prompt-file", "/s/a.md", "--settings", "/s/a.settings.json"]
 
-    claude, _ = command.harness_line("claude --model opus", Path("/w"), claude_flags=flags)
-    codex, _ = command.harness_line("codex --no-daemon", Path("/w"), claude_flags=flags)
+    claude, _ = command.harness_line("claude --model opus", Path("/w"), docs_flags=flags)
+    codex, _ = command.harness_line("codex --no-daemon", Path("/w"), docs_flags=flags)
 
     assert claude == f"claude {' '.join(flags)} --model opus"
     assert "--append-system-prompt-file" not in codex
-    assert command.is_claude("claude -p", Path("/w"))
-    assert not command.is_claude("codex", Path("/w"))
+    assert harness_launches.starting("claude -p", Path("/w")).name == "claude"
+    assert harness_launches.starting("codex", Path("/w")).name == "codex"
 
 
 def test_a_terminal_on_the_daemon_is_given_no_writable_roots_or_trust_which_it_ignores():
@@ -171,6 +171,6 @@ def test_a_terminal_on_the_daemon_is_given_no_writable_roots_or_trust_which_it_i
 
 
 def test_a_hosted_line_can_claim_a_brief_and_a_bare_daemon_line_cannot():
-    assert command.unclaimable("codex --remote unix://") == ""
-    assert command.unclaimable("codex --no-daemon") == ""
-    assert "shared app-server" in command.unclaimable("codex")
+    assert harness_launches.unclaimable("codex --remote unix://") == ""
+    assert harness_launches.unclaimable("codex --no-daemon") == ""
+    assert "shared app-server" in harness_launches.unclaimable("codex")

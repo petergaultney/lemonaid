@@ -13,16 +13,16 @@ from ..messages import mailbox_command
 from ..watch import command_record
 
 
-def rearm(brief: Path, text: str, harness: str) -> str:
+def rearm(brief: Path, text: str, mail_by_service: bool) -> str:
     """The prompt for a lemon whose brief at *brief* reads *text*, or "" when it lists nothing.
 
-    A Codex lemon has no mailbox waiter to rearm: lemonaid queues its messages into
-    the thread.
+    With *mail_by_service* it has no mailbox waiter to rearm: lemonaid's delivery service
+    queues its messages into the session.
     """
     commands = [
         command
         for command in waiters.commands(text)
-        if harness != "codex" or not mailbox_command.runs_watch(command)
+        if not mail_by_service or not mailbox_command.runs_watch(command)
     ]
     if not commands:
         return ""

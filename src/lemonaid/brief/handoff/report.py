@@ -41,11 +41,9 @@ def build(row) -> dict:
         typed, _ = command.harness_line(
             handoff_launch.configured_line(row["launch_name"] or row["harness"], row["harness"]),
             Path(row["source_command"]),
-            writable=command.codex_writable_roots(load_config().tmux_session),
+            writable=command.writable_roots(load_config().tmux_session),
         )
-        separator = (
-            "-- " if command.prompt_needs_separator(typed, Path(row["source_command"])) else ""
-        )
+        separator = command.prompt_separator(typed, Path(row["source_command"]))
         report["start_command"] = (
             f"cd {shlex.quote(row['source_command'])} && "
             f"export LEMONAID_HANDOFF_TOKEN={shlex.quote(row['token'])} && "

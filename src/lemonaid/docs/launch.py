@@ -10,7 +10,6 @@ The mode is `--docs`, else the brief's `docs-mode`, else `[docs] mode`. A lemon 
 packages can't be built starts in `classic`, with a warning.
 """
 
-import shlex
 from collections import abc
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,9 +17,9 @@ from pathlib import Path
 from .. import brief, docs_config
 from ..config import Config
 from ..hooks import session_brief
-from ..launch import command
+from ..launch import command, harness_launches
 from ..log import get_logger
-from . import index, lemons, mode, paths, start
+from . import harness_docs, index, lemons, mode, paths, start
 
 _log = get_logger("docs.launch")
 
@@ -28,7 +27,7 @@ _log = get_logger("docs.launch")
 @dataclass(frozen=True)
 class Launch:
     environment: dict[str, str] = field(default_factory=dict)
-    claude_flags: tuple[str, ...] = ()  # a Claude harness's extra arguments
+    docs_flags: tuple[str, ...] = ()  # arguments that put docs in the system prompt
     warning: str = ""
 
 
@@ -40,19 +39,6 @@ class Kin:
     brief: Path | None = None
     groups: tuple[str, ...] = ()
     parent: str = ""  # Lemon-ID
-
-
-def _harness(line: str, directory: Path) -> str:
-    """The harness *line* starts in *directory*; "" for another."""
-    if command.is_claude(line, directory):
-        return "claude"
-
-    try:
-        name = Path(shlex.split(line)[0]).name if line.strip() else ""
-    except ValueError:
-        return ""
-
-    return name if name == "codex" else ""
 
 
 def _lemon(kin: Kin, directory: Path, config: Config, harness: str) -> lemons.Lemon:
@@ -92,7 +78,7 @@ def _fallback(wanted: str, why: str) -> tuple[str, str]:
     return "classic", f"docs mode {wanted}: {why}; starting in classic" if wanted else ""
 
 
-def _claude(
+def _in_prompt(
     members: abc.Sequence[start.Member], chosen: str, config: Config
 ) -> tuple[dict[str, str], tuple[str, ...]]:
     root = mode.classic_root(config)
@@ -111,7 +97,8 @@ def prepare(wanted: str, directory: Path, kin: Kin, config: Config, line: str) -
     """
     wanted = wanted or brief_mode(kin.brief)
     chosen, warning = wanted or config.docs.mode, ""
-    claude = command.is_claude(line, directory)
+    harness = harness_launches.starting(line, directory).name
+    in_prompt = harness_docs.named(harness).in_prompt
     if not config.docs.roots:
         if chosen == "packages":
             chosen, warning = _fallback(wanted, "[docs] roots is not set")
@@ -119,22 +106,24 @@ def prepare(wanted: str, directory: Path, kin: Kin, config: Config, line: str) -
 
     try:
         docs = index.build(config.docs.roots, paths.index())
-        lemon = _lemon(kin, directory, config, _harness(line, directory))
+        lemon = _lemon(kin, directory, config, harness)
         names = lemons.packages(docs, lemon, scoped_only=chosen == "classic")
         if chosen == "packages" and not names:
             chosen, warning = _fallback(wanted, "no package is for this lemon")
-        elif chosen == "packages" and claude and not mode.classic_root(config):
+        elif chosen == "packages" and in_prompt and not mode.classic_root(config):
             chosen, warning = _fallback(
                 wanted, "[docs] classic is not set, so Claude can't skip it"
             )
-        elif chosen == "packages" and claude and command.passes(line, "--settings"):
+        elif chosen == "packages" and in_prompt and command.passes(line, "--settings"):
             chosen, warning = _fallback(
                 wanted, "its command passes --settings, which would replace lemonaid's"
             )
         if chosen == "classic":
             names = lemons.packages(docs, lemon, scoped_only=True)
         environment, flags = (
-            _claude(start.members(docs, names), chosen, config) if names and claude else ({}, ())
+            _in_prompt(start.members(docs, names), chosen, config)
+            if names and in_prompt
+            else ({}, ())
         )
     except OSError as e:
         chosen, warning = _fallback(wanted, f"could not write its start docs: {e}")

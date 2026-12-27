@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .. import docs, launch_token, untracked
 from ..config import Config
-from . import codex_hosted, command, handoff, options
+from . import command, handoff, harness_launches, options
 
 
 @dataclasses.dataclass(frozen=True)
@@ -39,7 +39,7 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
     if error:
         return None, error
 
-    if given.brief and (error := command.unclaimable(resolved.line)):
+    if given.brief and (error := harness_launches.unclaimable(resolved.line)):
         return None, error
 
     started = docs.launch.prepare(
@@ -52,13 +52,13 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
     if started.warning:
         print(f"Warning: {started.warning}", file=sys.stderr)
     token = launch_token.new() if given.brief else ""
-    writable = command.codex_writable_roots(config.tmux_session)
+    writable = command.writable_roots(config.tmux_session)
     line = resolved.line
-    if codex_hosted.address(line):
+    if server := harness_launches.server(line):
         try:
-            line = codex_hosted.bind(
+            line = server.bind(
                 line,
-                command.codex_flags(None, writable),
+                writable,
                 directory,
                 handoff.session_title(given),
                 token,
@@ -73,7 +73,7 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
         handoff.first_prompt(given, args.prompt),
         writable,
         handoff.session_title(given),
-        started.claude_flags,
+        started.docs_flags,
     )
     return Plan(
         resolved.lemon,

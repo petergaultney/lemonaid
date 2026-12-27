@@ -7,12 +7,11 @@ from pathlib import Path
 from ...brief import identity, lemon
 from ...config import Config
 from ...front_end import location, pick
-from ...harness import launch_args
-from ...harness.claude import trust
+from ...harness import launch_args, resume_lines
 from ...inbox import db
 from ...restore import launch
 from ...resume import build_resume_command
-from .. import codex_hosted, command
+from .. import harness_launches
 from ..restart import native, process, state
 from ..restart.planning import idle
 from .destination import Destination
@@ -53,7 +52,7 @@ def build(
             or "The lemon has no live row; bring it back with `lemonaid lemon resume`, then move it"
         )
 
-    if row.channel.partition(":")[0] not in ("claude", "codex"):
+    if not resume_lines.of(row.channel).takes_prompt:
         raise ValueError("Move supports Claude and Codex sessions")
 
     idle(row, force)
@@ -68,16 +67,9 @@ def build(
     if Path(str(row.metadata.get("cwd") or "")).resolve() == Path(destination.directory):
         raise ValueError(f"The lemon already works in {destination.directory}")
 
-    claude_trust = row.channel.startswith("claude:") and not trust.trusted(
-        Path(destination.directory), trust.config_file()
+    needs_trust = harness_launches.of(row.channel).needs_trust(
+        Path(destination.directory), config.places.root_for(destination.directory)
     )
-    root = config.places.root_for(destination.directory)
-    if claude_trust and (root is None or not root.claude_trust):
-        raise ValueError(
-            f"Claude doesn't trust {destination.directory} yet, so the resumed lemon would stop "
-            "at its folder-trust prompt. Start Claude there once and accept the prompt, or set "
-            "claude_trust on its places root, then move the lemon"
-        )
 
     native.refresh(row.channel)
     recorded = native.binding(row.channel)
@@ -90,7 +82,7 @@ def build(
     if not process.same(source) or row.metadata.get("tty") != "/dev/" + source.tty:
         raise ValueError("The native process no longer owns the recorded terminal")
 
-    if reason := command.unclaimable(shlex.join(launch_args.argv(source.pid))):
+    if reason := harness_launches.unclaimable(shlex.join(launch_args.argv(source.pid))):
         raise ValueError(reason)
 
     patch = _location_patch(destination, found.terminal.workspace_key)
@@ -102,14 +94,16 @@ def build(
         )
 
     # The planned line is wrapped in `env`, so check the command the front end will run.
+    server = harness_launches.server(planned.line)
     resumable = build_resume_command(config, row.channel, moved(row, patch).metadata)
     if (
         resumable
-        and not codex_hosted.address(planned.line)
-        and (reason := command.unclaimable(shlex.join(resumable[1])))
+        and not server
+        and (reason := harness_launches.unclaimable(shlex.join(resumable[1])))
     ):
         raise ValueError(reason)
-    codex_hosted.require_trust(planned.line, Path(planned.cwd), interactive)
+    if server:
+        server.require_trust(planned.line, Path(planned.cwd), interactive)
 
     return {
         "kind": "move",
@@ -130,5 +124,5 @@ def build(
         "cwd": planned.cwd,
         "force": force,
         "interactive": interactive,
-        "claude_trust": claude_trust,  # record Claude's trust in the destination before the stop
+        "claude_trust": needs_trust,  # record the harness's trust in the destination before the stop
     }

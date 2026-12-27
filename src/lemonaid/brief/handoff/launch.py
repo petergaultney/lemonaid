@@ -4,8 +4,9 @@ import shlex
 from pathlib import Path
 
 from ...config import load_config
+from ...harness import resume_lines
 from ...inbox import db
-from ...launch import codex_hosted, command, resolve
+from ...launch import command, harness_launches, resolve
 from ...launch.restart import native
 from ...restore import carried
 from ...resume import build_resume_command
@@ -50,19 +51,19 @@ def destination(name: str) -> str:
 
 
 def _resumed_on_its_server(channel: str, argv: list[str]) -> list[str]:
-    """*argv*, the outgoing lemon's resume line, on Codex's shared daemon if it ran there,
-    which still holds its thread."""
-    harness = channel.partition(":")[0]
-    return carried.apply(harness, argv, carried.daemon(native.recorded_argv(channel)))
+    """*argv*, the outgoing lemon's resume line, on its harness's shared server if it ran
+    there, which still holds its session."""
+    harness = resume_lines.of(channel)
+    return carried.apply(harness, argv, carried.server(harness, native.recorded_argv(channel)))
 
 
 def run(conn, row) -> None:
     line = configured_line(row["launch_name"] or row["harness"])
 
-    if error := command.unclaimable(line):
+    if error := harness_launches.unclaimable(line):
         raise ValueError(error)
-    if codex_hosted.address(line):
-        raise ValueError(codex_hosted.HANDOFF_REFUSED)
+    if server := harness_launches.server(line):
+        raise ValueError(server.handoff_refused)
 
     source = db.get_by_channel(conn, row["source"], unread_only=False)
     directory = Path(str(source.metadata.get("cwd"))) if source else None
@@ -83,7 +84,7 @@ def run(conn, row) -> None:
         f"Your brief will attach only after that acknowledgement."
     )
     typed, environment = command.harness_line(
-        line, directory, prompt, command.codex_writable_roots(load_config().tmux_session)
+        line, directory, prompt, command.writable_roots(load_config().tmux_session)
     )
     pane_id = row["source_pane_id"]
     window_id = row["source_window_id"]
