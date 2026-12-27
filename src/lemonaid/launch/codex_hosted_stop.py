@@ -9,7 +9,7 @@ it leaves the thread idle, and the daemon unloads it once no client has it open.
 import shlex
 from collections import abc
 
-from ..harness.claude import launch_args
+from ..harness import launch_args
 from ..harness.codex import daemon, location, processes
 from ..inbox import db
 from ..log import get_logger

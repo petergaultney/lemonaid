@@ -11,7 +11,8 @@ import sys
 import typing as ty
 from pathlib import Path
 
-from . import launch_args, session_socket
+from .. import launch_args
+from . import session_socket
 
 _MANAGED = {
     "darwin": Path("/Library/Application Support/ClaudeCode/managed-settings.json"),

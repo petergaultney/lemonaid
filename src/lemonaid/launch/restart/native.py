@@ -4,8 +4,7 @@ import dataclasses
 import os
 import subprocess
 
-from ...harness import programs
-from ...harness.claude import launch_args
+from ...harness import launch_args, programs
 from ...harness.program import Program
 from ...inbox import db
 from ...log import get_logger

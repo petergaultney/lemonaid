@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 from ...inbox.channel import UnidentifiedSession
-from . import launch_args
+from .. import launch_args
 
 _MAX_DEPTH = 6
 _PRINT_FLAGS = ("-p", "--print")

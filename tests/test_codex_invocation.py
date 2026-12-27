@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from lemonaid import process_table
-from lemonaid.harness.claude import launch_args
+from lemonaid.harness import launch_args
 from lemonaid.harness.codex import invocation
 from lemonaid.launch.restart import process
 

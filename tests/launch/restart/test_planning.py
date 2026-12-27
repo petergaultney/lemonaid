@@ -3,7 +3,7 @@ import dataclasses
 import pytest
 
 from lemonaid.config import Config
-from lemonaid.harness.claude import launch_args
+from lemonaid.harness import launch_args
 from lemonaid.inbox import db
 from lemonaid.launch.restart import cli, native, pane, planning, process, state
 from lemonaid.restore import launch
