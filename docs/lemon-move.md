@@ -46,6 +46,9 @@ stays open, even when the harness was its only process. A pane still running oth
 the old session: `place toss` closes those when you are done with them. In WezTerm and
 cmux, the old tab stays open at its shell.
 
+The resume keeps the model and effort the lemon was started with, as
+[`lemon restart`](lemon-restart.md) does.
+
 Delivery and autoresume hold off from the stop until the new process registers, as for a
 restart. Both places are left with one purpose each, so a later `place toss` of either
 works.

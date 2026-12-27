@@ -28,7 +28,7 @@ def destination(tmp_path, monkeypatch):
 
 
 def _launches_in_destination(monkeypatch, calls):
-    def resume(row, config, prompt, *, dedicated=False):
+    def resume(row, config, prompt, *, dedicated=False, flags=()):
         calls.append((row, prompt))
         return launch.Launch(row.metadata["cwd"], 'codex --no-daemon resume x "$P"', {}, True)
 
@@ -85,6 +85,15 @@ def test_plans_a_dedicated_resume_with_the_real_builder(destination):
         plan = planning.build(conn, shared.CHANNEL, destination, _DEDICATED)
     assert "--no-daemon" in plan["line"]
     assert f"--cd {destination.directory}" in plan["line"]
+
+
+def test_keeps_the_flags_the_lemon_was_started_with(destination, monkeypatch):
+    monkeypatch.setattr(
+        launch_args, "argv", lambda pid: ["codex", "--no-daemon", "-m", "small-model"]
+    )
+    with db.connect() as conn:
+        plan = planning.build(conn, shared.CHANNEL, destination, _DEDICATED)
+    assert "-m small-model" in plan["line"]
 
 
 def test_refuses_without_a_process_binding(destination, monkeypatch):
