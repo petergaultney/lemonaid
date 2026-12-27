@@ -2,13 +2,15 @@
 
 import pytest
 
+from lemonaid.harness.claude import resume_line as claude
+from lemonaid.harness.codex import resume_line as codex
 from lemonaid.restore import carried
 
 
 def test_a_claude_keeps_its_model_and_effort_and_nothing_else():
     argv = ["claude", "--model", "haiku", "--allow-dangerously-skip-permissions", "--effort=low"]
 
-    assert carried.flags("claude", [*argv, "--session-id", "x"]) == [
+    assert carried.flags(claude.RESUME, [*argv, "--session-id", "x"]) == [
         "--model",
         "haiku",
         "--effort",
@@ -19,7 +21,7 @@ def test_a_claude_keeps_its_model_and_effort_and_nothing_else():
 def test_a_codex_keeps_its_model_and_reasoning_effort_overrides_only():
     argv = ["codex", "-m", "gpt-5", "-c", "model_reasoning_effort=high", "-c", "other=1"]
 
-    assert carried.flags("codex", argv) == ["-m", "gpt-5", "-c", "model_reasoning_effort=high"]
+    assert carried.flags(codex.RESUME, argv) == ["-m", "gpt-5", "-c", "model_reasoning_effort=high"]
 
 
 @pytest.mark.parametrize(
@@ -41,18 +43,20 @@ def test_a_codex_keeps_its_model_and_reasoning_effort_overrides_only():
     ],
 )
 def test_a_claude_resume_line_gains_the_flags_it_lacks(line, expected):
-    assert carried.apply("claude", line, ["--model", "haiku"]) == expected
+    assert carried.apply(claude.RESUME, line, ["--model", "haiku"]) == expected
 
 
 def test_a_codex_resume_line_gains_its_model_before_the_subcommand():
-    assert carried.apply("codex", ["codex", "--model", "o3", "resume", "T"], ["-m", "gpt-5"]) == [
+    assert carried.apply(
+        codex.RESUME, ["codex", "--model", "o3", "resume", "T"], ["-m", "gpt-5"]
+    ) == [
         "codex",
         "--model",
         "o3",
         "resume",
         "T",
     ]
-    assert carried.apply("codex", ["codex", "resume", "T"], ["-m", "gpt-5"]) == [
+    assert carried.apply(codex.RESUME, ["codex", "resume", "T"], ["-m", "gpt-5"]) == [
         "codex",
         "-m",
         "gpt-5",
@@ -64,10 +68,10 @@ def test_a_codex_resume_line_gains_its_model_before_the_subcommand():
 def test_a_codex_on_the_shared_daemon_comes_back_there_instead_of_on_its_own_server():
     recorded = ["codex", "--remote", "unix://", "resume", "T"]
 
-    assert carried.daemon(recorded) == ["--remote", "unix://"]
-    assert carried.daemon(["codex", "--no-daemon"]) == []
+    assert carried.server(codex.RESUME, recorded) == ["--remote", "unix://"]
+    assert carried.server(codex.RESUME, ["codex", "--no-daemon"]) == []
     assert carried.apply(
-        "codex", ["codex", "--no-daemon", "resume", "T"], ["--remote", "unix://"]
+        codex.RESUME, ["codex", "--no-daemon", "resume", "T"], ["--remote", "unix://"]
     ) == [
         "codex",
         "--remote",

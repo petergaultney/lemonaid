@@ -15,7 +15,7 @@ def _no_brief(monkeypatch):
 @pytest.mark.usefixtures("root")
 def test_a_lemon_changed_to_classic_resumes_without_its_packages(tmp_path):
     mode.record("claude", "abc", "packages")
-    assert "--settings" in launch.resumed("abc", tmp_path, load_config(), "claude").claude_flags
+    assert "--settings" in launch.resumed("abc", tmp_path, load_config(), "claude").docs_flags
 
     mode.record("claude", "abc", "classic")
     resumed = launch.resumed("abc", tmp_path, load_config(), "claude")
@@ -30,4 +30,4 @@ def test_a_lemon_changed_to_packages_resumes_with_them_built_now(tmp_path):
     resumed = launch.resumed("abc", tmp_path, load_config(), "claude")
 
     assert resumed.environment[mode.ENV] == "packages"
-    assert "Write plainly." in (tmp_path / resumed.claude_flags[1]).read_text()
+    assert "Write plainly." in (tmp_path / resumed.docs_flags[1]).read_text()

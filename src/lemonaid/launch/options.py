@@ -72,7 +72,7 @@ def inspection(
     docs_mode: str = "",
 ) -> dict:
     line, environment = command.harness_line(
-        resolved.line, directory, prompt, command.codex_writable_roots(config), title
+        resolved.line, directory, prompt, command.writable_roots(config), title
     )
     environment = {**environment, **({docs.mode.ENV: docs_mode} if docs_mode else {})}
     windows = list(resolved.windows)

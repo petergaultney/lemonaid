@@ -73,7 +73,7 @@ def _docs_flags(session_id: str, project: str, claude_args: list[str]) -> list[s
     for name in (docs.start.START_ENV, docs.mode.ENV):  # a resume from a lemon's own shell
         os.environ.pop(name, None)
     os.environ.update(given.environment)
-    return list(given.claude_flags)
+    return list(given.docs_flags)
 
 
 def resume_session(session_id: str, prompt: str = "") -> None:

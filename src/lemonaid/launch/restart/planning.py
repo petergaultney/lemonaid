@@ -8,12 +8,13 @@ from pathlib import Path
 
 from ...brief import identity, lemon
 from ...config import Config
-from ...harness import launch_args, programs
-from ...harness.codex import daemon
+from ...harness import launch_args, programs, resume_lines
+from ...harness.resume_line import ResumeLine
 from ...inbox import db
 from ...restore import carried, launch
 from ...watch import registry
-from .. import codex_hosted, command
+from .. import harness_launches
+from ..harness_launch import SharedServer
 from . import native, pane, process, state
 
 PROMPT = (
@@ -70,19 +71,21 @@ def owned(row: db.Notification) -> Owned:
     return Owned(target_pane, source, root, lineage)
 
 
-def _flags(harness: str, argv: list[str], onto_daemon: bool) -> list[str]:
-    """The live process's flags the resume keeps, and with *onto_daemon*, the shared
-    daemon's address, which Codex's default `--remote unix://` names."""
+def _flags(
+    harness: ResumeLine, server: SharedServer | None, argv: list[str], onto_daemon: bool
+) -> list[str]:
+    """The live process's flags the resume keeps, and with *onto_daemon*, its harness's
+    shared *server*, at its default address."""
     kept = carried.flags(harness, argv)
     if not onto_daemon:
         return kept
 
-    if harness != "codex":
+    if server is None:
         raise ValueError("Only a Codex lemon can be moved onto Codex's shared daemon")
-    if "--remote" in kept:
+    if harness.server_flag in kept:
         raise ValueError("The lemon already runs on Codex's shared daemon")
 
-    return [*kept, "--remote", daemon.SCHEME]
+    return [*kept, harness.server_flag, server.default_address]
 
 
 def build(
@@ -99,27 +102,28 @@ def build(
         raise ValueError(
             state.inspection(attached.channel) or "The lemon has no live row; use lemon resume"
         )
-    if row.channel.partition(":")[0] not in ("claude", "codex"):
+    harness = resume_lines.of(row.channel)
+    if not harness.takes_prompt:
         raise ValueError("Restart supports Claude and Codex sessions")
     idle(row, force)
     target_pane, source, root, lineage = owned(row)
     argv = launch_args.argv(source.pid)
-    if reason := command.unclaimable(shlex.join(argv)):
+    if reason := harness_launches.unclaimable(shlex.join(argv)):
         raise ValueError(reason)
-    harness = row.channel.partition(":")[0]
+    server = harness_launches.of(row.channel).server
     planned = launch.launch(
         row,
         config,
         PROMPT + (QUIET if row.is_read else ""),
         dedicated=True,
-        flags=_flags(harness, argv, onto_daemon),
+        flags=_flags(harness, server, argv, onto_daemon),
     )
     if planned is None or not planned.prompted or planned.cwd != target_pane.cwd:
         raise ValueError(
             "The configured resume command cannot resume here with restart instructions"
         )
-    if onto_daemon:
-        codex_hosted.require_trust(planned.line, Path(planned.cwd), interactive)
+    if onto_daemon and server:
+        server.require_trust(planned.line, Path(planned.cwd), interactive)
     caller = process.ancestry(os.getpid())
     own_chain = caller[: caller.index(source)] if source in caller else []
     waiters = registry.mine(row.channel)

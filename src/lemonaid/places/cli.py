@@ -50,7 +50,7 @@ def cmd_open(args: argparse.Namespace) -> None:
     given, error = launch.handoff.prepare(args.brief, args.parent, args.name, tuple(args.group))
     line = resolved.line
     if not error and given.brief:
-        error = launch.command.unclaimable(line)
+        error = launch.harness_launches.unclaimable(line)
 
     if error:
         print(error, file=sys.stderr)
@@ -85,7 +85,7 @@ def cmd_open(args: argparse.Namespace) -> None:
         )
         if started.warning:
             print(f"Warning: {started.warning}", file=sys.stderr)
-        return started.environment, started.claude_flags
+        return started.environment, started.docs_flags
 
     directory, opened = lifecycle.open_key(
         args.key,

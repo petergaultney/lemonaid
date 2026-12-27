@@ -17,7 +17,7 @@ Status: waiting
 
 
 def test_a_claude_lemon_rearms_every_waiter_its_brief_lists():
-    text = prompt.rearm(_BRIEF, _TEXT, "claude")
+    text = prompt.rearm(_BRIEF, _TEXT, mail_by_service=False)
 
     assert str(_BRIEF) in text
     assert "`lemonaid mailbox watch --self`" in text
@@ -26,20 +26,20 @@ def test_a_claude_lemon_rearms_every_waiter_its_brief_lists():
 
 
 def test_a_codex_lemon_has_no_mailbox_waiter_to_rearm():
-    text = prompt.rearm(_BRIEF, _TEXT, "codex")
+    text = prompt.rearm(_BRIEF, _TEXT, mail_by_service=True)
 
     assert "inbox watch" not in text
     assert "lemonaid watch doc" in text
 
 
 def test_a_brief_that_lists_nothing_gets_no_prompt():
-    assert prompt.rearm(_BRIEF, "# the task\n\n## Waiters\n", "claude") == ""
+    assert prompt.rearm(_BRIEF, "# the task\n\n## Waiters\n", mail_by_service=False) == ""
 
 
 def test_a_codex_brief_with_only_a_mailbox_waiter_gets_no_prompt():
     only_inbox = "# the task\n\n## Waiters\n- `lemonaid mailbox watch --self`\n"
 
-    assert prompt.rearm(_BRIEF, only_inbox, "codex") == ""
+    assert prompt.rearm(_BRIEF, only_inbox, mail_by_service=True) == ""
 
 
 def test_dedicated_resume_keeps_codex_in_its_own_process(tmp_path):

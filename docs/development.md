@@ -127,6 +127,8 @@ A module that isn't named for a harness doesn't compare against a harness's name
 | `rules/harness_turns.py` | its transcripts' turns and commands | `rules/transcripts.py` |
 | `inbox/harness_sessions.py` | whether a conversation can still be resumed | `inbox/session_kinds.py` |
 | `stand/harness_page.py` | a lemon page's conversation and commands | `stand/harness_pages.py` |
+| `launch/harness_launch.py` | how a terminal starts it unattended, and what its shared server does | `launch/harness_launches.py` |
+| `harness/resume_line.py` | how a command line resumes its sessions, and which flags a resume keeps | `harness/resume_lines.py` |
 
 `tests/test_harness_ratchet.py` fails when a module outside `harness/` compares against a harness's name more often than its `_ALLOWED` count, which holds the modules that still do. Lower a count, or delete its line, when you remove a comparison; the test also fails on a count that is too high. Never raise one.
 

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from lemonaid import launch_token, untracked
 from lemonaid.inbox import db
-from lemonaid.launch import codex_hosted, command
+from lemonaid.launch import codex_hosted, codex_launch
 
 
 def test_the_line_resumes_the_thread_created_with_its_settings(monkeypatch):
@@ -16,7 +16,7 @@ def test_the_line_resumes_the_thread_created_with_its_settings(monkeypatch):
     monkeypatch.setattr(codex_hosted.daemon, "create_thread", create)
     line = codex_hosted.bind(
         "codex --remote unix:// -m small",
-        command.codex_flags(None, [Path("/roots")]),
+        codex_launch.flags(None, [Path("/roots")]),
         Path("/w"),
         "Ada",
         "t0k",

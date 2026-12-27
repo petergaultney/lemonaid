@@ -19,7 +19,7 @@ def _prepare(tmp_path, wanted="packages", claude=True, kin=_NO_KIN, line=""):
 
 
 def _start_text(started: launch.Launch) -> str:
-    return Path(started.claude_flags[1]).read_text()
+    return Path(started.docs_flags[1]).read_text()
 
 
 @pytest.mark.usefixtures("root")
@@ -28,7 +28,7 @@ def test_a_claude_packages_lemon_gets_its_packages_and_skips_the_classic_docs(tm
 
     assert started.environment[mode.ENV] == "packages" and not started.warning
     assert "Write plainly." in _start_text(started) and "flaky" not in _start_text(started)
-    settings = json.loads(Path(started.claude_flags[3]).read_text())
+    settings = json.loads(Path(started.docs_flags[3]).read_text())
     assert settings == {"claudeMdExcludes": [str(tmp_path / "classic.md")]}
     manifest = json.loads(Path(started.environment[start.START_ENV]).read_text())
     assert list(manifest["docs"]) == [f"{tmp_path / 'docs' / 'voice.md'}#"]
@@ -46,7 +46,7 @@ def test_a_script_that_becomes_claude_gets_claude_s_packages(tmp_path):
 
     text = _start_text(started)
     assert text.count("Write plainly.") == 1 and text.count("Only for Claude.") == 1
-    assert "--settings" in started.claude_flags
+    assert "--settings" in started.docs_flags
 
 
 @pytest.mark.usefixtures("root")
@@ -59,7 +59,7 @@ def test_a_classic_lemon_in_a_group_gets_only_the_group_s_package(tmp_path):
     started = _prepare(tmp_path, wanted="", kin=launch.Kin(groups=("webapp",)))
 
     assert mode.ENV not in started.environment
-    assert "--settings" not in started.claude_flags
+    assert "--settings" not in started.docs_flags
     assert "Chase flaky tests." in _start_text(started) and "plainly" not in _start_text(started)
 
 
@@ -71,7 +71,7 @@ def test_a_classic_lemon_outside_any_group_is_launched_as_before(tmp_path):
 def test_without_roots_packages_falls_back_to_classic(tmp_path):
     started = _prepare(tmp_path)
 
-    assert started.environment == {mode.ENV: "classic"} and started.claude_flags == ()
+    assert started.environment == {mode.ENV: "classic"} and started.docs_flags == ()
     assert "[docs] roots is not set" in started.warning
 
 

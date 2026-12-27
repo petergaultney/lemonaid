@@ -14,7 +14,9 @@ from pathlib import Path
 import pytest
 
 from lemonaid.config import load_config
+from lemonaid.harness.claude import trust
 from lemonaid.inbox import db
+from lemonaid.launch import claude_launch
 from lemonaid.launch.move import coordinator, destination, planning
 from lemonaid.launch.restart import pane, process, state
 from lemonaid.watch import registry, stopping
@@ -186,7 +188,8 @@ def test_claude_trust_is_recorded_before_the_lemon_stops(shell_pane, tmp_path, m
         row = db.get_by_channel(conn, shared.CHANNEL, unread_only=False)
         to = destination.resolve(str(target), None, row.metadata, "tmux", config, acquire=True)
         plan = planning.build(conn, shared.CHANNEL, to, config, True)
-    monkeypatch.setattr(coordinator.trust, "config_file", lambda: tmp_path / "missing.json")
+    monkeypatch.setattr(coordinator.harness_launches, "of", lambda channel: claude_launch.LAUNCH)
+    monkeypatch.setattr(trust, "config_file", lambda: tmp_path / "missing.json")
     token = state.reserve({**plan, "claude_trust": True})
     coordinator.run(token)
 

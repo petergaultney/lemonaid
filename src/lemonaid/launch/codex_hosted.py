@@ -28,6 +28,7 @@ _MODELS = {"-m", "--model"}
 _CONFIGS = {"-c", "--config"}
 _FEATURES = {"--enable": True, "--disable": False}
 _VALUED = _SANDBOXES | _APPROVALS | _MODELS | _CONFIGS | set(_FEATURES) | {"--remote"}
+_UNLOAD_SECONDS = 120
 _TERMINAL_ONLY = {"--no-alt-screen", "--remote"}  # flags only the terminal itself reads
 
 
@@ -114,7 +115,7 @@ def bind(
 ) -> str:
     """*line*, a Codex line on the daemon, resuming a thread created for it there.
 
-    *flags* are the ones `command.harness_line` will add to the line; the thread gets
+    *flags* are the ones `codex_launch` will add to the line; the thread gets
     them too. *name* is the thread's first name, until its SessionStart hook sets
     lemonaid's. Unless *tracked*, the thread's channel is marked untracked before its
     terminal starts: its hooks run in the daemon's environment, without the terminal's
@@ -154,7 +155,7 @@ def _resumed(words: abc.Sequence[str]) -> tuple[list[str], str]:
 
 def load(line: str, flags: abc.Sequence[str], directory: Path) -> None:
     """Load the thread *line* resumes on its daemon with the line's settings and *flags*
-    (`command.codex_flags`), before the terminal resumes it.
+    (`codex_launch.flags`), before the terminal resumes it.
 
     A thread the daemon doesn't hold, as after the daemon restarted or for a lemon moving
     onto it, would otherwise start without the writable roots a terminal on the daemon
@@ -172,6 +173,15 @@ def load(line: str, flags: abc.Sequence[str], directory: Path) -> None:
             where, {**start_params([*words, *flags], directory), "threadId": thread}
         )
     except (daemon.Unreachable, daemon.Untrusted) as error:
+        raise ValueError(str(error)) from error
+
+
+def released(line: str, channel: str) -> None:
+    """Return once the daemon *line* names no longer holds *channel*'s thread. It lets a thread
+    go about a minute after its last terminal leaves."""
+    try:
+        daemon.wait_unloaded(address(line), channels.thread(channel), _UNLOAD_SECONDS)
+    except daemon.Unreachable as error:
         raise ValueError(str(error)) from error
 
 

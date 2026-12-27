@@ -12,7 +12,7 @@ from pathlib import Path
 from ...config import load_config
 from ...inbox import db
 from ...watch import registry, stopping
-from .. import codex_hosted, command
+from .. import command, harness_launches
 from . import native, pane, planning, process, state
 
 
@@ -46,10 +46,9 @@ def _execute(token: str, plan: dict) -> None:
     for waiter in registry.mine(plan["channel"]):
         stopping.stop(waiter, f"restart {token}")
     state.update(token, "starting")
-    if codex_hosted.address(plan["line"]):
-        writable = command.codex_writable_roots(load_config().tmux_session)
-        cwd = Path(plan["cwd"])
-        codex_hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
+    if server := harness_launches.server(plan["line"]):
+        writable = command.writable_roots(load_config().tmux_session)
+        server.load(plan["line"], writable, Path(plan["cwd"]))
     replacement = pane.replace(
         target, process.Identity(**plan["root"]), plan["cwd"], plan["line"], plan["environment"]
     )

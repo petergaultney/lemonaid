@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from ...config import load_config
-from ...launch import codex_hosted, command
+from ...launch import command, harness_launches
 from ...launch.restart import pane, planning, process, state
 from ...watch import registry, stopping
 from .. import check
@@ -50,10 +50,10 @@ def _launch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         raise ValueError("Recovery launch interrupted; inspect its pane before retrying")
     line = handoff_launch.configured_line(row["launch_name"] or row["harness"])
     shlex.split(line)
-    if error := command.unclaimable(line):
+    if error := harness_launches.unclaimable(line):
         raise ValueError(error)
-    if codex_hosted.address(line):
-        raise ValueError(codex_hosted.HANDOFF_REFUSED)
+    if server := harness_launches.server(line):
+        raise ValueError(server.handoff_refused)
     plan = _plan(conn, row["source"], row["source_pane_id"], row["source_window_id"])
     target = pane.Pane(**plan["pane"])
     source = process.Identity(**plan["source"])
@@ -67,7 +67,7 @@ def _launch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         "and continue its task. The outgoing process was stopped; this is its original pane."
     )
     typed, environment = command.harness_line(
-        line, Path(plan["cwd"]), prompt, command.codex_writable_roots(load_config().tmux_session)
+        line, Path(plan["cwd"]), prompt, command.writable_roots(load_config().tmux_session)
     )
     pane.preserve(target)
     conn.execute(
