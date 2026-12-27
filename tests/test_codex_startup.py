@@ -7,7 +7,7 @@ import pytest
 
 from lemonaid.brief import attached
 from lemonaid.brief import store as brief_store
-from lemonaid.harness.claude import launch_args
+from lemonaid.harness import launch_args
 from lemonaid.harness.codex import invocation, location, notify, startup
 from lemonaid.hooks import session_start
 from lemonaid.inbox import db

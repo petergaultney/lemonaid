@@ -2,7 +2,7 @@
 
 import pytest
 
-from lemonaid.harness.claude import launch_args
+from lemonaid.harness import launch_args
 from lemonaid.harness.codex import daemon, location, processes
 from lemonaid.inbox import db
 from lemonaid.launch import codex_hosted_stop

@@ -8,8 +8,7 @@ from pathlib import Path
 
 from ...brief import identity, lemon
 from ...config import Config
-from ...harness import programs
-from ...harness.claude import launch_args
+from ...harness import launch_args, programs
 from ...harness.codex import daemon
 from ...inbox import db
 from ...restore import carried, launch
