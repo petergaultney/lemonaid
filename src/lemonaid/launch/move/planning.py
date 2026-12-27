@@ -11,7 +11,7 @@ from ...harness.claude import launch_args, trust
 from ...inbox import db
 from ...restore import launch
 from ...resume import build_resume_command
-from .. import command, hosted
+from .. import codex_hosted, command
 from ..restart import native, process, state
 from ..restart.planning import idle
 from .destination import Destination
@@ -104,11 +104,11 @@ def build(
     resumable = build_resume_command(config, row.channel, moved(row, patch).metadata)
     if (
         resumable
-        and not hosted.address(planned.line)
+        and not codex_hosted.address(planned.line)
         and (reason := command.unclaimable(shlex.join(resumable[1])))
     ):
         raise ValueError(reason)
-    hosted.require_trust(planned.line, Path(planned.cwd), interactive)
+    codex_hosted.require_trust(planned.line, Path(planned.cwd), interactive)
 
     return {
         "kind": "move",

@@ -12,7 +12,7 @@ from pathlib import Path
 from ...config import Config
 from ...front_end import interface
 from ...inbox import db
-from ...launch import hosted_stop
+from ...launch import codex_hosted_stop
 from .. import model_picker
 from ..models import Model, Switcher
 from . import channels, daemon, location
@@ -84,7 +84,7 @@ def switch(
 
     thread = channels.thread(row.channel)
     try:
-        daemon.set_model(hosted_stop.find([row])[thread], thread, model.name, model.effort)
+        daemon.set_model(codex_hosted_stop.find([row])[thread], thread, model.name, model.effort)
     except daemon.Unreachable as error:
         return str(error)
 

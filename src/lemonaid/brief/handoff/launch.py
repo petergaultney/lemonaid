@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ...config import load_config
 from ...inbox import db
-from ...launch import command, hosted, resolve
+from ...launch import codex_hosted, command, resolve
 from ...launch.restart import native
 from ...restore import carried
 from ...resume import build_resume_command
@@ -61,8 +61,8 @@ def run(conn, row) -> None:
 
     if error := command.unclaimable(line):
         raise ValueError(error)
-    if hosted.address(line):
-        raise ValueError(hosted.HANDOFF_REFUSED)
+    if codex_hosted.address(line):
+        raise ValueError(codex_hosted.HANDOFF_REFUSED)
 
     source = db.get_by_channel(conn, row["source"], unread_only=False)
     directory = Path(str(source.metadata.get("cwd"))) if source else None

@@ -30,7 +30,6 @@ _ALLOWED = {
     "inbox/scout_revival.py": 1,
     "inbox/tui/edits/handoff_dialog.py": 1,
     "launch/command.py": 2,
-    "launch/hosted.py": 1,
     "launch/move/planning.py": 2,
     "launch/restart/planning.py": 2,
     "lemon_facts/listing.py": 1,

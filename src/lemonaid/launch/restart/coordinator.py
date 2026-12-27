@@ -12,7 +12,7 @@ from pathlib import Path
 from ...config import load_config
 from ...inbox import db
 from ...watch import registry, stopping
-from .. import command, hosted
+from .. import codex_hosted, command
 from . import native, pane, planning, process, state
 
 
@@ -46,10 +46,10 @@ def _execute(token: str, plan: dict) -> None:
     for waiter in registry.mine(plan["channel"]):
         stopping.stop(waiter, f"restart {token}")
     state.update(token, "starting")
-    if hosted.address(plan["line"]):
+    if codex_hosted.address(plan["line"]):
         writable = command.codex_writable_roots(load_config().tmux_session)
         cwd = Path(plan["cwd"])
-        hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
+        codex_hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
     replacement = pane.replace(
         target, process.Identity(**plan["root"]), plan["cwd"], plan["line"], plan["environment"]
     )

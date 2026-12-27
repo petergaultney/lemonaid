@@ -174,9 +174,9 @@ def _spawn(
 
     writable = launch.command.codex_writable_roots(config)
     environments: list[dict[str, str]] = [{} for _ in windows]
-    if not resume_argv and launch.hosted.address(windows[idx]):
+    if not resume_argv and launch.codex_hosted.address(windows[idx]):
         try:
-            windows[idx] = launch.hosted.bind(
+            windows[idx] = launch.codex_hosted.bind(
                 windows[idx],
                 launch.command.codex_flags(None, writable),
                 Path(cwd),

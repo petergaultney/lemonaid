@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .. import docs, launch_token, untracked
 from ..config import Config
-from . import command, handoff, hosted, options
+from . import codex_hosted, command, handoff, options
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,9 +54,9 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
     token = launch_token.new() if given.brief else ""
     writable = command.codex_writable_roots(config.tmux_session)
     line = resolved.line
-    if hosted.address(line):
+    if codex_hosted.address(line):
         try:
-            line = hosted.bind(
+            line = codex_hosted.bind(
                 line,
                 command.codex_flags(None, writable),
                 directory,

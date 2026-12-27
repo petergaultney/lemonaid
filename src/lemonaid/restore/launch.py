@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..config import Config
 from ..inbox.db import Notification
-from ..launch import command, hosted
+from ..launch import codex_hosted, command
 from ..launch.restart import native
 from ..resume import build_resume_command
 from . import carried
@@ -35,11 +35,11 @@ def preload(planned: Launch) -> str:
     otherwise reload it without the writable roots the terminal can't pass. Call it just
     before typing the line, once the lemon's old process is gone.
     """
-    if not hosted.address(planned.line):
+    if not codex_hosted.address(planned.line):
         return ""
 
     try:
-        hosted.load(planned.line, planned.daemon_flags, Path(planned.cwd))
+        codex_hosted.load(planned.line, planned.daemon_flags, Path(planned.cwd))
     except ValueError as error:
         return str(error)
 
@@ -79,5 +79,5 @@ def launch(
     line, environment = command.harness_line(
         shlex.join(argv), Path(cwd), prompt if prompted else "", writable
     )
-    daemon_flags = tuple(command.codex_flags(None, writable)) if hosted.address(line) else ()
+    daemon_flags = tuple(command.codex_flags(None, writable)) if codex_hosted.address(line) else ()
     return Launch(cwd, line, environment, prompted, harness in _PROMPTABLE, daemon_flags)

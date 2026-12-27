@@ -52,7 +52,7 @@ def _hosted(thread: str) -> tuple[str, dict[str, Any]]:
     """Where the terminal showing *thread* is, found by the thread its command line resumes,
     with the launch token lemonaid recorded for the thread; ("unknown", {}) with none.
 
-    Only a terminal lemonaid started on the daemon (`launch/hosted.py`) names its thread
+    Only a terminal lemonaid started on the daemon (`launch/codex_hosted.py`) names its thread
     on its command line; any other thread there stays unplaced.
     """
     terminals = {

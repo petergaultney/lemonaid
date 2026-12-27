@@ -17,7 +17,7 @@ from ...harness.claude import trust
 from ...harness.codex import channels, daemon
 from ...inbox import db
 from ...watch import registry, stopping
-from .. import command, hosted
+from .. import codex_hosted, command
 from ..restart import native, process, state
 from . import planning
 from .destination import Destination
@@ -75,13 +75,13 @@ def _rehost(plan: dict, config: Config) -> None:
     The daemon keeps a thread's directory while it holds the thread, and lets it go
     about a minute after its last terminal leaves; only then can it take a new one.
     """
-    address = hosted.address(plan["line"])
+    address = codex_hosted.address(plan["line"])
     thread = channels.thread(plan["channel"])
     try:
         daemon.wait_unloaded(address, thread, _UNLOAD_SECONDS)
         cwd = Path(plan["cwd"])
         writable = command.codex_writable_roots(config.tmux_session)
-        hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
+        codex_hosted.load(plan["line"], command.codex_flags(None, writable), cwd)
     except (daemon.Unreachable, ValueError) as error:
         raise _Stopped(str(error)) from error
 
@@ -111,7 +111,7 @@ def _execute(token: str, plan: dict) -> None:
     except (ValueError, OSError) as error:
         raise _Stopped(str(error)) from error
 
-    if hosted.address(plan["line"]):
+    if codex_hosted.address(plan["line"]):
         _rehost(plan, config)
     if why := front_end.start(row, config, plan["prompt"]):
         raise _Stopped(why)

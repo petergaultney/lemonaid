@@ -60,7 +60,7 @@ def test_the_reaper_interrupts_after_killing_the_session_and_before_releasing(
 
 def test_toss_itself_never_reaches_the_daemon(monkeypatch, tmp_path):
     monkeypatch.setattr(daemon, "interrupt", lambda *a: pytest.fail("the caller interrupted"))
-    monkeypatch.setattr(teardown.hosted_stop, "find", lambda rows: {"t1": "unix:///x.sock"})
+    monkeypatch.setattr(teardown.codex_hosted_stop, "find", lambda rows: {"t1": "unix:///x.sock"})
     spawned = []
     monkeypatch.setattr(teardown, "_spawn_reaper", lambda *a: spawned.append(a))
 

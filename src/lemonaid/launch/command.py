@@ -14,7 +14,7 @@ from pathlib import Path
 from ..config import TmuxSessionConfig
 from ..front_end.tmux import navigation
 from ..inbox import db
-from . import hosted, wrapper
+from . import codex_hosted, wrapper
 
 PROMPT_VARIABLE = "LEMONAID_PROMPT"
 
@@ -104,10 +104,10 @@ def unclaimable(line: str) -> str:
     """Why a brief waiting on a window can't reach the lemon *line* starts, or "".
 
     A Codex on the shared app-server reports no pane, so no inbox row says it
-    is the one in the window, unless lemonaid hosts it there (`hosted.py`).
+    is the one in the window, unless lemonaid hosts it there (`codex_hosted.py`).
     """
     words = shlex.split(line)
-    if _is_codex(words) and "--no-daemon" not in words and not hosted.address(line):
+    if _is_codex(words) and "--no-daemon" not in words and not codex_hosted.address(line):
         return (
             f"{line!r} runs Codex on the shared app-server, which can't be matched to its "
             "window to claim a brief; add --no-daemon to the template, or --remote unix:// "
@@ -140,7 +140,7 @@ def harness_line(
 
     A Codex line also gets *writable* as extra workspace-write sandbox roots; they
     have no effect under another sandbox mode. Codex refuses them on a terminal on the
-    shared daemon, whose thread gets them from lemonaid instead (`hosted.py`), and such
+    shared daemon, whose thread gets them from lemonaid instead (`codex_hosted.py`), and such
     a terminal ignores the folder trust given here, so it gets none.
 
     A Claude line gets *title* as `--name`, unless the line already names the
@@ -162,7 +162,7 @@ def harness_line(
         line = f"{spelling} --name {shlex.quote(title)} {rest}".strip()
 
     if _is_codex([program]):
-        on_daemon = bool(hosted.address(line))
+        on_daemon = bool(codex_hosted.address(line))
         line = " ".join(
             [
                 spelling,

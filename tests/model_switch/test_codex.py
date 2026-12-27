@@ -5,7 +5,7 @@ import json
 from lemonaid.config import Config
 from lemonaid.harness.codex import daemon, location, model_switch
 from lemonaid.harness.models import Model
-from lemonaid.launch import hosted_stop
+from lemonaid.launch import codex_hosted_stop
 
 from . import shared
 
@@ -14,7 +14,7 @@ _LUNA = Model("gpt-6-luna", "GPT-6-Luna", "", effort="medium")
 
 def test_a_lemon_on_the_daemon_is_switched_there(monkeypatch):
     row = shared.row("codex:t1", **{location.DAEMON_KEY: True})
-    monkeypatch.setattr(hosted_stop, "find", lambda rows: {"t1": "unix:///d.sock"})
+    monkeypatch.setattr(codex_hosted_stop, "find", lambda rows: {"t1": "unix:///d.sock"})
     asked = []
     monkeypatch.setattr(daemon, "set_model", lambda *args: asked.append(args))
 
@@ -24,7 +24,7 @@ def test_a_lemon_on_the_daemon_is_switched_there(monkeypatch):
 
 def test_a_daemon_that_does_not_answer_says_so(monkeypatch):
     row = shared.row("codex:t1", **{location.DAEMON_KEY: True})
-    monkeypatch.setattr(hosted_stop, "find", lambda rows: {"t1": "unix:///d.sock"})
+    monkeypatch.setattr(codex_hosted_stop, "find", lambda rows: {"t1": "unix:///d.sock"})
 
     def refuse(*args):
         raise daemon.Unreachable("thread not found")
