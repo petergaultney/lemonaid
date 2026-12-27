@@ -9,7 +9,7 @@ from ...config import Config
 from ...front_end import location, pick
 from ...harness import launch_args, resume_lines
 from ...inbox import db
-from ...restore import launch
+from ...restore import carried, launch
 from ...resume import build_resume_command
 from .. import harness_launches
 from ..restart import native, process, state
@@ -52,7 +52,8 @@ def build(
             or "The lemon has no live row; bring it back with `lemonaid lemon resume`, then move it"
         )
 
-    if not resume_lines.of(row.channel).takes_prompt:
+    harness = resume_lines.of(row.channel)
+    if not harness.takes_prompt:
         raise ValueError("Move supports Claude and Codex sessions")
 
     idle(row, force)
@@ -82,12 +83,13 @@ def build(
     if not process.same(source) or row.metadata.get("tty") != "/dev/" + source.tty:
         raise ValueError("The native process no longer owns the recorded terminal")
 
-    if reason := harness_launches.unclaimable(shlex.join(launch_args.argv(source.pid))):
+    argv = launch_args.argv(source.pid)
+    if reason := harness_launches.unclaimable(shlex.join(argv)):
         raise ValueError(reason)
 
     patch = _location_patch(destination, found.terminal.workspace_key)
     prompt = PROMPT.format(directory=destination.directory)
-    planned = launch.launch(moved(row, patch), config, prompt)
+    planned = launch.launch(moved(row, patch), config, prompt, flags=carried.flags(harness, argv))
     if planned is None or not planned.prompted or planned.cwd != destination.directory:
         raise ValueError(
             "The configured resume command cannot resume in the destination with move instructions"

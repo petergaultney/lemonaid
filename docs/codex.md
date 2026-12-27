@@ -326,6 +326,9 @@ would stop at "Trust this folder?".
 The terminal also gets `--sandbox workspace-write` on its line, since it sends its own
 sandbox with each turn. Codex saves no trust for a folder outside any git repository,
 and a terminal there would otherwise send read-only.
+With a custom socket (`--remote unix://PATH`), Codex refuses a sandbox or approval override on
+a resume, so lemonaid adds no `--sandbox` there. A line with its own `-s` or `-a` fails to start
+for the same reason; set those in Codex's config instead.
 
 lemonaid refuses, before stopping anything, to start, move or restart a lemon onto the
 daemon in a folder whose own entry in Codex's config doesn't trust it, and names the

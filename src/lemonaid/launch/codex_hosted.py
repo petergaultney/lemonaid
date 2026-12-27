@@ -132,7 +132,9 @@ def bind(
 
     # A sandbox the daemon chose goes on the line too: a terminal in a folder Codex saved
     # no trust for, as one outside any git repository, would send read-only with each turn.
-    sandbox = "" if "sandbox" in params else started.get("sandbox", "")
+    # Codex refuses it on a resume through any `--remote` address but bare `unix://`.
+    add_sandbox = address(line) == daemon.SCHEME and "sandbox" not in params
+    sandbox = started.get("sandbox", "") if add_sandbox else ""
 
     if token:
         launch_token.record(thread, token)

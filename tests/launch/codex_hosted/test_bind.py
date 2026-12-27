@@ -91,6 +91,18 @@ def test_a_sandbox_the_daemon_chose_goes_on_the_line_for_the_terminal_s_turns(mo
     assert shlex.split(line)[-4:] == ["--sandbox", "workspace-write", "resume", "t3"]
 
 
+def test_a_custom_socket_gets_no_sandbox_which_codex_would_refuse(monkeypatch):
+    monkeypatch.setattr(
+        codex_hosted.daemon,
+        "create_thread",
+        lambda address, start, name: ("t5", {**start, "sandbox": "workspace-write"}),
+    )
+
+    line = codex_hosted.bind("codex --remote unix:///s.sock", [], Path("/w"), "", "", True)
+
+    assert shlex.split(line) == ["codex", "--remote", "unix:///s.sock", "resume", "t5"]
+
+
 def test_a_line_s_own_sandbox_is_not_repeated(monkeypatch):
     monkeypatch.setattr(
         codex_hosted.daemon, "create_thread", lambda address, start, name: ("t4", start)
