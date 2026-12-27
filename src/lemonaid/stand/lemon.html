@@ -805,7 +805,7 @@ const post = async () => {
   if (model && ids.length) { $("said").textContent = "/model takes no files; remove them to switch its model"; return; }
   if (model) return switchModel(text, model[1] || "");
 
-  const sent = {key: `${Date.now()}-${sends += 1}`, text, files, at: Date.now(), seen: matching(text, lastEntries), exactly: matching(text, lastEntries, true), sending: true};
+  const sent = {key: `${Date.now()}-${sends += 1}`, text, files, at: Date.now(), seen: matching(text, lastEntries, false, files), exactly: matching(text, lastEntries, true, files), sending: true};
   const settle = change => {
     pending = pending.flatMap(p => p.key !== sent.key ? [p] : change ? [{...p, ...change}] : []);
     savePending(pending);

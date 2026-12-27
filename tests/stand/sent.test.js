@@ -187,3 +187,26 @@ test("a read that puts a send back says so, so its text is a draft again", () =>
   assert.equal(checked([unsure], [unsure], "", 200).back, true);
   assert.equal(checked([unsure], [unsure], "", 50).back, false);
 });
+
+test("a send of files alone is recorded by the record naming the same files", () => {
+  const shot = {name: "shot.png"}, files = [shot];
+  const mine = (text, names) => ({...you(text), files: names.map(name => [name, 10, "id"])});
+  const sent = {key: "k", text: "", files, seen: 5, exactly: 5};
+  assert.equal(matching("", [you("hi"), mine("", ["shot.png"])], false, files), 1);
+  assert.equal(matching("", [you("hi"), mine("", ["other.png"])], false, files), 0);
+  assert.deepEqual(unrecorded([sent], [you("hi")]).length, 1);
+  const seen = [you("a"), you("b"), mine("", ["shot.png"])];
+  assert.equal(unrecorded([{...sent, seen: 0, exactly: 0}], seen).length, 0);
+  const paths = you("Attached files:\n- /x/20261227-170900-abcdef12/shot.png");
+  assert.equal(unrecorded([{...sent, seen: 0, exactly: 0, sending: true}], [paths]).length, 0);
+});
+
+test("files-only sends of a reused name are told apart by upload id, and a caption isn't exact", () => {
+  const mine = (text, id) => ({...you(text), files: [["image.png", 10, id]]});
+  const files = [{name: "image.png", id: "new"}];
+  assert.equal(matching("", [mine("", "old")], false, files), 0);
+  assert.equal(matching("", [mine("", "new")], false, files), 1);
+  assert.equal(matching("", [mine("", "")], false, files), 1);
+  assert.equal(matching("", [mine("look", "new")], true, files), 0);
+  assert.equal(matching("", [mine("look", "new")], false, files), 1);
+});
