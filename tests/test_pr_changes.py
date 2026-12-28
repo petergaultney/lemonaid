@@ -11,7 +11,7 @@ def test_one_query_covers_many_repos_and_skips_an_unreadable_pr(monkeypatch):
             "r1": {"p7": {"state": "MERGED"}},
         }
 
-    monkeypatch.setattr(github_api, "graphql", graphql)
+    monkeypatch.setattr(github_api, "ask", graphql)
 
     found = pr_changes.fingerprints([("a/x", 2), ("a/x", 1), ("b/y", 7), ("a/x", 1)])
 
@@ -26,14 +26,14 @@ def test_one_query_covers_many_repos_and_skips_an_unreadable_pr(monkeypatch):
 
 def test_many_prs_are_read_in_batches(monkeypatch):
     calls = []
-    monkeypatch.setattr(github_api, "graphql", lambda *args, **kwargs: calls.append(1) or {})
+    monkeypatch.setattr(github_api, "ask", lambda *args, **kwargs: calls.append(1) or {})
 
     assert pr_changes.fingerprints(("o/r", n) for n in range(pr_changes._BATCH + 1)) == {}
     assert len(calls) == 2
 
 
 def test_no_prs_means_no_query(monkeypatch):
-    monkeypatch.setattr(github_api, "graphql", lambda *args, **kwargs: 1 / 0)
+    monkeypatch.setattr(github_api, "ask", lambda *args, **kwargs: 1 / 0)
 
     assert pr_changes.fingerprints([]) == {}
 
@@ -47,7 +47,7 @@ def test_a_new_running_check_changes_the_fingerprint_though_the_rollup_stays_fai
         return {"r0": {"p1": {"commits": {"nodes": [{"commit": {"statusCheckRollup": rollup}}]}}}}
 
     replies = [pr([failed]), pr([failed, running])]
-    monkeypatch.setattr(github_api, "graphql", lambda *args, **kwargs: replies.pop(0))
+    monkeypatch.setattr(github_api, "ask", lambda *args, **kwargs: replies.pop(0))
 
     before, after = (pr_changes.fingerprints([("a/x", 1)]) for _ in range(2))
 
@@ -67,7 +67,7 @@ def test_a_check_finishing_while_others_run_leaves_the_fingerprint_alone(monkeyp
         pr("PENDING", [passed, running]),
         pr("SUCCESS", [passed, passed]),
     ]
-    monkeypatch.setattr(github_api, "graphql", lambda *args, **kwargs: replies.pop(0))
+    monkeypatch.setattr(github_api, "ask", lambda *args, **kwargs: replies.pop(0))
 
     first, second, done = (pr_changes.fingerprints([("a/x", 1)])[("a/x", 1)] for _ in range(3))
 
@@ -83,7 +83,7 @@ def test_a_batch_github_refuses_is_read_again_in_halves(monkeypatch):
             return None
         return {"r0": {f"p{n}": {"state": "OPEN"} for n in range(pr_changes._BATCH)}}
 
-    monkeypatch.setattr(github_api, "graphql", graphql)
+    monkeypatch.setattr(github_api, "ask", graphql)
 
     found = pr_changes.fingerprints(("o/r", n) for n in range(pr_changes._BATCH))
 

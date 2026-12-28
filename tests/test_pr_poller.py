@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from lemonaid.watch import pr_activity, pr_changes, pr_poller
+from lemonaid.watch import pr_activity, pr_batches, pr_changes, pr_poller
 
 _KEY = ("o/r", 12)
 
@@ -56,6 +56,7 @@ def github(monkeypatch):
 
     monkeypatch.setattr(pr_changes, "fingerprints", fingerprints)
     monkeypatch.setattr(pr_activity, "read", read)
+    monkeypatch.setattr(pr_batches, "read", lambda keys: {key: read(*key) for key in keys})
     return state
 
 
@@ -173,7 +174,7 @@ def test_unchanged_snapshots_are_confirmed_before_the_full_reads(github, monkeyp
         return github["repository"]
 
     monkeypatch.setattr(pr_changes, "fingerprints", fingerprints)
-    monkeypatch.setattr(pr_activity, "read", read)
+    monkeypatch.setattr(pr_batches, "read", lambda keys: {key: read(*key) for key in keys})
     pr_poller._cycle(time.time())
 
     assert fresh_during_read == [True]

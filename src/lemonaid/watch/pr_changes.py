@@ -4,7 +4,8 @@ A full snapshot (pr_activity) asks for up to 100 threads with 50 comments each, 
 costs a point of quota per PR. This asks for scalars, counts, each check's status and each
 thread's resolution, so `_BATCH` PRs cost about one point together (31 PRs measured 1).
 GitHub gives up on a query after 10 seconds, and 50 PRs took 11, so a batch it refuses is
-read again in halves.
+read again in halves. A batch it never answered is given up until the next read: halves
+would fail the same way, each after its own timeout.
 
 While any check runs, the checks count only as running: watchers report CI once nothing
 runs (merge_health), so each check that finishes before then would cost a full read for
@@ -67,7 +68,11 @@ def _batch(keys: list[Key]) -> dict[Key, str]:
         (repo, [n for _, n in group])
         for repo, group in itertools.groupby(sorted(keys), key=lambda key: key[0])
     ]
-    data = github_api.graphql([], _query(repos), partial=True)
+    try:
+        data = github_api.ask([], _query(repos), partial=True)
+    except github_api.Unanswered:
+        return {}
+
     if data is None and len(keys) > _SMALLEST and not github_api.paused():
         half = len(keys) // 2
         return {**_batch(keys[:half]), **_batch(keys[half:])}
