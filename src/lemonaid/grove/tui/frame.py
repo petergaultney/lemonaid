@@ -71,7 +71,9 @@ def _prompt(
     where: keys.Where, grove: Grove, select_key: str, refused: bool = False
 ) -> _Prompt | tuple[str, str]:
     block = next((b for b in grove.blocks if b.digit == where.block), None)
-    selects = f"{select_view.key_name(select_key)} selects"
+    selects = (
+        f" · {select_view.key_name(select_key)} selects, to see and edit" if select_key else ""
+    )
     if where.note:
         return where.note, colors.ALERT if refused else colors.WARN
     if chosen := select_view.prompt(where, grove.blocks, grove.arrangement, select_key):
@@ -121,7 +123,7 @@ def _prompt(
         ]
         more = f"  (another digit: {', '.join(longer)})" if longer else ""
         return _Prompt(
-            f"a letter jumps to a tree's first lemon, l the lead's, a comma and a letter a tree past the 25th, a dot, a letter and a place the others · {selects}, to see and edit{more}",
+            f"a letter jumps to a tree's first lemon, l the lead's, a comma and a letter a tree past the 25th, a dot, a letter and a place the others{selects}{more}",
             colors.TEXT,
             block.digit,
             block.color,
@@ -239,7 +241,8 @@ def render(
         (
             "SELECT · letter chooses · enter jumps · "
             if where.selecting
-            else f"digit zooms · letter jumps · {select_view.key_name(select_key)} selects · "
+            else "digit zooms · letter jumps · "
+            + (f"{select_view.key_name(select_key)} selects · " if select_key else "")
         )
         + "/ searches · "
         + ("arrows pan · ⇧1-8 compass · " if panning else "")

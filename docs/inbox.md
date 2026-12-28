@@ -111,7 +111,7 @@ lemonaid inbox show
 
 `Enter` switches your terminal to the selected session's pane, in [tmux](tmux.md), [WezTerm](wezterm.md) or [cmux](cmux.md). If the session has died since, lemonaid resumes it in a new pane in the same directory instead.
 
-`/` searches as you type, across the inbox and archived sessions, and matches brief names too. Inbox rows come first, drawn as usual; archived matches follow below a divider when there is room.
+`/` searches as you type, across the inbox and archived sessions, and matches brief names too. Inbox rows come first, drawn as usual; archived matches follow below a divider when there is room. Lemons on other machines' groves you have [connected](grove.md#lemons-on-other-groves) are listed between the two.
 
 `h` opens your session history, every archived session across all projects. You can filter it by name, directory or branch, and `Enter` resumes a session or `c` copies its resume command.
 

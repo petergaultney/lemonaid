@@ -38,16 +38,21 @@ def read(name: str) -> dict:
 
 
 @contextlib.contextmanager
-def changing(name: str) -> abc.Iterator[dict]:
-    """The file's content, written back when the block ends, with no other process changing it
-    meanwhile."""
+def held(name: str) -> abc.Iterator[dict]:
+    """The file's content, with no other process changing it until the block ends. Nothing is written."""
     path = folder() / name
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(path.with_suffix(".lock"), os.O_WRONLY | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
-        content = _read(path)
-        yield content
-        _write(path, content)
+        yield _read(path)
     finally:
         os.close(fd)  # closing releases the lock
+
+
+@contextlib.contextmanager
+def changing(name: str) -> abc.Iterator[dict]:
+    """The file's content, `held` and written back when the block ends."""
+    with held(name) as content:
+        yield content
+        _write(folder() / name, content)

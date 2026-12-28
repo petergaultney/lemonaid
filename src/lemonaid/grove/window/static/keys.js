@@ -71,10 +71,10 @@ function searchBlock(found) {
 // What a typed key does while a search is open: its new text and chosen match, and whether it
 // closes the search, jumps to the chosen match, or asks Python for matches again.
 function searchStep(search, key) {
-  const n = search.found.length;
+  const n = search.found.length + (search.elsewhere || []).length;  // this grove's matches, then the others'
   if (key === "Escape") return {...search, close: true};
-  if (key === "Enter") return {...search, close: true, jump: n > 0};
-  if (key === "ArrowDown" || key === "ArrowUp") return {...search, chosen: n ? (search.chosen + (key === "ArrowDown" ? 1 : n - 1)) % n : 0};
+  if (key === "Enter") return search.chosen < 0 ? search : {...search, close: true, jump: n > 0};  // -1: the chosen one has gone
+  if (key === "ArrowDown" || key === "ArrowUp") return {...search, chosen: n ? (Math.max(search.chosen, key === "ArrowDown" ? -1 : 0) + (key === "ArrowDown" ? 1 : n - 1)) % n : 0};
   if (key === "Backspace") return search.text ? {...search, text: search.text.slice(0, -1), chosen: 0, ask: true} : {...search, close: true};
   if (key.length === 1) return {...search, text: search.text + key, chosen: 0, ask: true};
   return search;

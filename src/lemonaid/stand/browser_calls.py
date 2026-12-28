@@ -302,6 +302,8 @@ CALLS = frozenset(
         "push_unsubscribe",
         "read",
         "reframe",
+        "remote_grove",
+        "remote_search",
         "reply_thread",
         "say",
         "search",

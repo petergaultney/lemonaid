@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const withViews = require("./with_views.js");
 
 const read = file => fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static", file), "utf8");
 const page = read("page.html"), keys = read("keys.js"), menu = read("menu.js");
@@ -26,7 +27,7 @@ function grove(selecting) {
     jumpTo: lemon => jumped.push(lemon.channel), menuBeside: target => chosen.push(target.channel || `$${target.key}`),
   };
   context.zoomTo = digit => { if (blocks.some(b => b.digit === digit)) context.zoomed = digit; };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext([keys, source(page, "treeStep"), source(page, "onKey"), source(menu, "selectKey")].join("\n"), context);
   const type = typed => typed.forEach(key => vm.runInContext(`onKey({key: ${JSON.stringify(key)}, preventDefault() {}})`, context));
   return {context, jumped, chosen, type};

@@ -1070,6 +1070,7 @@ tree, at places that stay put. To see it, or help the person arrange it:
 lemonaid grove show --json             # blocks, plots, trees, letters, lemons
 lemonaid grove show --plain 2          # block 2 drawn as text
 lemonaid grove move 2 40 10            # move block 2's corner; resize, reshape, clear-open too
+lemonaid grove connected               # other machines' groves whose lemons `/` finds here
 ```
 
 Block 0 can hold a home group as well as the lemons in no group: its `show --json` entry has

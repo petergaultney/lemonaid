@@ -45,6 +45,7 @@ from ...harness.claude import patch_status
 from ...harness.claude.patcher import find_binary
 from ...lemon_watchers import detect_terminal_switch_source
 from ...log import get_logger
+from ...remote_groves import terminal
 from ...skills import refresh
 from .. import attention, db, lemon_items, sections, undo, watcher_service
 from . import (
@@ -83,6 +84,7 @@ from .tables import row_keys, table_nav
 from .tables.table import ClickToActTable
 from .utils import set_terminal_title
 from .views import usage_view, view_modes
+from .views.elsewhere_table import ElsewhereTable
 from .views.history_table import HistoryTable
 from .views.snoozed_table import SnoozedTable
 from .views.usage_screen import UsageScreen
@@ -123,7 +125,7 @@ class LemonaidApp(CrashLoggedApp):
         self.current_env = detect_terminal_switch_source()
         self._claude_patch_status: str | None = None
         self._claude_binary = find_binary()
-        self._status_inputs: tuple[inbox_draw.Drawn, int] | None = None
+        self._status_inputs: tuple[inbox_draw.Drawn, int, int] | None = None
         self._scratch_mode = scratch_mode
         self._restored = restored
         self._last_activation: double_activate.Activation | None = None
@@ -178,6 +180,7 @@ class LemonaidApp(CrashLoggedApp):
                 self._selected_channel() in self._detached_channels or self._brief_local()
             ),
             brief_unselected=bool((pane := self._the(BriefPane)) and pane.unselected),
+            on_elsewhere=isinstance(self.focused, ElsewhereTable),
         )
 
     def get_css_variables(self) -> dict[str, str]:
@@ -206,6 +209,8 @@ class LemonaidApp(CrashLoggedApp):
                     placeholder="Search name, brief, message, cwd, branch...", id="history_filter"
                 ),
                 InboxList(lists, self._refresh_inbox, self._attention_mode, id="inbox_list"),
+                Static("", id="elsewhere_label"),
+                ElsewhereTable(terminal.elsewhere(), id="elsewhere_table"),
                 Static("", id="search_archive_label"),
                 # History resumes a session, replacing the terminal you are sitting in.
                 # That wants picking a row and committing to it to stay separate.
@@ -559,6 +564,7 @@ class LemonaidApp(CrashLoggedApp):
             self._refresh_inbox()
 
         self._content.refresh_notes()
+        self._content.refill_elsewhere()
         self._names.maybe_scan(lambda: self.call_from_thread(self._fetched))
         inbox = self._content.inbox
         if self._changes is None:
@@ -618,6 +624,7 @@ class LemonaidApp(CrashLoggedApp):
         self._refresh_resume_binding()
 
         archive_count = 0
+        elsewhere_count = self._content.refill_elsewhere()
         if self._search_mode:
             archive_count = self._refresh_history()
             show_archive = self._content.place_archive(drawn, archive_count)
@@ -628,10 +635,12 @@ class LemonaidApp(CrashLoggedApp):
             self.set_class(False, "-search-archive")
             self._content.hide_archive()
 
-        self._show_inbox_status(drawn, archive_count)
+        self._show_inbox_status(drawn, elsewhere_count, archive_count)
 
-    def _show_inbox_status(self, drawn: inbox_draw.Drawn, archive_count: int) -> None:
-        self._status_inputs = (drawn, archive_count)
+    def _show_inbox_status(
+        self, drawn: inbox_draw.Drawn, elsewhere_count: int, archive_count: int
+    ) -> None:
+        self._status_inputs = (drawn, elsewhere_count, archive_count)
         inbox = self._content.inbox
         position = current_position(self.config.tmux_session.scratch_position)
         dimension = "width" if position == "left" else "height"
@@ -640,7 +649,7 @@ class LemonaidApp(CrashLoggedApp):
                 drawn.unread,
                 drawn.read,
                 self.current_env,
-                (drawn.matches, archive_count) if self._search_mode else None,
+                (drawn.matches, elsewhere_count, archive_count) if self._search_mode else None,
                 self._claude_patch_status == "unpatched",
                 dimension
                 if self._scratch_mode
@@ -1018,14 +1027,23 @@ class LemonaidApp(CrashLoggedApp):
         if not (
             isinstance(self.focused, Input)
             and self.focused.id == "history_filter"
-            and event.key in ("down", "enter", "escape")
+            and event.key in ("down", "enter", "escape", "tab")
         ):
             return
 
         event.prevent_default()
         event.stop()
-        if event.key != "escape":  # keep the filter, and move to the rows it matches
-            table_nav.into_results(*self._content.stacked(), self._search_mode)
+        stacked = self._content.stacked()
+        if (
+            event.key == "tab"
+            and self._search_mode
+            and table_nav.first_shown(stacked) is self._content.elsewhere
+        ):
+            self._content.elsewhere.action_look()
+        elif event.key != "escape":  # keep the filter, and move to the rows it matches
+            table_nav.into_results(
+                self._content.stacked() if self._search_mode else (self._content.history,)
+            )
         elif self._search_mode:
             self._stop_search()
         else:
@@ -1043,14 +1061,13 @@ class LemonaidApp(CrashLoggedApp):
         if self._brief_target is not None:
             self.query_one(BriefPane).navigate(-1, self._detached_channels)
         else:
-            main, other, _ = self._content.stacked()
-            table_nav.up(self._focused_table(), main, other, self._search_mode)
+            table_nav.up(self._focused_table(), self._content.stacked())
 
     def action_cursor_down(self) -> None:
         if self._brief_target is not None:
             self.query_one(BriefPane).navigate(1, self._detached_channels)
         else:
-            table_nav.down(self._focused_table(), *self._content.stacked(), self._search_mode)
+            table_nav.down(self._focused_table(), self._content.stacked())
 
     def action_cursor_first(self) -> None:
         """Move to the top row: the main table's first, pins included."""
@@ -1071,7 +1088,7 @@ class LemonaidApp(CrashLoggedApp):
             self._resume_session()
         elif self._mode is view_modes.SNOOZED and table.id == "snoozed_table":
             self._content.snoozed.wake()
-        elif table.id == "main_table":
+        elif table.id in ("main_table", "elsewhere_table"):
             table.action_select_cursor()
 
     def action_select_brief(self) -> None:
@@ -1469,12 +1486,26 @@ class LemonaidApp(CrashLoggedApp):
                 inbox_groups.toggle_group(self._content.inbox, group_id)
             elif notification := row_keys.notification(str(row_keys.key_id(row_key) or "")):
                 self._activate_lemon(notification)
+        elif table_id == "elsewhere_table":
+            table = self._content.elsewhere
+            if (found := table.named(row_key)) is not None:
+                found.open()
+                self._opened_elsewhere(True)
         elif table_id == "other_sources_table" and row_key is not None:
             # another terminal's sessions aren't switched to from here, but a lemon item
             # there opens whatever it names, on this machine
             notification = row_keys.notification(str(row_keys.key_id(row_key) or ""))
             if notification is not None and lemon_items.is_item(notification):
                 self._activate_lemon(notification)
+
+    def on_elsewhere_table_look(self, _event: ElsewhereTable.Look) -> None:
+        table = self._content.elsewhere
+        if (found := table.chosen()) is not None:
+            self.push_screen(found.look(), self._opened_elsewhere)
+
+    def _opened_elsewhere(self, opened: bool | None) -> None:
+        if opened and self._search_mode and self.config.inbox.close_search_on_switch:
+            self._stop_search()
 
 
 def main() -> None:

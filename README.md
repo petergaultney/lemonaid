@@ -20,6 +20,8 @@ Finished sessions stay searchable, and you can resume them later. An [audit log]
 
 [`lemonaid stand serve`](docs/stand.md) puts the grove on a web page as well. Each lemon gets a page there with its brief and a box to type to it and attach files, and Claude, Codex and OpenClaw lemons show their conversation there too. A lemon can also build you [pages](docs/pages.md): web apps, such as an interactive chart, a dashboard, a tool, or a form that answers the lemon, shown where its brief is. You can select text on any page and comment on it, and the lemon answers there.
 
+[Connect another machine's grove](docs/grove.md#lemons-on-other-groves), and searching the inbox or the grove finds its lemons as well, and shows where each one lives there.
+
 On a phone, the page installs as an app, with push notifications when a lemon needs you.
 
 A Codex lemon can also run on [Codex's shared daemon](docs/codex.md#lemons-on-codexs-shared-daemon), so you can reply to it from the Codex app while lemonaid still knows which pane it is in.

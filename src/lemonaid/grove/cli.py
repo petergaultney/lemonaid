@@ -14,6 +14,7 @@ from rich.segment import Segment, Segments
 from ..config import load_config
 from ..inbox import watcher_service
 from ..lemon_watchers.common import detect_terminal_switch_source
+from ..remote_groves import cli as remote_groves_cli
 from . import as_json, edit_cli, garden_cli, graft_cli, layout_cli
 from .draw import block_scene, canvas, scenes
 from .layout import advice, state
@@ -140,3 +141,4 @@ def setup_parser(subparsers: argparse._SubParsersAction) -> None:
     graft_cli.add_parsers(grove_subparsers)
     layout_cli.add_parsers(grove_subparsers)
     window_cli.add_parsers(grove_subparsers)
+    remote_groves_cli.add_parsers(grove_subparsers)

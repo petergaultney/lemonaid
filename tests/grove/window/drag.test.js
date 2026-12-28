@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const withViews = require("./with_views.js");
 
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const source = name => page.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n\\}`))[0];
@@ -184,7 +185,7 @@ function letting(saved = "") {
     note: (text, bad) => page.notes.push([text, bad]), draw: () => {}, drawDrag: () => {},
     window: {pywebview: {api: {plant: answer("plant"), stump_drop: answer("stump_drop"), reframe: answer("reframe")}}},
   };
-  vm.createContext(page);
+  withViews(page);
   vm.runInContext(source("dropDragged"), page);
   return page;
 }

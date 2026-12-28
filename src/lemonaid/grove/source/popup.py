@@ -9,6 +9,7 @@ from ...config import load_config
 from ...inbox import db, watcher_service
 from ...inbox.tui.views.usage_screen import UsageScreen
 from ...lemon_watchers.common import detect_terminal_switch_source
+from ...remote_groves import terminal
 from ..layout import view
 from ..tui import flip
 from ..tui.app import GroveApp
@@ -59,6 +60,7 @@ def run(
         flips=flip.configured(config),
         select_key=config.tui.grove_select_key,
         named=grove_name.current,
+        others=terminal.elsewhere(),
         zoom_to=take_zoom,
         start_held=True,
         overlays={

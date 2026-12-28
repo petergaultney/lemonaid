@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const withViews = require("./with_views.js");
 
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const keys = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/keys.js"), "utf8");
@@ -17,10 +18,11 @@ function searching() {
   const context = {
     search: {text: "", found: [], chosen: 0}, searchAsked: 0, zoomed: null, DATA: {blocks: []},
     draw: () => {}, goTo: () => {}, jumpTo: () => {}, module: undefined,
+    chosenElsewhere: () => undefined, searchElsewhere: async () => [],
     window: {pywebview: {api: {search: () => new Promise(resolve => replies.push(resolve))}}},
   };
-  vm.createContext(context);
-  vm.runInContext(`${keys}\n${source("openSearch")}\n${source("searchKey")}`, context);
+  withViews(context);
+  vm.runInContext(`${keys}\n${source("openSearch")}\n${source("searchKey")}\nasync ${source("askForMatches")}`, context);
   return {context, replies};
 }
 
@@ -51,7 +53,7 @@ test("an answer to text since changed is dropped", async () => {
 test("Escape closes a dialog that has no field to take it", () => {
   const closed = [];
   const context = {dialogOpen: () => true, closeMenus: () => closed.push(true), window: {}};
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("onKey"), context);
 
   vm.runInContext("onKey({key: 'Escape', preventDefault() {}})", context);
@@ -83,7 +85,7 @@ function choosing() {
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, zoomTo: () => {},
     menuBeside: target => shown.push(target),
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
   const type = (...ks) => ks.forEach(k => vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context));
   return {context, shown, type};
@@ -159,7 +161,7 @@ test("tab's choosing takes no shortcut, though Alt may type its symbols", () => 
 
 test("a block's menu recolors it and changes its number, block 0's gives back its home group's, and a lemon's or a tree's does neither, and a lemon can be ended alone or with its tree", () => {
   const context = {EDITS: null};
-  vm.createContext(context);
+  withViews(context);
   const line = name => menuJs.match(new RegExp(`const ${name} = [^\\n]*`))[0];
   vm.runInContext(`const shortEdit = () => [];\n${line("EDITS")}\n${line("BLOCK_EDITS")}\n${line("HOME_EDITS")}\nconst editsFor = ${menuJs.match(/const editsFor = ([^\n]*)/)[1]}`, context);
 
@@ -171,7 +173,7 @@ test("a block's menu recolors it and changes its number, block 0's gives back it
 test("an edit's letter chooses it from the menu with or without Shift", () => {
   const chosen = [];
   const context = {menu: {style: {}}, menuTarget: {}, menuAt: 0, drawMenu: () => {}, begin: action => chosen.push(action)};
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${menuJs.match(/const EDITS = [^\n]*/)[0]}\nvar menuItems = EDITS;\n${fromMenu("choose")}\n${fromMenu("menuKey")}`, context);
 
   for (const key of ["t", "T", "R", "x"]) vm.runInContext(`menuKey({key: ${JSON.stringify(key)}})`, context);
@@ -189,7 +191,7 @@ async function grafting(trees) {
     dialog, dialogOpen: () => true, closeMenus: () => {}, said: () => {},
     window: {pywebview: {api: {edit_info: async () => ({what: "Put it on another lemon's tree", trees, presets: [], groups: []}), edit: async (...args) => sent.push(args[4])}}},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${menuJs.match(/const escaped = [^\n]*/)[0]}\n${fromMenu("edit")}\nasync ${fromMenu("begin")}`, context);
   await context.begin("graft", {digit: "5", key: "g", channel: "c:1"});
   const press = key => dialog.onkeydown({key, preventDefault() {}, stopPropagation() {}});
@@ -218,7 +220,7 @@ test("the end dialog opens on No, arrows move between No and Yes, and Enter pick
     const no = element(true), yes = element(false), did = [];
     const dialog = {style: {}, focus() {}, querySelector: which => which === "[data-no]" ? no : yes};
     const context = {dialog, dialogOpen: () => true, closeMenus: () => did.push("closed"), edit: () => did.push("ended")};
-    vm.createContext(context);
+    withViews(context);
     vm.runInContext(`${menuJs.match(/const escaped = [^\n]*/)[0]}\n${fromMenu("confirmEnd")}`, context);
     context.confirmEnd("end", {}, {what: "End it", lines: [], confirm: "c"});
     let onYes = false;
@@ -239,7 +241,7 @@ test("tab's digits build a block's number, so 1 then 2 chooses in block 12", () 
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, menuBeside: target => shown.push(target),
   };
   context.zoomTo = d => { context.zoomed = d; };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
 
   for (const k of ["1", "2", "a"]) vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context);
@@ -252,7 +254,7 @@ test("backspace in select mode backs out to where it began, then leaves it", () 
   for (const [from, path] of [[null, [null, "leave"]], ["2", ["leave"]], ["1", ["1", "leave"]]]) {
     const context = {selecting: {}, selectFrom: from, zoomed: "2", DATA: {blocks: [{digit: "1"}, {digit: "2"}]}, draw: () => {}};
     context.goTo = d => { context.zoomed = d; };
-    vm.createContext(context);
+    withViews(context);
     vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
     const seen = [];
     for (let i = 0; i < path.length; i++) {
@@ -271,7 +273,7 @@ test("a block number backed out of with backspace doesn't begin the next one", (
     draw: () => {}, status: () => {}, said: () => {}, back: () => {}, menuBeside: target => shown.push(target),
   };
   context.zoomTo = context.goTo = d => { context.zoomed = d; };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
 
   for (const k of ["1", "Backspace", "2", "a"]) vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context);
@@ -284,10 +286,10 @@ test("a lemon with a jump problem still asks Python, which may resume it", () =>
     hideCard: () => {}, wholeGrove: () => {}, draw: () => {}, toast: () => {}, performance,
     window: {pywebview: {api: {jump: channel => { asked.push(channel); return Promise.resolve(""); }}}},
   };
-  vm.createContext(context);
-  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
+  withViews(context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpHere")}`, context);
 
-  vm.runInContext("jumpTo({channel: 'claude:gone', jump_problem: 'Recorded tmux pane is gone or ambiguous; no jump made'})", context);
+  vm.runInContext("jumpHere({channel: 'claude:gone', jump_problem: 'Recorded tmux pane is gone or ambiguous; no jump made'})", context);
   assert.deepEqual(asked, ["claude:gone"]);
 });
 
@@ -297,13 +299,13 @@ test("a jump that works goes back to the whole grove; one that fails stays to sa
     hideCard: () => {}, wholeGrove: () => whole.push(true), draw: () => {}, toast: text => { if (text) told.push(text); }, performance,
     window: {pywebview: {api: {jump: channel => Promise.resolve(channel === "claude:here" ? "" : "Can't jump")}}},
   };
-  vm.createContext(context);
-  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
+  withViews(context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpHere")}`, context);
 
-  vm.runInContext("jumpTo({channel: 'claude:here'})", context);
+  vm.runInContext("jumpHere({channel: 'claude:here'})", context);
   await new Promise(setImmediate);
   assert.equal(whole.length, 1);
-  vm.runInContext("jumpTo({channel: 'claude:gone'})", context);
+  vm.runInContext("jumpHere({channel: 'claude:gone'})", context);
   await new Promise(setImmediate);
   assert.equal(whole.length, 1);
   assert.deepEqual(told, ["Can't jump"]);
@@ -316,10 +318,10 @@ test("a slow jump is logged", async () => {
     hideCard: () => {}, wholeGrove: () => {}, draw: () => {}, toast: () => {}, performance: {now: () => now},
     window: {pywebview: {api: {jump: async () => { now = 2400; return ""; }, log: line => logged.push(line)}}},
   };
-  vm.createContext(context);
-  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
+  withViews(context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpHere")}`, context);
 
-  vm.runInContext("jumpTo({channel: 'claude:ada'})", context);
+  vm.runInContext("jumpHere({channel: 'claude:ada'})", context);
   await new Promise(setImmediate);
   assert.deepEqual(logged, ["slow jump 2400ms"]);
 });
@@ -330,10 +332,10 @@ test("a jump answered after a newer one changes nothing on the page", async () =
     hideCard: () => {}, wholeGrove: () => whole.push(true), draw: () => {}, toast: text => { if (text) told.push(text); }, performance,
     window: {pywebview: {api: {jump: () => new Promise(resolve => answers.push(resolve)), log: () => {}}}},
   };
-  vm.createContext(context);
-  vm.runInContext(`let jumps = 0;\n${source("jumpTo")}`, context);
+  withViews(context);
+  vm.runInContext(`let jumps = 0;\n${source("jumpHere")}`, context);
 
-  vm.runInContext("jumpTo({channel: 'claude:old'}); jumpTo({channel: 'claude:new'})", context);
+  vm.runInContext("jumpHere({channel: 'claude:old'}); jumpHere({channel: 'claude:new'})", context);
   answers[1]("");
   answers[0]("Can't jump");
   await new Promise(setImmediate);
@@ -348,7 +350,7 @@ test("a toast goes after its time, and a newer one gets its own time", () => {
     document: {getElementById: () => box},
     setTimeout: run => { timers.set(++last, run); return last; }, clearTimeout: id => timers.delete(id),
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`let toastTimer = 0;\n${source("toast")}`, context);
 
   context.toast("Can't jump to ada");
@@ -366,7 +368,7 @@ function listing(more = {}, real = []) {
     drawTag: (_b, _t, x, y, parts) => painted.push([parts.key + parts.body, "", x, y]), otherPage: (l, x, _right, y) => painted.push(["other page", "", x, y]),
     lemonKey, txt: (text, x, y, color) => painted.push([text, color, x, y]), ...more,
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext([page.match(/^const rowEnd = .*$/m)[0], page.match(/^const contextColor = .*$/m)[0], ...[...real, "ageText", "listTitle", "titleTxt", "listColumns", "drawList"].map(source)].join("\n"), context);
   const draw = (t, w = 480) => context.drawList({color: ""}, t, 0, 0, w, context.listTitle(t, {key: ` ${t.letter} `, body: ` ${t.label} `}, w / 8));
   return {draw, painted, marks: context.listMarks};
@@ -432,7 +434,7 @@ test("esc and backspace back out of a block, then go back to the terminal rather
     zoomed: "3", goTo: d => { context.zoomed = d; }, draw: () => {},
     window: {pywebview: {api: {to_terminal: () => asked.push("terminal"), dismiss: () => asked.push("dismiss")}}},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("back"), context);
 
   context.back();
@@ -445,7 +447,7 @@ test("a lemon hanging in a crown is a tap target of its own on a touch screen on
   const lemon = {channel: "claude:a"}, tree = {key: "t", lemons: [lemon]}, box = {fruit: [{x: 1, y: 2, w: 12, h: 12, lemon}]};
   for (const web of [true, false]) {  // a touch screen, then a mouse
     const context = {window: {matchMedia: () => ({matches: web})}, hits: []};
-    vm.createContext(context);
+    withViews(context);
     vm.runInContext('const touch = () => window.matchMedia?.("(pointer: coarse)").matches;\n' + source("fruitHits"), context);
     context.fruitHits({digit: "1"}, box, () => tree);
     assert.deepEqual(context.hits.map(h => [h.lemon, h.tree]), web ? [[lemon, tree]] : []);
@@ -457,14 +459,14 @@ for (const many of [12, 20]) test(`each of ${many} lemons in a tree opened on a 
   const tree = {key: "t", label: "billing", letter: "t", lemons};
   const context = {
     W: () => 500, H: () => 269, RH: 18, CW: 9, BG: "#000", TEXT: "#fff", TAG: "#333", groveStatuses: groveStatuses(),
-    view: {treeZ: 1}, hits: [], focus: {digit: "6", key: "t"}, lemonKey,
+    view: {treeZ: 1}, hits: [], openTree: {digit: "6", key: "t"}, lemonKey,
     ctx: {fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}},
     focused: () => ({b: {digit: "6", group: many === 20 ? "billing" : ""}, t: tree, each: () => tree}),
     crownShape: () => ({extent: {left: -4, right: 4, top: -6, bottom: 0}}),
     drawTree: (b, t, cx, cy) => ({groundY: cy + 18 * context.view.treeZ, fruit: []}),
     fruitHits: () => {}, txtAt: () => {}, mix: c => c,
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(page.match(/const shortParty = [^\n]*\nconst shownStatus = [^\n]*/)[0] + "\n" + source("drawFocus"), context);
   assert.equal(context.drawFocus(), true);
   const rows = context.hits.filter(h => h.lemon);
@@ -482,13 +484,13 @@ test("the browser's back button closes an open tree, then the block, and the pag
     pushState: s => stack.push(s),
     back: () => { stack.pop(); listeners.popstate(); },
   };
-  const context = {history, window: {addEventListener: (n, f) => { listeners[n] = f; }}, zoomed: null, focus: null};
+  const context = {history, window: {addEventListener: (n, f) => { listeners[n] = f; }}, zoomed: null, openTree: null};
   context.goTo = d => { context.zoomed = d; };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(page.match(/let leaving = false;[^]*?\n\}\);(?=\nfunction back)/)[0] + "\nfunction draw() { inHistory(); }", context);
-  const at = () => [vm.runInContext("zoomed", context), Boolean(vm.runInContext("focus", context)), stack.length];
+  const at = () => [vm.runInContext("zoomed", context), Boolean(vm.runInContext("openTree", context)), stack.length];
 
-  vm.runInContext('zoomed = "6"; draw(); focus = {digit: "6", key: "t"}; draw()', context);
+  vm.runInContext('zoomed = "6"; draw(); openTree = {digit: "6", key: "t"}; draw()', context);
   assert.deepEqual(at(), ["6", true, 2]);
   history.back();
   assert.deepEqual(at(), ["6", false, 2]);
@@ -506,10 +508,10 @@ for (const loaded of [true, false]) test(`a home key return ${loaded ? "to a res
     back: () => calls.push("back"),
   };
   const sessionStorage = {getItem: k => store[k] ?? null, removeItem: k => { delete store[k]; }};
-  const context = {history, sessionStorage, window: {addEventListener: (n, f) => { listeners[n] = f; }}, DATA: loaded ? {} : null, zoomed: "6", focus: null};
+  const context = {history, sessionStorage, window: {addEventListener: (n, f) => { listeners[n] = f; }}, DATA: loaded ? {} : null, zoomed: "6", openTree: null};
   context.wholeGrove = () => { context.zoomed = null; calls.push("whole"); };
   context.draw = () => calls.push("draw");
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(page.match(/let leaving = false;[^]*?\n\}\);(?=\nfunction back)/)[0], context);
   listeners.pageshow();
   assert.deepEqual(calls, loaded ? ["whole", "draw"] : []);
@@ -522,7 +524,7 @@ for (const loaded of [true, false]) test(`a home key return ${loaded ? "to a res
 function prefixPresses(presses) {
   let now = 0;
   const context = {prefixAt: null, performance: {now: () => now}};
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${source("prefixTwice")}`, context);
   return presses.map(([at, repeat]) => {
     now = at;
@@ -548,7 +550,7 @@ function zooming(native) {
     views: {}, labelScales: {}, pathsKept: null, shortKept: {}, savingViews: 0, DATA: {}, zoomed: null, layouts: {}, store: null, setTimeout: f => f(), clearTimeout: () => {},
     goTo: () => {}, draw: () => {},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(`${source("zoomStore")}\nasync ${source("loadZoom")}\nasync ${source("adoptNative")}\n${source("keepSettings")}`, context);
   return {context, storage, saved};
 }
@@ -632,7 +634,7 @@ test("the blocks shown with short labels come back with the views", async () => 
 });
 
 test("a block keeps the view when its group trades digits", async () => {
-  const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
+  const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};\nfunction takeData[^]*?\n\}/)[0];
   const shown = [];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
@@ -641,7 +643,7 @@ test("a block keeps the view when its group trades digits", async () => {
     goTo: digit => shown.push(digit), JSON, Set, Object, groveStatuses: groveStatuses(),
     window: {pywebview: {api: {data: async () => ({blocks: [block("1", "b"), block("2", "a")], kinds: {}, open: [], named: []})}}},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(body, context);
 
   await context.window.groveData();
@@ -650,7 +652,7 @@ test("a block keeps the view when its group trades digits", async () => {
 
 test("label text follows the label size even in a view zoomed far past its layout", () => {
   const context = {MIN_TEXT: 0.62, MAX_TEXT: 1};
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("textScale"), context);
   const at = (f, ls) => vm.runInContext(`textScale(${f}, ${ls})`, context);
 
@@ -661,7 +663,7 @@ test("label text follows the label size even in a view zoomed far past its layou
 
 test("the packhouse's label text is its own size at any zoom", () => {
   const context = {MIN_TEXT: 0.62, MAX_TEXT: 1};
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("textScale"), context);
 
   for (const f of [0.1, 1, 5]) assert.equal(vm.runInContext(`textScale(${f}, 2.5, true)`, context), 2.5);
@@ -669,7 +671,7 @@ test("the packhouse's label text is its own size at any zoom", () => {
 
 test("the packhouse's text shrinks until its bays fit the window's height", () => {
   const context = {CW: 8, RH: 16, LIST_COLS: 40};
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("houseBays") + source("houseText") + page.match(/const baySlots = [^\n]*/)[0], context);
   const bottom = k => vm.runInContext(`(() => { const b = houseBays(${k}, 1200, 1280); return Math.ceil(6 / b.cols) * 16 * ${k} * 7.5 + 16 * 1.6; })()`, context);
   const k = vm.runInContext("houseText(2.5, 1200, 640, 6, 1280)", context);
@@ -687,7 +689,7 @@ test("the packhouse's label size is its own once changed, else the shared block 
     isHouse: b => b.plot.texture === "house",
     labelScales: {s: {grove: 0.85, block: 0.95, packhouse: 1.2}},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(page.match(/const scaleKey = [^\n]*/)[0] + page.match(/const labelScale = [^\n]*/)[0], context);
 
   assert.equal(vm.runInContext("labelScale()", context), 1.2);
@@ -704,7 +706,7 @@ test("taking the focus back keeps the block, and only a summon or a hide returns
     fitW: 1, fitH: 1, DPR: 1, innerWidth: 1, innerHeight: 1, devicePixelRatio: 1, refit: () => {}, draw: () => { context.drawn++; },
     wholeGrove: () => shown.push("whole"), window: {addEventListener: (n, f) => { listeners[n] = f; }},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(page.match(/window\.setShown = v => \{[^]*?\n\};/)[0], context);
   vm.runInContext(page.match(/window\.addEventListener\("focus",[^]*?\n\}\);/)[0], context);
 
@@ -731,14 +733,14 @@ test("taking the focus back keeps the block, and only a summon or a hide returns
 });
 
 test("a refresh that moves the zoomed block leaves select mode, so a half-made choice picks nothing", async () => {
-  const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};/)[0];
+  const body = page.match(/window\.groveData = async \(\) => \{[^]*?\n\};\nfunction takeData[^]*?\n\}/)[0];
   const block = (digit, group) => ({digit, group, plot: {}, trees: []});
   const context = {
     zoomed: "2", DATA: {blocks: [block("2", "b")]}, views: {}, shortKept: {}, shortSizes: "", shortShape: () => [], ageCols: () => 3, summoned: false, selecting: {comma: true}, typed: "",
     drag: null, moving: null, draw: () => {}, said: () => {}, landed: () => {}, keptZoom: () => null, goTo: () => {}, JSON, Set, Object, groveStatuses: groveStatuses(),
     window: {pywebview: {api: {data: async () => ({blocks: [block("3", "b")], kinds: {}, open: [], named: []})}}},
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(body, context);
 
   await context.window.groveData();
@@ -753,7 +755,7 @@ test("a packhouse bay draws lemons of a kind with only one sprite, in the middle
     ctx: {fillRect: noop}, mix: noop, frame: noop, txtAt: noop, worst: () => "",
     drawPixels: (x, y, px, color, flip, shape) => drawn.push({y, h: shape.length * px, shape}),
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("spriteAt") + "\n" + source("drawHouse"), context);
   context.drawHouse({digit: "0", plot: {x: 0, y: 0, w: 60, h: 20}, trees: [tree]}, {reserve: noop}, 1);
   const row = context.hits.find(h => h.tree);
@@ -769,7 +771,7 @@ test("a bare tree is drawn in its kind's bark, and a kind with an outline leaves
       mix: color => color, hex: color => { seen.add(color); return [0, 0, 0]; }, ImageData: class { constructor(w, h) { this.data = {set: (_c, at) => { top = Math.min(top, Math.floor(at / 4 / w) - h); }}; } },
     };
     let top = 0; const seen = new Set();
-    vm.createContext(context);
+    withViews(context);
     vm.runInContext(layout + "\nconst DEAD_LEAVES = ['leaf', 'leaf', 'leaf'];\n" + source("drawStump"), context);
     context.drawStump({key: "t", label: "", kind: {outline, boughs: true, bark: ["lit", "dark"]}}, 100, 100, 1);
     return {top, seen};
@@ -795,7 +797,7 @@ test("a tree's tag writes its key's status and its name in the ink the config gi
     worst: () => "merge", txt: (text, x, y, color, fill) => painted.push([text, color, fill]),
     groveStatuses: groveStatuses([{name: "merge", fill: "#1b5e20", text: "#43a047", on_fill: "#ffffff", rank: 40}]),
   };
-  vm.createContext(context);
+  withViews(context);
   vm.runInContext(source("drawTag"), context);
   context.drawTag({}, {lemons: [{status: "merge"}]}, 0, 0, {key: " a ", body: " billing "});
   assert.deepEqual(painted.find(([text]) => text === " billing ").slice(1), ["#ffffff", "#1b5e20"]);
