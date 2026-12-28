@@ -3,9 +3,9 @@
 from collections import abc
 
 from ... import db, sections, view
-from . import inbox_frame
+from . import embedded_rows, inbox_frame
 
-Entry = sections.Header | sections.Row
+Entry = sections.Header | sections.Row | embedded_rows.EmbeddedRow
 
 
 def _focused_keys(frame: inbox_frame.Frame) -> set[str]:
@@ -29,11 +29,13 @@ def entries(
     ungrouped_first: bool = True,
     parents_first: bool = True,
     lead_first: bool = False,
-) -> tuple[list[Entry], list[db.Notification], list[db.Notification]]:
+    holding: abc.Container[str] = (),
+) -> tuple[list[sections.Header | sections.Row], list[db.Notification], list[db.Notification]]:
     """The main table's entries, the rows still folded away, and the other-terminal rows.
 
     A search draws only its matches, under their groups; otherwise rows sit under their
-    groups, and an open fold restores its rows in place.
+    groups, and an open fold restores its rows in place. A group in *holding* is drawn even with
+    no row here.
     """
     if frame.matching_ids is not None:
         matching = frame.matching_ids
@@ -68,6 +70,7 @@ def entries(
             attached=frame.attached,
             current=frame.active.rows,
             empty_groups=False,
+            holding=holding,
         )
         # a matching item keeps its lemon above it, as it does in the main table
         lemons_of_matches = {
@@ -97,6 +100,7 @@ def entries(
         lead_first=lead_first,
         attached=frame.attached,
         current=frame.active.rows,
+        holding=holding,
     )
     return laid_out, folded, frame.other
 

@@ -7,6 +7,7 @@ from collections.abc import Iterable, Sequence
 from ....front_end.tmux import navigation, pane_state
 from ....lemon_watchers import get_tmux_socket
 from ... import db, sections
+from ..live.embedded_rows import EmbeddedRow
 
 
 def pane_receives_keys(pane: str) -> bool | None:
@@ -135,7 +136,7 @@ def channels(rows: Iterable[db.Notification], ttys: frozenset[str]) -> frozenset
 
 
 def first_row(
-    entries: Sequence[sections.Header | sections.Row], channels: frozenset[str]
+    entries: Sequence[sections.Header | sections.Row | EmbeddedRow], channels: frozenset[str]
 ) -> int | None:
     """The index of the first drawn row of one of *channels*, if any is drawn."""
     return next(

@@ -864,9 +864,9 @@ function otherPage(l, x, right, y, put = txt) {
     if (url) listMarks.push({x: x + CW * at, y, w: CW * (number.length + 1), h: RH, lemon: l, url});
     at += number.length + 2;
   }
-  const where = l.jump_problem ? "no jump" : (l.branch || "").split("/").pop() || (l.cwd || "").split("/").pop();
+  const where = l.jump_problem ? "no jump" : l.offline ? "offline" : (l.branch || "").split("/").pop() || (l.cwd || "").split("/").pop();
   const left = room - at;
-  put(where.length > left ? where.slice(0, Math.max(0, left - 1)) + "…" : where, x + CW * at, y, l.jump_problem ? "#e5534b" : BRANCH, null, 600);
+  put(where.length > left ? where.slice(0, Math.max(0, left - 1)) + "…" : where, x + CW * at, y, l.jump_problem || l.offline ? "#e5534b" : BRANCH, null, 600);
   put((l.model || "").slice(0, 10), model, y, "#9aa3ad", null, 600);
   const used = (l.context || "").slice(-4);
   put(used, right - CW * used.length, y, contextColor(l), null, 600);
@@ -1190,7 +1190,7 @@ function pulse() {
 setInterval(pulse, 70);
 
 function status() {
-  const lemons = DATA.blocks.flatMap(b => b.trees.flatMap(t => t.lemons)), trees = DATA.blocks.reduce((n, b) => n + b.trees.length, 0);
+  const lemons = DATA.blocks.flatMap(b => b.trees.flatMap(t => t.lemons)).filter(l => !l.offline), trees = DATA.blocks.reduce((n, b) => n + b.trees.length, 0);
   document.getElementById("sum").textContent = DATA.summary ?? `${lemons.length} lemons on ${trees} trees · ${lemons.filter(l => l.working).length} mid-turn${lemons.some(l => l.unread && (l.counts_unread ?? true)) ? ` · ${lemons.filter(l => l.unread && (l.counts_unread ?? true)).length} unread` : ""}`;
   document.getElementById("attention").innerHTML = window.attentionChips(DATA.attention);
   document.getElementById("hint").textContent = away ? "looking at another grove · tab goes back" : zoomed ? `letter jumps · , and a letter past the 25th · .s1 other lemons · / search · right-click or tab edits · ${flipKey} other page · ? keys · esc back` : `digit zooms · click jumps · / search · right-click or tab edits · drag a block or its edge · ? keys · esc closes`;
@@ -1712,5 +1712,6 @@ window.addEventListener("focus", () => {  // the mouseup of a press may have gon
 <script src="short_view.js"></script>
 <script src="menu.js"></script>
 <script src="elsewhere.js"></script>
+<script src="keep.js"></script>
 <script src="switcher.js"></script>
 </body></html>

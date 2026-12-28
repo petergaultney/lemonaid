@@ -12,8 +12,9 @@ from textual.widget import Widget
 from textual.widgets import DataTable, Input, Static
 
 from ...config import Config
+from ...grove.source import inbox_keys
 from .. import db
-from .live import search_archive
+from .live import embedded_rows, search_archive
 from .live.inbox_draw import Drawn
 from .live.inbox_list import InboxList
 from .notes import NotesPanel
@@ -61,7 +62,7 @@ class InboxContent(Container):
 
     def stacked(self) -> tuple[DataTable, ...]:
         """The tables the cursor moves through as one list, top to bottom."""
-        lower = (self.elsewhere, self.history) if self.searching else ()
+        lower = (self.elsewhere, self.history) if self.searching else (self.elsewhere,)
         return self.inbox.main, self.inbox.other, *lower
 
     def wants_cards(self, width: int, height: int) -> bool:
@@ -187,15 +188,27 @@ class InboxContent(Container):
         box.display = False
 
     def refill_elsewhere(self) -> int:
-        """Show a search's matches on other groves; how many there are. When the one under the
+        """Show a search's matches on other groves, else their lemons shown here in no group; how many
+        there are. When the one under the
         cursor has gone, the search box takes the keys, so enter doesn't act on another."""
         held = self.elsewhere.chosen()
-        count = self.elsewhere.refill(self.filter_text if self.searching else "")
+        frame, grove = self.inbox.last_frame, self.inbox.grove
+        if self.searching:
+            text = self.filter_text
+            count = self.elsewhere.refill(self.elsewhere.elsewhere.find(text) if text else ())
+        elif self.mode or frame is None or grove is None:
+            count = self.elsewhere.refill(())
+        else:
+            count = self.elsewhere.refill(
+                embedded_rows.in_no_group(frame.elsewhere, frame.groups), inbox_keys.names(grove)
+            )
         label = self.query_one("#elsewhere_label", Static)
         label.display = bool(count)
         update_static(
             label,
-            f"━ OTHER GROVES · {count} MATCH{'ES' if count != 1 else ''} ━ enter opens · tab shows its block",
+            f"━ OTHER GROVES · {count} MATCH{'ES' if count != 1 else ''} ━ enter opens · tab shows its block"
+            if self.searching
+            else f"━ FROM OTHER GROVES · {count} ━ enter opens · tab shows its block · x removes from this view",
         )
         if held and self.screen.focused is self.elsewhere and not self.elsewhere.holds(held):
             (

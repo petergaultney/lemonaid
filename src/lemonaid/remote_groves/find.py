@@ -39,15 +39,15 @@ class Found:
     def said(self) -> str:
         return f"{self.name} on {self.remote.name}"
 
-    def line(self) -> Text:
-        """One row of a search's results: its grove, whether that is offline, and the lemon."""
+    def line(self, key: str = "") -> Text:
+        """Its grove, whether that is offline, and the lemon, by *key* or its key there."""
         lemon = self.lemon
         color = colors.fill(lemon.status) or colors.IDLE
         return Text.assemble(
             (self.remote.name, "bold"),
             (" offline" if self.remote.problem else "", colors.ALERT),
             "  ",
-            (f"{self.key:<5}", colors.MUTED),
+            (f"{key or self.key:<5}", colors.MUTED),
             (" ● ", color),
             (f"{lemon.emoji} " if lemon.emoji else ""),
             (self.name, "bold"),

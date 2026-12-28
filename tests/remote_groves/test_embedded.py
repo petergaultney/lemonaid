@@ -97,7 +97,7 @@ def test_a_choice_its_grove_no_longer_has_is_gone_and_one_of_a_grove_unread_is_n
 
     resolved = embedded.resolve([_remote({"herbs": {"bed": [_lemon("Dill")]}})], [TREE, elsewhere])
 
-    assert resolved == ((), (TREE,))
+    assert (resolved.shown, [gone.by for gone in resolved.gone]) == ((), [TREE])
 
 
 def test_the_same_lemon_id_on_another_grove_is_another_lemon():

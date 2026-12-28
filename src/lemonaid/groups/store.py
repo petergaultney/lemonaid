@@ -126,7 +126,8 @@ def create(conn: sqlite3.Connection, name: str, *, commit: bool = True) -> Group
 
     A group with no members is gone as far as anything shows, so making it
     again brings it back, in its old place but as a new group to whoever
-    follows it. Refuses a name a group with members has.
+    follows it, unless it still shows another grove's lemons. Refuses a name
+    a group with members has.
     """
     name = checked_name(name)
     try:
@@ -135,7 +136,11 @@ def create(conn: sqlite3.Connection, name: str, *, commit: bool = True) -> Group
         if find(conn, name).members:
             raise GroupError(f"A group named {name!r} already exists") from None
 
-        conn.execute("UPDATE lemon_groups SET uid = ? WHERE name = ?", (uuid.uuid4().hex, name))
+        conn.execute(
+            "UPDATE lemon_groups SET uid = ? WHERE name = ?"
+            " AND uid NOT IN (SELECT group_uid FROM remote_selections)",
+            (uuid.uuid4().hex, name),
+        )
 
     if commit:
         conn.commit()

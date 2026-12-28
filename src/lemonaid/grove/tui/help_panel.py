@@ -58,6 +58,10 @@ _SELECT = [
         " or onto another lemon's tree, recolor its block",
     ),
     (
+        "x, l",
+        "with a lemon shown from another grove chosen: remove it from this view, or look around it",
+    ),
+    (
         "[ ]",
         "with a block zoomed, move its group to the earlier or later number, taking a free one",
     ),

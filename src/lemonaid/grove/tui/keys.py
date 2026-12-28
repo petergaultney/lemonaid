@@ -46,7 +46,8 @@ class Match:
 
 
 def matches(blocks: abc.Sequence[Block], text: str) -> list[Match]:
-    """Lemons whose Brief-ID, tree or name has *text*; Brief-ID matches first."""
+    """This grove's lemons whose Brief-ID, tree or name has *text*; Brief-ID matches first. Those
+    shown here from another grove are found there, with the rest of it."""
     needle = text.strip().lower()
     if not needle:
         return []
@@ -56,7 +57,7 @@ def matches(blocks: abc.Sequence[Block], text: str) -> list[Match]:
         for block in blocks
         for tree in block.trees
         for lemon in tree.lemons
-        if needle in f"{lemon.brief_id} {tree.key} {lemon.name}".lower()
+        if not lemon.grove and needle in f"{lemon.brief_id} {tree.key} {lemon.name}".lower()
     ]
     return sorted(found, key=lambda m: needle not in m.lemon.brief_id.lower())
 

@@ -15,6 +15,8 @@ _VERBS = {
     "group": "moving to another group",
     "graft": "grafting",
     "color": "recoloring",
+    "remove": "removing",
+    "look": "looking around",
     "earlier": "moving to an earlier number:",
     "later": "moving to a later number:",
 }
@@ -33,6 +35,7 @@ class Target:
     tagged: str = ""  # the lemon whose given name the tree's tag shows, "" when it's the session's
     # For a graft, (channel, label) of the main lemon of each tree it can join; "" puts it back
     trees: tuple[tuple[str, str], ...] = ()
+    shown_by: tuple[str, ...] = ()  # each choice that shows them here, for another grove's lemons
 
 
 def _picked(where: keys.Where, blocks: abc.Sequence[Block]) -> tuple[Block, Tree] | None:
@@ -47,6 +50,19 @@ def _lemon(tree: Tree, channel: str) -> Lemon | None:
 
 def renames_session(tree: Tree) -> bool:
     return bool(tree.lemons) and tree.lemons[0].session == tree.key
+
+
+FAR = ("remove", "look")  # what can be done here with another grove's lemon
+
+
+def refusal(action: str, tree: Tree) -> str:
+    """Why *action* can't be made on *tree*, or ""."""
+    grove = tree.lemons[0].grove if tree.lemons else ""
+    if grove and action not in FAR:
+        return f"it runs on {grove}, so it is changed there"
+    if not grove and action in FAR:
+        return "it runs here: that is for lemons shown from other groves"
+    return ""
 
 
 def edit_choices(action: str, tree: Tree) -> list[str]:
@@ -70,6 +86,7 @@ def _graft_choices(
             for b in sorted(blocks, key=lambda b: b.name != home.name)
             for t in sorted(b.trees, key=lambda t: arrangement.trees[(b.name, t.key)].letter)
             if t.key != tree.key
+            and not any(m.grove for m in t.lemons)
             and (host := next((m for m in t.lemons if not m.grafted_onto), None))
             for spot in (arrangement.trees[(b.name, t.key)],)
         ),
@@ -109,6 +126,7 @@ def target(
         _graft_choices(blocks, arrangement, block, tree, [lemon] if lemon else tree.lemons)
         if where.editing == "graft"
         else (),
+        tuple({m.shown_by: None for m in ([lemon] if lemon else tree.lemons) if m.shown_by}),
     )
 
 

@@ -52,6 +52,7 @@
       if (window.groveNote) window.groveNote("jump", {channel});
       const r = await call("jump", [channel]);
       if (r && r.lemon) { window.groveLeaving = true; location.href = `lemon?channel=${encodeURIComponent(r.lemon)}`; return ""; }
+      if (r && r.page) { open(r.page); return ""; }  // a lemon shown from another grove
       return r;
     },
     // Leaving the grove (Backspace or Escape at the whole grove, Space, q) goes back to the last lemon,

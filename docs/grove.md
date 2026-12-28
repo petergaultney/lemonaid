@@ -282,9 +282,27 @@ A search lists the other groves' matches after this one's, each with its grove, 
 - `Tab` shows the lemon's whole block, with that lemon marked. `↑`/`↓` move the mark to another lemon, `←`/`→` to another tree in the window, and `Enter` opens the marked lemon's page. `g` shows the whole grove, where a digit or a click opens another block.
 - `Esc` goes back. From the block it goes to your search, and from the grove to the block; in the window, `Tab` returns to the search at once from either. The search, the chosen match and the view are as you left them.
 
-You can only look: nothing on the other grove can be renamed, moved, archived or rearranged from here, and looking changes nothing in either grove's layout. Select mode's search covers this grove alone.
+Looking and keeping change nothing there: nothing on the other grove can be renamed, moved, archived or rearranged from here, and looking changes nothing in either grove's layout. Select mode's search covers this grove alone.
 
 One background process keeps a copy of each connected grove and updates it as the other machine reports changes, so a search never waits on the network. When a grove stops answering, its lemons stay in the search as they were last seen, marked offline, until it answers again. The copies and the pairing cookies are kept in `grove-pairing/` beside the inbox database, readable only by you. The cookie is as good as a paired browser's, so connect over `https` or a private network such as a tailnet.
+
+### Keeping lemons from other groves
+
+While you look around another grove's block, `Space` selects the marked lemon, or unselects it, and `k` asks what to show in your own grove:
+
+- **Show current selection** keeps the lemons selected, or the one chosen when none are.
+- **Follow this tree** shows every lemon on the tree. One that joins it appears here, and one that leaves it goes.
+- **Follow this block** does the same for the whole block.
+
+Then choose one of your groups, name a new one, or take "no group". A followed tree stands here as a tree, and each lemon you kept has a tree of its own, all labelled with their grove's name. Their keys here stay the same whatever is renamed or regrouped over there. Choosing something again moves it to the group you pick.
+
+- Its key opens its page on its own stand. In select mode, or on the window's right-click menu, `l` looks around it and `x` is "Remove from this view". The other edits are refused, since the lemon is changed on its own grove.
+- The inbox lists them in their group, below the group's own lemons, and they fold with it. Those in no group are in a section of their own below the inbox's lemons. `Enter` opens the page, `Tab` looks around and `x` removes; `Tab` on the group's header or a local lemon still folds the group.
+- Each lemon is shown once. A lemon you kept stays in its group whatever you follow, and a tree you follow comes before its block. Removing a lemon that a follow shows ends that follow.
+- They count toward the status and unread counts while their grove answers. When it doesn't, they keep their places, marked offline and uncounted.
+- When a lemon, tree or block you chose is no longer there, a line says so until you remove it. Another with the same name never takes its place.
+
+A lemon with no brief can't be kept by itself, since nothing identifies it for good, but following its tree or block shows it. Following needs the other machine's lemonaid to be recent enough to give trees and blocks lasting IDs. All of this is only what this machine shows: no brief, group membership, graft or task changes on either side, and `lemonaid grove disconnect` forgets what you chose of that grove.
 
 ## From the command line
 
