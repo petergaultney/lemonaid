@@ -18,7 +18,7 @@ def test_an_outage_is_reported_after_the_debounce_of_awake_time():
     assert github_failures._report_in(outage, AWAKE + 200, 600) == 400
 
     reported, due = github_failures._assess(outage, WALL + 600, AWAKE + 600, 600)
-    assert due and reported == {**outage, "claimed": WALL + 600}
+    assert due and reported == outage
 
 
 def test_a_debounce_of_zero_reports_the_first_failure():
@@ -60,7 +60,7 @@ def test_a_reported_outage_is_not_reported_again_after_a_sleep():
 
 
 def test_an_outage_an_older_lemonaid_recorded_starts_over():
-    outage = {"id": "a", "since": WALL, "claimed": WALL}
+    outage = {"id": "a", "since": WALL}
     restarted, due = github_failures._assess(outage, WALL + 700, AWAKE, 600)
     assert not due
     assert restarted == {**outage, "since": WALL + 700, "awake_since": AWAKE}

@@ -1,11 +1,13 @@
-"""The lock a waiter holds for as long as it runs, so a second waiter for the same thing refuses to start."""
+"""The lock a waiter holds for as long as it runs, so a second waiter for the same thing refuses to start; and `locked`, for a short read and update of a shared file."""
 
+import contextlib
 import fcntl
 import os
 import pathlib
 import sys
 import time
 import typing as ty
+from collections import abc
 
 
 def lock_holder(lock_path: pathlib.Path) -> str:
@@ -54,3 +56,12 @@ def acquire(lock_path: pathlib.Path, grace: float = 1.0) -> ty.IO[str] | None:
     f.write(f"pid {os.getpid()} since {time.strftime('%Y-%m-%d %H:%M:%S')}: {' '.join(sys.argv)}\n")
     f.flush()
     return f
+
+
+@contextlib.contextmanager
+def locked(path: pathlib.Path) -> abc.Iterator[None]:
+    """Hold an exclusive lock on `path` (created if missing) across threads and processes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield

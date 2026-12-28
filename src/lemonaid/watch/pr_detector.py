@@ -76,11 +76,17 @@ def open_pr(
         if snapshot is None:
             _log.warning("Cannot read GitHub for %s#%s", repo, number)
             retry_at = time.monotonic() + github_failures.failed(
-                root, failed, f"{repo}#{number}", deliver, spec.interval, settings.github_debounce
+                root,
+                failed,
+                f"{repo}#{number}",
+                deliver,
+                spec.interval,
+                settings.github_debounce,
+                reports=bool(wake - {roles.STATE}),
             )
             return
 
-        github_failures.recovered(root, failed)
+        github_failures.recovered(root, failed, deliver)
         pr_states.record(repo, number, snapshot.state)
         pr_events.poll(
             stem,

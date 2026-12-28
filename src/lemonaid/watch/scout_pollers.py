@@ -69,7 +69,7 @@ def _repo_poller(
             )
             return
 
-        github_failures.recovered(root, failed)
+        github_failures.recovered(root, failed, deliver)
         repo_events.poll(
             stem,
             repo,
@@ -108,7 +108,7 @@ def _reviews_poller(
             )
             return
 
-        github_failures.recovered(root, failed)
+        github_failures.recovered(root, failed, deliver)
         review_events.poll(stem, prs, deliver, spec.backlog)
 
     return poll
@@ -138,7 +138,7 @@ def _interval_poller(
             )
             return
 
-        github_failures.recovered(root, failed)
+        github_failures.recovered(root, failed, deliver)
         next_at = time.monotonic() + spec.interval
 
     return poll

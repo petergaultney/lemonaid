@@ -13,7 +13,7 @@ import typing as ty
 from collections import abc
 from pathlib import Path
 
-from . import cursors, github_api
+from . import cursors, github_api, waiter_lock
 
 _FIELDS = "... on PullRequest { url number title author { login } repository { nameWithOwner } }"
 _QUERY = f"""
@@ -81,7 +81,7 @@ def _recent(path: Path, max_age: float) -> dict | None:
 def fetch(scope: abc.Sequence[str], max_age: float) -> list[PullRequest] | None:
     """None when gh fails or GitHub reads are paused - a transient failure must not end the wait."""
     path = _snapshot_path(scope)
-    with github_api.locked(path.with_suffix(".lock")):
+    with waiter_lock.locked(path.with_suffix(".lock")):
         if (data := _recent(path, max_age)) is None:
             requested, assigned = queries(scope)
             data = github_api.graphql(

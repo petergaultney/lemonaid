@@ -8,7 +8,9 @@ import pytest
 from lemonaid import pr_states
 from lemonaid.watch import (
     cursors,
+    delivery,
     github_api,
+    github_drops,
     github_failures,
     pr_activity,
     pr_events,
@@ -80,9 +82,89 @@ def test_an_outage_is_told_once_per_lemon_and_again_after_recovery(tmp_path):
     outage = json.loads((tmp_path / "failures" / "github-outage.json").read_text())
     assert outage["delivered"] and {"since", "awake_since"} <= outage.keys()
 
-    github_failures.recovered(tmp_path, tmp_path / "failures" / "13.json")
+    github_failures.recovered(tmp_path, tmp_path / "failures" / "13.json", sent.append)
+    assert len(sent) == 2 and "GitHub is reachable again" in sent[1]
     fail("12")
-    assert len(sent) == 2
+    assert len(sent) == 3
+
+
+def _drop(ago):
+    drop = {"dropped": time.time() - ago, "dropped_awake": time.monotonic() - ago}
+    cursors.write_json(github_drops._path(), drop)
+
+
+def test_a_flapping_connection_is_one_outage_until_it_holds(tmp_path, monkeypatch):
+    # The monotonic clock starts at boot, which can be under half an hour ago on a CI host.
+    monkeypatch.setattr(github_failures, "_CALM", 0.05)
+    failure = tmp_path / "failures" / "12.json"
+    sent = []
+    for _ in range(5):
+        github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 0)
+        _drop(0)
+        github_failures.recovered(tmp_path, failure, sent.append)
+    assert len(sent) == 1
+
+    time.sleep(0.06)
+    github_failures.recovered(tmp_path, failure, sent.append)
+    github_failures.recovered(tmp_path, failure, sent.append)
+    assert len(sent) == 2 and "with no dropped connection since" in sent[1]
+
+
+def test_an_undelivered_recovery_notice_is_sent_again(tmp_path):
+    failure = tmp_path / "failures" / "12.json"
+    sent = []
+
+    def refuse(message):
+        raise delivery.Failed("gone")
+
+    github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 0)
+    with pytest.raises(delivery.Failed):
+        github_failures.recovered(tmp_path, failure, refuse)
+    github_failures.recovered(tmp_path, failure, sent.append)
+    assert len(sent) == 2 and "reachable again" in sent[1]
+
+
+@pytest.mark.parametrize(
+    ("role", "wake", "told"),
+    [
+        (roles.AUTHOR, None, 1),
+        (roles.MENTION, None, 0),
+        (roles.AUTHOR, ["comments"], 1),
+        (roles.AUTHOR, ["state"], 0),
+        (roles.AUTHOR, [], 0),
+    ],
+)
+def test_a_pr_that_wakes_its_lemon_only_for_its_end_reports_no_outage(
+    tmp_path, monkeypatch, role, wake, told
+):
+    config = tmp_path / "config.toml"
+    override = f"[watch.roles.{role}]\nwake = {json.dumps(wake)}\n" if wake is not None else ""
+    config.write_text(f"[watch]\ngithub_debounce = 0\n{override}")
+    monkeypatch.setenv("LEMONAID_CONFIG", str(config))
+    monkeypatch.setattr(pr_activity, "fetch", lambda *args, **kwargs: None)
+    spec = subscriptions.Subscription("pr", ("o/r", "12"), role=role)
+    sent = []
+    scout_pollers.open_poller(spec, tmp_path / "cursors", "", sent.append, ())()
+    assert len(sent) == told
+
+
+def test_a_sleep_during_a_delivery_neither_repeats_the_notice_nor_loses_the_recovery(
+    tmp_path, monkeypatch
+):
+    sent, clock = [], time.time
+    other = tmp_path / "failures" / "13.json"
+
+    def deliver(message):
+        sent.append(message)
+        monkeypatch.setattr(time, "time", lambda: clock() + 3600)
+        github_failures.failed(tmp_path, other, "o/r#13", sent.append, 60, 0)
+        github_failures.recovered(tmp_path, other, sent.append)
+
+    github_failures.failed(tmp_path, tmp_path / "failures" / "12.json", "o/r#12", deliver, 60, 0)
+    assert len(sent) == 1
+
+    github_failures.recovered(tmp_path, other, sent.append)
+    assert len(sent) == 2 and "reachable again" in sent[1]
 
 
 def test_a_read_that_succeeds_before_the_debounce_ends_the_outage_unreported(tmp_path):
@@ -92,7 +174,7 @@ def test_a_read_that_succeeds_before_the_debounce_ends_the_outage_unreported(tmp
 
     github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 600)
     first = json.loads(record.read_text())["id"]
-    github_failures.recovered(tmp_path, failure)
+    github_failures.recovered(tmp_path, failure, sent.append)
     assert not record.exists()
 
     github_failures.failed(tmp_path, failure, "o/r#12", sent.append, 60, 600)
@@ -124,22 +206,19 @@ def test_an_outage_an_older_lemonaid_reported_stays_reported(tmp_path):
     assert sent == []
 
 
-def test_a_read_that_succeeds_while_the_notice_is_delivered_leaves_the_next_outage_reportable(
-    tmp_path,
-):
+def test_a_read_that_succeeds_while_the_notice_is_delivered_does_not_lose_the_recovery(tmp_path):
     sent = []
+    other = tmp_path / "failures" / "13.json"
 
     def deliver(message):
         sent.append(message)
-        github_failures.recovered(tmp_path, tmp_path / "failures" / "13.json")
+        github_failures.recovered(tmp_path, other, sent.append)
 
     github_failures.failed(tmp_path, tmp_path / "failures" / "12.json", "o/r#12", deliver, 60, 0)
-    assert not (tmp_path / "failures" / "github-outage.json").exists()
+    assert len(sent) == 1
 
-    github_failures.failed(
-        tmp_path, tmp_path / "failures" / "12.json", "o/r#12", sent.append, 60, 0
-    )
-    assert len(sent) == 2
+    github_failures.recovered(tmp_path, other, sent.append)
+    assert len(sent) == 2 and "reachable again" in sent[1]
 
 
 def test_an_outage_shorter_than_the_debounce_wakes_nobody(tmp_path, monkeypatch):
@@ -324,7 +403,7 @@ def test_a_read_that_succeeds_during_a_pause_keeps_the_pause_notice(tmp_path, mo
     github_failures.failed(
         tmp_path, tmp_path / "failures" / "12.json", "o/r#12", sent.append, 60, 0
     )
-    github_failures.recovered(tmp_path, tmp_path / "failures" / "13.json")
+    github_failures.recovered(tmp_path, tmp_path / "failures" / "13.json", sent.append)
     github_failures.failed(
         tmp_path, tmp_path / "failures" / "14.json", "o/r#14", sent.append, 60, 0
     )
@@ -351,7 +430,7 @@ def test_a_pr_the_live_poller_cannot_read_reaches_the_outage_path_and_recovers(
     repository = {"pullRequest": {"state": "OPEN"}}
     reads, failures, recoveries = [], [], []
     monkeypatch.setattr(pr_activity, "read", lambda *key: reads.append(key))
-    monkeypatch.setattr(github_failures, "failed", lambda *args: failures.append(args) or 0)
+    monkeypatch.setattr(github_failures, "failed", lambda *args, **kw: failures.append(args) or 0)
     monkeypatch.setattr(github_failures, "recovered", lambda *args: recoveries.append(args))
     snap = pr_activity.Snapshot("a" * 40, "OPEN", False, "", [], "main", "MERGEABLE", [])
     monkeypatch.setattr(
