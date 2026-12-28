@@ -63,6 +63,7 @@ def _tree(data: abc.Mapping[str, Any], kinds: abc.Mapping[str, Kind]) -> Tree:
         tuple(_lemon(lemon) for lemon in data["lemons"]),
         bool(data.get("lead")),
         kinds.get(data.get("kind", ""), CITRUS),
+        str(data.get("uid", "")),
     )
 
 
@@ -107,6 +108,7 @@ def grove(data: abc.Mapping[str, Any]) -> Grove:
                 tuple(_tree(t, kinds) for t in b["trees"] if t["lemons"]),
                 b.get("home", ""),
                 tuple(kinds.values()) or (CITRUS,),
+                str(b.get("uid", "")),
             )
             for b in data["blocks"]
         )

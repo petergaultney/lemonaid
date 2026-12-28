@@ -21,6 +21,7 @@ from collections import abc
 from .. import grove_name, keys
 from ..brief import pr
 from ..config import Config
+from ..grove.source import tree_ids
 from ..grove.window import api, data
 from ..harness.openclaw import gateway
 from ..log import get_logger
@@ -349,7 +350,7 @@ def _reload(
 ) -> None:
     """Loads the grove, and makes the pages again once the grove's name or color changed."""
     try:
-        shared.grove = shared.reload()
+        shared.grove = tree_ids.identified(shared.reload())
         named = grove_name.current()
         if named != shared.named:
             shared.named = named

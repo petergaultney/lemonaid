@@ -20,6 +20,7 @@ from lemonaid.config import BriefConfig, Config, load_config
 from lemonaid.front_end import openclaw_chat
 from lemonaid.grove.layout import state
 from lemonaid.grove.source import blocks, live
+from lemonaid.grove.tui.frame import Grove
 from lemonaid.grove.window import api, data
 from lemonaid.inbox import db
 from lemonaid.stand import attachments, browser_calls, changes, notes, pages, server
@@ -459,7 +460,7 @@ def test_renaming_the_grove_saves_it_and_serves_its_pages_anew():
 def test_a_name_given_from_another_view_reaches_the_pages_with_the_next_load(monkeypatch):
     served = pages.served(Config().stand, pages.Grove())
     shared, seen = api.Shared(Config()), changes.Changes()
-    shared.reload = lambda: None
+    shared.reload = lambda: Grove((), None, {})
     monkeypatch.setattr(server.data, "shown", lambda _grove: {})
     with db.connect() as conn:
         grove_name.save(conn, "Ada's grove", "#2e7d5b")
