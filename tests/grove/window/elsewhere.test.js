@@ -13,10 +13,10 @@ const page = read("page.html");
 const source = name => page.match(new RegExp(`(?:async )?function ${name}\\([^]*?\\n\\}`))[0];
 const settled = () => new Promise(setImmediate);
 
-const lemon = (channel, name) => ({channel, name, session: name, status: ""});
+const lemon = (channel, name) => ({channel, name, session: name, status: "", lemon_id: `${name}.work`});
 const grove = (group, ...lemons) => ({
   kinds: {citrus: {name: "citrus"}}, statuses: [group],
-  blocks: [{digit: "1", group, trees: [{key: `${group}-tree`, letter: "a", kind: "citrus", spot: [4, 2], lemons}, {key: `${group}-near`, letter: "g", kind: "citrus", spot: [1, 6], lemons: [lemon("c:3", "three")]}]}, {digit: "2", group: `${group}-2`, trees: [{key: "far", letter: "b", kind: "citrus", spot: [1, 1], lemons: [lemon("c:4", "four")]}]}],
+  blocks: [{digit: "1", group, uid: "uid-b", trees: [{key: `${group}-tree`, uid: "uid-t", letter: "a", kind: "citrus", spot: [4, 2], lemons}, {key: `${group}-near`, letter: "g", kind: "citrus", spot: [1, 6], lemons: [lemon("c:3", "three")]}]}, {digit: "2", group: `${group}-2`, trees: [{key: "far", letter: "b", kind: "citrus", spot: [1, 1], lemons: [lemon("c:4", "four")]}]}],
 });
 const match = {grove: "g1", groveName: "Orchard", offline: "", digit: "1", key: "orchard-tree", channel: "c:2", name: "two", url: "https://orchard/lemon?channel=c%3A2"};
 
@@ -137,7 +137,7 @@ test("keys that search, edit or arrange do nothing while another grove shows", a
   const {context, type} = searching();
 
   await type("Tab");
-  for (const key of ["/", "S", "T", "\\", " ", "q", "a", "."]) assert.equal(vm.runInContext(`awayKey({key: ${JSON.stringify(key)}})`, context), true, key);
+  for (const key of ["/", "S", "T", "\\", "q", "a", "."]) assert.equal(vm.runInContext(`awayKey({key: ${JSON.stringify(key)}})`, context), true, key);
   assert.equal(vm.runInContext("awayKey({key: '2'})", context), false);  // a block's digit, which zooms to it
 });
 
@@ -249,4 +249,79 @@ test("this grove's refreshes reach its own view while another shows, which write
   run("keepView()");
   assert.deepEqual(wrote, ["edit", "view"]);
   assert.notEqual(view, context.view);  // refitted for the block's new number, not the other grove's
+});
+
+// keep.js and menu.js over the same page, with the dialog's rows answered by *answers*.
+function keeping() {
+  const page = searching(), {context} = page, asked = [];
+  Object.assign(context, {toasts: page.did, asked, answers: []});
+  vm.runInContext(read("keep.js"), context);
+  vm.runInContext("askFor = (title, items, typed, done) => { asked.push([title, items.map(i => i[1])]); done(answers.shift()); };", context);
+  const api = context.window.pywebview.api, kept = [];
+  api.remote_offers = async () => ({problem: "", title: "two on Orchard: keep it here", offers: [["lemon", "Show current selection", ""], ["tree", "Follow this tree", ""]], groups: ["herbs"]});
+  api.remote_keep = async (...args) => { kept.push(JSON.parse(JSON.stringify(args))); return "showing them"; };
+  return {...page, asked, kept};
+}
+
+test("space selects lemons and k keeps them in the group chosen, without leaving their block", async () => {
+  const {context, did, type, kept, asked} = keeping();
+  context.answers.push("lemon", "herbs");
+
+  await type("Tab", " ", "ArrowUp", " ", "k");
+  assert.deepEqual(kept, [["g1", {chosen: ["c:1", "one.work"], selected: [["c:2", "two.work"], ["c:1", "one.work"]], tree: "uid-t", block: "uid-b"}, "lemon", "herbs"]]);
+  assert.deepEqual([...asked[1][1]], ["no group", "herbs"]);
+  assert.deepEqual(did, ["showing them"]);
+  assert.equal(context.zoomed, "1");
+  await type(" ");
+  assert.deepEqual([...context.away.selected.keys()], ["c:2"]);
+});
+
+test("no group is kept as none, and a follow needs no selection", async () => {
+  const {context, type, kept} = keeping();
+  context.answers.push("tree", "no group");
+
+  await type("Tab", "k");
+  assert.deepEqual(kept, [["g1", {chosen: ["c:2", "two.work"], selected: [], tree: "uid-t", block: "uid-b"}, "tree", ""]]);
+});
+
+test("typing narrows the groups and offers a new one unless a group is called exactly that", () => {
+  const {context} = keeping(), items = [["no group", "no group", ""], ["herbs", "herbs", ""]];
+  const choices = text => JSON.parse(JSON.stringify(context.keepChoices(items, text))).map(([value]) => value);
+
+  assert.deepEqual(choices(""), ["no group", "herbs"]);
+  assert.deepEqual(choices("her"), ["herbs", "her"]);
+  assert.deepEqual(choices("herbs"), ["herbs"]);
+});
+
+test("a lemon shown here is looked around with no search, and coming back leaves none", async () => {
+  const {context, did, type} = keeping();
+  context.search = null;
+  const far = channel => ({digit: "1", key: "oak-tree", channel, at: context.DATA.blocks[0].trees[0].lemons = [{channel, grove: "Orchard"}]});
+
+  context.lookFrom(far("far:g1:c:2"));
+  await settled();
+  assert.deepEqual([context.away.id, context.away.channel], ["g1", "c:2"]);
+  await type("Tab");
+  assert.deepEqual([context.away, context.search], [null, null]);
+  context.lookFrom(far("far:g1:gone:tree:t"));
+  assert.deepEqual(did, ["Orchard no longer has it"]);
+});
+
+test("what no longer matches its grove is said, and the selection starts over", async () => {
+  const {context, did, type, kept} = keeping();
+  context.window.pywebview.api.remote_offers = async () => ({problem: "that has changed"});
+
+  await type("Tab", " ", "k");
+  assert.deepEqual([did, kept, context.away.selected.size], [["that has changed"], [], 0]);
+});
+
+test("removing names the choices the lemons were drawn by when the menu opened", () => {
+  const {context} = keeping(), menu = read("menu.js");
+  vm.runInContext(menu.slice(menu.indexOf("const farPart"), menu.indexOf("// A block's menu has")), context);
+  const lemons = ["g1:tree:t", "g1:tree:t", "g1:block:b"].map(shown_by => ({channel: "far:g1:c", name: "x", grove: "Orchard", shown_by}));
+  const block = {digit: "1", group: "oak"}, tree = {key: "k", letter: "a", label: "l", lemons};
+
+  assert.equal(context.editTarget({block, tree}).shownBy, "g1:tree:t\ng1:block:b");
+  assert.equal(context.editTarget({block, tree, lemon: lemons[2]}).shownBy, "g1:block:b");
+  assert.equal(context.editTarget({block, tree: {...tree, lemons: [{channel: "c", name: "y"}]}}).far, false);
 });

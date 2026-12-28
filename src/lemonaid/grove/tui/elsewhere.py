@@ -24,7 +24,7 @@ class Found(ty.Protocol):
         """The lemon and its grove, as `SageWise on Orchard`."""
         ...
 
-    def line(self) -> Text: ...
+    def line(self, key: str = "") -> Text: ...  # *key* is what reaches it here
 
     def open(self) -> None:
         """Its page."""
@@ -37,6 +37,9 @@ class Found(ty.Protocol):
 
 class Elsewhere(ty.NamedTuple):
     find: abc.Callable[[str], abc.Sequence[Found]]  # for a search's text
+    # For one shown among this grove's own, by its channel here
+    show: abc.Callable[[str], str]  # opens its page, or says why not
+    look_at: abc.Callable[[str], Screen[bool] | None]
 
 
 class Search(ty.NamedTuple):

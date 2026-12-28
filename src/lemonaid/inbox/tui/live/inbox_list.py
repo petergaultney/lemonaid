@@ -28,12 +28,13 @@ from ... import db, parent_order, presence, scout_revival, sections, unarchive, 
 from .. import bar_click
 from ..rows import family_highlight, pr_numbers, row_parts
 from ..tables import cursor_target, layout, row_keys
+from ..tables.inbox_table import InboxTable
 from ..tables.scroll_position import StableTable
-from ..tables.table import ClickToActTable
 from ..utils import update_static
 from ..watchers import focus
 from . import (
     attention_summary,
+    embedded_rows,
     group_headers,
     inbox_arrange,
     inbox_draw,
@@ -109,7 +110,7 @@ class InboxList(Vertical):
 
     def compose(self) -> ComposeResult:
         yield bar_click.SummaryBar("", id="attention_summary")
-        yield ClickToActTable(id="main_table")
+        yield InboxTable(id="main_table")
         yield Static("", id="fold_label")
         yield Static("", id="other_sources_label")
         yield StableTable(id="other_sources_table", show_header=False)
@@ -122,8 +123,8 @@ class InboxList(Vertical):
         self.arrangement.close()
 
     @property
-    def main(self) -> DataTable:
-        return self.query_one("#main_table", DataTable)
+    def main(self) -> InboxTable:
+        return self.query_one("#main_table", InboxTable)
 
     @property
     def other(self) -> DataTable:
@@ -161,7 +162,7 @@ class InboxList(Vertical):
 
     def _follow_focus(
         self,
-        entries: list[sections.Header | sections.Row],
+        entries: list[inbox_entries.Entry],
         frame: inbox_frame.Frame,
         current_key: str | None,
     ) -> int | None:
@@ -377,7 +378,8 @@ class InboxList(Vertical):
         )
         self._unfolded_ids = frozenset(str(n.id) for n in shown)
         all_folded = folded  # grouped ones too, which hide in place rather than in the fold
-        entries, folded, other_notifications = inbox_entries.entries(
+        embedded = frame.elsewhere if search_text is None else ()  # a search lists them apart
+        local, folded, other_notifications = inbox_entries.entries(
             frame,
             shown,
             folded,
@@ -387,9 +389,14 @@ class InboxList(Vertical):
             ungrouped_first=self.config.inbox.ungrouped_first,
             parents_first=self.arrangement.parents_first,
             lead_first=self.config.tui.group_lead_first,
+            holding=embedded_rows.holding(embedded, frame.groups),
         )
         if zoomed:
-            entries = inbox_keys.in_grove_order(entries, self.grove, self.zoom[0], frame.attached)
+            local = inbox_keys.in_grove_order(local, self.grove, self.zoom[0], frame.attached)
+        entries = embedded_rows.placed(local, embedded, frame.groups, self.kept)
+        main.embedded = {
+            e.key: e.shown for e in entries if isinstance(e, embedded_rows.EmbeddedRow)
+        }
         drawn = [e for e in entries if isinstance(e, sections.Row)]
         all_folded = inbox_entries.still_folded(all_folded, entries, frame.attached)
         self.drawn = [e.notification if isinstance(e, sections.Row) else None for e in entries]
@@ -413,7 +420,8 @@ class InboxList(Vertical):
         )
         visible_counts = parent_order.counts(visible_channels.values(), frame.parents)
         counted = view.statuses(active.cards, active.rows)
-        self._slot = attention_summary.slot_width(active.rows, counted)
+        elsewhere = inbox_keys.statuses_elsewhere(self.grove)
+        self._slot = attention_summary.slot_width(active.rows, counted, elsewhere)
         rebuilt = inbox_main_table.draw(
             main,
             entries,
@@ -446,6 +454,7 @@ class InboxList(Vertical):
                     self.fold_open,
                     self.summary_slots(card_width, width, self._slot),
                     self._slot,
+                    elsewhere=elsewhere,
                 ),
             )
         fold_label.display = (

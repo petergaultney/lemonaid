@@ -23,10 +23,11 @@ class Header:
     status_counts: tuple[tuple[str, int], ...] = ()
     active: int = 0  # rows in the group that aren't folded
     visible: int = 0  # rows actually drawn under the header
+    elsewhere: int = 0  # other groves' lemons shown in the group
 
     @property
     def tally(self) -> str:
-        members = len(self.group.members)
+        members = len(self.group.members) + self.elsewhere
         return str(members) if self.visible == members else f"{self.visible}/{members}"
 
     @property
@@ -49,7 +50,7 @@ def notification_id(key: str) -> int | None:
 
 def row_group_id(key: str) -> int | None:
     """The group a lemon's row is drawn under, or None for a row in no group or a header."""
-    _, at, rest = key.partition("@")
+    _, at, rest = key.rpartition("@")
     return int(rest) if at and rest.isdigit() else None
 
 
@@ -118,6 +119,7 @@ def layout(
     current: abc.Sequence[db.Notification] = (),
     empty_groups: bool = True,
     attached: abc.Mapping[str, str] | None = None,
+    holding: abc.Container[str] = (),
 ) -> tuple[list[Header | Row], list[db.Notification]]:
     """The drawn list and what stays folded, from the inbox's *shown* and *folded* rows.
 
@@ -125,6 +127,7 @@ def layout(
     A group with a row here, or a member in *current*, is drawn: when nothing is drawn
     under it its header still shows, so it can be reordered. A group with neither isn't drawn.
     Without *empty_groups* (a search), only a group with a row to draw is drawn.
+    A group named in *holding* is always drawn: it has rows this doesn't know of.
     *kept* holds row keys drawn even inside a collapsed group or folded; a *deaf* lemon's
     rows are always drawn. *group_order* keeps group members in their order before
     folding, so pulling a focused row out of the fold doesn't move it in its group.
@@ -233,6 +236,9 @@ def layout(
     with_a_lemon = group_names_of([*every, *current], memberships)
 
     def is_drawn(group: groups.store.Group) -> bool:
+        if group.name in holding:
+            return True
+
         if not empty_groups:
             return shows_a_row(group)
 

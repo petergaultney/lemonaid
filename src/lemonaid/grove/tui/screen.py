@@ -379,7 +379,7 @@ class GroveScreen(ModalScreen[str]):
         elif target:
             self._finished("editing needs lma or the popup")
         if channel:
-            self.dismiss(channel)
+            self._go(channel)
             return
         now = time.monotonic()
         held = now - self._backed_out_at < _BACKSPACE_CLOSES_AFTER
@@ -390,6 +390,20 @@ class GroveScreen(ModalScreen[str]):
             self.dismiss("")
             return
         self._redraw_soon()
+
+    def _go(self, channel: str) -> None:
+        """Leave for a lemon of this grove, or open the page of one shown from another."""
+        far = any(
+            lemon.grove and lemon.channel == channel
+            for block in self._grove.blocks
+            for tree in block.trees
+            for lemon in tree.lemons
+        )
+        problem = self._others.show(channel) if far and self._others else ""
+        if problem:
+            self._finished(problem)
+        else:
+            self.dismiss("" if far and self._others else channel)
 
     def _move_tree(self, tree_key: str, by: tuple[int, int]) -> None:
         base, drag = self._moving or (

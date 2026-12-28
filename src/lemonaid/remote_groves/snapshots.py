@@ -7,7 +7,7 @@ import os
 import shutil
 import time
 from collections import abc
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -25,8 +25,9 @@ STALE_SECONDS = 60.0  # with no word from the follower for this long, the grove 
 class Remote:
     connection: Connection
     grove: Grove
-    data: abc.Mapping[str, Any]  # what *grove* was made from, which the window's page draws
-    heard: float  # when its stand last answered, epoch seconds
+    # What *grove* was made from, which the window's page draws
+    data: abc.Mapping[str, Any] = field(compare=False)
+    heard: float = field(compare=False)  # when its stand last answered, epoch seconds
     problem: str  # why it is offline, or ""
 
     @property
@@ -114,6 +115,18 @@ def read(now: float | None = None) -> list[Remote]:
                 Remote(connection, *parsed, contact.get("heard", 0.0), _offline(contact, now))
             )
     return found
+
+
+def version(now: float) -> tuple[tuple[str, int, str], ...]:
+    """Changes whenever what `read` gives does, but for when each grove was last heard."""
+    found = []
+    for connection in connections.listed():
+        try:
+            changed = (connection.folder / "grove.json").stat().st_mtime_ns
+        except OSError:
+            changed = 0
+        found.append((connection.id, changed, problem(connection, now)))
+    return tuple(found)
 
 
 def problem(connection: Connection, now: float) -> str:

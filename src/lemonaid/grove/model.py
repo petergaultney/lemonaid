@@ -40,6 +40,9 @@ class Lemon:
     parent: str = ""  # the channel of its nearest live ancestor, or ""
     bookmark: bool = False  # a terminal `lemonaid mark` named, where no lemon runs
     lemon_id: str = ""  # the whole Lemon-ID, or "" without a brief
+    grove: str = ""  # the connected grove it runs on, or "" for one of this grove's own
+    offline: bool = False  # that grove doesn't answer, so this is how the lemon last was
+    shown_by: str = ""  # the `remote_groves.selections.Selection.id` that puts it here, or ""
     party: str = ""  # who an `outside` status waits on, as its brief names them
 
 

@@ -21,6 +21,11 @@ class Selection:
     label: str  # what it was called when chosen, to name it by once it's gone
     group_uid: str  # the local group it is shown in, or "" for none
 
+    @property
+    def id(self) -> str:
+        """What a view hands back to remove it, whatever its grove has moved since it was drawn."""
+        return f"{self.grove}:{self.kind}:{self.target}"
+
 
 def listed(conn: sqlite3.Connection) -> list[Selection]:
     """The first chosen first."""

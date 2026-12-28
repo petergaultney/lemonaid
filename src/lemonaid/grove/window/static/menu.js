@@ -6,6 +6,8 @@ const EDITS = [["rename", "r", "Rename…"], ["snooze", "s", "Snooze…"], ["arc
 // A block's own edits: its number (the inbox's group order) or block 0, which a home group shares with
 // the lemons in no group.
 const BLOCK_EDITS = [["color", "c", "Recolor block…"], ["earlier", "e", "Earlier number"], ["later", "l", "Later number"], ["home", "h", "Make it the home block"]];
+// A lemon shown from another grove is changed there.
+const FAR_EDITS = [["look", "l", "Look around…"], ["remove", "x", "Remove from this view (x)"]];
 const HOME_EDITS = [["home", "h", "Give its group back its own number"]];
 const escaped = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const menuOpen = () => menu.style.display === "block", dialogOpen = () => dialog.style.display === "block";
@@ -18,17 +20,19 @@ function closeMenus() {
 function said(text) { document.getElementById("msg").textContent = text || ""; }
 
 // What a right-click is on: one lemon (a row of a list), a whole tree, or a block's ground.
+// Whether *lemons* run on another grove, and which choices show them here, as they are drawn now.
+const farPart = lemons => lemons[0]?.grove ? {far: true, shownBy: [...new Set(lemons.map(l => l.shown_by).filter(Boolean))].join("\n")} : {far: false};
 function editTarget(h) {
   if (!h || !h.block) return null;
-  if (h.lemon) return {digit: h.block.digit, key: h.tree.key, channel: h.lemon.channel, title: h.lemon.name || h.lemon.session};
-  if (h.tree) return {digit: h.block.digit, key: h.tree.key, channel: "", title: `${h.block.digit}${h.tree.letter} ${h.tree.label}`};
+  if (h.lemon) return {digit: h.block.digit, key: h.tree.key, channel: h.lemon.channel, title: h.lemon.name || h.lemon.session, ...farPart([h.lemon])};
+  if (h.tree) return {digit: h.block.digit, key: h.tree.key, channel: "", title: `${h.block.digit}${h.tree.letter} ${h.tree.label}`, ...farPart(h.tree.lemons || [])};
   if (h.ground && h.block.group) return {digit: h.block.digit, key: "", channel: "", title: h.block.group, block: true};
   if (h.ground && h.block.home) return {digit: h.block.digit, key: "", channel: "", title: h.block.home, block: true, home: true};
   return null;
 }
 // A block's menu has its own edits; a lemon's or a tree's has the rest.
 const shortEdit = target => target.block && target.digit === zoomed ? [["short", "s", isShort(zoomed) ? "Full lists" : "Short labels"]] : [];
-const editsFor = target => target.home ? [...shortEdit(target), ...HOME_EDITS] : target.block ? [...BLOCK_EDITS, ...shortEdit(target)] : EDITS.filter(([action]) => action !== "color");
+const editsFor = target => target.far ? FAR_EDITS : target.home ? [...shortEdit(target), ...HOME_EDITS] : target.block ? [...BLOCK_EDITS, ...shortEdit(target)] : EDITS.filter(([action]) => action !== "color");
 
 function drawMenu() {
   menu.innerHTML = `<div class="title">${escaped(menuTarget.title)}</div>` + menuItems.map(([action, key, label], i) => {
@@ -97,8 +101,8 @@ function selectKey(e) {
   if (read.pending) { selecting = read.pending; return status(); }
   const t = b.trees.find(t => t.letter === read.choice.letter), l = read.choice.place === null ? null : t.lemons[read.choice.place];
   status();
-  if (!l) return menuBeside({digit: b.digit, key: t.key, channel: "", title: `${b.digit}${t.letter} ${t.label}`}, h => h.tree === t && !h.lemon);
-  menuBeside({digit: b.digit, key: t.key, channel: l.channel, title: l.name || l.session}, h => h.lemon === l);
+  if (!l) return menuBeside({digit: b.digit, key: t.key, channel: "", title: `${b.digit}${t.letter} ${t.label}`, ...farPart(t.lemons)}, h => h.tree === t && !h.lemon);
+  menuBeside({digit: b.digit, key: t.key, channel: l.channel, title: l.name || l.session, ...farPart([l])}, h => h.lemon === l);
 }
 
 function edit(action, target, answer) {
@@ -135,6 +139,8 @@ function confirmEnd(action, target, info) {
 
 async function begin(action, target) {
   if (action === "short") return toggleShort(target.digit);
+  if (action === "look") return lookFrom(target);
+  if (action === "remove") return edit(action, target, target.shownBy);
   if (["archive", "pin", "earlier", "later", "home"].includes(action)) return edit(action, target, "");
 
   const info = await window.pywebview.api.edit_info(action, target.digit, target.key, target.channel);

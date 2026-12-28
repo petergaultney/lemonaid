@@ -86,7 +86,7 @@ function choosing() {
     menuBeside: target => shown.push(target),
   };
   withViews(context);
-  vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
+  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
   const type = (...ks) => ks.forEach(k => vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context));
   return {context, shown, type};
 }
@@ -242,7 +242,7 @@ test("tab's digits build a block's number, so 1 then 2 chooses in block 12", () 
   };
   context.zoomTo = d => { context.zoomed = d; };
   withViews(context);
-  vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
+  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
 
   for (const k of ["1", "2", "a"]) vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context);
   assert.equal(shown[0].channel, "c:12");
@@ -255,7 +255,7 @@ test("backspace in select mode backs out to where it began, then leaves it", () 
     const context = {selecting: {}, selectFrom: from, zoomed: "2", DATA: {blocks: [{digit: "1"}, {digit: "2"}]}, draw: () => {}};
     context.goTo = d => { context.zoomed = d; };
     withViews(context);
-    vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
+    vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
     const seen = [];
     for (let i = 0; i < path.length; i++) {
       vm.runInContext("selectKey({key: 'Backspace'})", context);
@@ -274,7 +274,7 @@ test("a block number backed out of with backspace doesn't begin the next one", (
   };
   context.zoomTo = context.goTo = d => { context.zoomed = d; };
   withViews(context);
-  vm.runInContext(`${keys}\n${fromMenu("selectKey")}`, context);
+  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
 
   for (const k of ["1", "Backspace", "2", "a"]) vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context);
   assert.equal(shown[0].channel, "c:2");

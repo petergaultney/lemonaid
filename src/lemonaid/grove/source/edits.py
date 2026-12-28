@@ -13,6 +13,7 @@ from textual.app import App
 from ...config import Config
 from ...inbox.tui.edits import group_picker
 from ...inbox.tui.edits.screens import RenameScreen, SnoozeScreen
+from ...remote_groves import terminal
 from ..tui.picking import Target
 from ..tui.rename_dialog import RenameDialog
 from . import block_numbers, changes, live, renames
@@ -69,6 +70,14 @@ def ask(
         _in_thread(app, lambda: changes.archive(target), done)
     elif target.action == "pin":
         _in_thread(app, lambda: changes.pin(target), done)
+    elif target.action == "remove":
+        _in_thread(app, lambda: changes.remove(target), done)
+    elif target.action == "look":
+        screen = terminal.elsewhere().look_at(changes.channels_of(target)[0])
+        if screen is None:
+            done("its grove no longer has it")
+        else:
+            app.push_screen(screen, lambda opened: done("opened its page" if opened else ""))
     elif target.action == "group":
 
         def pick(names: list[str]) -> None:

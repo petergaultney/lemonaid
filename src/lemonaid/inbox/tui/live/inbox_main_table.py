@@ -10,7 +10,7 @@ from ... import parent_order, sections
 from ..rows import family_highlight, row_parts, table_rows
 from ..tables import layout
 from ..utils import GUTTER_WIDTH
-from . import group_headers, inbox_draw, inbox_entries, inbox_frame
+from . import embedded_rows, group_headers, inbox_draw, inbox_entries, inbox_frame
 
 
 def draw(
@@ -40,6 +40,7 @@ def draw(
     """
     card_briefs = frame.active.cards
     drawn = [e for e in entries if isinstance(e, sections.Row)]
+    embedded = [e for e in entries if isinstance(e, embedded_rows.EmbeddedRow)]
     visible = (
         visible_counts
         if visible_counts is not None
@@ -51,13 +52,15 @@ def draw(
         if frame.child_totals.get(e.notification.channel)
     }
     keys = keys or {}
-    gutter = max([GUTTER_WIDTH, *(len(keys.get(e.notification.channel, "")) + 1 for e in drawn)])
+    channels = [*(e.notification.channel for e in drawn), *(e.shown.channel for e in embedded)]
+    gutter = max([GUTTER_WIDTH, *(len(keys.get(channel, "")) + 1 for channel in channels)])
     briefs = (
         {
             e.key: card_briefs[e.notification.channel]
             for e in drawn
             if e.notification.channel in card_briefs
         }
+        | {e.key: embedded_rows.brief(e.shown) for e in embedded}
         if config.tui.brief_status
         else {}
     )
@@ -88,6 +91,11 @@ def draw(
         [
             (e.key, header_cells[e.key][0])
             if isinstance(e, sections.Header)
+            else (
+                e.key,
+                embedded_rows.cells(e.shown, keys.get(e.shown.channel, ""), gutter, config.tui),
+            )
+            if isinstance(e, embedded_rows.EmbeddedRow)
             else (
                 e.key,
                 inbox_draw.active_row(
@@ -125,7 +133,7 @@ def draw(
         header_cells,
         {
             e.key: headers[f"group:{group}"].group.color
-            for e in drawn
+            for e in [*drawn, *embedded]
             if (group := sections.row_group_id(e.key)) is not None and f"group:{group}" in headers
         },
         children_by_row=child_counts,

@@ -10,6 +10,7 @@ from ...config import Config
 from ...inbox import db
 from ...launch.end import tree
 from ...places import toss_forced
+from ..tui import picking
 from ..tui.frame import Grove
 
 ACTIONS = ("end", "end_tree")
@@ -21,6 +22,8 @@ def _targets(grove: Grove, digit: str, key: str, channel: str) -> list[str] | st
     found = next((t for t in block.trees if t.key == key), None) if block else None
     if found is None or (channel and not any(m.channel == channel for m in found.lemons)):
         return "that lemon is gone"
+    if problem := picking.refusal("end", found):
+        return problem
 
     return [channel] if channel else [m.channel for m in found.lemons]
 

@@ -14,6 +14,7 @@ from ..grove.tui import frame
 from ..grove.window import api, edits
 from ..harness import askers
 from ..inbox import db, pins
+from ..remote_groves import opening
 from . import (
     attachments,
     brief_comments,
@@ -76,6 +77,10 @@ class WebApi(api.Api):
             return (
                 "A bookmark is a terminal on the computer; jump to it from the inbox or grove there"
             )
+
+        if opening.is_far(channel):
+            url, problem = opening.page(channel)
+            return {"page": url} if url else problem
 
         with db.connect() as conn:
             found = db.get_by_channel(conn, channel, unread_only=False)
@@ -303,6 +308,8 @@ CALLS = frozenset(
         "read",
         "reframe",
         "remote_grove",
+        "remote_keep",
+        "remote_offers",
         "remote_search",
         "reply_thread",
         "say",

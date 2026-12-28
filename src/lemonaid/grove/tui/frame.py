@@ -38,7 +38,13 @@ class Grove:
 
 
 def summary(grove: Grove) -> str:
-    lemons = [lemon for block in grove.blocks for tree in block.trees for lemon in tree.lemons]
+    lemons = [
+        lemon
+        for block in grove.blocks
+        for tree in block.trees
+        for lemon in tree.lemons
+        if not lemon.offline
+    ]
     working = sum(lemon.working for lemon in lemons)
     trees = sum(len(block.trees) for block in grove.blocks)
     unread = sum(lemon.unread and lemon.counts_unread for lemon in lemons)
@@ -50,7 +56,11 @@ def summary(grove: Grove) -> str:
 def attention(grove: Grove) -> Text:
     return badges.fixed(
         Counter(
-            lemon.status for block in grove.blocks for tree in block.trees for lemon in tree.lemons
+            lemon.status
+            for block in grove.blocks
+            for tree in block.trees
+            for lemon in tree.lemons
+            if not lemon.offline
         )
     )
 

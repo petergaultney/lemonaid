@@ -24,6 +24,7 @@ VERBS = {
     "t": "graft",
     "c": "color",
 }
+FAR_VERBS = {"x": "remove", "l": "look"}  # for lemons shown from other groves
 DEFAULT_KEY = "tab"
 
 Step = tuple[keys.Where, str, picking.Target | None]
@@ -79,12 +80,15 @@ def _edit(
     found: tuple[Block, Tree, Lemon | None],
 ) -> Step:
     block, tree, lemon = found
-    action = VERBS[verb]
+    action = (VERBS | FAR_VERBS)[verb]
     if action == "color":
         if not block.name:
             return _noted(where, "lemons in no group have no color")
         editing = dataclasses.replace(where, editing=action)
         return editing, "", picking.target(editing, blocks, arrangement, block, None)
+
+    if problem := picking.refusal(action, tree):
+        return _noted(where, problem)
 
     whole = "" in picking.edit_choices(action, tree)  # not a one-lemon tree, or a dir's rename
     channel = lemon.channel if lemon else "" if whole else tree.lemons[0].channel
@@ -155,8 +159,11 @@ def _verb(
     """A letter typed with a tree or a lemon chosen."""
     if key == "o":
         return where, (found[2] or found[1].lemons[0]).channel, None
-    if key in VERBS:
+    far = bool(found[1].lemons and found[1].lemons[0].grove)
+    if key in VERBS or (far and key in FAR_VERBS):
         return _edit(where, key, blocks, arrangement, found)
+    if far:
+        return _cancelled(where, f"{key} is none of x, which removes it from this view, l or o")
     return _cancelled(where, f"{key} is none of r s a p g t c, which edit, or o, which jumps")
 
 

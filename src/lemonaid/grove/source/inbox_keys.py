@@ -6,7 +6,6 @@ from collections import abc
 from ...config import Config
 from ...inbox import sections
 from ...inbox.tui.live import inbox_frame
-from ...inbox.tui.live.inbox_entries import Entry
 from ..tui import keys
 from ..tui.frame import Grove
 from ..tui.jump_bar import JumpBar
@@ -29,6 +28,17 @@ def digits(found: Grove) -> dict[str, str]:
     return {
         block.name or block.home: block.digit for block in found.blocks if block.name or block.home
     }
+
+
+def statuses_elsewhere(found: Grove) -> list[str]:
+    """The Status of each lemon shown from another grove that answers."""
+    return [
+        lemon.status or ("active" if lemon.working else "idle")
+        for block in found.blocks
+        for tree in block.trees
+        for lemon in tree.lemons
+        if lemon.grove and not lemon.offline
+    ]
 
 
 def zoomed(found: Grove, block: str, letter: str) -> tuple[frozenset[str], frozenset[str]]:
@@ -69,11 +79,11 @@ def only_block(frame: inbox_frame.Frame, found: Grove, digit: str) -> inbox_fram
 
 
 def in_grove_order(
-    entries: abc.Sequence[Entry],
+    entries: abc.Sequence[sections.Header | sections.Row],
     found: Grove,
     digit: str,
     attached: abc.Mapping[str, str] | None = None,
-) -> list[Entry]:
+) -> list[sections.Header | sections.Row]:
     """*entries* with a zoomed block's rows grouped by tree, as the grove lists them: the lead
     tree first, then by letter, each tree's lemons in their key order (`5h`, `5.h1`, `5.h2`).
     Headers stay above the rows. *attached* maps a lemon item to its lemon, after which it stays.

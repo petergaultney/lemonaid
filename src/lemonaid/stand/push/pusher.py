@@ -22,8 +22,13 @@ QUIET_SECONDS = 60.0  # a lemon's events closer together than this after its las
 
 
 def _lemons(grove: Grove) -> dict[str, Lemon]:
+    """This grove's own; another's are pushed by its own stand."""
     return {
-        each.channel: each for block in grove.blocks for tree in block.trees for each in tree.lemons
+        each.channel: each
+        for block in grove.blocks
+        for tree in block.trees
+        for each in tree.lemons
+        if not each.grove
     }
 
 

@@ -29,11 +29,12 @@ def garden(*more) -> tuple:
 
 
 def grove(monkeypatch, found: tuple | None = None) -> Grove:
-    """*found* laid out as a grove, whose layout is then forgotten here."""
+    """*found* laid out as a grove, leaving this grove's own layout as it was."""
+    own = state.load()
     with monkeypatch.context() as patch:
         patch.setattr(blocks, "blocks", lambda *_args, **_kw: garden() if found is None else found)
         shown = live.fresh(load_config(), None)
-    state.update(lambda _saved: {"version": state.VERSION})
+    state.save(own)
     return shown
 
 

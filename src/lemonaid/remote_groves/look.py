@@ -18,12 +18,15 @@ from ..brief import status
 from ..grove.draw import colors
 from ..grove.tui.frame import Grove
 from ..grove.tui.screen import GroveScreen
-from . import find, snapshots
+from . import find, keep_dialog, opening, snapshots
 from .snapshots import Remote
 
 _REFRESH_SECONDS = 2.0
 _COLUMNS = 8  # what `_row` gives
-_KEYS = "enter opens its page · ↑↓ choose · g its whole grove · esc goes back"
+_KEYS = (
+    "enter opens its page · ↑↓ choose · space selects · k keeps or follows it here"
+    " · g its whole grove · esc goes back"
+)
 
 
 def _state(remote: Remote, now: float) -> str:
@@ -49,11 +52,11 @@ def _in_block(found: find.Found) -> list[find.Found]:
     ]
 
 
-def _row(found: find.Found, chosen: bool) -> list[Text]:
+def _row(found: find.Found, chosen: bool, selected: bool) -> list[Text]:
     lemon = found.lemon
     color = colors.fill(lemon.status) or colors.IDLE
     return [
-        Text("▸" if chosen else " ", style="bold #f2d94e"),
+        Text(("▸" if chosen else " ") + ("✓" if selected else " "), style="bold #f2d94e"),
         Text(found.key, style=colors.MUTED),
         Text.assemble(
             "" if lemon is found.tree.lemons[0] else "  ",  # under its tree's first
@@ -92,6 +95,8 @@ class LookScreen(ModalScreen[bool]):
         self._open_page = open_page
         self._read = read
         self._gone = ""  # why what's shown can't be brought up to date
+        self._selected: dict[str, str] = {}  # the Lemon-ID of each to keep together, by channel
+        self._said = ""  # what the last choice to keep or follow did
 
     def compose(self) -> ComposeResult:
         with VerticalScroll():
@@ -127,7 +132,10 @@ class LookScreen(ModalScreen[bool]):
         shown = _in_block(found)
         for each in shown:
             chosen = each.id == found.id
-            table.add_row(*_row(each, chosen), style="on #2d3442" if chosen else "")
+            table.add_row(
+                *_row(each, chosen, each.lemon.channel in self._selected),
+                style="on #2d3442" if chosen else "",
+            )
         heading = Text.assemble(
             (found.remote.name, "bold #f2d94e"), f" · {found.block.digit} {found.block.title}"
         )
@@ -135,6 +143,8 @@ class LookScreen(ModalScreen[bool]):
         lines = Table.grid()
         for line in (heading, *(Text(p, style=colors.ALERT) for p in problems), "", table, ""):
             lines.add_row(line)
+        if self._said:
+            lines.add_row(Text(self._said, style="#f2d94e"))
         lines.add_row(Text(_KEYS, style=colors.MUTED))
         self.query_one(Static).update(lines)
         above = 2 + len(problems)  # the heading, the problems and a blank line
@@ -149,9 +159,37 @@ class LookScreen(ModalScreen[bool]):
         self._draw()
 
     def _open(self, channel: str | None) -> None:
-        if channel:
+        if channel and opening.is_far(channel):
+            self._told("that lemon runs on another grove again: open it from there")
+        elif channel:
             self._open_page(self._found.remote.connection.lemon_page(channel))
             self.dismiss(True)
+
+    def _told(self, what: str) -> None:
+        self._said = what
+        if self.is_attached:
+            self._draw()
+        elif what:
+            self.app.notify(what)
+
+    def _toggle(self) -> None:
+        lemon = self._found.lemon
+        if self._selected.pop(lemon.channel, None) is None:
+            self._selected[lemon.channel] = lemon.lemon_id
+        self._draw()
+
+    def _keep(self) -> None:
+        selected = [
+            each
+            for each in _in_block(self._found)
+            if self._selected.get(each.lemon.channel) == each.lemon.lemon_id
+        ]
+        if len(selected) < len(self._selected):
+            self._selected = {}
+            self._told("a lemon you selected has left this block: select again")
+            return
+
+        keep_dialog.ask(self, self._found, selected, self._told)
 
     def _grove(self) -> GroveScreen:
         def load() -> Grove:
@@ -172,6 +210,10 @@ class LookScreen(ModalScreen[bool]):
             self._choose(1 if event.key == "down" else -1)
         elif event.key == "enter":
             self._open(self._found.lemon.channel)
+        elif event.key == "space":
+            self._toggle()
+        elif event.key == "k":
+            self._keep()
         elif event.key == "g":
             self.app.push_screen(self._grove(), self._open)
         elif event.key in ("escape", "backspace", "tab", "q"):

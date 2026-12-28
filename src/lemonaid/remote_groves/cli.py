@@ -6,8 +6,8 @@ import time
 import urllib.parse
 
 from ..brief import status
-from ..inbox import watcher_service
-from . import connections, snapshots, stand_client
+from ..inbox import db, watcher_service
+from . import connections, kept, selections, snapshots, stand_client
 from .connections import Connection
 
 
@@ -53,6 +53,8 @@ def _cmd_disconnect(args: argparse.Namespace) -> None:
 
     connections.remove(found[0])
     snapshots.forget(found[0])
+    with db.connect() as conn:
+        selections.forget(conn, found[0].id)
     print(
         f"Disconnected from {found[0].name}. To end the pairing as well, revoke it on its machine"
         " with `lemonaid stand devices revoke`."
@@ -75,6 +77,8 @@ def _cmd_connected(_args: argparse.Namespace) -> None:
             f"{connection.name}  {connection.url}  "
             + (f"offline{seen}: {problem}" if problem else "online")
         )
+    for each in kept.shown():
+        print(f"  {each.said}")
 
 
 def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:

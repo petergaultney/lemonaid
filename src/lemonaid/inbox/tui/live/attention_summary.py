@@ -23,8 +23,14 @@ def _order() -> tuple[str, ...]:
     return (*status_registry.names(config.brief_statuses()), *_STATES)
 
 
-def _counts(rows: abc.Iterable[db.Notification], statuses: abc.Mapping[str, str]) -> Counter[str]:
-    return Counter(statuses.get(channel, "") for channel in {n.channel for n in rows})
+def _counts(
+    rows: abc.Iterable[db.Notification],
+    statuses: abc.Mapping[str, str],
+    elsewhere: abc.Iterable[str],
+) -> Counter[str]:
+    return Counter(
+        [*(statuses.get(channel, "") for channel in {n.channel for n in rows}), *elsewhere]
+    )
 
 
 def _ordered(statuses: abc.Iterable[str]) -> list[str]:
@@ -55,7 +61,11 @@ def _part(statuses: abc.Sequence[str], every: Counter[str], glow: abc.Mapping[st
     )
 
 
-def slot_width(rows: abc.Iterable[db.Notification], statuses: abc.Mapping[str, str]) -> int:
+def slot_width(
+    rows: abc.Iterable[db.Notification],
+    statuses: abc.Mapping[str, str],
+    elsewhere: abc.Iterable[str] = (),
+) -> int:
     """The slot every badge gets, on this line and on the group bars: the widest badge here.
 
     A group's count of a status never exceeds this line's total for it, since each lemon
@@ -64,7 +74,7 @@ def slot_width(rows: abc.Iterable[db.Notification], statuses: abc.Mapping[str, s
     return max(
         (
             group_headers.badge(s, n).cell_len
-            for s, n in _counts(rows, statuses).items()
+            for s, n in _counts(rows, statuses, elsewhere).items()
             if group_headers.has_badge(s)
         ),
         default=group_headers.slot_width(()),
@@ -101,12 +111,13 @@ def line(
     starts: abc.Mapping[str, int],
     slot: int,
     glow: abc.Mapping[str, float] = {},
+    elsewhere: abc.Iterable[str] = (),
 ) -> Text:
-    """*rows* counted by their *statuses*. Badges go in the columns at *starts*, each *slot*
+    """*rows* counted by their *statuses*, with those *elsewhere* of lemons shown from other groves. Badges go in the columns at *starts*, each *slot*
     wide, when given; else those in *attention_statuses* come before the divider. A status in
     *glow* has its badge lit by that much, from 0 to 1.
     """
-    every = _counts(rows, statuses)
+    every = _counts(rows, statuses, elsewhere)
     present = _ordered(every)
     kept = [s for s in present if s in attention_statuses]
     folded = [s for s in present if s not in attention_statuses]

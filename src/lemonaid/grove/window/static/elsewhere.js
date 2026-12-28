@@ -1,7 +1,7 @@
 // Lemons on the groves this one is connected to: listed under a search of this one, and looked around
 // without leaving it, as a view of its own (views.js): the other grove's data is drawn, and nothing in it
 // can be moved, edited or kept from here. `away` is then freshView's, with {id, name, offline, heard, page,
-// channel, digit, chip}: *channel* is the lemon marked, and *chip* how the top bar's was.
+// channel, digit, chip, selected}: *channel* is the lemon marked, and *chip* how the top bar's was.
 const elsewherePanel = document.getElementById("elsewhere"), chip = document.getElementById("groves-chip");
 const ELSEWHERE_ROWS = 8, AWAY_REFRESH_MS = 3000;
 
@@ -64,22 +64,30 @@ function takeAway(got) {
   bgKey = "";
 }
 
-// Shows the block of *match* on its own grove, that lemon marked; `Tab` comes back to the search as it was.
+// Shows the block of *match* on its own grove, that lemon marked; `Tab` comes back to this one as it was, search and all.
 async function lookAt(match) {
-  const asked = searchAsked, got = await window.pywebview.api.remote_grove(match.grove);
-  if (!search || search.waiting || asked !== searchAsked || away) return;  // closed or changed while Python answered
+  const was = search, asked = searchAsked, got = await window.pywebview.api.remote_grove(match.grove);
+  if (search !== was || search?.waiting || asked !== searchAsked || away) return;  // closed or changed while Python answered
   if (!got) return toast(`${match.groveName} is no longer connected`);
 
   hideCard();
   raised = drag = press = moving = null;  // what the pointer had under it here
   away = {
-    ...freshView(), id: match.grove, channel: match.channel, digit: match.digit, chip: null, edits: false,
-    jump: l => l.bookmark ? toast("A bookmark is a terminal on that grove's own computer") : openElsewhere(away.page + encodeURIComponent(l.channel)),
+    ...freshView(), id: match.grove, channel: match.channel, digit: match.digit, chip: null, edits: false, selected: new Map(),
+    jump: l => l.grove ? toast(`That lemon runs on ${l.grove}: open it from there`) : l.bookmark ? toast("A bookmark is a terminal on that grove's own computer") : openElsewhere(away.page + encodeURIComponent(l.channel)),
     keepView: () => {}, keptView: () => null, write: async () => "another grove can't be changed from here",
   };
   takeAway(got);
   awayBlock();
   away.timer = setInterval(refreshAway, AWAY_REFRESH_MS);
+}
+// The same from a lemon shown here, or the first on its tree, by its channel here (remote_groves/opening.py).
+function lookFrom({digit, key, channel}) {
+  const tree = DATA.blocks.find(b => b.digit === digit)?.trees.find(t => t.key === key), l = tree?.lemons.find(l => !channel || l.channel === channel);
+  if (!l) return;
+
+  const [, id, there] = l.channel.match(/^far:([^:]*):(.*)$/);
+  return there.startsWith("gone:") ? toast(`${l.grove} no longer has it`) : lookAt({grove: id, groveName: l.grove, channel: there});
 }
 async function refreshAway() {
   const was = away, got = await window.pywebview.api.remote_grove(was.id);
@@ -129,7 +137,14 @@ function lemonBox({b, t, l}) {
   if (l !== t.lemons[0]) return row || label || on[0];
   return label && row ? {...label, h: row.h} : label || on[0];  // the main lemon's row is the label's title
 }
+function drawSelected({x, y, h}) {
+  const w = CW * 2.2;
+  ctx.fillStyle = "#f2d94e"; ctx.fillRect(x - w - 5, y - 1, w, h + 2);
+  ctx.strokeStyle = "#0b0e13"; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(x - w * 0.8 - 5, y + h * 0.5); ctx.lineTo(x - w * 0.6 - 5, y + h * 0.75); ctx.lineTo(x - w * 0.2 - 5, y + h * 0.2); ctx.stroke();
+}
 function drawMark() {
+  awayLemons().filter(({l}) => away.selected.has(l.channel)).map(lemonBox).forEach(box => { if (box) drawSelected(box); });
   const at = zoomed && awayAt();
   if (!at) return;
 
@@ -153,7 +168,7 @@ function goHome() {
 
 const awayLine = () => {
   const ago = Math.max(0, Date.now() / 1000 - (away.heard || 0)), age = ago < 3600 ? `${Math.round(ago / 60)}m` : ago < 86400 ? `${Math.round(ago / 3600)}h` : `${Math.round(ago / 86400)}d`;
-  return `Looking at ${away.name}${away.offline ? ` · offline, as it was ${age} ago` : ""} · ${zoomed ? "enter opens the marked lemon's page · arrows choose · g its whole grove" : "a digit or a click opens a block · esc back to the block"} · tab back to your search${away.offline ? ` · ${away.offline}` : ""}`;
+  return `Looking at ${away.name}${away.offline ? ` · offline, as it was ${age} ago` : ""} · ${zoomed ? `enter opens the marked lemon's page · arrows choose · space selects${away.selected.size ? ` (${away.selected.size} so far)` : ""} · k keeps or follows it here · g its whole grove` : "a digit or a click opens a block · esc back to the block"} · tab back to ${here.search ? "your search" : "your grove"}${away.offline ? ` · ${away.offline}` : ""}`;
 };
 
 // A key while the page shows another grove: true once it's handled. A block's digit and the other page
@@ -165,6 +180,8 @@ function awayKey(e) {
   else if (e.key === "g") { openTree = null; goTo(null); draw(); }
   else if (zoomed && AWAY_MOVES[e.key]) { moveMark(...AWAY_MOVES[e.key]); draw(); }
   else if (zoomed && e.key === "Enter") jumpTo(awayAt()?.l);
+  else if (e.key === " ") toggleSelected();
+  else if (e.key === "k") keepHere();
   else return !/^[0-9]$/.test(e.key) && !isFlipKey(e);
   return true;
 }

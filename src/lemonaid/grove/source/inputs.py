@@ -14,6 +14,7 @@ from ...config import Config
 from ...inbox import db, emoji, parent_order, pins, presence, view
 from ...inbox.tui.live import inbox_frame
 from ...inbox.tui.rows import brief_cards, pr_numbers
+from ...remote_groves import embedded
 from .. import grafts
 
 
@@ -33,6 +34,9 @@ class Inputs:
 
     jump_problems: dict[str, str] = dataclasses.field(default_factory=dict)
     grafts: dict[str, str] = dataclasses.field(default_factory=dict)  # as `grafts.recorded`
+    elsewhere: tuple[
+        embedded.Embedded | embedded.Gone, ...
+    ] = ()  # connected groves' lemons chosen to show here
 
 
 @dataclasses.dataclass(frozen=True)
@@ -81,6 +85,7 @@ def from_frame(conn: sqlite3.Connection, frame: inbox_frame.Frame) -> Inputs:
         hidden=active.hidden_briefs,
         numbers=dict(frame.numbers),
         grafts=grafts.recorded(conn),
+        elsewhere=frame.elsewhere,
     )
 
 
@@ -130,4 +135,5 @@ def _read(
         # inbox runs on its own schedule.
         numbers=pr_numbers.rows(conn, active.rows, config.places, caches.numbers),
         grafts=grafts.recorded(conn),
+        elsewhere=embedded.read(conn),
     )

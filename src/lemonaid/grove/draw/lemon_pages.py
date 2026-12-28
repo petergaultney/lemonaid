@@ -46,6 +46,8 @@ def name_first(canvas: Canvas, x: int, y: int, lemon: Lemon, panel: str, width: 
     tag = (
         "no jump"
         if lemon.jump_problem
+        else "offline"
+        if lemon.offline
         else f"{lemon.status}?"
         if lemon.contested
         else lemon.status

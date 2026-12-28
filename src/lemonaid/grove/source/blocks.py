@@ -14,7 +14,7 @@ from ... import brief, freshness
 from ...bookmark import marks
 from ...inbox import context_use, db, group_lead, model_label, provider_color, turns
 from ..model import LOOSE, Block, Lemon, Tree
-from . import attention, digits, rooting
+from . import attention, digits, embedding, rooting
 from .inputs import Inputs
 
 UNGROUPED_COLOR = "#c9b79c"
@@ -183,10 +183,12 @@ def _first_groups(inputs: Inputs) -> dict[str, str]:
 
 def live_groups(inputs: Inputs, home: str = "") -> list[str]:
     """The groups that get a block of their own, in the inbox's order: those that are the first
-    group of some live lemon, but for the *home* group, whose lemons are in the first block.
+    group of some live lemon, or show another grove's, but for the *home* group, whose lemons are
+    in the first block.
     """
     first_group = _first_groups(inputs)
     stood = {first_group[n.channel] for n in inputs.rows if n.channel in first_group}
+    stood |= embedding.groups_holding(inputs.elsewhere, inputs.groups)
     return [g.name for g in inputs.groups if g.name != home and g.name in stood]
 
 
@@ -254,4 +256,15 @@ def blocks(
                 uid=LOOSE,
             )
         )
-    return tuple(found)
+    if not inputs.elsewhere:
+        return tuple(found)
+
+    return embedding.embedded(
+        found,
+        inputs.elsewhere,
+        inputs.groups,
+        home,
+        first,
+        color,
+        {name: str(number["digit"]) for name, number in numbers.items()},
+    )

@@ -6,6 +6,7 @@ make them too.
 from ... import brief, groups
 from ...inbox import db, pins
 from ...inbox.tui.edits import inbox_edits
+from ...remote_groves import kept
 from .. import grafts
 from ..tui.picking import Target
 
@@ -47,6 +48,10 @@ def pin(target: Target) -> str:
         for channel in channels:
             (pins.pin if pinning else pins.unpin)(conn, channel)
     return _counted("pinned" if pinning else "unpinned", len(channels))
+
+
+def remove(target: Target) -> str:
+    return kept.remove(target.shown_by, channels_of(target))
 
 
 def _lemon_id(conn, channel: str) -> str:

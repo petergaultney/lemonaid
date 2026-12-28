@@ -6,6 +6,7 @@ from collections import abc
 
 from .... import brief, groups
 from ....config import Config
+from ....remote_groves import embedded
 from ....stalls import inbox as stalls_inbox
 from ... import (
     attention,
@@ -57,6 +58,7 @@ class Frame:
     attached: dict[str, str] = dataclasses.field(default_factory=dict)
     request: int = 0  # the `Request.seq` it was loaded for
     search_text: str | None = None
+    elsewhere: tuple[embedded.Embedded | embedded.Gone, ...] = ()  # shown from other groves
 
 
 def _brief_names(conn: sqlite3.Connection, shared: abc.Set[str]) -> dict[str, str]:
@@ -255,4 +257,5 @@ def load(
         parents,
         totals,
         attached=attached,
+        elsewhere=embedded.read(conn),
     )

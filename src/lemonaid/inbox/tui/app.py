@@ -45,7 +45,7 @@ from ...harness.claude import patch_status
 from ...harness.claude.patcher import find_binary
 from ...lemon_watchers import detect_terminal_switch_source
 from ...log import get_logger
-from ...remote_groves import terminal
+from ...remote_groves import kept, opening, snapshots, terminal
 from ...skills import refresh
 from .. import attention, db, lemon_items, sections, undo, watcher_service
 from . import (
@@ -55,6 +55,7 @@ from . import (
     error_screen,
     input_watchdog,
     loop_watchdog,
+    off_loop,
     styles,
     unfocused_dim,
     utils,
@@ -81,6 +82,7 @@ from .rows import brief_cards, row_parts
 from .status_notice import StatusLine
 from .switching import double_activate, history_resume, inbox_switch
 from .tables import row_keys, table_nav
+from .tables.inbox_table import InboxTable
 from .tables.table import ClickToActTable
 from .utils import set_terminal_title
 from .views import usage_view, view_modes
@@ -180,7 +182,8 @@ class LemonaidApp(CrashLoggedApp):
                 self._selected_channel() in self._detached_channels or self._brief_local()
             ),
             brief_unselected=bool((pane := self._the(BriefPane)) and pane.unselected),
-            on_elsewhere=isinstance(self.focused, ElsewhereTable),
+            on_elsewhere=isinstance(self.focused, ElsewhereTable)
+            or (isinstance(self.focused, InboxTable) and self.focused.chosen() is not None),
         )
 
     def get_css_variables(self) -> dict[str, str]:
@@ -584,7 +587,8 @@ class LemonaidApp(CrashLoggedApp):
             self._wake_expired_snoozes()
             keys = _asked(self._attention.has_keys, pane) if pane else (0.0, None)
             asked = dataclasses.replace(request, focused=self._attention.ttys())
-            if not found.due(dataclasses.replace(asked, seq=0), time.monotonic()):
+            wanted = dataclasses.replace(asked, seq=0), snapshots.version(time.time())
+            if not found.due(wanted, time.monotonic()):
                 return keys, None
 
             return keys, inbox.load(asked)
@@ -772,6 +776,10 @@ class LemonaidApp(CrashLoggedApp):
                 notification = db.get_by_channel(conn, channel, unread_only=False)
         if notification is not None:
             self._activate_lemon(notification)
+        elif opening.is_far(channel) and (
+            problem := self._content.elsewhere.elsewhere.show(channel)
+        ):
+            self.notify(problem, severity="warning")
 
     def action_toggle_usage(self) -> None:
         self.push_screen(UsageScreen(self.config))
@@ -1484,13 +1492,20 @@ class LemonaidApp(CrashLoggedApp):
         elif table_id == "main_table" and row_key is not None:
             if (group_id := sections.group_id(str(row_key.value))) is not None:
                 inbox_groups.toggle_group(self._content.inbox, group_id)
+            elif embedded := self._content.inbox.main.named(row_key):
+                self._show_embedded(embedded.id)
             elif notification := row_keys.notification(str(row_keys.key_id(row_key) or "")):
                 self._activate_lemon(notification)
         elif table_id == "elsewhere_table":
             table = self._content.elsewhere
-            if (found := table.named(row_key)) is not None:
+            if (found := table.named(row_key)) is None:
+                return
+
+            if self._search_mode:
                 found.open()
-                self._opened_elsewhere(True)
+            else:
+                self._show_embedded(found.id)
+            self._opened_elsewhere(True)
         elif table_id == "other_sources_table" and row_key is not None:
             # another terminal's sessions aren't switched to from here, but a lemon item
             # there opens whatever it names, on this machine
@@ -1498,10 +1513,29 @@ class LemonaidApp(CrashLoggedApp):
             if notification is not None and lemon_items.is_item(notification):
                 self._activate_lemon(notification)
 
-    def on_elsewhere_table_look(self, _event: ElsewhereTable.Look) -> None:
-        table = self._content.elsewhere
-        if (found := table.chosen()) is not None:
-            self.push_screen(found.look(), self._opened_elsewhere)
+    def _show_embedded(self, channel: str) -> None:
+        if problem := self._content.elsewhere.elsewhere.show(channel):
+            self.notify(problem, severity="warning")
+
+    def on_elsewhere_table_look(self, event: ElsewhereTable.Look) -> None:
+        show = self._content.elsewhere.elsewhere
+        screen = event.found.look() if self._search_mode else show.look_at(event.found.id)
+        if screen is not None:
+            self.push_screen(screen, self._opened_elsewhere)
+
+    def on_elsewhere_table_remove(self, event: ElsewhereTable.Remove) -> None:
+        if self._search_mode:
+            return
+
+        found = event.found
+
+        def removed(said: str) -> None:
+            self.notify(said)
+            self._refresh_inbox()
+
+        off_loop.run(
+            self, lambda: kept.remove({found.by.id}, {found.channel}), removed, self.notify
+        )
 
     def _opened_elsewhere(self, opened: bool | None) -> None:
         if opened and self._search_mode and self.config.inbox.close_search_on_switch:

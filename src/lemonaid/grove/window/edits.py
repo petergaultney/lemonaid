@@ -15,7 +15,7 @@ from ..tui import keys, picking
 from ..tui.frame import Grove
 from . import endings
 
-ACTIONS = ("rename", "snooze", "archive", "pin", "group", "graft", "color")
+ACTIONS = ("rename", "snooze", "archive", "pin", "group", "graft", "color", "remove")
 
 
 def _target(grove: Grove, action: str, digit: str, key: str, channel: str) -> picking.Target | str:
@@ -42,6 +42,9 @@ def _target(grove: Grove, action: str, digit: str, key: str, channel: str) -> pi
     tree = next((t for t in block.trees if t.key == key), None)
     if tree is None or (channel and not any(m.channel == channel for m in tree.lemons)):
         return "that lemon is gone"
+    if problem := picking.refusal(action, tree):
+        return problem
+
     whole = "" in picking.edit_choices(action, tree)
     picked = channel or ("" if whole else tree.lemons[0].channel)
     where = keys.Where(block=digit, editing=action, picked_tree=key, picked_lemon=picked)
@@ -133,6 +136,9 @@ def make(
         return f"Enter {snooze_time.SYNTAX}" if until is None else changes.snooze(target, until)
     if action == "archive":
         return changes.archive(target)
+    if action == "remove":
+        # the page says by what it drew them: this grove may have refreshed since
+        return changes.remove(dataclasses.replace(target, shown_by=tuple(answer.splitlines())))
     if action == "pin":
         return changes.pin(target)
     if action == "group":

@@ -11,6 +11,7 @@ from ...front_end import pick
 from ...front_end.tmux import adapter
 from ...inbox import db
 from ...log import get_logger
+from ...remote_groves import opening, terminal
 from ...remote_groves import page as remote_page
 from ..tui.frame import Grove
 from . import data, edits, home, jump, links, settings, steps, turns, usage
@@ -70,6 +71,9 @@ class Api:
     def jump(self, channel: str) -> str:
         """Leaves for the terminal once the jump is made. A newer jump stops one still under way,
         which then neither switches nor leaves."""
+        if opening.is_far(channel):
+            return terminal.elsewhere().show(channel)
+
         shared = self._shared
         known = shared.grove.rows.get(channel) if shared.grove else None
         acting = functools.partial(self._turns.acting, self._turns.take())
@@ -133,6 +137,15 @@ class Api:
 
     def remote_grove(self, id: str) -> dict | None:
         return remote_page.grove(str(id))
+
+    def remote_offers(self, id: str, seen: remote_page.Seen) -> dict:
+        return remote_page.offers(str(id), seen)
+
+    def remote_keep(self, id: str, seen: remote_page.Seen, kind: str, group: str) -> str:
+        """Show a lemon, tree or block of another grove here; what happened."""
+        done = remote_page.keep(str(id), seen, str(kind), str(group))
+        self._refresh()
+        return done
 
     def edit_info(self, action: str, digit: str, key: str, channel: str) -> dict:
         grove = self._shared.grove
