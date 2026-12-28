@@ -10,8 +10,6 @@ process resumes at its own random offset after the reset, so they don't all fire
 queries are spending, so the pause reads the rate-limit headers of the query's own response.
 """
 
-import contextlib
-import fcntl
 import json
 import random
 import re
@@ -23,7 +21,7 @@ from pathlib import Path
 from urllib import parse
 
 from ..log import get_logger
-from . import cursors
+from . import cursors, github_drops, waiter_lock
 
 _RESERVE = 100  # points left for hand-run `gh` calls once watchers pause
 _SECONDARY_PAUSE = 60.0  # GitHub's advice for a secondary limit without Retry-After
@@ -67,18 +65,9 @@ def paused(now: float | None = None) -> Pause | None:
     )
 
 
-@contextlib.contextmanager
-def locked(path: Path) -> abc.Iterator[None]:
-    """Hold an exclusive lock on `path` (created if missing) across threads and processes."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
-        yield
-
-
 def _pause(pause: Pause) -> None:
     """Extend the shared pause to `pause.until`; a shorter pause never cuts a longer one short."""
-    with locked(pause_path().with_suffix(".lock")):
+    with waiter_lock.locked(pause_path().with_suffix(".lock")):
         current = _saved()
         if current and current.until >= pause.until:
             return
@@ -123,8 +112,14 @@ def _gh(args: list[str]) -> subprocess.CompletedProcess | None:
         r = subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=30)
     except subprocess.TimeoutExpired:
         _log.warning("gh api %s timed out", args[0])
+        github_drops.failed(args)
         return None
 
+    status = _STATUS.search(r.stderr) if r.returncode else None
+    if _unanswered(r) or (status and status[1] == "5"):
+        github_drops.failed(args)
+    else:
+        github_drops.answered(args)
     return r
 
 
