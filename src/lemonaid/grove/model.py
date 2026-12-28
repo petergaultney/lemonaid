@@ -50,10 +50,14 @@ class Tree:
     lemons: tuple[Lemon, ...]  # its main lemon first: see `source.blocks.main_first`
     lead: bool  # holds the group's lead
     kind: Kind = CITRUS
+    uid: str = ""  # what another machine follows it by: see `source.tree_ids`
 
     @property
     def born(self) -> float:
         return min(lemon.born for lemon in self.lemons)
+
+
+LOOSE = "loose"  # the `uid` of the block for lemons in no group
 
 
 @dataclasses.dataclass(frozen=True)
@@ -64,6 +68,7 @@ class Block:
     trees: tuple[Tree, ...]
     home: str = ""  # block 0's only: the group it holds along with the lemons in no group
     kinds: tuple[Kind, ...] = (CITRUS,)  # what it grows: each tree is one, and so is a bare one
+    uid: str = ""  # what another machine follows it by: its group's, or `LOOSE`
 
     @property
     def title(self) -> str:

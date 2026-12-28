@@ -17,6 +17,7 @@ def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dic
             {
                 "digit": block.digit,
                 "group": block.name,
+                "uid": block.uid,
                 "home": block.home,
                 "color": block.color,
                 "ink": colors.ink_on(block.color),
@@ -24,6 +25,7 @@ def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dic
                 "trees": [
                     {
                         "key": tree.key,
+                        "uid": tree.uid,
                         "letter": standing.letter,
                         "label": standing.label,
                         "lead": tree.lead,

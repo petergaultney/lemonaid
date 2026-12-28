@@ -13,7 +13,7 @@ from typing import Any
 from ... import brief, freshness
 from ...bookmark import marks
 from ...inbox import context_use, db, group_lead, model_label, provider_color, turns
-from ..model import Block, Lemon, Tree
+from ..model import LOOSE, Block, Lemon, Tree
 from . import attention, digits, rooting
 from .inputs import Inputs
 
@@ -232,6 +232,7 @@ def blocks(
                     str(numbers[group.name]["digit"]),
                     group.color,
                     _trees(rows, lemons, roots, lead, inputs.parents),
+                    uid=group.uid,
                 )
             )
     homed = [n for n in inputs.rows if home and first_group.get(n.channel) == home]
@@ -250,6 +251,7 @@ def blocks(
                 color,
                 _trees(loose, lemons, roots, lead, inputs.parents),
                 home if homed else "",
+                uid=LOOSE,
             )
         )
     return tuple(found)

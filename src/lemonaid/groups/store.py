@@ -10,6 +10,7 @@ import dataclasses
 import sqlite3
 import time
 import unicodedata
+import uuid
 from collections import abc
 
 from ..log import get_logger
@@ -33,6 +34,7 @@ class Group:
     saved_color: str = ""  # `#rrggbb` set with `lemonaid group color` or the inbox
     # `#rrggbb` as drawn: set by the inbox from `palette.assign_groups`.
     color: str = ""
+    uid: str = ""  # its own for good, unlike `group_id`, which a later group can be given
 
 
 def checked_name(name: str) -> str:
@@ -69,6 +71,7 @@ def _group(conn: sqlite3.Connection, row: sqlite3.Row) -> Group:
         _members(conn, row["group_id"]),
         bool(row["collapsed"]),
         row["color"],
+        uid=row["uid"],
     )
 
 
@@ -105,9 +108,10 @@ def groups_of(conn: sqlite3.Connection, lemon_id: str) -> list[Group]:
 
 def _insert(conn: sqlite3.Connection, name: str) -> None:
     conn.execute(
-        "INSERT INTO lemon_groups (name, position) VALUES (?, ?)",
+        "INSERT INTO lemon_groups (name, uid, position) VALUES (?, ?, ?)",
         (
             name,
+            uuid.uuid4().hex,
             (conn.execute("SELECT MAX(position) FROM lemon_groups").fetchone()[0] or 0) + _SPACING,
         ),
     )
@@ -121,8 +125,8 @@ def create(conn: sqlite3.Connection, name: str, *, commit: bool = True) -> Group
     """A new group below every other, or the one called *name* if it has no members.
 
     A group with no members is gone as far as anything shows, so making it
-    again brings it back, in its old place. Refuses a name a group with members
-    has.
+    again brings it back, in its old place but as a new group to whoever
+    follows it. Refuses a name a group with members has.
     """
     name = checked_name(name)
     try:
@@ -130,6 +134,8 @@ def create(conn: sqlite3.Connection, name: str, *, commit: bool = True) -> Group
     except sqlite3.IntegrityError:
         if find(conn, name).members:
             raise GroupError(f"A group named {name!r} already exists") from None
+
+        conn.execute("UPDATE lemon_groups SET uid = ? WHERE name = ?", (uuid.uuid4().hex, name))
 
     if commit:
         conn.commit()
