@@ -41,6 +41,10 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 #groves-panel .item { padding:1px 6px; cursor:pointer; color:#f2d94e; } #groves-panel .item:hover { background:#2d3442; }
 #groves-panel input { flex:1; min-width:0; font:inherit; background:#0b0e13; color:#e6ebf2; border:1px solid #3a4250; padding:3px 6px; user-select:text; -webkit-user-select:text; }
 #groves-panel input[type=color] { flex:0 0 36px; padding:0 2px; height:22px; }
+#elsewhere { position:fixed; display:none; left:0; right:0; bottom:22px; z-index:2; background:rgb(22 27 36); border-top:1px solid #f2d94e; padding:3px 8px; font-weight:500; }
+#elsewhere .title, #elsewhere .where { color:#7c8696; } #elsewhere .offline { color:#e5534b; }
+#elsewhere .item { cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #elsewhere .item:hover, #elsewhere .item.on { background:#2d3442; }
+body.away canvas { outline:2px solid #6495ed; outline-offset:-2px; }
 #groves-panel .said { color:#e5534b; min-height:1.2em; margin-top:4px; }
 </style></head><body>
 <div class="bar" id="top"><img id="logo" src="icon.svg" alt="lemonaid" title="switch groves"><span class="chip" id="groves-chip" title="switch groves">LEMON GROVE</span> <span id="placement"></span> <span id="sum"></span> <span id="attention"></span> <span id="msg"></span><span class="hint" id="hint"></span></div>
@@ -54,7 +58,9 @@ body.selecting canvas { outline:2px solid #f2d94e; outline-offset:-2px; } body.s
 <div id="menu"></div>
 <div id="dialog"></div>
 <div id="groves-panel"></div>
+<div id="elsewhere"></div>
 <script src="statuses.js"></script>
+<script src="views.js"></script>
 <script src="layout.js"></script>
 <script src="footing.js"></script>
 <script src="short_labels.js"></script>
@@ -152,7 +158,8 @@ document.getElementById("top").addEventListener("dblclick", e => {
 });
 // Back to the whole grove with nothing under way, as it opens after a jump or once hidden.
 function wholeGrove() {
-  typed = ""; drag = press = moving = search = pending = selecting = focus = null; flipped = false;
+  goHome();
+  typed = ""; drag = press = moving = search = pending = selecting = openTree = null; flipped = false;
   hideUsage(); closeMenus(); help.style.display = "none"; goTo(null);
 }
 window.setShown = v => {
@@ -162,20 +169,18 @@ window.setShown = v => {
   if (DATA) draw();
 };
 const sprite = document.createElement("canvas");  // a crown or lemon at a pixel a cell, before stamp scales it up
+// Kept in ordinary memory: a frame resizes it hundreds of times, which on the GPU takes WebKit 100 ms.
+const spriteCtx = sprite.getContext("2d", {willReadFrequently: true});
 const still = document.createElement("canvas");  // the last full frame, which a pulse frame starts from
 let pulsers = {dots: [], tags: [], labels: []};
 let CW = 8, RH = 16, YS = 2, CAP = 9;  // a cell's width, a row's height, their ratio, and a capital's height, from the font
-let DATA = null, view = {x: 0, y: 0, k: 8}, zoomed = null, typed = "", hits = [], hover = null, raised = null;
+let hits = [], hover = null;
 // The window a tmux key summons opens on the whole grove each time. A page that stays open, in a
 // browser or a window of its own, keeps the block it shows, also across a reload.
 let summoned = true;
 const zoomedKey = "lemonaid-grove-zoomed";
 const keptZoom = d => { try { const z = sessionStorage.getItem(zoomedKey); return d.blocks.some(b => b.digit === z) ? z : null; } catch { return null; } };
-// A `/` search under way, {text, found, chosen}, and a tree's key under way, as `treeKey` holds it, with the
-// block's digit where it began.
-let search = null, pending = null, searchAsked = 0;  // searchAsked: the last search Python was asked for; navigating keeps its answer wanted
-// `Tab`'s select mode: `treeKey`'s state, or {partial} for a block number only begun, what's typed toward a choice, and the view it began in
-let selecting = null, selectFrom = null;
+let searchAsked = 0;  // the last search Python was asked for; navigating keeps its answer wanted
 let listMarks = [];  // what drawList drew that a click reaches, a lemon's row or a PR, in the list's own pixels
 const worst = t => groveStatuses.order().find(s => t.lemons.some(l => l.status === s)) || "";
 const sx = x => (x - view.x) * view.k, sy = y => (y - view.y) * view.k * YS;
@@ -245,9 +250,10 @@ const sizeKey = () => {
   }).filter(k => k.d <= 0.1).sort((a, b) => a.d - b.d);
   return near ? near.key : `${Math.round(w / 20) * 20}x${Math.round(h / 20) * 20}`;
 };
-function keepView() { (views[sizeKey()] ??= {})[viewKey(zoomed)] = {x: view.x, y: view.y, k: view.k, W: W(), H: H()}; keepSettings(); }
+function keepView() { active().keepView(); }
+function keepOwnView() { (views[sizeKey()] ??= {})[viewKey(zoomed)] = {x: view.x, y: view.y, k: view.k, W: W(), H: H()}; keepSettings(); }
 // The view kept at this size, else the one kept at the nearest size, carried to this one.
-function keptView(d) {
+function keptOwnView(d) {
   const key = viewKey(d), here = views[sizeKey()]?.[key];
   if (here && (!here.W || (Math.abs(here.W - W()) < 1 && Math.abs(here.H - H()) < 1))) return here;
 
@@ -267,14 +273,13 @@ function usable(d, kept) {
 }
 // On a touch screen each view opens at its fit: a kept view can leave a phone zoomed into bare ground
 // with no keys to find the way back.
-function goTo(d) { zoomed = d; const kept = touch() ? null : keptView(d); view = usable(d, kept) ? {...kept} : homeView(DATA.blocks, d, screen()); }
+function goTo(d) { zoomed = d; const kept = touch() ? null : active().keptView(d); view = usable(d, kept) ? {...kept} : homeView(DATA.blocks, d, screen()); }
 // On a touch screen, a tap on the top bar goes back to the whole grove.
 document.getElementById("top").addEventListener("click", () => {
   if (!touch() || !DATA) return;
 
   wholeGrove(); draw();
 });
-let layouts = {};  // by view ("grove", or a block's digit and how its labels are drawn), from layOut or layOutShort
 const placeLabels = blocks => isShort(zoomed) ? shortLayout(blocks, !!unfolded) : layOut(blocks, zoomed, screen(), labelScale());
 const layout = () => layouts[isShort(zoomed) ? `${zoomed} ${unfolded ? "open" : "short"}` : zoomed || "grove"] ??= placeLabels(DATA.blocks);
 // The labels as they'd be with the dragged tree on the spot it's over, so its own shows where a drop would put it.
@@ -545,7 +550,7 @@ function frame(x, y, w, h, color, t, dash) {
 }
 // *img* drawn a pixel to a *px* cell, unsmoothed, so cells meet without seams at any pixel ratio.
 function stamp(img, x, y, px) {
-  sprite.width = img.width; sprite.height = img.height; sprite.getContext("2d").putImageData(img, 0, 0);
+  sprite.width = img.width; sprite.height = img.height; spriteCtx.putImageData(img, 0, 0);
   ctx.imageSmoothingEnabled = false; ctx.drawImage(sprite, x, y, img.width * px, img.height * px); ctx.imageSmoothingEnabled = true;
 }
 const PENNANT = ["hf....", "hfff..", "ffffff", "fffs..", "fs...."];
@@ -705,17 +710,16 @@ function fruitHits(b, box, tree) {
 // On a touch screen a tap on a tree opens it filling the screen: its lemons bigger, each with a row of
 // its own below it, a line from the lemon to its row. A tap on a lemon or its row jumps to it, and a tap
 // anywhere else, or on the top bar, goes back. {digit, key}.
-let focus = null;
 function focused() {
-  const b = DATA.blocks.find(b => b.digit === focus.digit);
+  const b = DATA.blocks.find(b => b.digit === openTree.digit);
   if (!b) return null;
 
-  const t = b.trees.find(t => t.key === focus.key);
+  const t = b.trees.find(t => t.key === openTree.key);
   return t && {b, t, each: () => t};
 }
 function drawFocus() {
   const f = focused();
-  if (!f) { focus = null; return false; }
+  if (!f) { openTree = null; return false; }
 
   ctx.fillStyle = BG; ctx.fillRect(0, 0, W(), H());
   hits.push({x: 0, y: 0, w: W(), h: H(), unfocus: true});
@@ -1100,11 +1104,12 @@ function draw() {
   if ((devicePixelRatio || 1) !== DPR) return refit();  // a change of display the media query hasn't reported yet
 
   inHistory();
-  if (!summoned) try { sessionStorage.setItem(zoomedKey, zoomed || ""); } catch {}
+  if (!summoned) try { sessionStorage.setItem(zoomedKey, here.zoomed || ""); } catch {}
   clearTimeout(resting); resting = 0;
   const began = performance.now();
   hits = []; pulsers = {dots: [], tags: [], labels: [], crowns: []}; unfolded = wantsUnfolded();
-  if (focus && drawFocus()) return keepStill();  // a pulse restores this frame, not the grove's
+  drawElsewhere();
+  if (openTree && drawFocus()) { if (away) status(); return keepStill(); }  // a pulse restores this frame, not the grove's
   const placed = layout();
   view.treeZ = 0.75 * view.k / CW;  // trees are part of the map and scale with it
   drawBackground();
@@ -1144,6 +1149,7 @@ function draw() {
     frame(sx(a.x), sy(a.y), a.w * view.k, a.h * view.k * YS, moving.problem === null ? "#9aa3ad" : moving.problem ? "#e5534b" : "#5fbf6a", 2, 5);
   }
   if (search) drawSearch();
+  if (away) drawMark();
   if (drag) { dragBase.width = cv.width; dragBase.height = cv.height; dragBase.getContext("2d").drawImage(cv, 0, 0); drawDrag(); }
   if (!drag && !moving) status();
   keepStill();
@@ -1187,11 +1193,12 @@ function status() {
   const lemons = DATA.blocks.flatMap(b => b.trees.flatMap(t => t.lemons)), trees = DATA.blocks.reduce((n, b) => n + b.trees.length, 0);
   document.getElementById("sum").textContent = DATA.summary ?? `${lemons.length} lemons on ${trees} trees · ${lemons.filter(l => l.working).length} mid-turn${lemons.some(l => l.unread && (l.counts_unread ?? true)) ? ` · ${lemons.filter(l => l.unread && (l.counts_unread ?? true)).length} unread` : ""}`;
   document.getElementById("attention").innerHTML = window.attentionChips(DATA.attention);
-  document.getElementById("hint").textContent = zoomed ? `letter jumps · , and a letter past the 25th · .s1 other lemons · / search · right-click or tab edits · ${flipKey} other page · ? keys · esc back` : `digit zooms · click jumps · / search · right-click or tab edits · drag a block or its edge · ? keys · esc closes`;
+  document.getElementById("hint").textContent = away ? "looking at another grove · tab goes back" : zoomed ? `letter jumps · , and a letter past the 25th · .s1 other lemons · / search · right-click or tab edits · ${flipKey} other page · ? keys · esc back` : `digit zooms · click jumps · / search · right-click or tab edits · drag a block or its edge · ? keys · esc closes`;
   const b = zoomed && DATA.blocks.find(b => b.digit === zoomed), where = document.getElementById("where");
   where.style.color = "";
   document.body.classList.toggle("selecting", !!selecting);
-  if (search) where.textContent = searchLine();
+  if (away) where.textContent = `> ${away.name}${b ? ` · ${b.digit} · ${b.group || b.home || "no group"}` : ""}`;
+  else if (search) where.textContent = searchLine();
   else if (selecting) where.textContent = !zoomed ? "select > a block's digit · tab leaves"
     : selecting.comma ? `select > ${zoomed} ${selecting.sigil || ""}, · a tree's letter, for a tree past the 25th`
     : selecting.sigil === "$" ? `select > ${zoomed} $ · a tree's letter, for the whole tree`
@@ -1205,7 +1212,9 @@ function status() {
 
 // The search's prompt line: its text, and the chosen match by its key, as `2.s1`, and name.
 function searchLine() {
-  const n = search.found.length, m = search.found[search.chosen];
+  const n = search.found.length + (search.elsewhere || []).length, m = search.found[search.chosen], far = chosenElsewhere(search);
+  if (far) return `/${search.text}   ${search.chosen + 1} of ${n}: ${far.name} on ${far.groveName} · enter opens its page · tab shows its block · ↑ ↓ choose · esc cancels`;
+  if (search.chosen < 0) return `/${search.text}   that lemon has gone · ↑ ↓ choose another · esc cancels`;
   if (!m) return `/${search.text}   ${search.text ? "no lemon matches" : "type to search Brief-IDs, sessions and names"} · esc cancels`;
   const l = DATA.blocks.find(b => b.digit === m.digit)?.trees.find(t => t.key === m.key)?.lemons[m.index];
   return `/${search.text}   ${search.chosen + 1} of ${n}: ${m.digit}${lemonKey(m.letter, m.index)} ${l ? (l.brief_id ? l.brief_id + " " : "") + (l.name || l.session) : ""} · ↑ ↓ choose · enter jumps · esc cancels`;
@@ -1243,8 +1252,8 @@ function toast(text) {  // up for 10 seconds, or until a key, a click on it or t
   if (text) toastTimer = setTimeout(() => toast(""), 10000);
 }
 let jumps = 0;
-function jumpTo(l) {
-  if (!l) return;
+function jumpTo(l) { if (l) active().jump(l); }
+function jumpHere(l) {
   // A lemon with a jump problem still asks Python, which resumes one whose pane is gone (window/jump.py).
   hideCard();
   toast("");
@@ -1270,7 +1279,7 @@ function zoomTo(d) {
 // history entry while either is open, and gives it back once the whole grove shows again.
 let leaving = false;
 function inHistory() {
-  const inside = Boolean(zoomed || focus), held = history.state?.grove === "inside";
+  const inside = Boolean(zoomed || openTree), held = history.state?.grove === "inside";
   if (inside && !held) history.pushState({grove: "inside"}, "");
   else if (!inside && held && !leaving) { leaving = true; history.back(); }
 }
@@ -1286,8 +1295,9 @@ window.addEventListener("pageshow", () => {
 });
 window.addEventListener("popstate", () => {
   if (leaving) { leaving = false; return; }
+  if (away) return goHome();
 
-  if (focus) focus = null;
+  if (openTree) openTree = null;
   else if (zoomed) goTo(null);
   draw();
 });
@@ -1344,30 +1354,38 @@ setupUsageBackdrop(document.getElementById("usage-backdrop"));
 document.addEventListener("keyup", e => { if (flipHold && flipped && isFlipKey(e)) { flipped = false; draw(); } });
 // A new search: an answer still coming for an earlier one, closed since, isn't for it.
 function openSearch() {
-  search = {text: "", found: [], chosen: 0}; searchAsked++;
+  search = {text: "", found: [], elsewhere: [], chosen: 0}; searchAsked++;
 }
 // A search takes every key but those that choose, jump or cancel (keys.js's `searchStep`).
 function searchKey(e) {
+  if (search.waiting && ["Enter", "Tab", "ArrowDown", "ArrowUp"].includes(e.key)) return void search.waiting.push(e.key);
+  const far = chosenElsewhere(search);
+  if (far && e.key === "Tab") return lookAt(far);
   const next = searchStep(search, e.key);
   if (next.close) {
     search = null;
+    if (next.jump && far) { openElsewhere(far.url); return draw(); }
     const m = next.jump && next.found[next.chosen];
     if (m) jumpTo(DATA.blocks.find(b => b.digit === m.digit)?.trees.find(t => t.key === m.key)?.lemons[m.index]);
     return draw();
   }
   const {ask, ...kept} = next;
   search = kept;
-  if (ask) {
-    const asked = ++searchAsked;
-    window.pywebview.api.search(search.text).then(found => {
-      if (!search || asked !== searchAsked) return;  // closed, or the text changed since
-      search.found = found; search.chosen = 0;
-      const d = searchBlock(found);
-      if (d && zoomed !== d) goTo(d); else if (!d && zoomed && found.length) goTo(null);  // all in one block: zoom to it
-      draw();
-    });
-  }
+  if (ask) askForMatches();
   draw();
+}
+// Both groves' answers are shown together, so neither moves the choice the other gave. A key typed
+// before they come that acts on a match waits for them, as what's still listed is for older text.
+async function askForMatches() {
+  const asked = ++searchAsked, {api} = window.pywebview, waiting = search.waiting = [];
+  const [found, elsewhere] = await Promise.all([api.search(search.text).catch(() => []), searchElsewhere(search.text)]);
+  if (!search || asked !== searchAsked) return;  // closed, or the text changed since
+
+  Object.assign(search, {found, elsewhere, chosen: 0, waiting: null});
+  const d = searchBlock(found);
+  if (d && zoomed !== d) goTo(d); else if (!d && zoomed && found.length) goTo(null);  // all in one block: zoom to it
+  draw();
+  waiting.forEach(key => { if (search && !away) searchKey({key}); });
 }
 // After `.` in a block: a tree's letter, then its lemon's place, as the terminal grove's `.s1`; `.` again refits.
 // A key toward a tree or a lemon of the zoomed block, outside select mode; `. .` refits the view.
@@ -1405,6 +1423,7 @@ function onKey(e) {
   if (menuOpen()) return menuKey(e);
   if (helpOpen()) { help.style.display = "none"; return; }
   toast("");
+  if (away && awayKey(e)) return;
   if (search) return searchKey(e);
   if (selecting) return selectKey(e);
   if (!/^[0-9]$/.test(e.key)) typed = "";  // only digits build a block's number
@@ -1529,8 +1548,8 @@ cv.addEventListener("pointerdown", e => {
   if (drag?.landing || moving?.landing) { drag = moving = null; draw(); }
   const r = cv.getBoundingClientRect(), h = hitAt(e.clientX - r.left, e.clientY - r.top);
   // On a touch screen a drag only ever pans: moving a tree or a block by finger is too fiddly.
-  const movable = !touch() && zoomed && h && (h.tree || h.stump) && !isHouse(h.block) && !h.label, at = worldAt(e);
-  press = {x: e.clientX, y: e.clientY, v: {...view}, moved: false, tree: movable ? h : null, block: touch() ? null : blockAt(...at), at, focus: !!focus};
+  const movable = !touch() && active().edits && zoomed && h && (h.tree || h.stump) && !isHouse(h.block) && !h.label, at = worldAt(e);
+  press = {x: e.clientX, y: e.clientY, v: {...view}, moved: false, tree: movable ? h : null, block: touch() || !active().edits ? null : blockAt(...at), at, focus: !!openTree};
   cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener("pointermove", e => {
@@ -1545,7 +1564,7 @@ cv.addEventListener("pointermove", e => {
     view.x = press.v.x - dx / view.k; view.y = press.v.y - dy / (view.k * YS); keepView(); moveFrame();
     return;
   }
-  const r = cv.getBoundingClientRect(), h = hitAt(e.clientX - r.left, e.clientY - r.top), on = blockAt(...worldAt(e));
+  const r = cv.getBoundingClientRect(), h = hitAt(e.clientX - r.left, e.clientY - r.top), on = !active().edits ? null : blockAt(...worldAt(e));
   cv.style.cursor = on && on.sides.length ? RESIZE[on.sides.join("")] : h && (h.tree || h.stump) ? (zoomed && !isHouse(h.block) ? "grab" : h.tree ? "pointer" : "default") : on ? "move" : "default";
   // The card stays put while the pointer is on one tree or its label; a refresh brings new objects for
   // the same tree, so it's known by block and key, and only its lines are brought up to date.
@@ -1591,7 +1610,7 @@ function dropDragged(d, m) {
       note(`moving ${m.b.digit}…`);
       moving = {...m, landing: true};
       const landing = moving;
-      window.pywebview.api.reframe(m.b.digit, m.sides, m.dx, m.dy).then(problem => settle(problem, landing));
+      active().write("reframe", m.b.digit, m.sides, m.dx, m.dy).then(problem => settle(problem, landing));
     } else note(m.problem ? `not moved: ${m.problem}` : "", !!m.problem);
     return draw();
   }
@@ -1599,8 +1618,8 @@ function dropDragged(d, m) {
   if (!d.problem && (d.x !== spot[0] || d.y !== spot[1])) {
     drag = {...d, fx: d.x, fy: d.y, landing: true};
     const landing = drag;
-    if (d.st) { note(d.clears ? "clearing the bare tree…" : "moving the bare tree…"); window.pywebview.api.stump_drop(d.b.digit, d.st.key, d.x - spot[0], d.y - spot[1]).then(problem => settle(problem, landing)); }
-    else { note(`moving ${d.b.digit}${d.t.letter}…`); window.pywebview.api.plant(d.b.digit, d.t.key, d.x, d.y).then(problem => settle(problem, landing)); }
+    if (d.st) { note(d.clears ? "clearing the bare tree…" : "moving the bare tree…"); active().write("stump_drop", d.b.digit, d.st.key, d.x - spot[0], d.y - spot[1]).then(problem => settle(problem, landing)); }
+    else { note(`moving ${d.b.digit}${d.t.letter}…`); active().write("plant", d.b.digit, d.t.key, d.x, d.y).then(problem => settle(problem, landing)); }
     return drawDrag();
   }
   note(d.problem ? `not moved: ${d.problem}` : "", !!d.problem);
@@ -1614,8 +1633,8 @@ cv.addEventListener("pointerup", e => {
   const r = cv.getBoundingClientRect(), h = hitAt(e.clientX - r.left, e.clientY - r.top);
   if (h && h.url) return window.pywebview.api.open_link(h.url);  // a PR's number, on a list's other page
   if (h && h.blockMenu) return showMenu(e.clientX, e.clientY, editTarget(h));
-  if (focus && (!h || h.unfocus)) { focus = null; return draw(); }
-  if (touch() && h && h.tree && !h.lemon && h.tree.lemons.length > 1) { focus = {digit: h.block.digit, key: h.tree.key}; hideCard(); return draw(); }
+  if (openTree && (!h || h.unfocus)) { openTree = null; return draw(); }
+  if (touch() && h && h.tree && !h.lemon && h.tree.lemons.length > 1) { openTree = {digit: h.block.digit, key: h.tree.key}; hideCard(); return draw(); }
   if (h && h.tree) jumpTo(h.lemon || h.tree.lemons[0]); else if (h && h.ground && zoomed !== h.block.digit) zoomTo(h.block.digit);
 });
 
@@ -1637,8 +1656,14 @@ window.groveData = async () => {
   const d = await window.pywebview.api.data();
   if (!d) return;
   d.blocks.forEach(b => [...b.trees, ...(b.stumps || [])].forEach(t => { t.kind = d.kinds[t.kind]; }));  // each tree, and bare tree, holds its own kind from here on
-  groveStatuses.take(d.statuses);
   window.groveGroves?.heard(d.named);
+  inThisGrove(() => takeData(d));
+  if (away) return nameChip();
+
+  groveStatuses.take(d.statuses);
+  draw();
+};
+function takeData(d) {
   const stood = zoomed && DATA?.blocks.find(b => b.digit === zoomed)?.group;
   const renumbered = stood && d.blocks.find(b => b.group === stood);  // a group traded digits: keep the block it showed
   const gone = zoomed && !renumbered && !d.blocks.some(b => b.digit === zoomed);  // the block's last lemon left
@@ -1655,14 +1680,14 @@ window.groveData = async () => {
   if (renumbered && renumbered.digit !== zoomed) goTo(renumbered.digit);
   if (first || gone) goTo(first && !summoned ? keptZoom(d) : null);
   if (drag?.landing || moving?.landing) landed(d);
-  draw();
-};
+}
 window.addEventListener("pywebviewready", async () => {
   const look = await window.pywebview.api.look();
   document.documentElement.style.setProperty("--opacity", look.opacity);
   summoned = look.summoned ?? summoned; crownsOnTop = look.crownsOnTop ?? crownsOnTop; pathsDefault = look.paths ?? pathsDefault;
   flipKey = look.flipKey ?? flipKey; flipHold = look.flipHold ?? flipHold; usageKey = look.usageKey ?? usageKey; summonPrefix = look.summonPrefix ?? summonPrefix;
   await loadZoom();
+  followElsewhere();
   measure(); window.groveData(); setTimeout(window.groveData, 3000);
 });
 // Redrawn once a resize rests: each redraw clears the canvas and a full frame takes a while on a big
@@ -1686,5 +1711,6 @@ window.addEventListener("focus", () => {  // the mouseup of a press may have gon
 <script src="paths.js"></script>
 <script src="short_view.js"></script>
 <script src="menu.js"></script>
+<script src="elsewhere.js"></script>
 <script src="switcher.js"></script>
 </body></html>

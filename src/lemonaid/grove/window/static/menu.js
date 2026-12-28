@@ -38,6 +38,8 @@ function drawMenu() {
   menu.querySelectorAll(".item").forEach(item => item.addEventListener("click", () => choose(item.dataset.action)));
 }
 function showMenu(x, y, target) {
+  if (!active().edits) return;
+
   menuTarget = target; menuItems = editsFor(target); menuAt = 0;
   drawMenu();
   menu.style.left = Math.min(x, innerWidth - 200) + "px"; menu.style.top = Math.min(y, innerHeight - 30 * menuItems.length - 40) + "px";
@@ -101,7 +103,7 @@ function selectKey(e) {
 
 function edit(action, target, answer) {
   closeMenus();
-  window.pywebview.api.edit(action, target.digit, target.key, target.channel, answer).then(said);
+  active().write("edit", action, target.digit, target.key, target.channel, answer).then(said);
 }
 
 // Tossing can lose unsaved work, so it lists what it ends and tosses, and asks; No is highlighted when it
@@ -202,7 +204,7 @@ function showHelp() {
     ["right-click", "a lemon's, tree's or block's edits: rename, snooze, archive, pin, move to a group or another lemon's tree, end it or its whole tree; recolor a block"],
     ["tab", zoomed ? "choose from the keyboard: a letter, .s1, $ and a letter for the whole tree, or # for the block, with a , before a comma letter; then its edit's letter" : "choose from the keyboard: a block's digit first"],
     ...(window.groveKeys ? [[`${window.groveKeys.prefix} then g`, "switch groves, or the logo opens the picker: a letter or number picks one"]] : []),
-    ["/", "search Brief-IDs, sessions and names; ↑ ↓ choose, enter jumps"],
+    ["/", "search Brief-IDs, sessions and names, on connected groves too; ↑ ↓ choose, enter jumps, or opens a page there, and tab shows its block there"],
     [`hold ${flipKey}`, zoomed ? "each lemon's PRs, branch, model and context" : "each tree's mid-turn lemons, fullest context and latest report"],
     ["- +", "smaller or larger labels in this view"],
     ["\\", "show or hide the paths from parent lemons' trees to their children's"],

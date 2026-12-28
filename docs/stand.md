@@ -180,6 +180,8 @@ A grove that serves only paired browsers (`--lan` or `--pair`) still asks for pa
 
 On a phone, install each grove as its own app, with its own `--name` and `--color`. Switching inside one app to the other grove also works: Android opens it in the same window, under a thin bar with its address, with its cookies and notifications as in Chrome. Each grove's notifications come once push is on in that grove's own settings page.
 
+Another machine's lemonaid can connect to a stand as well, to find its lemons in its own searches: see [lemons on other groves](grove.md#lemons-on-other-groves).
+
 #### Push notifications on a phone
 
 The grove installed as an app can tell your phone when a lemon has something new for you, even with the app closed. It is off on every device until you turn it on there: open the settings page (the gear at the top of the list of groups), switch on *On for this device*, allow notifications when the browser asks, and *Send a test* to check. It needs the HTTPS address (above), and the server needs the `push` extra (`uv tool install 'lemonaid-inbox[push]'`, or `[openclaw,push]`) and a way out to the internet, to reach the browser's push service.

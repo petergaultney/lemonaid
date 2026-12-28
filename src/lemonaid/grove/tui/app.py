@@ -6,7 +6,7 @@ from textual import events
 from textual.app import App
 
 from ... import grove_name
-from . import flip, pulse, selecting
+from . import elsewhere, flip, pulse, selecting
 from .frame import Grove, Lists
 from .screen import Edit, GroveScreen, Overlay
 
@@ -43,10 +43,12 @@ class GroveApp(App[str]):
         pulse_seconds: float = pulse.PERIOD,
         overlays: abc.Mapping[str, Overlay] = {},
         named: abc.Callable[[], grove_name.GroveName] = lambda: grove_name.UNNAMED,
+        others: elsewhere.Elsewhere | None = None,
     ) -> None:
         super().__init__()
         self._overlays = overlays
         self._named = named
+        self._others = others
         self._zoom_to = zoom_to
         self._start_held = start_held
         self._zoom_waiting = ""  # a block to zoom into, read before its grove screen was shown
@@ -97,6 +99,7 @@ class GroveApp(App[str]):
                 self._pulse_seconds,
                 self._overlays,
                 self._named,
+                self._others,
             ),
             self._after_screen,
         )

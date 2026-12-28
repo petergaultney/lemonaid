@@ -17,7 +17,7 @@ CSS = (
 
 /* Shown by the app when a view, a search or the rows call for them. */
 #history_filter, #fold_label, #attention_summary, #other_sources_label, #other_sources_table,
-#search_archive_label, #history_table, #snoozed_table {
+#elsewhere_label, #elsewhere_table, #search_archive_label, #history_table, #snoozed_table {
     display: none;
 }
 
@@ -118,7 +118,12 @@ App.-history DataTable > .datatable--header {
     height: 1fr;
 }
 
-#search_archive_label {
+#elsewhere_table {
+    height: auto;
+    max-height: 8;
+}
+
+#elsewhere_label, #search_archive_label {
     height: 1;
     background: $accent;
     color: $background;

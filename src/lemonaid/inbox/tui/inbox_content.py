@@ -19,7 +19,9 @@ from .live.inbox_list import InboxList
 from .notes import NotesPanel
 from .status_notice import StatusLine
 from .tables import table_layout, table_setup
+from .utils import update_static
 from .views import view_modes
+from .views.elsewhere_table import ElsewhereTable
 from .views.history_table import HistoryTable
 from .views.snoozed_table import SnoozedTable
 
@@ -53,9 +55,14 @@ class InboxContent(Container):
     def active_table(self) -> DataTable:
         return self.query_one(self.mode.table_id if self.mode else "#main_table", DataTable)
 
-    def stacked(self) -> tuple[DataTable, DataTable, DataTable]:
-        """The main, other-terminals and history tables, top to bottom."""
-        return self.inbox.main, self.inbox.other, self.history
+    @property
+    def elsewhere(self) -> ElsewhereTable:
+        return self.query_one(ElsewhereTable)
+
+    def stacked(self) -> tuple[DataTable, ...]:
+        """The tables the cursor moves through as one list, top to bottom."""
+        lower = (self.elsewhere, self.history) if self.searching else ()
+        return self.inbox.main, self.inbox.other, *lower
 
     def wants_cards(self, width: int, height: int) -> bool:
         return table_layout.wants_cards(width, height, self._sidebar())
@@ -148,6 +155,7 @@ class InboxContent(Container):
 
         self.inbox.display = False
         self.query_one("#search_archive_label", Static).display = False
+        self.refill_elsewhere()
         table.display = True
         if mode is view_modes.HISTORY:
             box.display = False
@@ -170,12 +178,30 @@ class InboxContent(Container):
         box.display = False
         self.query_one("#search_archive_label", Static).display = False
         self.history.display = False
+        self.refill_elsewhere()
 
     def clear_history_filter(self) -> None:
         self.filter_text = ""
         box = self.query_one("#history_filter", Input)
         box.value = ""
         box.display = False
+
+    def refill_elsewhere(self) -> int:
+        """Show a search's matches on other groves; how many there are. When the one under the
+        cursor has gone, the search box takes the keys, so enter doesn't act on another."""
+        held = self.elsewhere.chosen()
+        count = self.elsewhere.refill(self.filter_text if self.searching else "")
+        label = self.query_one("#elsewhere_label", Static)
+        label.display = bool(count)
+        update_static(
+            label,
+            f"━ OTHER GROVES · {count} MATCH{'ES' if count != 1 else ''} ━ enter opens · tab shows its block",
+        )
+        if held and self.screen.focused is self.elsewhere and not self.elsewhere.holds(held):
+            (
+                self.query_one("#history_filter", Input) if self.searching else self.inbox.main
+            ).focus()
+        return count
 
     def refill_history(self, searching_from: str | None) -> int:
         count = self.history.refill(
@@ -200,7 +226,8 @@ class InboxContent(Container):
             self.size.height
             - self.query_one("#history_filter", Input).outer_size.height
             - self.query_one("#status", Static).outer_size.height
-            - self.notes_height(),
+            - self.notes_height()
+            - (1 + min(8, self.elsewhere.row_count) if self.elsewhere.display else 0),
             drawn.other and not drawn.other_shown,
         )
 

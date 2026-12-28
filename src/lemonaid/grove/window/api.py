@@ -11,6 +11,7 @@ from ...front_end import pick
 from ...front_end.tmux import adapter
 from ...inbox import db
 from ...log import get_logger
+from ...remote_groves import page as remote_page
 from ..tui.frame import Grove
 from . import data, edits, home, jump, links, settings, steps, turns, usage
 
@@ -126,6 +127,12 @@ class Api:
     def search(self, text: str) -> list[dict]:
         grove = self._shared.grove
         return data.search(grove, text) if grove else []
+
+    def remote_search(self, text: str) -> list[dict]:
+        return remote_page.search(str(text))
+
+    def remote_grove(self, id: str) -> dict | None:
+        return remote_page.grove(str(id))
 
     def edit_info(self, action: str, digit: str, key: str, channel: str) -> dict:
         grove = self._shared.grove

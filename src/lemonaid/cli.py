@@ -37,6 +37,7 @@ import lemonaid.messages.mailbox_command
 import lemonaid.pages.cli
 import lemonaid.places.cli
 import lemonaid.po_box.cli
+import lemonaid.remote_groves.follower
 import lemonaid.restore.cli
 import lemonaid.rules.cli
 import lemonaid.send_file.cli
@@ -211,6 +212,7 @@ def main() -> None:
             lemonaid.harness.codex.service.service,
             lemonaid.brief.sweep_service.service,
             lemonaid.inbox.watcher_service.service,
+            lemonaid.remote_groves.follower.service,
         ),
     )
     lemonaid.front_end.wezterm.cli.setup_parser(subparsers)

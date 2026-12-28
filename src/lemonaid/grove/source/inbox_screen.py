@@ -7,6 +7,7 @@ from ... import grove_name
 from ...config import Config
 from ...inbox.tui.live import inbox_frame
 from ...inbox.tui.views.usage_screen import UsageScreen
+from ...remote_groves import terminal
 from ..layout import view
 from ..tui import flip
 from ..tui.frame import Grove
@@ -36,6 +37,7 @@ def for_inbox(
         flips=flip.configured(config),
         select_key=config.tui.grove_select_key,
         named=grove_name.current,
+        others=terminal.elsewhere(),
         grove=grove or live.from_inbox(latest_frame, config, cards=False)(),
         block=block,
         overlays={

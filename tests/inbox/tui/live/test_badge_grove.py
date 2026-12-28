@@ -83,7 +83,7 @@ def _click_badge(on: bool):
             where = _badge_at(table, "done")
             assert where is not None, "no done badge drawn"
             digit = inbox_keys.digits(app._content.inbox.grove).get("Kitchen", "")
-            await pilot.click(ClickToActTable, offset=where)
+            await pilot.click("#main_table", offset=where)
             await pilot.pause()
             screen = app.screen
             return digit, screen._where.block if isinstance(screen, GroveScreen) else None

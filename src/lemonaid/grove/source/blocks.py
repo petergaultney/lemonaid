@@ -59,6 +59,7 @@ def _lemon(
         notification_id=n.id,
         name=n.name or n.channel,
         brief_id=brief.identity.brief_name(lemon_id) if lemon_id else "",
+        lemon_id=lemon_id,
         status=status,
         party=brief.now.outside_party(card.waiting_on) if status == "outside" and card else "",
         contested=bool(status and card and card.contested),

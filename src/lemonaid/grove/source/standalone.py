@@ -6,6 +6,7 @@ import sys
 from ... import grove_name, handlers
 from ...config import Config
 from ...inbox import db, watcher_service
+from ...remote_groves import terminal
 from ..layout import view
 from ..tui import flip
 from ..tui.app import GroveApp
@@ -26,6 +27,7 @@ def run(config: Config, switch_source: str | None) -> None:
         flips=flip.configured(config),
         select_key=config.tui.grove_select_key,
         named=grove_name.current,
+        others=terminal.elsewhere(),
     ).run()
     if not channel:
         return

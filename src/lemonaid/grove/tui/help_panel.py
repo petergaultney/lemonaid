@@ -93,6 +93,7 @@ def rows(
     select_key: str = selecting.DEFAULT_KEY,
     selected: bool = False,
     more: abc.Iterable[tuple[str, str]] = (),
+    read_only: bool = False,
 ) -> list[tuple[str, str]]:
     """*more* is keys the grove was opened with, and what each does."""
     key = select_view.key_name(select_key)
@@ -107,7 +108,7 @@ def rows(
     )
     return [
         *(_SELECT if selected else _BLOCK if zoomed else _GROVE),
-        select,
+        *(() if read_only else (select,)),
         _flip_row(flips, zoomed),
         *more,
         *(row for row in _LAST if not (selected and row[0] == "esc")),
@@ -120,11 +121,12 @@ def _table(
     select_key: str,
     selected: bool,
     more: abc.Iterable[tuple[str, str]],
+    read_only: bool,
 ) -> Table:
     table = Table.grid(padding=(0, 2))
     table.add_column(style="bold #f2d94e", no_wrap=True)
     table.add_column(style="#d8dee9")
-    for key, what in rows(zoomed, flips, select_key, selected, more):
+    for key, what in rows(zoomed, flips, select_key, selected, more, read_only):
         table.add_row(key, what)
     return table
 
@@ -152,9 +154,10 @@ class HelpPanel(VerticalScroll):
         select_key: str = selecting.DEFAULT_KEY,
         selected: bool = False,
         more: abc.Iterable[tuple[str, str]] = (),
+        read_only: bool = False,
     ) -> None:
         super().__init__()
-        self._table = _table(zoomed, flips, select_key, selected, more)
+        self._table = _table(zoomed, flips, select_key, selected, more, read_only)
         self._title = (
             "Keys in select mode"
             if selected

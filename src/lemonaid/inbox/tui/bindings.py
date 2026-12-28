@@ -202,6 +202,27 @@ _WHILE_BRIEF_SHOWN = frozenset(
 )
 # What still runs when the brief shown is for no single row: its keys can't name one lemon.
 _WHILE_BRIEF_UNSELECTED = _WHILE_BRIEF_SHOWN - {"select", "mark_read", "mark_unread", "rename"}
+# What runs with the cursor on another grove's lemon, which this inbox can't change.
+_ON_ELSEWHERE = frozenset(
+    {
+        "quit",
+        "quit_process",
+        "back",
+        "refresh",
+        "help",
+        "flip_position",
+        "cursor_up",
+        "cursor_down",
+        "cursor_first",
+        "cursor_last",
+        "select",
+        "filter_history",
+        "toggle_usage",
+        "grove",
+        "jump_to_number",
+        "undo",
+    }
+)
 # Keys bound with priority, handed back to a dialog or a text box that wants them.
 _YIELDING = frozenset(
     {"cursor_up", "cursor_down", "brief", "toggle_group", "cursor_first", "cursor_last"}
@@ -217,10 +238,15 @@ def permitted(
     history_focused: abc.Callable[[], bool],
     resume_available: abc.Callable[[], bool],
     brief_unselected: bool = False,
+    on_elsewhere: bool = False,
 ) -> bool:
     """Whether *action* runs now. `overlaid` means a dialog is up or a text box has the keys;
-    `brief_unselected` that the brief shown is for no single row (see `BriefPane.unselected`).
+    `brief_unselected` that the brief shown is for no single row (see `BriefPane.unselected`);
+    `on_elsewhere` that the cursor is on another grove's lemon.
     """
+    if on_elsewhere and not (overlaid or brief_shown):
+        return action in _ON_ELSEWHERE
+
     if action == "handoff":
         return not (brief_shown or overlaid or searching)
 

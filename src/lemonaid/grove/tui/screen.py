@@ -18,6 +18,7 @@ from . import (
     choice,
     compass,
     drop,
+    elsewhere,
     flip,
     garden,
     help_panel,
@@ -75,6 +76,8 @@ class GroveScreen(ModalScreen[str]):
         pulse_seconds: float = pulse.PERIOD,
         overlays: abc.Mapping[str, Overlay] = {},
         named: abc.Callable[[], grove_name.GroveName] = lambda: grove_name.UNNAMED,
+        others: elsewhere.Elsewhere | None = None,
+        read_only: bool = False,
     ) -> None:
         """*edit* asks for and makes an edit chosen with Alt and a key, then says what happened;
         without it, nothing is edited.
@@ -87,7 +90,8 @@ class GroveScreen(ModalScreen[str]):
         It opens zoomed into the block numbered *block*, if there is one. A working lemon's pulse
         takes *pulse_seconds*. Each of *overlays* is a key that opens its screen over the grove,
         unless the key is being typed into a search or a lemon's place. *named* reads the grove's
-        name and color for its title row, with each load.
+        name and color for its title row, with each load. A search also lists the lemons *others*
+        finds. Nothing in a *read_only* grove can be selected, moved or edited.
         """
         super().__init__()
         self._load = load
@@ -119,7 +123,13 @@ class GroveScreen(ModalScreen[str]):
         self._flips = flips
         self._flipped = False
         self._flip_back: Timer | None = None
-        self._select_key = select_key
+        self._select_key = "" if read_only else select_key
+        self._read_only = read_only
+        self._others = others
+        self._chosen_there = (
+            ""  # the `Found.id` chosen elsewhere, kept as the lists change around it
+        )
+        self._found = elsewhere.NONE  # the search as last worked out, which every frame draws
         self._overlays = overlays
         self._read_name = named
         self._named = named()
@@ -130,6 +140,7 @@ class GroveScreen(ModalScreen[str]):
 
     def compose(self) -> ComposeResult:
         yield GroveMap()
+        yield elsewhere.Panel()
 
     def on_mount(self) -> None:
         self._pulse_timer = self.set_interval(
@@ -146,7 +157,9 @@ class GroveScreen(ModalScreen[str]):
 
     def _redraw(self) -> None:
         self._ends = {}
+        self._search()
         self._show()
+        self.query_one(elsewhere.Panel).show(self._found)
 
     def _redraw_soon(self) -> None:
         """A redraw once the keys already waiting are handled, so a held arrow moves the choice
@@ -160,11 +173,58 @@ class GroveScreen(ModalScreen[str]):
         self._redraw_due = False
         self._redraw()
 
+    def _search(self) -> elsewhere.Search:
+        """Work the search out again, and hold on to the lemon it chooses."""
+        here = len(keys.matches(self._grove.blocks, self._where.search or ""))
+        self._found = elsewhere.search(self._where, here, self._others, self._chosen_there)
+        self._chosen_there = self._chosen_there or self._found.chosen_id
+        return self._found
+
+    def _shown_where(self) -> keys.Where:
+        """Where the keys are, as drawn: a match chosen on another grove marks nothing on this one."""
+        found = self._found
+        if found.chosen is None and found.at >= 0:
+            return self._where
+
+        said = elsewhere.prompt(self._where.search or "", found)
+        return dataclasses.replace(self._where, search=None, note=said)
+
+    def _search_others(self, key: str) -> bool:
+        """Whether *key* went to a search's matches on other groves."""
+        if key not in ("up", "down", "enter", elsewhere.LOOK_KEY):
+            self._chosen_there = ""
+            return False
+
+        found = self._search()
+        if self._others is None or not (found.elsewhere or found.at < 0):
+            return False
+
+        if key in ("up", "down"):
+            by = 1 if key == "down" else -1
+            self._chosen_there = ""
+            self._where = dataclasses.replace(self._where, chosen=found.moved(by))
+            self._redraw_soon()
+            return True
+        if found.chosen is None:
+            return found.at < 0  # it has gone, and nothing else takes its place
+
+        chosen = found.elsewhere[found.chosen]
+        if key == "enter":
+            chosen.open()
+            self.dismiss("")
+        else:
+            self.app.push_screen(chosen.look(), self._looked)
+        return True
+
+    def _looked(self, opened: bool | None) -> None:
+        if opened:
+            self.dismiss("")
+
     def _draw(self, phase: float) -> canvas.Canvas:
         drag = self._drag
         return render(
             drop.dragged(self._grove, drag) if drag else self._grove,
-            self._where,
+            self._shown_where(),
             self.size.width,
             self.size.height,
             phase,
@@ -286,8 +346,12 @@ class GroveScreen(ModalScreen[str]):
                     self._select_key,
                     self._where.selecting,
                     [(key, overlay.what) for key, overlay in self._overlays.items()],
+                    self._read_only,
                 )
             )
+            return
+
+        if self._search_others(key):
             return
 
         found = choice.chosen(self._where, self._grove.blocks, self._grove.arrangement)
@@ -459,6 +523,9 @@ class GroveScreen(ModalScreen[str]):
             self._moved_save.stop()
             self._moved_save = None
         self._dragged = False
+        if self._read_only:
+            return
+
         self._refused = None
         self._drag = garden.grab(
             self._grove,
