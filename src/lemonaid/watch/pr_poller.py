@@ -3,8 +3,9 @@
 Lemons watching the same PRs would otherwise each read them from GitHub every interval. A
 PR scout marks its interest (`interested`) and reads through `read`. Every unified watcher
 starts the poller thread (`ensure_running`), and the one holding its lock reads all PRs
-of recent interest each minute in one cheap query (pr_changes), re-reading in full only a
-PR that changed or was last read `_REFRESH` ago (`_CHECKS_REFRESH` while checks run).
+of recent interest each minute in one cheap query (pr_changes), re-reading in full, several
+to a query (pr_batches), only the PRs that changed or were last read `_REFRESH` ago
+(`_CHECKS_REFRESH` while checks run).
 
 A snapshot file's mtime is when the poller last confirmed it current, and the heartbeat
 file's mtime is when the poller's process last showed it still holds the lock; it beats on
@@ -23,7 +24,7 @@ from concurrent import futures
 from pathlib import Path
 
 from ..log import get_logger
-from . import cursors, github_api, pr_activity, pr_changes, waiter_lock
+from . import cursors, github_api, pr_activity, pr_batches, pr_changes, waiter_lock
 
 _INTERVAL = 60.0
 _INTEREST = 300.0  # a scout polls at least this often while it watches
@@ -160,11 +161,10 @@ def _current(path: Path, fingerprint: str, now: float) -> bool:
     return now - float(saved.get("fetched", 0)) < (_CHECKS_REFRESH if running else _REFRESH)
 
 
-def _refresh(key: pr_changes.Key, fingerprint: str, now: float) -> None:
-    r = pr_activity.read(*key)
-    if r is not None:
+def _refresh(due: dict[pr_changes.Key, str], now: float) -> None:
+    for key, r in pr_batches.read(list(due)).items():
         cursors.write_json(
-            _snapshot_path(*key), {"fingerprint": fingerprint, "fetched": now, "repository": r}
+            _snapshot_path(*key), {"fingerprint": due[key], "fetched": now, "repository": r}
         )
 
 
@@ -180,7 +180,10 @@ def _cycle(now: float) -> None:
             due.append((key, fingerprint))
 
     with futures.ThreadPoolExecutor(_READERS) as pool:
-        for done in futures.as_completed(pool.submit(_refresh, k, f, now) for k, f in due):
+        for done in futures.as_completed(
+            pool.submit(_refresh, dict(batch), now)
+            for batch in (due[i : i + pr_batches.SIZE] for i in range(0, len(due), pr_batches.SIZE))
+        ):
             done.result()
 
 

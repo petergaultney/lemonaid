@@ -14,6 +14,7 @@ import contextlib
 import fcntl
 import json
 import random
+import re
 import subprocess
 import time
 import typing as ty
@@ -29,7 +30,13 @@ _SECONDARY_PAUSE = 60.0  # GitHub's advice for a secondary limit without Retry-A
 _UNKNOWN_RESET = 300.0  # a quota refusal whose response names no reset
 _JITTER = random.uniform(0, 60)
 
+_STATUS = re.compile(r"\bHTTP (\d)\d\d\b")  # in what `gh` prints of a call GitHub refused
+
 _log = get_logger("watch.github")
+
+
+class Unanswered(Exception):
+    """GitHub never answered: no connection, or no response before the timeout."""
 
 
 class Pause(ty.NamedTuple):
@@ -106,35 +113,57 @@ def _pause_for(headers: dict[str, str], stderr: str, ok: bool) -> Pause | None:
     return None
 
 
+def _unanswered(r: subprocess.CompletedProcess) -> bool:
+    """Whether a finished `gh api` call got no response, whose body or status it would print."""
+    return r.returncode != 0 and not r.stdout.strip() and not _STATUS.search(r.stderr)
+
+
 def _gh(args: list[str]) -> subprocess.CompletedProcess | None:
     try:
-        return subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=30)
     except subprocess.TimeoutExpired:
         _log.warning("gh api %s timed out", args[0])
         return None
 
+    return r
 
-def graphql(fields: list[str], query: str, *, partial: bool = False) -> dict | None:
-    """The response's `data`; None when paused, refused, timed out or unreadable.
+
+def ask(fields: list[str], query: str, *, partial: bool = False) -> dict | None:
+    """The response's `data`; None when paused, refused or unreadable. Raises `Unanswered`.
 
     `fields` are `gh api` field flags such as `["-F", "number=3"]`. With `partial`, a
     response with errors still returns whatever `data` it has, so one unreadable PR in a
     batch doesn't hide the rest.
     """
-    if paused() or (r := _gh(["graphql", "--include", *fields, "-f", f"query={query}"])) is None:
+    if paused():
         return None
+
+    r = _gh(["graphql", "--include", *fields, "-f", f"query={query}"])
+    if r is None:
+        raise Unanswered
 
     headers, body = _split(r.stdout)
     if pause := _pause_for(headers, r.stderr, r.returncode == 0):
         _pause(pause)
     if r.returncode != 0:
         _log.warning("gh api graphql failed: %s", r.stderr.strip()[:300])
+        if _unanswered(r) and not pause:
+            raise Unanswered
+
         if not partial or pause:
             return None
 
     try:
         return json.loads(body)["data"]
     except (ValueError, KeyError, TypeError):
+        return None
+
+
+def graphql(fields: list[str], query: str, *, partial: bool = False) -> dict | None:
+    """As `ask`, but None when GitHub never answered too."""
+    try:
+        return ask(fields, query, partial=partial)
+    except Unanswered:
         return None
 
 

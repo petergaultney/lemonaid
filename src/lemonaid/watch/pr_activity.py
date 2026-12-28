@@ -14,7 +14,7 @@ from collections import abc
 
 from . import github_api, pr_comments, pr_reviewers, pr_threads
 
-_ROLLUP = """
+ROLLUP = """
       statusCheckRollup { contexts(first: 100, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes {
@@ -29,15 +29,11 @@ _ROLLUP = """
 _CHECKS_QUERY = (  # later pages, pinned to the head commit so a push between pages can't mix two heads
     "query($owner: String!, $name: String!, $number: Int!, $after: String, $oid: GitObjectID!) {"
     " repository(owner: $owner, name: $name) { object(oid: $oid) { ... on Commit {"
-    + _ROLLUP
+    + ROLLUP
     + "} } } }"
 )
-_QUERY = (
+PR_FIELDS = (
     """
-query($owner: String!, $name: String!, $number: Int!, $after: String) {
-  repository(owner: $owner, name: $name) {
-    visibility
-    pullRequest(number: $number) {
       headRefOid
       baseRefName
       state
@@ -46,7 +42,7 @@ query($owner: String!, $name: String!, $number: Int!, $after: String) {
       mergeable"""
     + pr_reviewers.QUERY
     + """      commits(last: 1) { nodes { commit { oid"""
-    + _ROLLUP
+    + ROLLUP
     + """} } }
       reviewThreads(last: 100) {
         nodes { isResolved isOutdated path line
@@ -54,10 +50,13 @@ query($owner: String!, $name: String!, $number: Int!, $after: String) {
       }
       reviews(last: 50) { nodes { id body state authorAssociation author { login __typename } } }
       comments(last: 100) { nodes { id body authorAssociation author { login __typename } } }
-    }
-  }
-}
 """
+)
+_QUERY = (
+    "query($owner: String!, $name: String!, $number: Int!, $after: String) {"
+    " repository(owner: $owner, name: $name) { visibility pullRequest(number: $number) {"
+    + PR_FIELDS
+    + "} } }"
 )
 
 
@@ -140,7 +139,7 @@ def ci_passed(checks: abc.Sequence[Check]) -> bool:
     )
 
 
-def _contexts(commit: dict) -> dict:
+def contexts(commit: dict) -> dict:
     """A commit's page of check contexts; empty before any check has started."""
     rollup = commit["statusCheckRollup"]
     return rollup["contexts"] if rollup else {"pageInfo": {"hasNextPage": False}, "nodes": []}
@@ -174,16 +173,16 @@ def read(repo: str, number: int) -> dict | None:
         return None
 
     commit = r["pullRequest"]["commits"]["nodes"][0]["commit"]
-    page = _contexts(commit)
+    page = contexts(commit)
     nodes = list(page["nodes"])
     while page["pageInfo"]["hasNextPage"]:  # a PR can have over 100 checks
         more = _repository(
             repo, number, _CHECKS_QUERY, page["pageInfo"]["endCursor"], commit["oid"]
         )
-        if more is None:
-            return None
+        if not ((more or {}).get("object") or {}).get("statusCheckRollup"):
+            return None  # the page promised is missing
 
-        page = _contexts(more["object"])
+        page = contexts(more["object"])
         nodes.extend(page["nodes"])
     if commit["statusCheckRollup"]:
         commit["statusCheckRollup"]["contexts"] = {
@@ -219,7 +218,7 @@ def parse(
         ),
         pr["baseRefName"],
         pr["mergeable"],
-        [_check(n, no_wait_checks) for n in _contexts(commit)["nodes"] if n],
+        [_check(n, no_wait_checks) for n in contexts(commit)["nodes"] if n],
         r.get("visibility") or "",
         bool(pr.get("viewerDidAuthor")),
         pr_reviewers.assigned(pr),
