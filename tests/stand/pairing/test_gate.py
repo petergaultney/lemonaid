@@ -269,3 +269,9 @@ def test_push_turned_on_before_pairing_is_linked_when_the_page_checks_it(lan_gat
     _ask(lan_gate, "POST", "/api/push_device", ["https://push.example/gone"], {"Cookie": cookie})
 
     assert devices.pushable(time.time()) == {"https://push.example/kept"}
+
+
+def test_an_unpaired_browser_is_sent_to_pair_with_the_lemon_it_asked_for():
+    assert gate.pairing_page("lemon", "channel=codex%3Am2&x=1") == "/pair?channel=codex%3Am2"
+    assert gate.pairing_page("lemon", "") == gate.pairing_page("grove", "channel=a") == "/pair"
+    assert "\r" not in gate.pairing_page("lemon", "channel=a%0D%0AX: y")

@@ -6,11 +6,13 @@ import json
 import os
 import shutil
 import time
+import urllib.parse
 from collections import abc
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .. import grove_name, palette
 from ..grove import from_json
 from ..grove.tui.frame import Grove
 from ..log import get_logger
@@ -19,6 +21,20 @@ from .connections import Connection
 
 _log = get_logger("remote_groves")
 STALE_SECONDS = 60.0  # with no word from the follower for this long, the grove counts as offline
+
+
+def _own(data: abc.Mapping[str, Any]) -> abc.Mapping[str, Any]:
+    """The name and color a grove's data gives it, which nothing checks before."""
+    named = data.get("named")
+    return named if isinstance(named, abc.Mapping) else {}
+
+
+def called(connection: Connection, data: abc.Mapping[str, Any]) -> str:
+    """What to call the grove that says *data* of itself: the name given here, else its own, else its
+    machine's, and its address only for a stand too old to say."""
+    given = (connection.name, _own(data).get("name"), data.get("host"))
+    names = (grove_name.cleaned(each) for each in given if isinstance(each, str))
+    return next(filter(None, names), "") or str(urllib.parse.urlsplit(connection.url).hostname)
 
 
 @dataclass(frozen=True)
@@ -32,7 +48,12 @@ class Remote:
 
     @property
     def name(self) -> str:
-        return self.connection.name
+        return called(self.connection, self.data)
+
+    @property
+    def color(self) -> str:
+        given = str(_own(self.data).get("color", ""))
+        return given if palette.is_color(given) else grove_name.hued(self.connection.addresses[0])
 
 
 def _write(path: Path, text: str) -> None:
@@ -67,9 +88,37 @@ def _record(connection: Connection, asked: float, problem: str, grove: str = "")
         _write(connection.folder / "contact.json", json.dumps(contact))
 
 
+@functools.lru_cache(maxsize=16)
+def _parsed(path: Path, _changed: int) -> tuple[Grove, dict[str, Any]] | None:
+    try:
+        data = json.loads(path.read_text())
+        return from_json.grove(data), data
+    except (OSError, ValueError) as error:
+        _log.warning("can't read the saved grove %s: %s", path, error)
+        return None
+
+
+def _last(connection: Connection) -> Grove | None:
+    path = connection.folder / "grove.json"
+    try:
+        parsed = _parsed(path, path.stat().st_mtime_ns)
+    except OSError:
+        return None
+
+    return parsed[0] if parsed else None
+
+
+def _tree_ids(grove: Grove | None) -> list[str]:
+    return [tree.uid for block in (grove.blocks if grove else ()) for tree in block.trees]
+
+
 def keep(connection: Connection, data: abc.Mapping[str, Any], asked: float) -> None:
     """Save *data*, having checked that this lemonaid can draw it (ValueError)."""
-    from_json.grove(data)
+    now = _tree_ids(from_json.grove(data))
+    if now and not any(now) and any(_tree_ids(_last(connection))):
+        # its stand couldn't read its own IDs: taken as it is, each followed tree would look gone
+        raise ValueError("it can't say which tree is which")
+
     _record(connection, asked, "", json.dumps(data))
 
 
@@ -81,16 +130,6 @@ def forget(connection: Connection) -> None:
     shutil.rmtree(connection.folder, ignore_errors=True)
 
 
-@functools.lru_cache(maxsize=16)
-def _parsed(path: Path, _changed: int) -> tuple[Grove, dict[str, Any]] | None:
-    try:
-        data = json.loads(path.read_text())
-        return from_json.grove(data), data
-    except (OSError, ValueError) as error:
-        _log.warning("can't read the saved grove %s: %s", path, error)
-        return None
-
-
 def _offline(contact: abc.Mapping[str, Any], now: float) -> str:
     if problem := contact.get("problem"):
         return str(problem)
@@ -98,18 +137,31 @@ def _offline(contact: abc.Mapping[str, Any], now: float) -> str:
     return "" if now - contact.get("heard", 0.0) < STALE_SECONDS else "no word from it"
 
 
+def _saved(connection: Connection) -> tuple[Grove, dict[str, Any]] | None:
+    path = connection.folder / "grove.json"
+    try:
+        return _parsed(path, path.stat().st_mtime_ns)
+    except OSError:
+        return None
+
+
+def name(connection: Connection) -> str:
+    saved = _saved(connection)
+    return called(connection, saved[1] if saved else {})
+
+
+def named(wanted: str) -> list[Connection]:
+    """The connections *wanted* names, by id, address or name."""
+    address = wanted.strip().rstrip("/").lower()
+    return [c for c in connections.listed() if wanted in (c.id, name(c)) or c.url == address]
+
+
 def read(now: float | None = None) -> list[Remote]:
     """Each connected grove that has ever answered."""
     now = time.time() if now is None else now
     found = []
     for connection in connections.listed():
-        path = connection.folder / "grove.json"
-        try:
-            parsed = _parsed(path, path.stat().st_mtime_ns)
-        except OSError:
-            continue
-
-        if parsed:
+        if parsed := _saved(connection):
             contact = _contact(connection)
             found.append(
                 Remote(connection, *parsed, contact.get("heard", 0.0), _offline(contact, now))

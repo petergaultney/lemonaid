@@ -86,7 +86,7 @@ def test_looking_around_shows_the_block_then_the_grove_and_goes_back_to_the_same
         assert isinstance(app.screen, look.LookScreen)
         drawn = _drawn(app)
         assert all(shown in drawn for shown in ("Orchard · 1 herbs", "MintLeaf", "SageWise"))
-        await _press(pilot, "g")
+        await _press(pilot, "backspace")
         assert isinstance(app.screen, GroveScreen)
         assert (app.screen._where.block, app.screen._grove.blocks[1].name) == ("", "roots")
         await _press(pilot, "escape")
@@ -94,7 +94,7 @@ def test_looking_around_shows_the_block_then_the_grove_and_goes_back_to_the_same
         await _press(pilot, "escape")
         assert app.screen is search and search._where == before
 
-        await _press(pilot, "tab", "up", "enter")
+        await _press(pilot, "tab", "up", "enter", "o")
 
     _, app = _run(local, steps)
     assert pages == ["https://orchard:8770/lemon?channel=claude%3Am1"]
@@ -110,7 +110,7 @@ def test_the_whole_block_is_chosen_from_and_scrolls_to_the_lemon_chosen(local, p
         await _press(pilot, "up")
         await pilot.pause()
         assert "PlotLemon59" in _drawn(app)
-        await _press(pilot, "enter")
+        await _press(pilot, "enter", "enter")
 
     _run(local, steps)
     assert pages == ["https://orchard:8770/lemon?channel=claude%3Ap59"]
@@ -120,7 +120,7 @@ def test_another_grove_can_not_be_edited_or_rearranged_from_here(local, pages):
     saved = state.load()
 
     async def steps(app, pilot):
-        await _press(pilot, "slash", *"sagewise", "tab", "g", "1")
+        await _press(pilot, "slash", *"sagewise", "tab", "backspace", "1")
         shown = app.screen
         await _press(pilot, "tab")
         assert not shown._where.selecting
@@ -155,7 +155,7 @@ def test_a_grove_that_is_offline_is_still_looked_around_and_says_so(local, pages
         assert "offline" in str(app.screen.query_one(elsewhere.Panel).render())
         await _press(pilot, "tab")
         assert "connection refused" in _drawn(app)
-        await _press(pilot, "g")
+        await _press(pilot, "backspace")
         assert "Orchard (offline)" in _drawn(app)
 
     _run(local, steps)

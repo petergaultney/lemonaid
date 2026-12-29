@@ -69,7 +69,7 @@ class Api:
         if not self._shared.grove:
             return None
 
-        return data.shown(self._shared.grove) | {"named": dataclasses.asdict(self._shared.named)}
+        return data.shown(self._shared.grove) | grove_name.said(self._shared.named)
 
     def jump(self, channel: str) -> str:
         """Leaves for the terminal once the jump is made. A newer jump stops one still under way,
@@ -144,10 +144,10 @@ class Api:
     def remote_grove(self, id: str) -> dict | None:
         return remote_page.grove(str(id))
 
-    def remote_offers(self, id: str, seen: remote_page.Seen) -> dict:
-        return remote_page.offers(str(id), seen)
+    def remote_offers(self, id: str, seen: remote_page.Seen, kind: str) -> dict:
+        return remote_page.offers(str(id), seen, str(kind))
 
-    def remote_keep(self, id: str, seen: remote_page.Seen, kind: str, group: str) -> str:
+    def remote_keep(self, id: str, seen: remote_page.Seen, kind: str, group: str) -> dict:
         """Show a lemon, tree or block of another grove here; what happened."""
         done = remote_page.keep(str(id), seen, str(kind), str(group))
         self._refresh()
@@ -173,7 +173,12 @@ class Api:
         return done
 
     def open_link(self, url: str) -> None:
+        links.open_link(url)
+
+    def open_page(self, url: str) -> str:
+        """Open a lemon's page on a connected grove."""
         self._link(url)
+        return ""
 
     def groves(self) -> list[dict]:
         """The grove the window shows itself, which has no address: the way back to it from

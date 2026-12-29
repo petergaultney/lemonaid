@@ -114,6 +114,12 @@ def hopped_cookie(secure: bool, keep: bool) -> str:
     return f"{HOPPED}=1; Path=/; Max-Age={lasts}; HttpOnly; SameSite=Strict" + flags
 
 
+def pairing_page(path: str, query: str) -> str:
+    """Where a browser that asked for *path* unpaired goes to pair, told which lemon to go on to."""
+    channel = urllib.parse.parse_qs(query).get("channel", [""])[0] if path == "lemon" else ""
+    return "/pair" + (f"?{urllib.parse.urlencode({'channel': channel})}" if channel else "")
+
+
 def set_cookie(value: str, secure: bool, lasts: float) -> str:
     """The `Set-Cookie` value that keeps *value* for *lasts* seconds from now."""
     flags = "; Secure" if secure else ""

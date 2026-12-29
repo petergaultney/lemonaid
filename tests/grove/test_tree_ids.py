@@ -1,11 +1,13 @@
 """A tree's lasting ID follows its lemons, not its terminal's name."""
 
 import dataclasses
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from lemonaid.grove.layout.arrange import Arrangement
+from lemonaid.grove.model import Lemon
 from lemonaid.grove.source import tree_ids
 from lemonaid.grove.tui.frame import Grove
 from lemonaid.inbox import db
@@ -18,11 +20,24 @@ def _database(tmp_path, monkeypatch):
     monkeypatch.setenv("LEMONAID_DB", str(tmp_path / "lemonaid.db"))
 
 
+def _refused(*_args):
+    raise sqlite3.OperationalError("database is locked")
+
+
+def _lemon(letter: str) -> Lemon:
+    grafted_onto = "claude:host" if letter.isupper() else ""
+    return dataclasses.replace(lemon(f"claude:{letter.lower()}"), grafted_onto=grafted_onto)
+
+
+def _grove(trees: dict[str, str], group: str = "herbs") -> Grove:
+    """One whose *trees* hold these lemons, one letter each, a capital for one grafted on."""
+    drawn = [tree(key, *(_lemon(c) for c in lemons)) for key, lemons in trees.items()]
+    return Grove((block(group, "1", *drawn),), Arrangement({}, (), {}, {}, (), ()), {})
+
+
 def _uids(trees: dict[str, str], now: float = NOW, group: str = "herbs") -> dict[str, str]:
-    """Each tree's ID by its key, when the grove's *trees* hold these lemons, one letter each."""
-    drawn = [tree(key, *(lemon(f"claude:{c}") for c in lemons)) for key, lemons in trees.items()]
-    grove = Grove((block(group, "1", *drawn),), Arrangement({}, (), {}, {}, (), ()), {})
-    return {t.key: t.uid for t in tree_ids.identified(grove, now).blocks[0].trees}
+    """Each tree's ID by its key."""
+    return {t.key: t.uid for t in tree_ids.identified(_grove(trees, group), now).blocks[0].trees}
 
 
 def test_a_tree_stays_itself_through_a_rename_a_loss_and_a_move_to_another_group():
@@ -48,6 +63,21 @@ def test_a_split_tree_stays_itself_under_its_old_name():
     first = _uids({"mint": "ab"})
     split = _uids({"aloe": "a", "mint": "b"})
     assert split["mint"] == first["mint"] != split["aloe"]
+
+
+@pytest.mark.parametrize("steps", [["aBCD"], ["aB", "aBC", "aBCD"]])
+def test_a_tree_with_more_lemons_grafted_on_than_its_own_stays_itself(steps):
+    first = _uids({"mint": "a", "sage": "bcd"})
+    for mint in steps:
+        left = "".join(c for c in "bcd" if c.upper() not in mint)
+        assert _uids({"mint": mint, **({"sage": left} if left else {})})["mint"] == first["mint"]
+    assert _uids({"mint": "a", "sage": "bcd"}) == first
+
+
+def test_grafted_lemons_alone_in_their_block_keep_the_tree_they_came_from():
+    first = _uids({"sage": "b"})
+    assert _uids({"mint": "B"})["mint"] == first["sage"]
+    assert _uids({"sage": "b"}) == first
 
 
 def test_a_tree_whose_lemons_all_ended_comes_back_as_itself_for_a_while():
@@ -94,3 +124,22 @@ def test_reloads_at_once_agree_on_a_new_trees_id():
     with ThreadPoolExecutor(8) as pool:
         found = list(pool.map(lambda _: _uids({"mint": "a"})["mint"], range(24)))
     assert len({*found}) == 1
+
+
+def test_while_ids_cant_be_saved_no_tree_has_one_and_then_each_has_its_own_again(monkeypatch):
+    was = _uids({"mint": "ac"})
+    with monkeypatch.context() as failing:
+        failing.setattr(db, "connect", _refused)
+        assert _uids({"mint": "ab", "sage": "c"}) == {"mint": "", "sage": ""}
+
+    ids = _uids({"mint": "ab", "sage": "c"})
+    assert ids["mint"] == was["mint"]
+    assert ids["sage"] not in ("", ids["mint"])
+
+
+def test_a_live_tree_keeps_its_id_over_an_ended_one_that_its_lemon_was_in():
+    for a, b in ("ab", "cd", "ef", "gh", "ij", "kl"):  # as IDs are random, one could pass by luck
+        mint = _uids({"mint": a, "sage": b}, NOW)["mint"]
+        assert _uids({"mint": a + b}, NOW + 1) == {"mint": mint}
+        assert _uids({"thyme": b}, NOW + 2) == {"thyme": mint}
+        assert _uids({"thyme": b}, NOW + 3) == {"thyme": mint}

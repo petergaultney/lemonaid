@@ -219,7 +219,7 @@ def test_another_groves_lemon_opens_as_a_link_whether_searched_or_shown_here():
     orchard = connections.save("https://orchard:8770", "Orchard", "")
     channel = opening.channel(orchard.id, "claude:m1")
 
-    page_api.open_link(orchard.lemon_page("claude:m1"))
+    page_api.open_page(orchard.lemon_page("claude:m1"))
     assert page_api.jump(channel) == ""
     connections.remove(orchard)
     assert "no longer connected" in page_api.jump(channel)

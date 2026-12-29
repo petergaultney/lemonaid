@@ -84,7 +84,7 @@ def of_lemon(found: Found, kind: Kind, group_uid: str) -> Selection | None:
     """The choice to keep *found*, or follow its tree or block; None when its grove gives that no
     lasting ID, as for a lemon without a brief, or a stand from before trees and blocks had one."""
     target = _identity(kind, found.block, found.tree, found.lemon)
-    if not target or found.lemon.grove:  # one of a third grove's is that grove's to show
+    if not target or found.lemon.far:  # one of a third grove's is that grove's to show
         return None
 
     label = {"lemon": found.name, "tree": found.tree.label, "block": found.block.title}[kind]
@@ -108,7 +108,7 @@ def resolve(remotes: abc.Iterable[Remote], chosen: abc.Iterable[Selection]) -> R
                     keys = [(id, kind, _identity(kind, block, tree, lemon)) for kind in _FIRST]
                     including = [wanted[key] for key in keys if key in wanted]
                     met.update(key for key in keys if key in wanted)
-                    if including and not (lemon.bookmark or lemon.grove):
+                    if including and not (lemon.bookmark or lemon.far):
                         shown.append(Embedded(Found(remote, block, tree, lemon), including[0]))
     return Resolved(
         tuple(shown),

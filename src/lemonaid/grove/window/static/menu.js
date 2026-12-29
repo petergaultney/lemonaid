@@ -21,7 +21,7 @@ function said(text) { document.getElementById("msg").textContent = text || ""; }
 
 // What a right-click is on: one lemon (a row of a list), a whole tree, or a block's ground.
 // Whether *lemons* run on another grove, and which choices show them here, as they are drawn now.
-const farPart = lemons => lemons[0]?.grove ? {far: true, shownBy: [...new Set(lemons.map(l => l.shown_by).filter(Boolean))].join("\n")} : {far: false};
+const farPart = lemons => lemons.some(l => l.far) ? {far: true, shownBy: [...new Set(lemons.map(l => l.shown_by).filter(Boolean))].join("\n")} : {far: false};
 function editTarget(h) {
   if (!h || !h.block) return null;
   if (h.lemon) return {digit: h.block.digit, key: h.tree.key, channel: h.lemon.channel, title: h.lemon.name || h.lemon.session, ...farPart([h.lemon])};
@@ -32,7 +32,7 @@ function editTarget(h) {
 }
 // A block's menu has its own edits; a lemon's or a tree's has the rest.
 const shortEdit = target => target.block && target.digit === zoomed ? [["short", "s", isShort(zoomed) ? "Full lists" : "Short labels"]] : [];
-const editsFor = target => target.far ? FAR_EDITS : target.home ? [...shortEdit(target), ...HOME_EDITS] : target.block ? [...BLOCK_EDITS, ...shortEdit(target)] : EDITS.filter(([action]) => action !== "color");
+const editsFor = target => target.there ? awayEditsFor(target) : target.far ? FAR_EDITS : target.home ? [...shortEdit(target), ...HOME_EDITS] : target.block ? [...BLOCK_EDITS, ...shortEdit(target)] : EDITS.filter(([action]) => action !== "color");
 
 function drawMenu() {
   menu.innerHTML = `<div class="title">${escaped(menuTarget.title)}</div>` + menuItems.map(([action, key, label], i) => {
@@ -42,7 +42,7 @@ function drawMenu() {
   menu.querySelectorAll(".item").forEach(item => item.addEventListener("click", () => choose(item.dataset.action)));
 }
 function showMenu(x, y, target) {
-  if (!active().edits) return;
+  if (!active().edits && !(target.there = seenThere(target))) return toast("Nothing stands there");
 
   menuTarget = target; menuItems = editsFor(target); menuAt = 0;
   drawMenu();
@@ -69,7 +69,7 @@ function menuBeside(target, on) {
 }
 function selectKey(e) {
   if (MODIFIERS.includes(e.key)) return;
-  const cancel = why => { selecting = null; draw(); said(`${why}: selection cancelled`); };
+  const cancel = why => { selecting = away ? {} : null; draw(); said(away ? why : `${why}: selection cancelled`); };
   const was = selecting, b = zoomed && DATA.blocks.find(b => b.digit === zoomed), digit = /^[0-9]$/.test(e.key);
   if (!digit || was.letter) typed = "";  // only digits build a block's number
   if (e.key === "Tab" || e.key === "Escape") { selecting = null; return draw(); }
@@ -102,6 +102,10 @@ function selectKey(e) {
   const t = b.trees.find(t => t.letter === read.choice.letter), l = read.choice.place === null ? null : t.lemons[read.choice.place];
   status();
   if (!l) return menuBeside({digit: b.digit, key: t.key, channel: "", title: `${b.digit}${t.letter} ${t.label}`, ...farPart(t.lemons)}, h => h.tree === t && !h.lemon);
+  menuForLemon(b, t, l);
+}
+function menuForLemon(b, t, l) {
+  if (away) { away.channel = l.channel; raiseMark(); draw(); }
   menuBeside({digit: b.digit, key: t.key, channel: l.channel, title: l.name || l.session, ...farPart([l])}, h => h.lemon === l);
 }
 
@@ -138,6 +142,7 @@ function confirmEnd(action, target, info) {
 }
 
 async function begin(action, target) {
+  if (target.there) return awayEdit(action, target);
   if (action === "short") return toggleShort(target.digit);
   if (action === "look") return lookFrom(target);
   if (action === "remove") return edit(action, target, target.shownBy);

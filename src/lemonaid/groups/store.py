@@ -14,6 +14,7 @@ import uuid
 from collections import abc
 
 from ..log import get_logger
+from ..remote_groves import selections
 
 _log = get_logger("groups")
 
@@ -138,7 +139,7 @@ def create(conn: sqlite3.Connection, name: str, *, commit: bool = True) -> Group
 
         conn.execute(
             "UPDATE lemon_groups SET uid = ? WHERE name = ?"
-            " AND uid NOT IN (SELECT group_uid FROM remote_selections)",
+            f" AND uid NOT IN ({selections.GROUPS_IN_USE})",
             (uuid.uuid4().hex, name),
         )
 

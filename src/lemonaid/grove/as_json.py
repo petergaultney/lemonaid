@@ -29,6 +29,11 @@ def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dic
                         "letter": standing.letter,
                         "label": standing.label,
                         "lead": tree.lead,
+                        "far": tree.far,
+                        "grove": tree.grove,
+                        "grove_color": tree.grove_color,
+                        "grove_at": list(tree.grove_at),
+                        "grove_ink": tree.grove_color and colors.ink_on(tree.grove_color),
                         "kind": tree.kind.name,
                         "spot": [standing.cx, standing.cy],
                         "size": standing.size,
@@ -36,8 +41,12 @@ def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dic
                         "lemons": [
                             {
                                 **dataclasses.asdict(lemon),
+                                "far": lemon.far,
                                 "fresh_ink": lemon.fresh and freshness.ink(lemon.fresh),
                                 "fresh_text": lemon.fresh and freshness.legible(lemon.fresh),
+                                "grove_color": tree.grove_color,
+                                "grove_at": list(tree.grove_at),
+                                "grove_ink": tree.grove_color and colors.ink_on(tree.grove_color),
                             }
                             for lemon in tree.lemons
                         ],

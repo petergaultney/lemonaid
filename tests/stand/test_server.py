@@ -6,6 +6,7 @@ import gzip
 import http.client
 import http.server
 import json
+import sqlite3
 import threading
 import time
 import types
@@ -19,7 +20,7 @@ from lemonaid.brief import pr
 from lemonaid.config import BriefConfig, Config, load_config
 from lemonaid.front_end import openclaw_chat
 from lemonaid.grove.layout import state
-from lemonaid.grove.source import blocks, live
+from lemonaid.grove.source import blocks, live, tree_ids
 from lemonaid.grove.tui.frame import Grove
 from lemonaid.grove.window import api, data
 from lemonaid.inbox import db
@@ -502,3 +503,22 @@ def test_an_attachment_is_served_by_its_id_and_name(served):
         urllib.request.urlopen(f"{served}/attachments/{saved['id']}/.mime")
 
     assert refused.value.code == 404
+
+
+def test_a_load_whose_tree_ids_cant_be_saved_still_reaches_the_pages_and_push(monkeypatch):
+    def refused(*_args):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(tree_ids, "_record", refused)
+    monkeypatch.setattr(server.data, "shown", lambda _grove: {})
+    shared, saw, told = api.Shared(Config()), [], []
+    shared.reload = lambda: Grove((), None, {})
+
+    server._reload(
+        shared,
+        types.SimpleNamespace(saw=saw.append),
+        types.SimpleNamespace(saw=told.append),
+        pages.served(Config().stand, pages.Grove()),
+    )
+
+    assert (len(saw), told) == (1, [shared.grove])

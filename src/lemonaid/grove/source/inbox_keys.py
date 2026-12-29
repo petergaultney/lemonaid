@@ -37,7 +37,7 @@ def statuses_elsewhere(found: Grove) -> list[str]:
         for block in found.blocks
         for tree in block.trees
         for lemon in tree.lemons
-        if lemon.grove and not lemon.offline
+        if lemon.far and not lemon.offline
     ]
 
 

@@ -251,11 +251,11 @@ If anything the question showed has changed by the time you say yes, nothing is 
 lemonaid grove window remote http://grove-host:8770/
 ```
 
-opens the web grove another machine serves (`lemonaid stand serve`, see [stand.md](stand.md)) in a window of its own. It shows that server's own pages, as a browser does, so it always matches the server's version and look. Gardening there changes that machine's grove, and the window redraws as soon as its server says the grove changed. Opening a lemon shows its page in the same window, and going back (its `grove` link, or the prefix key twice) returns to the grove as you left it. A chat room or PR a page links to opens in your browser.
+opens the web grove another machine serves (`lemonaid stand serve`, see [stand.md](stand.md)) in a window of its own. It shows that server's own pages, as a browser does, so it always matches the server's version and look. Gardening there changes that machine's grove, and the window redraws as soon as its server says the grove changed. Opening a lemon shows its page in the same window, and going back (the lemonaid icon, or the prefix key twice) returns to the whole grove. A chat room or PR a page links to opens in your browser.
 
 The window has no macOS title bar, like this machine's own grove window. Drag it by the grove's top bar or a page's header, and resize it from its edges and corners; `cmd+w` closes it. Double-clicking the top bar or a header does what your macOS setting says a title bar's double-click does (zoom, unless you chose minimize or nothing), and `cmd+shift+0` zooms the window to fill the screen and back. A lemon's page and the other phone-style pages move and zoom the window by their header only when the grove's server runs this release or later.
 
-Given several addresses (`lemonaid grove window remote http://work.local:8770/ http://home-server:8770/`), it keeps one window for each grove and shows one at a time. The prefix and then `g`, or the *Groves* menu, shows the next grove's window in the same place and size and hides the one you were in, so each keeps its page, its stream and its pairing cookie, and switching back redraws nothing. Closing the window you see closes them all.
+Given several addresses (`lemonaid grove window remote http://studio:8770/ http://build-box:8770/`), it keeps one window for each grove and shows one at a time. The prefix and then `g`, or the *Groves* menu, shows the next grove's window in the same place and size and hides the one you were in, so each keeps its page, its stream and its pairing cookie, and switching back redraws nothing. Closing the window you see closes them all.
 
 #### Switching groves from the window
 
@@ -268,44 +268,50 @@ This machine's own window goes by the machine's name in the picker, and keeps it
 Connect a grove that another machine serves with [`stand serve`](stand.md), and `/` finds its live lemons too, in the inbox, the terminal grove, the grove window and the stand's canvas:
 
 ```sh
-lemonaid grove connect http://home-server:8770            # a stand with no pairing
-lemonaid grove connect https://home-server:8770 7F3K-92QD  # one that serves only paired browsers
-lemonaid grove connect https://192.168.1.20:8770 7F3K-92QD --ca ca.crt  # one on the home network, with its own certificate
+lemonaid grove connect http://orchard:8770            # a stand with no pairing
+lemonaid grove connect https://orchard:8770 7F3K-92QD  # one that serves only paired browsers
+lemonaid grove connect https://192.168.1.20:8770 7F3K-92QD --ca ca.crt  # one on the local network, with its own certificate
+lemonaid grove connect https://192.168.1.20:8770 --also https://orchard.tailnet.ts.net  # where your other devices open it
 lemonaid grove connected                                  # each connected grove, and whether it answers
 lemonaid grove disconnect orchard
 ```
 
-The code comes from `lemonaid stand pair` on the other machine, works once, and pairs this machine as a device there, which `lemonaid stand devices` lists and can revoke. The grove goes by the name it was given ([naming the grove](#naming-the-grove)), or by `--name` here. With nothing connected, searches cover this grove alone.
+The code comes from `lemonaid stand pair` on the other machine, works once, and pairs this machine as a device there, which `lemonaid stand devices` lists and can revoke. The grove goes by `--name` here, else the name it was given ([naming the grove](#naming-the-grove)), else its machine's name; one served by an older lemonaid with no name goes by its address. With nothing connected, searches cover this grove alone.
 
-A stand on the home network ([`serve --lan`](stand.md#on-the-home-network-with-pairing)) has a certificate from an authority made on its machine, which this one doesn't know. Copy that authority's `ca.crt` here, never a `.key` file, and pass it as `--ca`. It is kept with the connection and trusted for that grove alone, so pairing again doesn't need it, and the file can go. `connect` needs the file unless Python already trusts that authority, which on macOS it doesn't learn from the keychain. Without the grove window running, your browser opens the lemons' pages, and needs the authority in a trust store it uses. The address you connect to must be one the certificate names.
+A stand on the local network ([`serve --lan`](stand.md#on-the-home-network-with-pairing)) has a certificate from an authority made on its machine, which this one doesn't know. Copy that authority's `ca.crt` here, never a `.key` file, and pass it as `--ca`. It is kept with the connection and trusted for that grove alone, so pairing again doesn't need it, and the file can go. `connect` needs the file unless Python already trusts that authority, which on macOS it doesn't learn from the keychain. Without the grove window running, your browser opens the lemons' pages, and needs the authority in a trust store it uses. The address you connect to must be one the certificate names.
+
+Your other devices may reach that stand at another address than this machine does, such as a tailnet one whose certificate they already trust. Give it as `--also`: a page this machine serves to them opens the other grove's lemons there first, and at the address you connected to when that doesn't answer. A page served over `https` can't check an `http` address first, so it uses one only when no other answers. Running `connect` again without a code keeps the pairing.
 
 A search lists the other groves' matches after this one's, each with its grove, its key there, its status, block and tree. It covers every live lemon, hidden ones included, but not bookmarks, which are terminals on the other machine.
 
-- `Enter` opens the lemon's page on its own stand. While the [grove window](#the-grove-window-macos) is running, from the inbox and the terminal grove too, the page opens in a window of lemonaid's own that is already paired and trusts the `--ca` you connected with. Otherwise it opens in your browser, which is a device of its own: a stand that pairs browsers asks it to pair the first time.
-- `Tab` shows the lemon's whole block, with that lemon marked. `↑`/`↓` move the mark to another lemon, `←`/`→` to another tree in the window, and `Enter` opens the marked lemon's page. `g` shows the whole grove, where a digit or a click opens another block.
-- `Esc` goes back. From the block it goes to your search, and from the grove to the block; in the window, `Tab` returns to the search at once from either. The search, the chosen match and the view are as you left them.
+- `Enter` opens the lemon's page on its own stand:
+  - On a page the stand serves, in a browser or `grove window remote`, it opens in place of that page, as [switching groves](stand.md#switching-between-groves) does. The [home keys](stand.md) return to the grove you opened it from, shown whole, and there they open the lemon again. The browser's back, or a phone's back swipe, returns to the block or group. That needs the other stand to run a lemonaid with this too. This device needs its own pairing with the other stand, and to trust its certificate; if it can't reach or trust that stand, a line says so. Trusting one grove's `ca.crt` doesn't cover another's: on a Mac, `security add-trusted-cert -r trustRoot -p ssl -k ~/Library/Keychains/login.keychain-db ca.crt` trusts it for the grove window and Safari.
+  - In the [grove window](#the-grove-window-macos) on this machine, and from the inbox and the terminal grove while that window is running, it opens in a second window that is already paired and trusts the `--ca` you connected with.
+  - From the inbox and the terminal grove with no grove window running, it opens in your browser, which is a device of its own too.
+- `Tab` shows the lemon's whole block, with that lemon marked, in select mode. The keys are the ones that choose in your own grove: a letter for a tree's first lemon, `.s1` for another, `$s` for the whole tree, `#` for the block, and a digit for another block. Each choice opens a menu of what you can do with it: open a lemon's page, or [pull it in or follow it here](#pulling-in-lemons-from-other-groves). The arrows move the mark too, and `Enter` opens the marked lemon's menu.
+- `Backspace` shows the other grove whole. `Esc` or `Tab` goes back to the search, the chosen match and the view as you left them.
 
-Looking and keeping change nothing there: nothing on the other grove can be renamed, moved, archived or rearranged from here, and looking changes nothing in either grove's layout. Select mode's search covers this grove alone.
+Looking and pulling in change nothing there: nothing on the other grove can be renamed, moved, archived or rearranged from here, and looking changes nothing in either grove's layout. Select mode's search covers this grove alone.
 
 One background process keeps a copy of each connected grove and updates it as the other machine reports changes, so a search never waits on the network. When a grove stops answering, its lemons stay in the search as they were last seen, marked offline, until it answers again. The copies and the pairing cookies are kept in `grove-pairing/` beside the inbox database, readable only by you. The cookie is as good as a paired browser's, so connect over `https` or a private network such as a tailnet.
 
-### Keeping lemons from other groves
+### Pulling in lemons from other groves
 
-While you look around another grove's block, `Space` selects the marked lemon, or unselects it, and `k` asks what to show in your own grove:
+While you look around another grove, choosing a lemon, a tree or a block opens its menu:
 
-- **Show current selection** keeps the lemons selected, or the one chosen when none are.
-- **Follow this tree** shows every lemon on the tree. One that joins it appears here, and one that leaves it goes.
-- **Follow this block** does the same for the whole block.
+- **Pull into one of your groups** (`p`), on a lemon, shows that lemon in your own grove.
+- **Follow this tree in one of your groups** (`f`), on a tree, shows every lemon on it. One that joins it appears here, and one that leaves it goes.
+- **Follow this block in one of your groups** (`f`), on a block, does the same for the whole block.
 
-Then choose one of your groups, name a new one, or take "no group". A followed tree stands here as a tree, and each lemon you kept has a tree of its own, all labelled with their grove's name. Their keys here stay the same whatever is renamed or regrouped over there. Choosing something again moves it to the group you pick.
+Then a list asks which group: choose one of yours, type a name for a new one, or press `Enter` for "no group", which puts it in the packhouse, or in block `0` without one. A followed tree stands here as a tree, and each lemon you pulled in has a tree of its own, all labelled with their grove's name. Their keys here stay the same whatever is renamed or regrouped over there. Choosing something again moves it to the group you pick.
 
 - Its key opens its page on its own stand. In select mode, or on the window's right-click menu, `l` looks around it and `x` is "Remove from this view". The other edits are refused, since the lemon is changed on its own grove.
 - The inbox lists them in their group, below the group's own lemons, and they fold with it. Those in no group are in a section of their own below the inbox's lemons. `Enter` opens the page, `Tab` looks around and `x` removes; `Tab` on the group's header or a local lemon still folds the group.
-- Each lemon is shown once. A lemon you kept stays in its group whatever you follow, and a tree you follow comes before its block. Removing a lemon that a follow shows ends that follow.
+- Each lemon is shown once. A lemon you pulled in stays in its group whatever you follow, and a tree you follow comes before its block. Removing a lemon that a follow shows ends that follow.
 - They count toward the status and unread counts while their grove answers. When it doesn't, they keep their places, marked offline and uncounted.
 - When a lemon, tree or block you chose is no longer there, a line says so until you remove it. Another with the same name never takes its place.
 
-A lemon with no brief can't be kept by itself, since nothing identifies it for good, but following its tree or block shows it. Following needs the other machine's lemonaid to be recent enough to give trees and blocks lasting IDs. All of this is only what this machine shows: no brief, group membership, graft or task changes on either side, and `lemonaid grove disconnect` forgets what you chose of that grove.
+A lemon with no brief can't be pulled in by itself, since nothing identifies it for good, but following its tree or block shows it. Following needs the other machine's lemonaid to be recent enough to give trees and blocks lasting IDs. All of this is only what this machine shows: no brief, group membership, graft or task changes on either side, and `lemonaid grove disconnect` forgets what you chose of that grove.
 
 ## From the command line
 

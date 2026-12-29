@@ -3,7 +3,6 @@
 import argparse
 import sys
 import time
-import urllib.parse
 from pathlib import Path
 
 from ..brief import status
@@ -31,7 +30,10 @@ def _authority(path: str) -> str:
 def _cmd_connect(args: argparse.Namespace) -> None:
     try:
         url = connections.origin(args.url)
+        also = connections.origin(args.also) if args.also else ""
         had = next((c for c in connections.listed() if c.url == url), None)
+        if args.also is None and had:
+            also = had.also
         ca = _authority(args.ca) if args.ca else had.ca if had else ""
         if ca and not url.startswith("https:"):
             sys.exit("--ca is for an https address")
@@ -54,14 +56,14 @@ def _cmd_connect(args: argparse.Namespace) -> None:
     except stand_client.Refused as error:
         sys.exit(f"Can't connect to {url}: {error}")
 
-    given = (data.get("named") or {}).get("name", "")
-    name = args.name or (had.name if had else "") or given or urllib.parse.urlsplit(url).hostname
-    if any(c.name == name and c.url != url for c in connections.listed()):
+    chosen = args.name or (had.name if had else "")
+    name = snapshots.called(Connection("", url, chosen), data)
+    if any(snapshots.name(c) == name and c.url != url for c in connections.listed()):
         sys.exit(
             f"Another connected grove is called {name!r}; pass --name to call this one another"
         )
 
-    connection = connections.save(url, str(name), cookie, ca)
+    connection = connections.save(url, chosen, cookie, ca, also)
     try:
         snapshots.keep(connection, data, asked)
     except ValueError as error:
@@ -73,16 +75,17 @@ def _cmd_connect(args: argparse.Namespace) -> None:
 
 
 def _cmd_disconnect(args: argparse.Namespace) -> None:
-    found = connections.named(args.grove)
+    found = snapshots.named(args.grove)
     if len(found) != 1:
         sys.exit(f"No connected grove is called {args.grove!r} (`lemonaid grove connected`)")
 
+    name = snapshots.name(found[0])
     connections.remove(found[0])
     snapshots.forget(found[0])
     with db.connect() as conn:
         selections.forget(conn, found[0].id)
     print(
-        f"Disconnected from {found[0].name}. To end the pairing as well, revoke it on its machine"
+        f"Disconnected from {name}. To end the pairing as well, revoke it on its machine"
         " with `lemonaid stand devices revoke`."
     )
 
@@ -100,7 +103,7 @@ def _cmd_connected(_args: argparse.Namespace) -> None:
         last = heard.get(connection.id)
         seen = f", last heard {status.age(now - last)}" if last else ""
         print(
-            f"{connection.name}  {connection.url}  "
+            f"{snapshots.name(connection)}  {connection.url}  "
             + (f"offline{seen}: {problem}" if problem else "online")
         )
     for each in kept.shown():
@@ -120,7 +123,15 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
         "code", nargs="?", default="", help="the code `lemonaid stand pair` prints"
     )
     connect.add_argument(
-        "--name", default="", help="what to call it here (default: its own name, else its host)"
+        "--name",
+        default="",
+        help="what to call it here (default: its own name, else its machine's)",
+    )
+    connect.add_argument(
+        "--also",
+        metavar="URL",
+        help="another address of the same stand, such as its tailnet one, which other devices"
+        " showing this grove open its lemons at first (kept until given again; '' for none)",
     )
     connect.add_argument(
         "--ca",

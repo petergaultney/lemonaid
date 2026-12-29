@@ -159,7 +159,7 @@ def _verb(
     """A letter typed with a tree or a lemon chosen."""
     if key == "o":
         return where, (found[2] or found[1].lemons[0]).channel, None
-    far = bool(found[1].lemons and found[1].lemons[0].grove)
+    far = found[1].far
     if key in VERBS or (far and key in FAR_VERBS):
         return _edit(where, key, blocks, arrangement, found)
     if far:

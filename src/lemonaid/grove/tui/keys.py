@@ -57,7 +57,7 @@ def matches(blocks: abc.Sequence[Block], text: str) -> list[Match]:
         for block in blocks
         for tree in block.trees
         for lemon in tree.lemons
-        if not lemon.grove and needle in f"{lemon.brief_id} {tree.key} {lemon.name}".lower()
+        if not lemon.far and needle in f"{lemon.brief_id} {tree.key} {lemon.name}".lower()
     ]
     return sorted(found, key=lambda m: needle not in m.lemon.brief_id.lower())
 

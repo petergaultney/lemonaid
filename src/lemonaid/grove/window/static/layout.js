@@ -109,9 +109,18 @@ function treeBox(t, s, cx, cy, cw, rh) {
 // `size`, which shrinks a crowded tree to fit terminal cells, is the terminal grove's.
 const treeScale = (_t, zoomed) => (zoomed ? 1.25 : 1);
 
+// Another grove's lemons stand on trees whose label ends in that grove's name, which `groveChip` paints.
+const groveEnd = t => (t.grove ? ` · ${t.grove}` : "");
+// *text*, a label or what holds one, in *max* characters: its own name is shortened before its grove's.
+function cutLabel(t, text, max) {
+  if (text.length <= max) return text;
+
+  const end = groveEnd(t), own = max - 1 - end.length;
+  return end && text.endsWith(end) && own > 3 ? `${text.slice(0, own)}…${end}` : text.slice(0, Math.max(0, max - 1)) + "…";
+}
 function tagParts(b, t, zoomed, full, most) {
   const key = ` ${zoomed ? "" : b.digit}${t.letter} `, head = (t.lead ? "♛ " : "") + (t.lemons[0]?.emoji ? t.lemons[0].emoji + " " : "");
-  const max = full ? 60 : most || 22, label = t.label.length > max ? t.label.slice(0, max - 1) + "…" : t.label;
+  const label = cutLabel(t, t.label, full ? 60 : most || 22);
   return {key, body: ` ${head}${label} `};
 }
 // A list or short label is a dark box with a border half a column inside it. Its title starts a column in, at
@@ -220,4 +229,4 @@ function layOut(blocks, zoomed, screen, ls) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = {carriedView, crownShape, homeView, layOut, newestFresh, treeBox, treeScale};
+if (typeof module !== "undefined") module.exports = {carriedView, crownShape, cutLabel, groveEnd, homeView, tagParts, layOut, newestFresh, treeBox, treeScale};

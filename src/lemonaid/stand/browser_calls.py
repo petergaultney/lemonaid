@@ -86,6 +86,9 @@ class WebApi(api.Api):
             found = db.get_by_channel(conn, channel, unread_only=False)
         return {"lemon": channel} if found else f"No live lemon on {channel}"
 
+    def remote_visit(self, asked: str) -> dict:
+        return opening.visit(str(asked))
+
     def attention(self) -> list[tuple[str, str, str, bool]]:
         """The grove's counts by status, as runs for `attention.js`; none before it first loads."""
         grove = self._shared.grove
@@ -310,6 +313,7 @@ CALLS = frozenset(
         "remote_grove",
         "remote_keep",
         "remote_offers",
+        "remote_visit",
         "remote_search",
         "reply_thread",
         "say",

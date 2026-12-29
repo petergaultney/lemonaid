@@ -4,8 +4,10 @@ import contextlib
 import http.server
 import ssl
 import threading
+import types
 from collections import abc
 
+from lemonaid import grove_name
 from lemonaid.config import load_config
 from lemonaid.grove.layout import state
 from lemonaid.grove.source import blocks, live
@@ -42,11 +44,12 @@ def grove(monkeypatch, found: tuple | None = None) -> Grove:
 class Calls:
     """The one call a connected machine makes."""
 
-    def __init__(self, shown: Grove) -> None:
+    def __init__(self, shown: Grove, name: str = "Orchard") -> None:
         self.grove = shown
+        self.named = grove_name.GroveName(name)
 
     def data(self) -> dict:
-        return data.shown(self.grove) | {"named": {"name": "Orchard", "color": ""}}
+        return data.shown(self.grove) | grove_name.said(self.named)
 
 
 @contextlib.contextmanager
@@ -55,9 +58,10 @@ def stand(
     seen: changes.Changes,
     let_in: gate.Gate = gate.OPEN,
     tls: ssl.SSLContext | None = None,
+    pages: abc.Mapping[str, tuple[bytes, str]] = types.MappingProxyType({}),
 ) -> abc.Iterator[str]:
     httpd = http.server.ThreadingHTTPServer(
-        ("127.0.0.1", 0), server._handler(calls, {}, seen, let_in)
+        ("127.0.0.1", 0), server._handler(calls, dict(pages), seen, let_in)
     )
     httpd.daemon_threads = True
     if tls:

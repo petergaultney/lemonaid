@@ -16,6 +16,7 @@
   const VIEW = "lemonaid-overview";  // the overview last shown here, "grove" (the canvas) or "groups"
   const HOP = "lemonaid-hop-hash";  // the fragment a pairing gate's hop kept (pairing/gate.py)
   const PREFIX = "#groves=";
+  const VISIT = "#visit";  // before the list, or alone: another grove opened this lemon's page (visit.js)
   const ASK_SECONDS = 10;  // how often a served page asks for the grove's name and color
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
@@ -215,13 +216,26 @@
 
   // A switch keeps you in the overview you use. The list carries only colors someone chose, since a default color comes from
   // the address alike on every grove.
-  const open = grove => {
-    const view = overview(), carried = [...others(), own()], letters = lettered([...others(), here()]);
+  const handed = view => {
+    const carried = [...others(), own()], letters = lettered([...others(), here()]);
     // The grove switched from goes last, with the view, for a pairing page to read (pair.html).
     const told = carried.map(({name, url, color}, i) => ({name, url, color, letter: letters[address(url)], ...(i === carried.length - 1 && {view})}));
-    location.href = `${grove.url}${view}${PREFIX}${encodeURIComponent(JSON.stringify(told))}`;
+    return `${PREFIX}${encodeURIComponent(JSON.stringify(told))}`;
   };
-
+  const open = grove => { const view = overview(); location.href = `${grove.url}${view}${handed(view)}`; };
+  // Where going up from a visit started here leads: the overview it starts from, whole (prefix.js reads `home`);
+  // "" in the local window, whose page nothing else can open.
+  const origin = () => self() && `${base(location.href)}${overview()}?home=1`;
+  // How the visited page shows itself as part of this grove (`came`): this one's name and color, and the color its own
+  // name has here, at whichever of its *addresses*.
+  const told = addresses => {
+    const {name, color} = here();
+    return JSON.stringify({name, color, there: chipOf({grove_at: addresses}).color});
+  };
+  // *page*, of another grove, marked as visited from this one, and told where that was: a phone may open it in
+  // another app, with nothing beneath it. The list goes only to a grove this browser lists: the
+  // stand may know this one where the browser doesn't.
+  const visiting = (page, addresses = [page]) => page + VISIT + (from => from && `&from=${encodeURIComponent(from)}&as=${encodeURIComponent(told(addresses))}`)(origin()) + (clean(read()).some(g => g.url === base(page)) ? handed(overview()).replace("#", "&") : "");
   const take = hash => {
     if (!hash.startsWith(PREFIX)) return false;
     try { const given = JSON.parse(decodeURIComponent(hash.slice(PREFIX.length))); merge(given); adopt(given); } catch {}
@@ -245,8 +259,32 @@
 
   let hopped = "";
   try { hopped = sessionStorage.getItem(HOP) || ""; sessionStorage.removeItem(HOP); } catch {}
-  take(hopped);
-  if (take(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
+  // `true`, or where it was visited from.
+  const markOf = hash => {
+    if (hash !== VISIT && !hash.startsWith(`${VISIT}&`)) return false;
+
+    try { return new URL(decodeURIComponent(hash.match(/&from=(https?%3A%2F%2F[^&]*)/i)[1])).href; } catch { return true; }
+  };
+  const visited = markOf(location.hash) || markOf(hopped);
+  const asOf = hash => { try { return JSON.parse(decodeURIComponent(hash.match(/^#visit&from=[^&]*&as=([^&]*)/)[1])); } catch { return null; } };
+  const visitedAs = asOf(location.hash) || asOf(hopped);
+  const listOf = hash => hash.replace(/^#visit(&from=[^&]*)?(&as=[^&]*)?&?/, "#");
+  take(listOf(hopped));
+  if (take(listOf(location.hash)) || visited) history.replaceState(visited ? {...history.state, visited, visitedAs} : history.state, "", location.pathname + location.search);
+  // The grove this page was visited from, as it showed itself there, else as listed here; null when it was not visited,
+  // or nothing says from which.
+  const came = () => {
+    const {visited: from, visitedAs: as} = history.state || {};
+    if (typeof from !== "string") return null;
+
+    const [told] = clean([{...as, url: from}]);
+    return (told && shown(told)) || list().find(g => same(g.url, base(from))) || null;
+  };
+  // A visited page's own grove, in the color it has in the one the visit came from.
+  const visitedGrove = () => {
+    const there = history.state?.visitedAs?.there;
+    return {...here(), ...(/^#[0-9a-f]{6}$/i.test(there) && {color: there})};
+  };
 
   const dot = g => `<i style="display:inline-block;flex:0 0 auto;width:14px;height:14px;border-radius:50%;background:${esc(g.color)};margin-right:10px;vertical-align:-1px"></i>`;
 
@@ -272,7 +310,10 @@
   };
   const pick = async () => {
     close();
-    const found = await every(), me = here(), held = lettered([me, ...found]);
+    // A visited lemon's page is still in the grove it was opened from; its own is one to switch to.
+    const from = came(), me = from || here(), all = await every();
+    const found = from ? [visitedGrove(), ...all.filter(g => !same(g.url, from.url))] : all;
+    const held = lettered([me, ...found]);
     const letter = g => held[address(g.url)] || "";
     choices = found.sort((a, b) => letter(a).localeCompare(letter(b)));
     letters = choices.map(letter);
@@ -323,9 +364,12 @@
   // canvas's tab and the chip at the canvas's top left, in the grove's own color, the one settings
   // shows beside it, chosen or not. The phone pages' bar takes that color even untitled.
   // A group's page marks the bar with the group's color but keeps the grove's (groups.html).
+  // A lemon visited from another grove is shown in that one, which the prefix key pressed twice goes back to. Its
+  // own grove's name comes next, before its group and name, which are that grove's.
   function paint() {
-    const me = here(), on = titled();
+    const from = came(), me = from || here(), on = from || titled();
     const root = document.documentElement.style;
+    if (from) root.setProperty("--home-ring", me.color);
     root.setProperty("--grove-accent", me.color);
     root.setProperty("--grove-ink", ink(me.color));
     document.querySelector?.('meta[name="theme-color"]')?.setAttribute("content", me.color);  // the phone's own bar above the page
@@ -350,6 +394,24 @@
       bar.insertBefore(name, home ? home.nextSibling : bar.firstChild);
     }
     name.textContent = me.name;
+    if (!from || !bar.querySelector("h1")) return;
+
+    let of = bar.querySelector(".of");
+    if (!of) {
+      of = document.createElement("span");
+      of.className = "of";
+      bar.insertBefore(of, name.nextSibling);
+      const into = document.createElement("span");
+      into.className = "into";
+      into.textContent = "\u203a";
+      bar.insertBefore(into, of);
+    }
+    const {name: runsOn, color} = visitedGrove();
+    of.textContent = runsOn;
+    of.title = `runs on ${runsOn}`;
+    of.style.background = color;
+    of.style.color = ink(color);
+    document.querySelectorAll("a.home").forEach(each => { each.title = `back to ${me.name}`; });
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", paint); else paint();
   addEventListener("pywebviewready", readWindowLetters);
@@ -375,6 +437,43 @@
   if (typeof setInterval === "function") setInterval(ask, ASK_SECONDS * 1000);
   document.addEventListener?.("visibilitychange", ask);
 
-  window.groveGroves = {lettered, here, list, titled, every, add: repainting(add), edit, remove: repainting(remove), open, go, merge, dot, heard};
+  // The groves only the desktop window lists, asked for again now and then. Its Python may come after the page has
+  // drawn, so each view with a pulled lemon's grove on it draws again on `grove-listed`.
+  let windowed = [], askedAt = 0;
+  const askWindow = () => {
+    if (!native() || Date.now() - askedAt < 5000) return;
+
+    askedAt = Date.now();
+    every().then(found => {
+      const before = JSON.stringify(windowed);
+      windowed = found.filter(g => !g.saved && g.url);
+      if (JSON.stringify(windowed) !== before) document.dispatchEvent(new CustomEvent("grove-listed"));
+    }, () => {});
+  };
+  addEventListener("pywebviewready", askWindow);
+  // Whether two addresses are one machine's, whatever the port: the same host, or its bare name (`orchard`,
+  // `orchard.local`) and its full one. Two full names that differ are two machines.
+  const oneMachine = (a, b) => {
+    const [x, y] = [a, b].map(url => new URL(url).hostname.replace(/\.local$/, ""));
+    return x === y || (!x.includes(".") && y.startsWith(`${x}.`)) || (!y.includes(".") && x.startsWith(`${y}.`));
+  };
+  // How to draw the name of the grove that *t*, a tree or lemon pulled in from it, runs on: in the color the picker
+  // shows for it, else in the one its data came with. The picker may have it at an address the stand wasn't told,
+  // so with none the same, the one grove it lists on that machine is taken for it.
+  const chipOf = t => {
+    askWindow();
+    const at = (t.grove_at || []).map(base).filter(Boolean);
+    const listed = [...others(), ...windowed];
+    const exact = listed.filter(g => at.some(a => same(a, g.url)));
+    const near = listed.filter(g => at.some(a => oneMachine(a, g.url)));
+    const found = exact.length ? exact : new Set(near.map(g => address(g.url))).size === 1 ? near : [];
+    const known = found.find(g => g.mine && g.color) || found.find(g => g.color && g.saved !== false) || found[0];
+    if (!known) return {color: t.grove_color, ink: t.grove_ink};
+
+    const {color} = shown(known);
+    return {color, ink: ink(color)};
+  };
+
+  window.groveGroves = {chipOf, lettered, here, list, titled, every, add: repainting(add), edit, remove: repainting(remove), open, visiting, call, base, go, merge, dot, heard};
   window.grovePick = pick;
 })();
