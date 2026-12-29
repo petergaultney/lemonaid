@@ -102,6 +102,7 @@ def test_another_sites_link_is_asked_again_from_the_grove_itself_to_carry_the_co
     )
 
     assert (hop.status, content) == (200, gate.HOP)
+    assert hop.getheader("Lemonaid-Hop") == "1"
     assert (again.status, again.getheader("Location")) == (302, "/pair")
     assert framed.status == 302
     assert (paired.status, page) == (200, b"<html>page</html>")
@@ -114,6 +115,7 @@ def test_over_plain_http_a_page_without_the_cookie_hops_once_then_pairs(lan_gate
     paired, page = _ask(lan_gate, "GET", "/grove", headers={"Cookie": _paired(lan_gate)})
 
     assert (hop.status, content) == (200, gate.HOP)
+    assert hop.getheader("Lemonaid-Hop") == "1"
     assert {"HttpOnly", "SameSite=Strict"} <= set(marked.split("; "))
     assert (again.status, again.getheader("Location")) == (302, "/pair")
     assert "Max-Age=0" in again.getheader("Set-Cookie")

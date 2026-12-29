@@ -32,6 +32,15 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+// A navigation is asked for again by address, so the request is the worker's own and carries the
+// device cookie. Passed on as the browser made it, Firefox leaves a `SameSite=Strict` cookie off a
+// switch from another grove, and a paired browser is asked to pair. A navigation can't be answered
+// with a followed redirect, so the browser is sent on to it instead.
+const visit = async url => {
+  const r = await fetch(url);
+  return r.redirected ? Response.redirect(r.url) : r;
+};
+
 // A page from the server while it answers, so it's never behind, and the one kept when it doesn't.
 // A lemon's page is one page whatever lemon it's for, and the app's start (the scope) is the groups.
 self.addEventListener("fetch", e => {
@@ -55,16 +64,18 @@ self.addEventListener("fetch", e => {
       pages = await caches.open(PAGES);
       kept = await pages.match(own(key).href, {ignoreVary: true});
     } catch (error) { console.warn("lemonaid: cache unavailable", error); }  // a cache miss, not a failed page
-    const signal = kept && e.request.mode === "navigate" ? AbortSignal.timeout(NAVIGATION_SECONDS * 1000) : undefined;
+    const asked = e.request.mode === "navigate" ? visit(e.request.url) : fetch(e.request);
+    const late = () => new Promise((_, refuse) => setTimeout(() => refuse(new Error("timed out")), NAVIGATION_SECONDS * 1000));
     let r;
     try {
-      r = await fetch(e.request, {signal});
+      r = await (kept && e.request.mode === "navigate" ? Promise.race([asked, late()]) : asked);
     } catch (error) {
       if (kept) return kept;
 
       throw error;
     }
-    if (pages && r.ok && r.type === "basic" && !r.redirected && path === key) {
+    // The pairing gate's hop is no page to keep: offline, it would only ask for itself again.
+    if (pages && r.ok && r.type === "basic" && !r.redirected && !r.headers.get("Lemonaid-Hop") && path === key) {
       try { await pages.put(own(key).href, r.clone()); } catch (error) { console.warn("lemonaid: cache write failed", error); }
     }
     return r;

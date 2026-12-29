@@ -32,7 +32,7 @@
 <body>
 <main>
   <h1>Pair with the grove</h1>
-  <p>Run <code>lemonaid stand pair</code> on the grove's computer, then type the code it shows.</p>
+  <p>Run <code>lemonaid stand pair</code> on the computer that serves <b id="at">this grove</b>, then type the code it shows.</p>
   <form id="form">
     <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false"
            placeholder="XXXX-XXXX" aria-label="Pairing code">
@@ -70,6 +70,26 @@
   // hop (pairing/gate.py).
   const HOP = "lemonaid-hop-hash";
   const LIST = "#groves=";
+  const SENT_IN = "lemonaid-pair-sent-in";
+  const AGAIN_MS = 30000;
+
+  // With several groves, a code from the wrong one's computer only reads as expired.
+  document.getElementById("at").textContent = location.host;
+
+  // A paired browser can land here when its `SameSite=Strict` cookie stayed behind, as on a switch
+  // from another grove. A call from this page carries it, so send that browser on in; once in a
+  // while at most, so a page the cookie doesn't reach can't loop.
+  async function sendIn() {
+    try {
+      if (Date.now() - Number(sessionStorage.getItem(SENT_IN)) < AGAIN_MS) return;
+
+      const answer = await fetch("/api/named", {method: "POST", headers: {"Content-Type": "application/json"}, body: "[]"});
+      if (!answer.ok) return;
+
+      sessionStorage.setItem(SENT_IN, String(Date.now()));
+      location.replace("/");
+    } catch {}
+  }
 
   // A QR code carries its code in the fragment, which a browser never sends to a server. Take it
   // out of the address bar before using it, so a reload or the history can't use it again.
@@ -77,9 +97,9 @@
   if (fragment) history.replaceState(null, "", location.pathname);
   if (fragment.startsWith(LIST)) {
     try { sessionStorage.setItem(HOP, fragment); } catch {}
-  } else if (fragment) {
-    pair(decodeURIComponent(fragment.slice(1)));
   }
+  if (fragment && !fragment.startsWith(LIST)) pair(decodeURIComponent(fragment.slice(1)));
+  else sendIn();
 
   const otherHost = url => {
     try {

@@ -14,20 +14,25 @@ const carried = (...groves) => `#groves=${encodeURIComponent(JSON.stringify(grov
 const HOME = {name: "home", url: "http://home-server:8770/"};
 
 // The page at *href*, where an earlier hop kept *hopped*, in a desktop window showing *shows*.
-async function page(href, {hopped = "", shows = null} = {}) {
+async function page(href, {hopped = "", shows = null, paired = false} = {}) {
   const url = new URL(href);
   const kept = hopped ? {[HOP]: hopped} : {};
-  const sent = [], shown = [], keys = [];
+  const sent = [], shown = [], keys = [], went = [];
   const elements = {
-    back: {buttons: [], replaceChildren(...buttons) { this.buttons = buttons; }},
+    at: {}, back: {buttons: [], replaceChildren(...buttons) { this.buttons = buttons; }},
     said: {}, code: {}, form: {addEventListener: () => {}},
   };
   const context = {
-    URL, JSON, String, encodeURIComponent, decodeURIComponent,
-    location: {href, host: url.host, pathname: url.pathname, hash: url.hash},
+    URL, JSON, String, Number, Date, encodeURIComponent, decodeURIComponent,
+    location: {href, host: url.host, pathname: url.pathname, hash: url.hash, replace: to => went.push(to)},
     history: {replaceState: () => {}},
     sessionStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }},
-    fetch: async (_, {body}) => { sent.push(JSON.parse(body).code); return {ok: false, status: 403}; },
+    fetch: async (to, {body}) => {
+      if (to === "/api/named") return {ok: paired, status: paired ? 200 : 401};
+
+      sent.push(JSON.parse(body).code);
+      return {ok: false, status: 403};
+    },
     document: {
       getElementById: id => elements[id],
       createElement: () => ({addEventListener(_, run) { this.click = run; }}),
@@ -41,7 +46,7 @@ async function page(href, {hopped = "", shows = null} = {}) {
   vm.createContext(context);
   vm.runInContext(script, context);
   await new Promise(setImmediate);
-  return {context, kept, sent, shown, buttons: elements.back.buttons, escape: () => keys.forEach(run => run({key: "Escape"}))};
+  return {context, kept, sent, shown, went, at: elements.at.textContent, buttons: elements.back.buttons, escape: () => keys.forEach(run => run({key: "Escape"}))};
 }
 
 const labels = buttons => Array.from(buttons, b => b.textContent);
@@ -107,4 +112,22 @@ test("a window of several groves shows the one switched from, once, and offers t
 
   assert.deepEqual(labels(opened.buttons), ["Back to home-server:8770", "Switch to other:8770"]);
   assert.deepEqual(opened.shown, [HOME.url]);
+});
+
+test("a browser that is paired already goes straight in, once", async () => {
+  const first = await page(`http://laptop.local:8770/pair${carried(HOME)}`, {paired: true});
+
+  assert.deepEqual(first.went, ["/"]);
+  assert.equal(first.kept[HOP], carried(HOME));
+  first.context.location.hash = "";
+  vm.runInContext(`{${script}}`, first.context);
+  await new Promise(setImmediate);
+  assert.deepEqual(first.went, ["/"]);
+});
+
+test("an unpaired browser stays, and is told which grove's computer makes the code", async () => {
+  const {went, at} = await page("http://laptop.local:8770/pair");
+
+  assert.deepEqual(went, []);
+  assert.equal(at, "laptop.local:8770");
 });
