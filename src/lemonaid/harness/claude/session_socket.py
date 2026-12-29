@@ -19,12 +19,14 @@ import typing as ty
 import uuid
 from pathlib import Path
 
+from ... import dev_sandbox
+
 FROM_NAME = "lemonaid"
 
 
 class Refused(Exception):
     """The session didn't take the message: its socket is missing, refused it, or timed out,
-    or its conversation is parked in a background job."""
+    its conversation is parked in a background job, or it runs outside this sandbox."""
 
 
 class Session(ty.NamedTuple):
@@ -136,6 +138,9 @@ def send(entry: Session, text: str) -> None:
     A parked session's socket takes the line and runs no turn, so its record is read again
     before the connection and after it, just before the write.
     """
+    if why := dev_sandbox.refusal((entry.pid,)):
+        raise Refused(f"{entry.socket}: {why}")
+
     _refuse_parked(entry)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(10)

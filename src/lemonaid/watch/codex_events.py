@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import typing as ty
 
-from ..harness.codex import channels, processes
+from ..harness.codex import channels, outside, processes
 from ..harness.openclaw import sessions
 from ..launch.restart import gates
 from ..log import get_logger
@@ -78,6 +78,9 @@ def queue_text(thread: str, kind: str, text_of: ty.Callable[[str], str]) -> deli
     """Queues `text_of(message)` into a Codex thread, held by the alias gate like any Codex delivery."""
 
     def queue(message: str) -> None:
+        if why := outside.refusal(thread):
+            raise delivery.Failed(f"not queued into Codex thread {thread}: {why}")
+
         found = executable(thread)
         try:
             result = subprocess.run(

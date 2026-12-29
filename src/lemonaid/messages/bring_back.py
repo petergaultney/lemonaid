@@ -17,6 +17,7 @@ from pathlib import Path
 from .. import brief
 from ..brief import archive, archived_channel
 from ..config import Config
+from ..front_end import reach
 from ..harness import mailers
 from ..inbox import db, ended, transcript
 from ..log import get_logger
@@ -215,6 +216,9 @@ def _resume(
     dead = state.state == recipient.DEAD
     if dead and transcript.transcript_missing(row):
         raise _refusal(lemon_id, Problem(_TRANSCRIPT_GONE, row, False), found.path, True)
+
+    if why := reach.outside(row):  # `revive` asks again, but only after a recreation
+        raise Refused(f"could not resume {lemon_id}: {why}")
 
     held = ""
     if dead and recreating:

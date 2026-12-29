@@ -13,6 +13,7 @@ import pathlib
 import time
 from collections import abc
 
+from .. import dev_sandbox
 from ..harness.claude import inbound, session_socket
 from ..inbox.channel import channel_id
 from ..log import get_logger
@@ -46,6 +47,9 @@ def problem(entry: session_socket.Session | None) -> str:
     """Why a scout can't push into *entry*, or ""."""
     if entry is None:
         return "no running Claude session with an inbox socket"
+
+    if why := dev_sandbox.refusal((entry.pid,)):
+        return why
 
     if job := session_socket.parked(entry):
         return session_socket.parked_reason(job)

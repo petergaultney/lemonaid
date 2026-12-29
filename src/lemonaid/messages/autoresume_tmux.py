@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from ..config import BackendConfig, Config
-from ..front_end import composer, location, tmux
+from ..front_end import composer, location, reach, tmux
 from ..front_end.tmux import command, navigation, new_session, submit
 from ..inbox import db
 from ..launch import window
@@ -146,6 +146,9 @@ def start(row: db.Notification, config: Config, text: str = wake.PROMPT, held: s
 
 def typable(row: db.Notification) -> tuple[str, str]:
     """(*row*'s pane, "") when that pane runs *row*'s lemon, or ("", why not)."""
+    if why := reach.outside(row):
+        return "", why
+
     pane = pane_of(row)
     if not pane:
         return "", "its tmux pane could not be found"

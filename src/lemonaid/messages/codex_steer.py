@@ -14,6 +14,7 @@ import uuid
 from collections import abc
 from pathlib import Path
 
+from .. import dev_sandbox
 from ..harness.codex import steering
 from ..log import get_logger
 from . import store
@@ -34,7 +35,8 @@ class Steered:
 
 def steer(thread: str, text: str, queue: abc.Callable[[str], None]) -> Steered | None:
     """Steer *text* into *thread*'s running turn, or *queue* it and return None."""
-    where = steering.address(thread)
+    # Steering reaches only the shared daemon, which is outside any sandbox (`codex.outside`).
+    where = "" if dev_sandbox.refusal(()) else steering.address(thread)
     turn = steering.running_turn(where, thread) if where else ""
     client = f"lemonaid-{uuid.uuid4().hex}"
     if turn and steering.steer(where, thread, turn, text, client):

@@ -17,6 +17,20 @@ environment, so `--self` commands can be tested from inside one - but a pane's
 shell rebuilds PATH, so call this checkout's code there as
 `$LEMONAID_SANDBOX/bin/lemonaid` (or `.../bin/lma`), not a bare `lemonaid`.
 
+Sessions outside the sandbox stay in reach of it: harnesses list every session on the
+machine, and the copied rows name live terminals. `LEMONAID_SANDBOX`, set here and inherited
+by those panes, makes lemonaid deliver messages, watch batches and autoresume prompts only to
+lemons started in the sandbox (`src/lemonaid/dev_sandbox.py`). A Codex lemon there needs
+`--no-daemon`, since Codex's shared daemon serves lemons on both sides. Start it on a fresh
+Codex thread, never by resuming a live one: the sandbox uses your own Codex home by default,
+and `codex queue` addresses a message by thread ID, so a test message to a resumed thread can
+reach that thread outside the sandbox.
+
+`lemon end`, `restart` and `move` don't check where a lemon started, and `place` commands run
+the hooks your copied config declares on your real directories, so don't aim one at a live
+lemon or place. An OpenClaw session that `lemon start` or a brief handoff creates is in your
+real gateway.
+
 Commands that write outside lemonaid's own state - `claude hooks`, `claude
 patch`, `claude patch-restore` - are refused, since no environment variable can
 redirect ~/.claude or the Claude binary. So is `watch openclaw start`, whose

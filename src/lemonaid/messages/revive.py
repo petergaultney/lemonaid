@@ -10,7 +10,7 @@ import typing as ty
 from pathlib import Path
 
 from ..config import Config
-from ..front_end import location, pick
+from ..front_end import location, pick, reach
 from ..inbox import db, ended
 from ..launch.restart import native, state
 from ..lemon_watchers import owners as lemon_owners
@@ -34,6 +34,9 @@ def bring_back(row: db.Notification, start: bool, config: Config, text: str, hel
     A resume starts the lemon in *held*, the pane its session recreation left for it, if
     there is one.
     """
+    if why := reach.outside(row):
+        return why
+
     terminal = location.of(row.metadata, row.switch_source).front_end
     found = pick.named(terminal)
     if found and start and found.start:

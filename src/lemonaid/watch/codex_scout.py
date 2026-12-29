@@ -10,7 +10,7 @@ import time
 from collections import abc
 
 from .. import slots
-from ..harness.codex import channels, processes
+from ..harness.codex import channels, outside, processes
 from ..inbox import db
 from ..launch.restart import process
 from ..log import get_logger
@@ -142,7 +142,9 @@ def start(channel: str, thread: str, lemon_id: str) -> int:
 
 def _reach(registration: scout_roster.Registration) -> Reach | str:
     thread = registration.thread
-    if problem := codex_events.setup_problem(codex_events.executable(thread)):
+    if problem := outside.refusal(thread) or codex_events.setup_problem(
+        codex_events.executable(thread)
+    ):
         return problem
 
     alive, pids = liveness(thread)

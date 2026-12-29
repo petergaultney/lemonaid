@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .. import brief, daily_date, home
 from ..config import load_config
-from ..harness.codex import channels, processes
+from ..harness.codex import channels, outside, processes
 from ..inbox import db
 from ..inbox.channel import full_channel_id
 from ..launch.restart import state
@@ -41,6 +41,9 @@ def _with_status_note(mailbox: Path, message: str) -> str:
 
 def _queue(thread: str, text: str) -> None:
     """Hand *text* to Codex's queue for *thread*. Raises RuntimeError."""
+    if why := outside.refusal(thread):
+        raise RuntimeError(f"Not queued into Codex thread {thread}: {why}")
+
     executable = processes.executable(thread) or "codex"  # PATH may have none that works
     try:
         result = subprocess.run(

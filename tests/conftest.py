@@ -10,6 +10,7 @@ os.environ["LEMONAID_LOG"] = str(_LAST_RESORT / "lemonaid.log")
 
 import pytest  # noqa: E402
 
+from lemonaid import dev_sandbox  # noqa: E402
 from lemonaid.harness import command_environment  # noqa: E402
 from lemonaid.harness.claude import notify, print_mode, session_socket  # noqa: E402
 from lemonaid.harness.codex import app_server as codex_app_server  # noqa: E402
@@ -65,6 +66,7 @@ _NO_KEYCHAIN.mkdir(exist_ok=True)
 os.environ["PATH"] = f"{_NO_KEYCHAIN}{os.pathsep}{os.environ['PATH']}"
 os.environ[codex_app_server.NO_APP_SERVER] = "1"  # also for lemonaid run as a subprocess
 os.environ[scout_start.NO_HOST] = "1"  # a host would outlive the test, running its watcher
+os.environ.pop(dev_sandbox.ROOT, None)  # set in a pane of `scripts/sandbox`, it refuses deliveries
 
 
 @pytest.fixture(autouse=True)
