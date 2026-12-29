@@ -349,3 +349,32 @@ test("the window's own page saves through the window's Python", async () => {
   assert.deepEqual(saved, [["laptop", "#2e7d5b"]]);
   assert.equal(chip.textContent, "laptop");
 });
+
+// The picker's markup for a browser at *href* that lists *stored*.
+async function picked(href, stored) {
+  const sheet = {style: {}, addEventListener: () => {}, remove: () => {}};
+  const {context} = page(href, {
+    local: {"lemonaid-groves": JSON.stringify(stored)},
+    window: {groveName: "desk"},
+    document: {
+      readyState: "loading", addEventListener: () => {}, querySelector: () => null,
+      documentElement: {style: {setProperty: () => {}}},
+      createElement: () => sheet, body: {appendChild: () => {}},
+    },
+  });
+  context.matchMedia = () => ({matches: true});
+  await context.window.grovePick();
+  return sheet.innerHTML;
+}
+
+test("the picker shows the address of groves that share a name, and of no other", async () => {
+  const shown = await picked("http://laptop:8770/groups", [
+    {name: "work", url: "https://work.local:8770/"},
+    {name: "Work", url: "https://192.0.2.7:8770/"},
+    {name: "home", url: "http://home-server:8770/"},
+    {name: "desk", url: "http://old-desk:8770/"},
+  ]);
+
+  for (const told of ["work.local:8770", "192.0.2.7:8770", "old-desk:8770", "(laptop:8770)"]) assert.ok(shown.includes(told), told);
+  assert.ok(!shown.includes("home-server:8770"));
+});

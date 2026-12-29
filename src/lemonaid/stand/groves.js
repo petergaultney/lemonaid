@@ -169,6 +169,13 @@
     });
   };
 
+  // What tells apart groves that share a name.
+  const address = url => (url ? new URL(url).host : "this machine");
+  const shared = groves => {
+    const names = groves.map(g => g.name.toLowerCase());
+    return g => (names.indexOf(g.name.toLowerCase()) !== names.lastIndexOf(g.name.toLowerCase()) ? address(g.url) : "");
+  };
+
   // The picker: this grove, then each other one to switch to.
   let sheet = null;
   const close = () => { if (sheet) { sheet.remove(); sheet = null; } };
@@ -177,14 +184,15 @@
     close();
     choices = await every();
     letters = lettered(choices.map(g => g.name));
-    const me = here();
+    const me = here(), apart = shared([me, ...choices]);
+    const under = g => (apart(g) ? `<small style="display:block;opacity:0.6;margin-left:24px;overflow-wrap:anywhere">${esc(apart(g))}</small>` : "");
     sheet = document.createElement("div");
     sheet.id = "groves";
     sheet.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.45);display:flex;justify-content:center;font:16px system-ui,sans-serif;align-items:" + (matchMedia("(pointer: fine)").matches ? "center" : "flex-end");
     const row = "display:block;width:100%;box-sizing:border-box;min-height:52px;padding:12px 16px;margin-top:6px;border:0;border-radius:10px;text-align:left;font:inherit;color:inherit;text-decoration:none";
-    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${letters[i] ? `<small style="float:right;opacity:0.5">${letters[i]}${i < 9 ? ` · ${i + 1}` : ""}</small>` : ""}</button>`);
+    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${letters[i] ? `<small style="float:right;opacity:0.5">${letters[i]}${i < 9 ? ` · ${i + 1}` : ""}</small>` : ""}${under(g)}</button>`);
     sheet.innerHTML = `<div style="width:min(480px,100%);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:14px;background:var(--surface,#161b24);color:var(--text,#e6e9ef)">`
-      + `<div style="opacity:0.75;padding:0 4px 4px">${dot(me)}In <b>${esc(me.name)}</b>. Switch to:</div>`
+      + `<div style="opacity:0.75;padding:0 4px 4px">${dot(me)}In <b>${esc(me.name)}</b>${apart(me) ? ` (${esc(apart(me))})` : ""}. Switch to:</div>`
       + (rows.length ? rows.join("") : `<div style="margin-top:10px;padding:0 4px">No other groves yet.</div>`)
       + (window.groveSettings ? `<button data-settings style="${row};background:transparent;opacity:0.8">Add or edit groves</button>` : `<a href="settings" style="${row};background:transparent;opacity:0.8">Add or edit groves in settings</a>`)
       + `<button data-close style="${row};background:transparent;text-align:center">Cancel</button></div>`;
