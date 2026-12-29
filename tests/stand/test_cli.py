@@ -46,6 +46,12 @@ def test_the_flags_name_only_a_grove_that_has_no_name_or_color_yet(capsys):
         assert "already named home-server" in capsys.readouterr().out
 
 
+def test_a_second_server_can_leave_push_to_the_first():
+    assert _parsed("stand", "serve", "--no-push").no_push
+    assert "https://push.example/1" not in cli._pushable(True, True)()
+    assert cli._pushable(False, False) is None
+
+
 def test_the_home_network_is_served_only_over_https():
     with pytest.raises(SystemExit, match="--cert"):
         cli._cmd_serve(_parsed("stand", "serve", "--lan"))

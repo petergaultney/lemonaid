@@ -268,13 +268,16 @@ This machine's own window goes by the machine's name in the picker, and keeps it
 Connect a grove that another machine serves with [`stand serve`](stand.md), and `/` finds its live lemons too, in the inbox, the terminal grove, the grove window and the stand's canvas:
 
 ```sh
-lemonaid grove connect http://orchard:8770            # a stand with no pairing
-lemonaid grove connect https://orchard:8770 7F3K-92QD  # one that serves only paired browsers
+lemonaid grove connect http://home-server:8770            # a stand with no pairing
+lemonaid grove connect https://home-server:8770 7F3K-92QD  # one that serves only paired browsers
+lemonaid grove connect https://192.168.1.20:8770 7F3K-92QD --ca ca.crt  # one on the home network, with its own certificate
 lemonaid grove connected                                  # each connected grove, and whether it answers
 lemonaid grove disconnect orchard
 ```
 
 The code comes from `lemonaid stand pair` on the other machine, works once, and pairs this machine as a device there, which `lemonaid stand devices` lists and can revoke. The grove goes by the name it was given ([naming the grove](#naming-the-grove)), or by `--name` here. With nothing connected, searches cover this grove alone.
+
+A stand on the home network ([`serve --lan`](stand.md#on-the-home-network-with-pairing)) has a certificate from an authority made on its machine, which this one doesn't know. Copy that authority's `ca.crt` here, never a `.key` file, and pass it as `--ca`. It is kept with the connection and trusted for that grove alone, so pairing again doesn't need it, and the file can go. `connect` needs the file unless Python already trusts that authority, which on macOS it doesn't learn from the keychain. Your browser needs the authority in the system's trust store to open the lemons' pages. The address you connect to must be one the certificate names.
 
 A search lists the other groves' matches after this one's, each with its grove, its key there, its status, block and tree. It covers every live lemon, hidden ones included, but not bookmarks, which are terminals on the other machine.
 

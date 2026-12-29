@@ -1,7 +1,10 @@
 """Sending one lemon's news to every device."""
 
 import dataclasses
+import time
 
+from lemonaid.stand import cli
+from lemonaid.stand.pairing import devices as pairing
 from lemonaid.stand.push import events, pusher, webpush
 from tests.grove import shared
 
@@ -115,3 +118,26 @@ def test_news_goes_only_to_the_devices_allowed_now(monkeypatch):
     _run(waiting)
 
     assert _sent(sent) == [("https://push.example/ada", False)]
+
+
+def test_a_revoked_phone_hears_from_neither_of_two_servers_on_one_machine(monkeypatch):
+    phone = _device("phone")
+    first, sent, waiting = _pusher(monkeypatch, [phone], cli._pushable(False, True))
+    second = pusher.Pusher(cli._pushable(True, True))
+    paired, _ = pairing.find(pairing.pair("phone", time.time()), time.time())
+    pairing.link_push(paired.id, phone.endpoint)
+
+    def news():
+        for each in (first, second):
+            each.saw({"claude:ada": _READ})
+            each.saw({"claude:ada": _UNREAD})
+        _run(waiting)
+
+    news()
+    assert [to for to, _ in sent] == [phone]
+
+    pairing.revoke({paired.id})
+    sent.clear()
+    monkeypatch.setattr(pusher, "QUIET_SECONDS", 0.0)
+    news()
+    assert sent == []
