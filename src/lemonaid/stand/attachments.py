@@ -3,11 +3,13 @@
 A page uploads each file as soon as it is picked, and sends only its id with the message, so a
 draft's attachments survive the page being drawn again. Each file is kept as
 `attachments/<id>/<name>` under lemonaid's state directory, where a terminal lemon reads it by
-the path its message gives. Files older than *KEEP_DAYS* go at the next upload.
+the path its message gives. Files older than *KEEP_DAYS* go at the next upload, and those
+marked `lent` *LENT_DAYS* after that.
 """
 
 import base64
 import binascii
+import contextlib
 import mimetypes
 import os
 import re
@@ -25,10 +27,12 @@ _log = get_logger("stand.attachments")
 MAX_BYTES = 20 * 1024 * 1024  # OpenClaw's own default ceiling for a chat attachment
 MAX_PER_MESSAGE = 10
 KEEP_DAYS = 30
+LENT_DAYS = 7
 ID_SHAPE = r"\d{8}-\d{6}-[0-9a-f]{8}"
 _ID = re.compile(f"^{ID_SHAPE}$")
 _KEY = re.compile(r"^[0-9a-f-]{36}$")
 _SENT = ".sent-"
+_LENT = ".lent"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._ -]+")
 _NAME_CHARS = 100
 
@@ -46,6 +50,11 @@ class Attached(ty.NamedTuple):
         saved = folder.stat()
         (folder / f"{_SENT}{key}").write_text(str(position))
         os.utime(folder, (saved.st_atime, saved.st_mtime))  # KEEP_DAYS counts from the upload
+
+    def lent(self) -> None:
+        """Note that the file was delivered as `in_folder` names it; its days start now."""
+        with contextlib.suppress(FileNotFoundError):  # the lemon may have deleted it already
+            (self.path.parent / _LENT).touch()
 
 
 def state_dir() -> Path:
@@ -69,13 +78,15 @@ def safe_name(name: str) -> str:
 
 def _prune(root: Path, now: float) -> None:
     for each in root.iterdir() if root.is_dir() else ():
+        lent_at = each / _LENT
         try:
-            old = now - each.stat().st_mtime > KEEP_DAYS * 86400
+            since, days = (lent_at, LENT_DAYS) if lent_at.exists() else (each, KEEP_DAYS)
+            old = now - since.stat().st_mtime > days * 86400
         except OSError:
             continue
         if old and _ID.match(each.name):
             shutil.rmtree(each, ignore_errors=True)
-            _log.info("removed an attachment kept past %d days: %s", KEEP_DAYS, each.name)
+            _log.info("removed an attachment kept past %d days: %s", days, each.name)
 
 
 def save(name: str, mime: str, content: str) -> dict | str:
@@ -189,3 +200,18 @@ def as_text(text: str, files: abc.Sequence[Attached]) -> str:
     listed = "\n".join(f"- {each.path}" for each in files)
     head = "Attached file:" if len(files) == 1 else "Attached files:"
     return f"{text.rstrip()}\n\n{head}\n{listed}" if text.strip() else f"{head}\n{listed}"
+
+
+def in_folder(text: str, files: abc.Sequence[Attached]) -> str:
+    """*text* with the folder *files* are in and each one's place there, for a lemon to open
+    those it wants, and to delete. No path of a file is whole, since OpenClaw puts every image
+    whose path a message gives into the turn. The page reads this list back (`sent.js`)."""
+    if not files:
+        return text
+
+    listed = "\n".join(f"- {each.id}/{each.name}" for each in files)
+    head = (
+        f"Attached files, in {_root()}/. Open the ones you need. They are deleted after"
+        f" {LENT_DAYS} days, and you may delete these sooner:"
+    )
+    return "\n\n".join(filter(None, [text.rstrip(), f"{head}\n{listed}"]))

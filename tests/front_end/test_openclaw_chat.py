@@ -6,6 +6,8 @@ import stat
 import typing as ty
 from pathlib import Path
 
+import pytest
+
 from lemonaid.config import Config
 from lemonaid.front_end import openclaw_chat, pick
 from lemonaid.harness.openclaw import gateway, sessions
@@ -187,7 +189,9 @@ def test_each_file_hears_the_key_of_the_send_it_goes_in(tmp_path, monkeypatch):
 
     files = [Told("a.png", "image/png", tmp_path / "a.png")] * 2
 
-    assert openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files) == ""
+    assert (
+        openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files, "in the folder") == ""
+    )
 
     key = asked[0]["idempotencyKey"]
     assert heard == [(key, 0), (key, 1)]
@@ -198,10 +202,12 @@ def test_typed_text_goes_with_its_files_as_chat_send_takes_them(tmp_path, monkey
     image.write_bytes(b"png")
     doc.write_bytes(b"pdf")
     sent = []
-    monkeypatch.setattr(openclaw_chat, "send_restoring", lambda *args: sent.append(args[:3]) or "")
+    monkeypatch.setattr(openclaw_chat, "_send_restoring", lambda *args: sent.append(args[:3]))
     files = [_File("a.png", "image/png", image), _File("b.pdf", "application/pdf", doc)]
 
-    assert openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files) == ""
+    assert (
+        openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files, "in the folder") == ""
+    )
 
     assert sent == [
         (
@@ -227,3 +233,79 @@ class _File(ty.NamedTuple):
 
     def sent(self, key: str, position: int) -> None:
         pass
+
+    def lent(self) -> None:
+        self.path.with_suffix(".lent").touch()
+
+
+def _typed_to(monkeypatch, tmp_path, *errors: OSError | None) -> tuple[str, list[tuple], bool]:
+    """What `typed` says of a photo when the gateway answers each send with the next of *errors*,
+    the sends as (message, whether it carried files, by_cli), and whether the photo was lent."""
+    photo = tmp_path / "a.jpg"
+    photo.write_bytes(b"jpg")
+    answers, sends = iter(errors), []
+
+    def call(cli, method, params, timeout, by_cli=True):
+        if method != "chat.send":
+            return {"sessions": _LISTED}
+
+        sends.append((params["message"], "attachments" in params, by_cli))
+        if error := next(answers):
+            raise error
+        return {}
+
+    monkeypatch.setattr(gateway, "call", call)
+    files = [_File("a.jpg", "image/jpeg", photo)]
+    said = openclaw_chat.typed(_row(f"openclaw:{KEY}"), Config(), "look", files, "in the folder")
+    return said, sends, photo.with_suffix(".lent").exists()
+
+
+_IMAGE_REFUSED = gateway.Refused(
+    "INVALID_REQUEST: Error: attachment a.jpg: image exceeds size limit (7000000 > 6291456 bytes)"
+)
+_EMBEDDED, _FOLDER = ("look", True, False), ("in the folder", False, False)
+
+
+def test_files_the_gateway_takes_go_in_the_message(monkeypatch, tmp_path):
+    assert _typed_to(monkeypatch, tmp_path, None) == ("", [_EMBEDDED], False)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        gateway.TooLarge("too large"),
+        _IMAGE_REFUSED,
+        gateway.Refused("INVALID_REQUEST: Error: attachment it is archived.jpg: image exceeds"),
+        gateway.Refused("INVALID_REQUEST: UnsupportedAttachmentError: attachment a.jpg: empty"),
+    ],
+)
+def test_files_the_gateway_wont_take_go_as_their_folder(monkeypatch, tmp_path, error):
+    assert _typed_to(monkeypatch, tmp_path, error, None) == ("", [_EMBEDDED, _FOLDER], True)
+
+
+def test_an_archived_session_is_restored_before_its_files_go_as_their_folder(monkeypatch, tmp_path):
+    said = _typed_to(monkeypatch, tmp_path, _ARCHIVED, _IMAGE_REFUSED, None)
+
+    assert said == ("", [_EMBEDDED, _EMBEDDED, _FOLDER], True)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        gateway.Refused("UNAVAILABLE: agent is busy"),
+        gateway.Refused("INVALID_REQUEST: no room for attachment a.jpg: agent is busy"),
+        OSError("the gateway connection dropped"),
+    ],
+)
+def test_a_failure_that_isnt_about_the_files_is_reported_and_not_sent_again(
+    monkeypatch, tmp_path, error
+):
+    said = _typed_to(monkeypatch, tmp_path, error)
+
+    assert said == (f"chat.send failed: {error}", [_EMBEDDED], False)
+
+
+def test_a_folder_the_gateway_refuses_too_is_reported_and_not_lent(monkeypatch, tmp_path):
+    said = _typed_to(monkeypatch, tmp_path, _IMAGE_REFUSED, gateway.Refused("UNAVAILABLE: gone"))
+
+    assert said == ("chat.send failed: UNAVAILABLE: gone", [_EMBEDDED, _FOLDER], False)

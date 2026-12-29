@@ -7,6 +7,8 @@ this front end, and `lemon start` from it opens a new session of the same agent.
 """
 
 import base64
+import re
+import typing as ty
 import uuid
 from collections import abc
 
@@ -20,13 +22,21 @@ _log = get_logger("front_end.openclaw_chat")
 
 NAME = "openclaw-chat"
 _SEND_TIMEOUT_SECONDS = 60  # the gateway answers once it has started the turn
+# How the gateway starts its refusal of one file, such as an image over its size for one. It
+# refuses files before it starts a turn, and keeps none of them.
+_REFUSED_FILE = re.compile(r"INVALID_REQUEST: (?:\w*Error: )?attachment ")
+
+
+def _refuses_a_file(error: gateway.Refused) -> bool:
+    return bool(_REFUSED_FILE.match(str(error)))
 
 
 def _send(
     session_key: str,
     text: str,
-    attachments: abc.Sequence[dict],
+    attachments: abc.Sequence[dict] = (),
     sending: abc.Callable[[str], None] = lambda key: None,
+    by_cli: bool = True,
 ) -> None:
     """*sending* hears the send's idempotency key, which the session's history records."""
     key = str(uuid.uuid4())
@@ -42,7 +52,7 @@ def _send(
         "chat.send",
         params,
         _SEND_TIMEOUT_SECONDS,
-        **({"by_cli": False} if attachments else {}),
+        **({"by_cli": False} if attachments or not by_cli else {}),
     )
 
 
@@ -57,24 +67,25 @@ def send(session_key: str, text: str, attachments: abc.Sequence[dict] = ()) -> s
     return ""
 
 
-def send_restoring(
-    session_key: str,
-    text: str,
-    attachments: abc.Sequence[dict] = (),
-    sending: abc.Callable[[str], None] = lambda key: None,
-) -> str:
-    """`send`, for text a person typed: an archived session is restored and sent to once more.
-    A second refusal is reported, not retried."""
+def _send_restoring(session_key: str, text: str, *how: ty.Any, **named: ty.Any) -> None:
+    """`_send`, for text a person typed: an archived session is restored and sent to once more.
+    A second refusal is raised, not retried."""
     try:
-        try:
-            _send(session_key, text, attachments, sending)
-        except gateway.Refused as error:
-            if not restore.is_archived_refusal(error):
-                raise
+        _send(session_key, text, *how, **named)
+    except gateway.Refused as error:
+        # a refused file's name may say anything, "is archived" too
+        if _refuses_a_file(error) or not restore.is_archived_refusal(error):
+            raise
 
-            _log.info("restoring archived session %s to deliver typed text", session_key)
-            restore.restore(sessions.cli(), session_key)
-            _send(session_key, text, attachments, sending)
+        _log.info("restoring archived session %s to deliver typed text", session_key)
+        restore.restore(sessions.cli(), session_key)
+        _send(session_key, text, *how, **named)
+
+
+def send_restoring(session_key: str, text: str) -> str:
+    """Send text a person typed, restoring an archived session. Returns why not, or ""."""
+    try:
+        _send_restoring(session_key, text)
     except OSError as error:
         return f"chat.send failed: {error}"
 
@@ -101,19 +112,44 @@ def reach(row: db.Notification) -> str:
 
 
 def typed(
-    row: db.Notification, config: Config, text: str, files: abc.Sequence[interface.File]
+    row: db.Notification,
+    config: Config,
+    text: str,
+    files: abc.Sequence[interface.File],
+    in_folder: str,
 ) -> str:
     if why := reach(row):
         return why
 
-    def sending(key: str) -> None:
+    key = sessions.session_key(row.channel)
+    if not files:
+        return send_restoring(key, text)
+
+    def sending(send_key: str) -> None:
         for position, each in enumerate(files):
-            each.sent(key, position)
+            each.sent(send_key, position)
 
     try:
-        return send_restoring(sessions.session_key(row.channel), text, _attachments(files), sending)
+        embedded = _attachments(files)
     except OSError as error:
         return f"can't read an attached file: {error}"
+
+    try:
+        try:
+            _send_restoring(key, text, embedded, sending)
+        except (gateway.TooLarge, gateway.Refused) as error:
+            if isinstance(error, gateway.Refused) and not _refuses_a_file(error):
+                raise
+
+            _log.info("naming the files' folder to %s instead: %s", key, error)
+            # not by the CLI, whose gateway may be on a machine without the folder
+            _send_restoring(key, in_folder, by_cli=False)
+            for each in files:
+                each.lent()
+    except OSError as error:
+        return f"chat.send failed: {error}"
+
+    return ""
 
 
 def prompt(row: db.Notification, config: Config, text: str) -> str:

@@ -97,6 +97,38 @@ def test_a_send_names_its_files_in_order_and_keeps_their_age():
     assert attachments.sent_with("*") == {}
 
 
+def test_lent_files_go_a_week_after_the_last_send_and_others_stay():
+    lent, other = _saved("a.jpg"), _saved("b.jpg")
+    folders = [attachments._root() / each["id"] for each in (lent, other)]
+    [file] = attachments.found([lent["id"]])
+    past = time.time() - (attachments.LENT_DAYS + 1) * 86400
+    file.lent()
+    for each in (*folders, folders[0] / attachments._LENT):
+        os.utime(each, (past, past))
+
+    file.lent()  # sent again
+    _saved("new.txt")
+    assert [each.exists() for each in folders] == [True, True]
+
+    os.utime(folders[0] / attachments._LENT, (past, past))
+    _saved("newer.txt")
+    assert [each.exists() for each in folders] == [False, True]
+
+
+def test_a_file_the_lemon_already_deleted_can_still_be_noted_as_lent():
+    saved = _saved("a.jpg")
+    [file] = attachments.found([saved["id"]])
+    attachments.drop(saved["id"])
+
+    file.lent()
+
+    assert not (attachments._root() / saved["id"]).exists()
+
+
+def test_no_files_leave_the_text_as_it_is():
+    assert attachments.in_folder("just words", []) == "just words"
+
+
 def test_only_a_kept_file_is_served_and_only_under_its_own_name(tmp_path):
     saved = _saved("a photo.png", b"png", "image/png")
 
