@@ -13,6 +13,7 @@
 (() => {
   const KEY = "lemonaid-groves";  // [{name, url, color, mine}], url the grove's base address, ending in "/"; mine when added or edited here
   const LETTERS_KEPT = "lemonaid-grove-letters";  // {address without its scheme: letter}
+  const VIEW = "lemonaid-overview";  // the overview last shown here, "grove" (the canvas) or "groups"
   const HOP = "lemonaid-hop-hash";  // the fragment a pairing gate's hop kept (pairing/gate.py)
   const PREFIX = "#groves=";
   const ASK_SECONDS = 10;  // how often a served page asks for the grove's name and color
@@ -190,13 +191,35 @@
     return said;
   };
 
-  // The other grove's list of groups on a phone, its canvas from the canvas (whose switcher.js sets
-  // `groveSettings`). The list carries only colors someone chose, since a default color comes from
+  // Which overview this page is, if it is one: the canvas, whose switcher.js sets `groveSettings`, or
+  // the list of groups. The grove's root is either, by the device.
+  const shownView = () => {
+    const path = location.pathname;
+    if (window.groveSettings || path.endsWith("/grove")) return "grove";
+
+    return path.endsWith("/groups") || path.endsWith("/") ? "groups" : "";
+  };
+  addEventListener("pageshow", () => {
+    const view = shownView();
+    if (view) try { localStorage.setItem(VIEW, view); } catch {}
+  });
+  // The overview to switch to: this one, else the last shown here, else "" for the other grove's
+  // root, which its server picks by the device.
+  const overview = () => {
+    if (window.groveSettings || /\/(grove|groups)$/.test(location.pathname)) return shownView();
+
+    let kept = "";
+    try { kept = localStorage.getItem(VIEW); } catch {}
+    return kept === "grove" || kept === "groups" ? kept : "";
+  };
+
+  // A switch keeps you in the overview you use. The list carries only colors someone chose, since a default color comes from
   // the address alike on every grove.
   const open = grove => {
-    const page = location.pathname.endsWith("/grove") || window.groveSettings ? "grove" : "groups";
-    const carried = [...others(), own()], letters = lettered([...others(), here()]);
-    location.href = `${grove.url}${page}${PREFIX}${encodeURIComponent(JSON.stringify(carried.map(({name, url, color}) => ({name, url, color, letter: letters[address(url)]}))))}`;
+    const view = overview(), carried = [...others(), own()], letters = lettered([...others(), here()]);
+    // The grove switched from goes last, with the view, for a pairing page to read (pair.html).
+    const told = carried.map(({name, url, color}, i) => ({name, url, color, letter: letters[address(url)], ...(i === carried.length - 1 && {view})}));
+    location.href = `${grove.url}${view}${PREFIX}${encodeURIComponent(JSON.stringify(told))}`;
   };
 
   const take = hash => {

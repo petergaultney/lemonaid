@@ -19,7 +19,7 @@ const storage = (kept = {}) => ({
 // pairing gate's hop kept.
 function page(href, {local = {}, hopped = "", fetch = undefined, document = {readyState: "loading", addEventListener: () => {}, querySelector: () => null, documentElement: {style: {setProperty: () => {}}}}, window = {}} = {}) {
   const url = new URL(href);
-  const replaced = [], intervals = [];
+  const replaced = [], intervals = [], shows = [];
   const context = {
     URL, JSON, Set, Number, String, Array, encodeURIComponent, decodeURIComponent, fetch,
     setInterval: run => intervals.push(run),
@@ -28,12 +28,12 @@ function page(href, {local = {}, hopped = "", fetch = undefined, document = {rea
     sessionStorage: storage(hopped ? {"lemonaid-hop-hash": hopped} : {}),
     history: {state: null, replaceState: (_, __, to) => replaced.push(to)},
     document,
-    addEventListener: () => {},
+    addEventListener: (kind, run) => { if (kind === "pageshow") shows.push(run); },
     window: {groveName: "", ...window},
   };
   vm.createContext(context);
   vm.runInContext(groves, context);
-  return {api: context.window.groveGroves, context, replaced, intervals};
+  return {api: context.window.groveGroves, context, replaced, intervals, show: () => shows.forEach(run => run())};
 }
 
 const listed = api => Array.from(api.list(), g => `${g.name} ${g.url}`);
@@ -497,4 +497,24 @@ test("a window's letters aren't replaced before they were read", async () => {
   api.open(api.list()[0]);
 
   assert.deepEqual(given, []);
+});
+
+test("a switch from a lemon's page opens the overview last shown, or the other grove's own choice", () => {
+  const local = {};
+  const switched = () => {
+    const {api, context} = page("http://work.local:8770/lemon", {local});
+    api.add("home", "http://home-server:8770/");
+    api.open(api.list()[0]);
+    return new URL(context.location.href).pathname;
+  };
+
+  assert.equal(switched(), "/");
+  for (const [shown, opened] of [["grove", "/grove"], ["groups", "/groups"]]) {
+    page(`http://work.local:8770/${shown}`, {local}).show();
+    page("http://work.local:8770/settings", {local}).show();  // no overview, so it changes nothing
+
+    assert.equal(switched(), opened);
+  }
+  page("http://work.local:8770/", {local, window: {groveSettings: () => {}}}).show();
+  assert.equal(switched(), "/grove");
 });

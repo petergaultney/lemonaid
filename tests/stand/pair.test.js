@@ -131,3 +131,14 @@ test("an unpaired browser stays, and is told which grove's computer makes the co
   assert.deepEqual(went, []);
   assert.equal(at, "laptop.local:8770");
 });
+
+test("the pairing page keeps the overview the switch was after, going on or back", async () => {
+  const hopped = carried({...HOME, view: "grove"});
+  const paired = await page("http://laptop.local:8770/pair", {hopped, paired: true});
+  const unpaired = await page("http://laptop.local:8770/pair", {hopped});
+
+  unpaired.escape();
+
+  assert.deepEqual(paired.went, ["/grove"]);
+  assert.equal(unpaired.context.location.href, `${HOME.url}grove`);
+});
