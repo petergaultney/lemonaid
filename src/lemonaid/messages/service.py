@@ -16,6 +16,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import brief
+from ..harness.codex import outside
 from ..inbox import db
 from ..log import get_logger
 from ..watch import wait_state
@@ -145,7 +146,7 @@ def _pass(retry_at: dict[Path, float], retry: float) -> bool:
 
     pending = False
     for mailbox, thread in recipients:
-        if store.peek_next(mailbox) is None:
+        if store.peek_next(mailbox) is None or outside.refusal(thread):
             continue
 
         if retry_at.get(mailbox, 0.0) <= time.monotonic():

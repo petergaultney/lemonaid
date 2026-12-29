@@ -827,10 +827,11 @@ not call the hook.
 | `LEMONAID_MESSAGES_DIR` | Root of the lemon mailboxes, replacing the home's `mailbox/` (`<briefs dir>/mailbox` when `LEMONAID_BRIEFS_DIR` is set). |
 | `LEMONAID_CHANNEL` | The channel `lemonaid tell` sends from and the `lemonaid mailbox` commands read for, ahead of the harness session id or tmux pane. |
 | `LEMONAID_LOG` | Path of the shared log, replacing `/tmp/lemonaid.log`. The test suite sets it, so test runs stay out of the real log. |
+| `LEMONAID_SANDBOX` | The directory of a `scripts/sandbox` run, which sets it. lemonaid then delivers messages and watch batches only to a session started with the same value, and types only into terminals whose socket is in that directory. |
 | `LEMONAID_DEBUG` | `1` turns on debug logging in the hook entry points. |
 | `LEMONAID_LOG_FILE` | Path to write those debug logs to. |
 
-`scripts/sandbox` sets the first seven, plus a private tmux socket, to run a checkout against a snapshot of your state without touching the real one.
+`scripts/sandbox` sets the first seven and `LEMONAID_SANDBOX`, plus a private tmux socket, to run a checkout against a snapshot of your state without touching the real one.
 
 ## `[watch.pr]`
 

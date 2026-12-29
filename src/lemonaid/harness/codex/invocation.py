@@ -53,19 +53,18 @@ def _option(arg: str) -> bool:
     return arg.startswith("-") and arg != "-"
 
 
-def _positionals(command: abc.Sequence[str]) -> abc.Iterator[str]:
-    """The arguments after the program that are neither options nor option values, up to `--`."""
+def _arguments(command: abc.Sequence[str]) -> abc.Iterator[str]:
+    """The options and positionals after the program, without option values, up to `--`."""
     rest: abc.Iterator[str] = iter(command[1:])
     while (arg := next(rest, None)) is not None:
         if arg == "--":
             return
 
+        yield arg
         if arg in _IMAGES:
             rest = itertools.dropwhile(lambda value: not _option(value), rest)
         elif arg in _VALUED:
             next(rest, None)
-        elif not _option(arg):
-            yield arg
 
 
 def _subcommand(command: abc.Sequence[str]) -> str:
@@ -75,7 +74,8 @@ def _subcommand(command: abc.Sequence[str]) -> str:
     A value option that Codex adds later can hide `exec`. The thread then counts as interactive
     and keeps its row, as before lemonaid skipped exec threads.
     """
-    first, second = itertools.islice(itertools.chain(_positionals(command), ("", "")), 2)
+    positionals = (arg for arg in _arguments(command) if not _option(arg))
+    first, second = itertools.islice(itertools.chain(positionals, ("", "")), 2)
     return first if first in _SUBCOMMANDS else second if second in _SUBCOMMANDS else ""
 
 
@@ -94,6 +94,12 @@ def command() -> list[str]:
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         _log.warning("cannot read the processes above this hook: %s", error)
         return []
+
+
+def own_server(command: abc.Sequence[str]) -> bool:
+    """Whether *command*, a `codex` process's argv, keeps it off the shared daemon. A bare
+    `codex` doesn't: it joins a daemon that runs."""
+    return "--no-daemon" in _arguments(command)
 
 
 def headless(command: abc.Sequence[str]) -> bool:

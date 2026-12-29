@@ -7,6 +7,7 @@ import subprocess
 import typing as ty
 from collections import abc
 
+from .. import dev_sandbox
 from . import delivery
 
 
@@ -41,6 +42,9 @@ def turn(
     """
 
     def deliver(message: str) -> None:
+        if why := dev_sandbox.refusal(()):  # its gateway runs it, never a sandbox's terminal
+            raise delivery.Failed(f"no agent turn started in {session_key}: {why}")
+
         params = {
             "message": text(message),
             "sessionKey": session_key,

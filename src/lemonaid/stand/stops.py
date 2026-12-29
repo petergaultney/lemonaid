@@ -1,4 +1,4 @@
-from ..front_end import location, pick
+from ..front_end import location, pick, reach
 from ..inbox import db
 
 
@@ -8,6 +8,9 @@ def stop(channel: str) -> str:
         row = db.get_by_channel(conn, channel, unread_only=False)
     if row is None:
         return f"No live lemon on {channel}"
+
+    if why := reach.outside(row):
+        return why
 
     end = pick.named(location.of(row.metadata, row.switch_source).front_end)
     if end is None or end.interrupt is None:

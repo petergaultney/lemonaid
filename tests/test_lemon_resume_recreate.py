@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from lemonaid import dev_sandbox
 from lemonaid.brief import archive, attached, identity, lemon
 from lemonaid.brief import store as brief_store
 from lemonaid.config import Config, PlaceRoot, PlacesConfig
@@ -207,6 +208,26 @@ def test_a_directory_the_places_log_does_not_name_is_refused(capsys, started, ro
     assert tmux == []
     assert not (root.path / "feat-x").exists()
     assert "can't tell which place it was" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("within", [False, True])
+def test_a_resume_in_a_sandbox_recreates_nothing_on_a_tmux_server_outside_it(
+    within, capsys, started, root, tmux, monkeypatch
+):
+    monkeypatch.setenv(dev_sandbox.ROOT, "/tmp" if within else "/tmp/sandbox")
+    place = root.path / "feat-x"
+    audit.record("open", "created", key="feat-x", directory=str(place), session="feat-x")
+    path, lemon_id = _lemon(place)
+    _toss(path)
+
+    assert _resume(lemon_id, "--recreate") == (0 if within else 1)
+
+    assert place.exists() == within
+    assert bool(tmux) == within
+    assert started == ([_CHANNEL] if within else [])
+    assert ("outside the sandbox" in capsys.readouterr().err) != within
+    with db.connect() as conn:
+        assert archive.is_archived(lemon.brief_of(conn, lemon_id)) != within
 
 
 def test_without_recreate_nothing_is_recreated(started, root, tmux):

@@ -11,6 +11,7 @@ seen during its turn counts as its own.
 import time
 from pathlib import Path
 
+from .. import dev_sandbox
 from ..harness.openclaw import plugin_install, run_records, sessions
 from ..inbox import db
 from ..log import LOG_PATH, get_logger
@@ -121,7 +122,7 @@ def start(channel: str, lemon_id: str, cwd: str) -> int:
 
 
 def _reach(registration: scout_roster.Registration) -> Reach | str:
-    return reach(registration.channel)
+    return dev_sandbox.refusal(()) or reach(registration.channel)
 
 
 def _start(session: str, lemon_id: str, cwd: str) -> int:
