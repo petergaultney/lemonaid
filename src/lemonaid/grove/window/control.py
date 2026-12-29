@@ -21,11 +21,19 @@ def socket_path() -> Path:
     return state.path().with_name("grove-window.sock")
 
 
-def dispatch(line: str, show: abc.Callable[[str], None], hide: abc.Callable[[], None]) -> None:
-    """Carry out one request: `show <tmux client tty>` (the tty may be empty) or `hide`."""
-    verb, _, client = line.strip().partition(" ")
+def dispatch(
+    line: str,
+    show: abc.Callable[[str], None],
+    hide: abc.Callable[[], None],
+    page: abc.Callable[[str], None],
+) -> None:
+    """Carry out one request: `show <tmux client tty>` (the tty may be empty), `hide`, or
+    `page <address>`, a page on a connected grove."""
+    verb, _, rest = line.strip().partition(" ")
     if verb == "show":
-        show(client.strip())
+        show(rest.strip())
+    elif verb == "page" and rest:
+        page(rest.strip())
     elif verb == "hide":
         hide()
     else:
