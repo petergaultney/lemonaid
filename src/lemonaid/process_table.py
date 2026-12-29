@@ -18,16 +18,21 @@ _WORDS = {"lstart": 5}  # columns ps writes as several words: "Mon Nov 23 11:19:
 _LSTART = "%a %b %d %H:%M:%S %Y"
 
 
-@functools.cache
-def sandboxed() -> bool:
-    """Whether this process runs in a macOS sandbox, such as a Codex lemon's shell, where
-    running the setuid `ps` fails with `Operation not permitted`."""
+def in_sandbox(pid: int) -> bool:
+    """Whether process *pid* runs in a macOS sandbox."""
     if sys.platform != "darwin":
         return False
 
     check = ctypes.CDLL("/usr/lib/libSystem.B.dylib").sandbox_check
     check.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
-    return check(os.getpid(), None, 0) == 1
+    return check(pid, None, 0) == 1
+
+
+@functools.cache
+def sandboxed() -> bool:
+    """Whether this process runs in a macOS sandbox, such as a Codex lemon's shell, where
+    running the setuid `ps` fails with `Operation not permitted`."""
+    return in_sandbox(os.getpid())
 
 
 def in_utc() -> dict[str, str]:

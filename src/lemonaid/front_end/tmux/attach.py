@@ -139,7 +139,7 @@ def _cmd(args: argparse.Namespace) -> None:
         print("You're already in tmux.")
         return
 
-    os.execvp("tmux", ["tmux", "switch-client" if inside else "attach-session", "-t", target])
+    command.become(["switch-client" if inside else "attach-session", "-t", target])
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:

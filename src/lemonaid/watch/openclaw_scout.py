@@ -74,40 +74,50 @@ def _serves(lemon_id: str, channel: str) -> bool:
     return registration is None or registration.channel == channel
 
 
-def ensure(channel: str, lemon_id: str, cwd: str) -> bool:
-    """Whether a scout runs for the lemon, starting one in the scout host if none does."""
+def attempt(channel: str, lemon_id: str, cwd: str) -> str:
+    """Start a scout for the lemon in the scout host if none runs; why none does now, or ""."""
+    unarmed = f"the scout did not take its lock; see {LOG_PATH}"
     deaf_waiter.clear(lemon_id, channel)
     if wait_state.is_armed(lemon_id) and _serves(lemon_id, channel):
-        return True
+        return ""
 
     path = wait_state.lock_path(lemon_id).with_suffix(".start.lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     lock = waiter_lock.acquire(path, grace=0)
     if lock is None:
-        return False
+        return unarmed
 
     try:
         if not (wait_state.is_armed(lemon_id) and _serves(lemon_id, channel)):
-            scout_start.host(
+            why = scout_start.host(
                 lemon_id, channel, "", cwd or str(Path.home())
             )  # replaces another session's
+            if why:
+                return why
+
             _log.info("starting OpenClaw push scout channel=%s", channel)
-        return wait_state.is_armed(lemon_id, grace=10) and _serves(lemon_id, channel)
+        armed = wait_state.is_armed(lemon_id, grace=10) and _serves(lemon_id, channel)
+        return "" if armed else unarmed
     except OSError as error:
         _log.warning("could not start a push scout for %s: %s", channel, error)
-        return False
+        return unarmed
     finally:
         lock.close()
 
 
+def ensure(channel: str, lemon_id: str, cwd: str) -> bool:
+    """Whether a scout runs for the lemon, starting one in the scout host if none does."""
+    return not attempt(channel, lemon_id, cwd)
+
+
 def start(channel: str, lemon_id: str, cwd: str) -> int:
     """`watch --self --push`: the exit code, after saying what now runs."""
-    if ensure(channel, lemon_id, cwd):
-        print("push scout running" if push_scout.running(lemon_id) else "watcher running")
-        return 0
+    if why := attempt(channel, lemon_id, cwd):
+        print(f"not started: {why}")
+        return 2
 
-    print(f"not started: the scout did not take its lock; see {LOG_PATH}")
-    return 2
+    print("push scout running" if push_scout.running(lemon_id) else "watcher running")
+    return 0
 
 
 def _reach(registration: scout_roster.Registration) -> Reach | str:

@@ -7,23 +7,13 @@ import sys
 import uuid
 from pathlib import Path
 
+from ..harness import command_environment
 from ..harness.claude import session_socket
 from ..inbox import db
+from ..log import get_logger
 from . import scout_roster
 
-# Whichever lemon starts the host, it serves them all, so it keeps none of their identity.
-_LEMON_VARIABLES = frozenset(
-    {
-        "CLAUDE_CODE_SESSION_ID",
-        "CODEX_THREAD_ID",
-        "LEMONAID_CHANNEL",
-        "LEMONAID_HANDOFF_TOKEN",
-        "LEMONAID_LAUNCH_TOKEN",
-        "TMUX_PANE",
-        "WEZTERM_PANE",
-        "CMUX_SURFACE_ID",
-    }
-)
+_log = get_logger("watch.scout_start")
 
 
 NO_HOST = "LEMONAID_NO_SCOUT_HOST"  # set, a process never starts a host: for a test's subprocesses
@@ -52,22 +42,32 @@ def _in_own_unit(command: list[str], env: dict[str, str], log: Path) -> list[str
     ]
 
 
-def _spawn() -> None:
+def refusal() -> str:
+    """Why this process must not start a host, or ""."""
+    return command_environment.refusal(os.environ, "a scout host")
+
+
+def _spawn() -> str:
+    """Start a host; why this process must not, or ""."""
     if os.environ.get(NO_HOST):
-        return
+        return ""
+
+    if why := refusal():
+        _log.warning("no scout host was started: %s", why)
+        return why
 
     log = scout_roster.log_path()
     log.parent.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, "-m", "lemonaid", "watch", "host"]
     env = {
-        **{k: v for k, v in os.environ.items() if k not in _LEMON_VARIABLES},
+        **command_environment.for_background(os.environ),
         "LEMONAID_DB": str(db.get_db_path()),
         "CLAUDE_CONFIG_DIR": str(session_socket.claude_dir()),
     }
     scout_roster.mark_starting()
     if os.environ.get("INVOCATION_ID") and shutil.which("systemd-run"):
         subprocess.run(_in_own_unit(command, env, log), check=True, timeout=30)
-        return
+        return ""
 
     with log.open("a") as out:
         subprocess.Popen(
@@ -79,18 +79,23 @@ def _spawn() -> None:
             stderr=out,
             start_new_session=True,
         )
+    return ""
 
 
-def ensure_host() -> None:
-    if not scout_roster.host_pid():
-        _spawn()
+def ensure_host() -> str:
+    """Start a host if none runs; why this process must not, or "" (also if one is on its way)."""
+    if scout_roster.host_pid():
+        return ""
+
+    why = _spawn()
+    return "" if scout_roster.host_coming() or scout_roster.host_pid() else why
 
 
-def host(lemon_id: str, channel: str, thread: str, cwd: str) -> None:
-    """Register the lemon's scout and start the host if none runs.
+def host(lemon_id: str, channel: str, thread: str, cwd: str) -> str:
+    """Register the lemon's scout and start the host if none runs; the refusal, as `ensure_host`.
 
     A host that is exiting re-reads the registrations after releasing its lock, so a
     registration written while it exits is never left without a host.
     """
     scout_roster.register(lemon_id, channel, thread, cwd)
-    ensure_host()
+    return ensure_host()

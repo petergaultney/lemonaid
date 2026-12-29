@@ -12,7 +12,7 @@ def _created_sessions(monkeypatch) -> list[dict]:
     monkeypatch.setattr(
         session,
         "create_session",
-        lambda **kwargs: created.append(kwargs) or True,
+        lambda **kwargs: created.append(kwargs) or "",
     )
     return created
 
@@ -151,7 +151,7 @@ def test_rename_submits_with_configured_composer_key(monkeypatch, tmp_path):
 
     monkeypatch.setattr(session.subprocess, "run", run)
 
-    assert session.create_session(
+    assert not session.create_session(
         "test",
         ["claude"],
         directory=tmp_path,

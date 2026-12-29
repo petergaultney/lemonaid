@@ -83,7 +83,7 @@ def test_place_runs_shape_and_custom_lemon_and_attaches_at_shape_slot(
 
 def test_resume_uses_new_default_shape_without_starting_preset(monkeypatch, tmp_path):
     created = []
-    monkeypatch.setattr(session, "create_session", lambda **kw: created.append(kw) or True)
+    monkeypatch.setattr(session, "create_session", lambda **kw: created.append(kw) or "")
     config = TmuxSessionConfig(
         shapes={"work": launch_config.Shape(("editor", ""), 1)},
         launch=launch_config.Settings(

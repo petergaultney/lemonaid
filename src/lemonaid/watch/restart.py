@@ -20,8 +20,9 @@ import sys
 import threading
 from collections import abc
 
+from .. import process_table
 from ..log import get_logger
-from . import registry
+from . import host_successor, registry, scout_start
 
 _log = get_logger("watch.restart")
 _PACKAGE = pathlib.Path(__file__).resolve().parent.parent
@@ -76,10 +77,24 @@ def restart() -> None:
 
 
 def send(waiters: abc.Iterable[registry.Waiter]) -> list[registry.Waiter]:
-    """Ask each restartable waiter in *waiters* that still runs to restart; the ones asked."""
+    """Ask each restartable waiter in *waiters* that still runs to restart; the ones asked.
+
+    A scout host that is in a sandbox stops then, so one is asked only once something waits to
+    start another in its place.
+    """
     sent = []
     for waiter in waiters:
         if not waiter.restartable or not registry.current(waiter):
+            continue
+
+        if waiter.kind == "host" and scout_start.refusal():
+            continue
+
+        if (
+            waiter.kind == "host"
+            and process_table.in_sandbox(waiter.pid)
+            and not host_successor.start(waiter.pid)
+        ):
             continue
 
         try:
@@ -143,11 +158,13 @@ def after_upgrade() -> list[registry.Waiter]:
 
     Every lemonaid command calls this, so it costs one small file read when nothing
     changed. Commands that start together after an install take turns on a lock, so
-    only the first one sends.
+    only the first one sends. One in a harness's sandbox leaves it to the next one outside,
+    since it can't restart the scout host, and one that could not ask the host leaves it to
+    the next command.
     """
     current = version()
     path = _seen_path()
-    if not current or _seen(path, current):
+    if not current or _seen(path, current) or scout_start.refusal():
         return []
 
     try:
@@ -158,7 +175,10 @@ def after_upgrade() -> list[registry.Waiter]:
                 return []
 
             path.write_text(current)
-            sent = send(w for w in registry.running() if outdated(w, current))
+            found = [w for w in registry.running() if outdated(w, current)]
+            sent = send(found)
+            if any(w.kind == "host" and w not in sent for w in found):
+                path.unlink()
     except OSError as error:
         _log.warning("could not record lemonaid %s: %s", current, error)
         return []

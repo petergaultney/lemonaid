@@ -1041,8 +1041,10 @@ since stopping them would wake every lemon that has one.
 It prints one line per action, or `nothing to do`, and logs the same lines. A pass already
 running makes a second one return at once. After an install, lemonaid commands start a pass
 in the background until one settles every lemon for that version: a pass that could not
-start, could not tell whether a lemon runs, or could not start a scout (in a sandbox, say)
+start, could not tell whether a lemon runs, or could not start a scout
 is tried again by a later command, a minute apart at most and five times per version. A
+command inside a harness's sandbox starts no pass and restarts no watcher after an install;
+the next command outside one does. A
 session that can never take a scout, such as one that would hold pushed messages, doesn't
 count against the pass. A dev checkout's editable install never
 starts one this way. Nothing in lemonaid schedules it otherwise; to keep scouts running

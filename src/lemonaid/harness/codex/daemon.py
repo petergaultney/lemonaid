@@ -22,6 +22,7 @@ from websockets import exceptions as websocket_errors
 from websockets.sync import client as websocket_client
 
 from ...log import get_logger
+from .. import command_environment
 from . import app_server, daemon_setup
 
 _log = get_logger("codex.daemon")
@@ -55,10 +56,16 @@ def socket_path(address: str) -> Path:
 
 
 def _start() -> None:
-    """Start the daemon if it isn't running; Codex does nothing when it is."""
+    """Start the daemon if it isn't running; Codex does nothing when it is.
+
+    Every thread on it gets its environment, so it starts with no lemon's own.
+    """
     codex = shutil.which("codex")
     if codex is None or os.environ.get(app_server.NO_APP_SERVER):
         raise Unreachable("the Codex daemon isn't running, and codex can't be run to start it")
+
+    if why := command_environment.refusal(os.environ, "a Codex daemon"):
+        raise Unreachable(f"the Codex daemon isn't running: {why}")
 
     try:
         subprocess.run(
@@ -67,6 +74,7 @@ def _start() -> None:
             text=True,
             check=True,
             timeout=_START_TIMEOUT,
+            env=command_environment.for_background(os.environ),
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as error:
         raise Unreachable(f"could not start the Codex daemon: {error}") from error

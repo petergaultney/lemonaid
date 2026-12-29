@@ -9,6 +9,7 @@ from . import (
     doc_cli,
     file_cli,
     host_services,
+    host_successor,
     mentions_cli,
     notes_cli,
     notifications_wait_cli,
@@ -51,3 +52,4 @@ def setup_parser(
     stop_cli.add_parser(watch_subparsers)
     restart_cli.add_parser(watch_subparsers)
     scout_host.add_parser(watch_subparsers, host_services)
+    host_successor.add_parser(watch_subparsers)

@@ -13,6 +13,7 @@ from ....config import load_config
 from ....harness.claude import install_hooks, trust
 from ....inbox import db, pins
 from ....log import get_logger
+from .. import command
 from . import changes, keys, pair, ready, starting, undo
 
 _log = get_logger("bootstrap")
@@ -137,7 +138,7 @@ def _cmd(args: argparse.Namespace) -> None:
         return
 
     verb = "switch-client" if os.environ.get("TMUX") else "attach-session"
-    os.execvp("tmux", ["tmux", verb, "-t", f"={setup.session}"])
+    command.become([verb, "-t", f"={setup.session}"])
 
 
 def setup_parser(subparsers: argparse._SubParsersAction) -> None:

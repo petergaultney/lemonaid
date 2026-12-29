@@ -188,7 +188,7 @@ def test_push_for_a_codex_channel_from_outside_codex_starts_a_codex_scout(monkey
     args = _codex_lemon(status=False, push=True)
     started = []
     monkeypatch.setattr(
-        codex_scout.codex_waiter, "ensure", lambda *found: started.append(found) or True
+        codex_scout.codex_waiter, "attempt", lambda *found: started.append(found) or ""
     )
 
     assert wait_cli.run(args) == 0

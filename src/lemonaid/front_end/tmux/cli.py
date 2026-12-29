@@ -92,7 +92,7 @@ def cmd_new(args: argparse.Namespace) -> None:
     directory = Path(args.dir) if args.dir else Path.cwd()
     session_name = args.session_name or auto_session_name(directory)
 
-    success = create_session(
+    why = create_session(
         name=session_name,
         windows=windows,
         directory=directory,
@@ -100,8 +100,8 @@ def cmd_new(args: argparse.Namespace) -> None:
         claude_submit_key=config.backends.get("claude", BackendConfig()).submit_key,
         attach=take_terminal.wanted(args),
     )
-    if not success:
-        sys.exit(1)
+    if why:
+        sys.exit(f"Failed to create tmux session '{session_name}': {why}")
 
 
 def cmd_doctor(args: argparse.Namespace) -> None:
