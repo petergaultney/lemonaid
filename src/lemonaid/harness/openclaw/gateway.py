@@ -120,6 +120,10 @@ def _refusal(error: dict) -> Refused:
     )
 
 
+class TooLarge(OSError):
+    """A request over the size the gateway takes, never sent: it would close the connection."""
+
+
 def _answer(frame: dict) -> dict:
     """A response frame's payload. Raises Refused for an error."""
     if not frame.get("ok"):
@@ -191,7 +195,9 @@ def _sign_in(port: int, settings: dict) -> tuple[ty.Any, dict]:
     return _handshake(port, {"token": shared}, shared)
 
 
-def _connect() -> ty.Any:
+def _connect() -> tuple[ty.Any, int]:
+    """A signed-in connection, and the most bytes the gateway takes in one request on it (0 when
+    it doesn't say)."""
     settings = _config()
     port = int(os.environ.get("OPENCLAW_GATEWAY_PORT") or settings.get("port") or 18789)
     try:
@@ -205,7 +211,7 @@ def _connect() -> ty.Any:
         device_token.keep(_state(), hello, _ROLE)
     except OSError as error:
         _log.warning("can't keep the device token the gateway issued lemonaid: %s", error)
-    return socket
+    return socket, (hello.get("policy") or {}).get("maxPayload") or 0
 
 
 class _Held:
@@ -218,6 +224,7 @@ class _Held:
         self._on_turn = on_turn
         self._lock = threading.Lock()  # opening a connection, and sending on it
         self._socket: ty.Any = None
+        self._max_bytes = 0  # the open connection's
         self._waiting: dict[
             str, tuple[ty.Any, queue.Queue]
         ] = {}  # request id: its socket, its answer
@@ -246,7 +253,7 @@ class _Held:
     def _open(self) -> ty.Any:
         """The connection, opened with its reader if it isn't; the caller holds the lock."""
         if self._socket is None:
-            self._socket = _connect()
+            self._socket, self._max_bytes = _connect()
             threading.Thread(target=self._read, args=(self._socket,), daemon=True).start()
         return self._socket
 
@@ -255,10 +262,19 @@ class _Held:
             self._open()
 
     def _send(self, request: dict, answer: queue.Queue) -> None:
+        text = json.dumps(request)  # ASCII, so its length is its size
         with self._lock:
-            self._waiting[request["id"]] = (self._open(), answer)
+            socket = self._open()
+            if self._max_bytes and len(text) > self._max_bytes:
+                raise TooLarge(
+                    f"too large: {len(text) / 2**20:.1f} MB as sent, and the OpenClaw gateway"
+                    f" takes at most {self._max_bytes / 2**20:.0f} MB at once. Send fewer or"
+                    " smaller files"
+                )
+
+            self._waiting[request["id"]] = (socket, answer)
             try:
-                self._socket.send(json.dumps(request))
+                socket.send(text)
             except websocket_errors.ConnectionClosed:
                 self._socket = None  # before its reader notices, so the retry opens another
                 raise
@@ -274,6 +290,11 @@ class _Held:
                 frame = answer.get(timeout=timeout)
             except websocket_errors.ConnectionClosed:
                 frame = None
+            except TooLarge as error:
+                if attempt == 1:
+                    raise
+                # the first attempt went out, under another limit, and may have been taken
+                raise OSError("the gateway connection dropped") from error
             except queue.Empty as error:
                 raise OSError(f"{method} took longer than {timeout:g}s") from error
             finally:
@@ -351,7 +372,7 @@ def call(cli: str, method: str, params: dict, timeout: float, by_cli: bool = Tru
     if _held is not None:
         try:
             return _held.call(method, params, timeout)
-        except Refused:
+        except (Refused, TooLarge):
             raise
         except (OSError, ValueError, KeyError) as error:
             if not by_cli:

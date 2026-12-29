@@ -1,7 +1,8 @@
 """Which kept files the messages of a conversation sent, for the page to link.
 
-A lemon given files by their paths records the paths (`attachments.as_text`). A harness given the
-files themselves records their names and the key of the send, which each file was noted with.
+A lemon given files by their paths records the paths (`attachments.as_text`,
+`attachments.in_folder`). OpenClaw, given the files themselves, records their names and the key of
+the send, which each file was noted with.
 """
 
 import re
@@ -11,7 +12,7 @@ from pathlib import Path
 from .. import conversation
 from . import attachments, sent_by_lemon
 
-_ID_IN_PATH = re.compile(f"/({attachments.ID_SHAPE})/")
+_ID_IN_PATH = re.compile(f"(?:/|- )({attachments.ID_SHAPE})/")
 
 
 def _named_in(text: str) -> list[str]:

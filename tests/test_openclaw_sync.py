@@ -349,7 +349,7 @@ def test_nothing_is_sent_to_a_gone_lemon_by_the_chat_front_end_or_by_tell(monkey
     _synced({"main": AGENT}, found)
     row = _rows()[sessions.channel(BARN_ROOM)]
 
-    typed = openclaw_chat.typed(row, load_config(), "hello", [])
+    typed = openclaw_chat.typed(row, load_config(), "hello", [], "")
     prompted = openclaw_chat.prompt(row, load_config(), "hello")
 
     assert typed == prompted == agent_gone.REASON

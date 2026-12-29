@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import re
 import time
 
 import pytest
@@ -336,7 +337,9 @@ def test_say_keeps_an_openclaw_send_error_off_the_mail_fallback(monkeypatch):
         db.register_working(
             conn, "openclaw:agent:main:probe", "", name="probe", switch_source="openclaw-chat"
         )
-    monkeypatch.setattr(lemon.openclaw_chat, "send_restoring", lambda *args: "gateway timed out")
+    monkeypatch.setattr(
+        lemon.openclaw_chat, "send_restoring", lambda *args, **_: "gateway timed out"
+    )
     monkeypatch.setattr(lemon.drafts, "of", lambda channel: "")
     monkeypatch.setattr(lemon, "_mail", lambda *args: pytest.fail("queued mail after an error"))
 
@@ -370,34 +373,29 @@ def test_say_puts_attached_files_paths_into_a_typing_lemons_text(worker, monkeyp
     assert typed == [f"Attached file:\n- {path.path}"]
 
 
-def test_say_sends_an_openclaw_session_the_files_themselves(monkeypatch):
+def test_say_gives_an_openclaw_session_the_folder_of_files_too_large_to_send(monkeypatch):
     sent = []
-    monkeypatch.setattr(
-        lemon.openclaw_chat,
-        "send_restoring",
-        lambda key, text, files, sending: sent.append((key, text, files)) or "",
-    )
+
+    def call(cli, method, params, timeout, by_cli=True):
+        if "attachments" in params:
+            raise lemon.gateway.TooLarge("too large")
+        sent.append((params["sessionKey"], params["message"]))
+        return {}
+
+    monkeypatch.setattr(lemon.gateway, "call", call)
     with db.connect() as conn:
         db.register_working(
             conn, "openclaw:agent:main:probe", "", name="probe", switch_source="openclaw-chat"
         )
-    file_id = _attached("photo.png", "image/png", b"png")
+    ids = [_attached(name, "image/jpeg", b"jpg") for name in ("a.jpg", "b c.jpg")]
 
-    assert lemon.say("openclaw:agent:main:probe", "look", Config(), [file_id]) == ""
-    assert sent == [
-        (
-            "agent:main:probe",
-            "look",
-            [
-                {
-                    "type": "image",
-                    "mimeType": "image/png",
-                    "fileName": "photo.png",
-                    "content": base64.b64encode(b"png").decode(),
-                }
-            ],
-        )
-    ]
+    assert lemon.say("openclaw:agent:main:probe", "look", Config(), ids) == ""
+
+    [(key, text)] = sent
+    assert key == "agent:main:probe" and text.startswith("look\n\nAttached files, in /")
+    assert text.endswith(f":\n- {ids[0]}/a.jpg\n- {ids[1]}/b c.jpg")
+    # the pattern OpenClaw finds an image's path in a message with
+    assert not re.search(r"(?:^|\s|[\"'`(])(?:\.\.?/|[~/])[^\s\"'`()\[\]]*\.jpg", text)
 
 
 def test_say_refuses_a_file_the_server_no_longer_has(worker):

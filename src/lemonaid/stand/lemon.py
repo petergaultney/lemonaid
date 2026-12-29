@@ -307,8 +307,9 @@ def _mail(channel: str, text: str) -> str:
 
 def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = ()) -> str:
     """Put *text* and the files *attached* names (`attachments`) into the lemon on *channel*, as
-    mail only where its front end can't type. An OpenClaw session gets the files themselves;
-    any other lemon, their paths on this machine. Returns why it couldn't, or ""."""
+    mail only where its front end can't type. An OpenClaw session gets the files themselves,
+    or their folder when the gateway won't take them; any other lemon, their paths on this
+    machine. Returns why it couldn't, or ""."""
     files = attachments.found(attached)
     if isinstance(files, str):
         return files
@@ -332,7 +333,7 @@ def say(channel: str, text: str, config: Config, attached: abc.Sequence[str] = (
         return _mail(channel, attachments.as_text(text, files))
 
     if found.typed:
-        problem = found.typed(row, config, text, files)
+        problem = found.typed(row, config, text, files, attachments.in_folder(text, files))
     else:
         body = attachments.as_text(text, files)
         problem = found.prompt(row, config, body)

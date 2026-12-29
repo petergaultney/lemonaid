@@ -92,6 +92,17 @@ test("the paths a message's files were given as come off its text, each as its n
   ]);
 });
 
+test("an OpenClaw lemon's files come off its text by their places in the folder it was given", () => {
+  const list = "Attached files, in /home/sam/.local/state/lemonaid/attachments/. Open the ones you need. They are deleted after 7 days, and you may delete these sooner:\n- 20260105-093000-1a2b3c4d/a b.jpg\n- 20260105-093001-5e6f7a8b/c.jpg";
+  const files = [{name: "a b.jpg", id: "20260105-093000-1a2b3c4d"}, {name: "c.jpg", id: "20260105-093001-5e6f7a8b"}];
+
+  assert.deepEqual(JSON.parse(JSON.stringify(withoutAttached(`look\n\n${list}`))), {text: "look", files});
+  assert.deepEqual(JSON.parse(JSON.stringify(withoutAttached(list))), {text: "", files});
+  assert.equal(matching("look", [you(`look\n\n${list}`)], true), 1);
+  assert.equal(matching("", [you(list)], true, files), 1);
+  assert.equal(withoutAttached(`${list}\nwhat is this list?`).files.length, 0);
+});
+
 const typed = "Please inspect this report:\nAttached files:\n- /tmp/config.toml\nExplain why this path is missing.";
 
 test("a list of paths someone typed stays their text, and their record still counts", () => {

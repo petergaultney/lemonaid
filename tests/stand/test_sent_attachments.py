@@ -24,6 +24,16 @@ def test_a_path_in_a_message_names_a_file_only_while_it_is_kept():
     assert found == [kept]
 
 
+def test_a_file_lent_in_its_folder_is_named_while_it_is_kept():
+    kept, gone = _save(), _save()
+    text = attachments.in_folder("look", attachments.found([kept, gone]))
+    attachments.drop(gone)
+
+    _, found = sent_attachments.of("openclaw:1", [entry.Entry(entry.USER, text, "")])
+
+    assert found == [kept]
+
+
 def test_a_message_recorded_by_name_takes_the_files_noted_with_its_send():
     first, second, _unsent = _save(), _save(), _save()
     key = "d59ed73a-43ee-4d91-b596-63b8cd02e626"

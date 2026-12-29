@@ -63,7 +63,7 @@ def test_the_device_is_the_key_s_fingerprint_and_signs_the_v3_payload():
 
 def test_a_held_call_passes_over_events_and_reconnects_once_after_a_drop(monkeypatch):
     sockets = [_Socket({}, drop=True), _Socket({"messages": [1]})]
-    monkeypatch.setattr(gateway, "_connect", lambda: sockets.pop(0))
+    monkeypatch.setattr(gateway, "_connect", lambda: (sockets.pop(0), 0))
 
     held = gateway._Held()
 
@@ -84,7 +84,7 @@ def test_a_held_connection_keeps_the_turns_its_events_say_failed(monkeypatch):
         {**failed, "runId": "r2", "data": {"phase": "end"}},
     ):
         socket.incoming.put(json.dumps({"type": "event", "event": "agent", "payload": payload}))
-    monkeypatch.setattr(gateway, "_connect", lambda: socket)
+    monkeypatch.setattr(gateway, "_connect", lambda: (socket, 0))
 
     gateway._Held().call("chat.history", {"sessionKey": "k"}, 5)
 
@@ -104,7 +104,7 @@ def test_a_held_connection_tells_when_a_session_s_turn_runs_and_ends(monkeypatch
         {**run, "ts": 1795671693000, "data": {"phase": "end"}},
     ):
         socket.incoming.put(json.dumps({"type": "event", "event": "agent", "payload": payload}))
-    monkeypatch.setattr(gateway, "_connect", lambda: socket)
+    monkeypatch.setattr(gateway, "_connect", lambda: (socket, 0))
     told: list[tuple[str, float | None]] = []
 
     gateway._Held(lambda key, at, *_: told.append((key, at))).call("chat.history", {}, 5)
@@ -120,7 +120,7 @@ def test_listening_hears_a_turn_before_any_call(monkeypatch):
     socket = _Socket({})
     started = {"runId": "r1", "stream": "lifecycle", "ts": 1795671692000, "sessionKey": "k"}
     socket.incoming.put(json.dumps({"type": "event", "event": "agent", "payload": started}))
-    monkeypatch.setattr(gateway, "_connect", lambda: socket)
+    monkeypatch.setattr(gateway, "_connect", lambda: (socket, 0))
     told: queue.Queue = queue.Queue()
     gateway.hold(lambda key, at, *_: told.put((key, at)))
 
@@ -138,7 +138,7 @@ def test_a_held_connection_reconnects_after_its_turn_callback_raises(monkeypatch
     started = {"runId": "r1", "stream": "lifecycle", "ts": 1795671692000, "sessionKey": "k"}
     broken.incoming.put(json.dumps({"type": "event", "event": "agent", "payload": started}))
     sockets = [broken, _Socket({"messages": [1]})]
-    monkeypatch.setattr(gateway, "_connect", lambda: sockets.pop(0))
+    monkeypatch.setattr(gateway, "_connect", lambda: (sockets.pop(0), 0))
 
     entered: list[str] = []
 
@@ -166,7 +166,7 @@ def test_an_error_answer_raises():
 
 
 def test_a_held_connection_answers_concurrent_calls_each_with_its_own_reply(monkeypatch):
-    monkeypatch.setattr(gateway, "_connect", lambda: _Socket({"ok": 1}))
+    monkeypatch.setattr(gateway, "_connect", lambda: (_Socket({"ok": 1}), 0))
     held = gateway._Held()
 
     results: list[dict] = []
@@ -230,7 +230,7 @@ def test_a_refusal_on_the_held_connection_is_not_asked_again_by_the_cli(monkeypa
             }
         )
     )
-    monkeypatch.setattr(gateway, "_connect", lambda: socket)
+    monkeypatch.setattr(gateway, "_connect", lambda: (socket, 0))
     monkeypatch.setattr(gateway, "_held", gateway._Held())
     ran = []
     monkeypatch.setattr(gateway.subprocess, "run", lambda argv, **_: ran.append(argv))
@@ -284,3 +284,25 @@ def test_a_refused_handshake_still_falls_back_to_the_cli(monkeypatch, tmp_path):
 
     assert gateway.call("openclaw", "chat.history", {"sessionKey": "k"}, 5) == {"messages": []}
     assert len(ran) == 1
+
+
+def test_a_request_over_the_gateway_s_size_is_not_sent_and_says_so(monkeypatch):
+    socket = _Socket({})
+    monkeypatch.setattr(gateway, "_connect", lambda: (socket, 1024 * 1024))
+    monkeypatch.setattr(gateway, "_held", gateway._Held())
+
+    with pytest.raises(gateway.TooLarge, match="too large: 2.0 MB as sent, .* at most 1 MB"):
+        gateway.call("openclaw", "chat.send", {"message": "x" * 2 * 1024 * 1024}, 5, by_cli=False)
+
+    assert socket.incoming.empty()
+    assert gateway.call("openclaw", "health", {}, 5) == {}
+
+
+def test_a_lost_reply_then_a_smaller_limit_isnt_reported_as_never_sent(monkeypatch):
+    connections = [(_Socket({}, drop=True), 5000), (_Socket({}), 1000)]
+    monkeypatch.setattr(gateway, "_connect", lambda: connections.pop(0))
+
+    with pytest.raises(OSError, match="connection dropped") as raised:
+        gateway._Held().call("chat.send", {"message": "x" * 2000}, 5)
+
+    assert not isinstance(raised.value, gateway.TooLarge)

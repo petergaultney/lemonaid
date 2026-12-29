@@ -37,8 +37,12 @@ class File(ty.Protocol):
     def sent(self, key: str, position: int) -> None:
         """Note that the file goes out as the *position*th of the send *key* names."""
 
+    def lent(self) -> None:
+        """Note that the lemon was told the file's place, to open it there."""
 
-Typed = abc.Callable[[db.Notification, Config, str, abc.Sequence[File]], str]  # why not, or ""
+
+Typed = abc.Callable[[db.Notification, Config, str, abc.Sequence[File], str], str]
+"""Takes the text, the files, and the text that names the files' folder; why not, or ""."""
 
 
 class Press(ty.NamedTuple):

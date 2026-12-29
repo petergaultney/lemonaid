@@ -7,7 +7,15 @@
   // the attachment's folder, named for its id, and its name; only the last list, and only one made
   // wholly of such paths, comes off, so a list someone typed stays their text.
   const attachedPath = /^\/.*\/(\d{8}-\d{6}-[0-9a-f]{8})\/([^/\n]+)$/;
+  // An OpenClaw lemon's list gives the folder once, then each file's place in it.
+  const lent = /(?:^|\n)Attached files, in \/[^\n]*:\n((?:- \d{8}-\d{6}-[0-9a-f]{8}\/[^/\n]+(?:\n|$))+)\s*$/;
   const withoutAttached = text => {
+    const borrowed = text.match(lent);
+    if (borrowed) {
+      const files = borrowed[1].trim().split("\n").map(line => line.slice(2).split("/"));
+      return {text: text.slice(0, borrowed.index).trimEnd(), files: files.map(([id, name]) => ({name, id}))};
+    }
+
     const at = text.search(/Attached files?:(?![\s\S]*Attached files?:)/);
     const listed = at < 0 ? [] : text.slice(at).replace(/^Attached files?:\s*/, "").split(/-\s+(?=\/)/);
     const paths = listed.map(each => each.trim()).filter(Boolean).map(path => path.match(attachedPath));
