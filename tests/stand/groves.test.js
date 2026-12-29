@@ -518,3 +518,16 @@ test("a switch from a lemon's page opens the overview last shown, or the other g
   page("http://work.local:8770/", {local, window: {groveSettings: () => {}}}).show();
   assert.equal(switched(), "/grove");
 });
+
+test("Escape and Backspace close the picker, choosing nothing", async () => {
+  for (const key of ["Escape", "Backspace"]) {
+    const opened = await picker("http://laptop:8770/groups", {"lemonaid-groves": JSON.stringify(GROVES)});
+    let closed = false;
+    opened.sheet.remove = () => { closed = true; };
+
+    opened.press(key);
+
+    assert.ok(closed, key);
+    assert.equal(opened.context.location.href, "http://laptop:8770/groups");
+  }
+});

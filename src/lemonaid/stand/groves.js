@@ -306,7 +306,7 @@
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
     // Enter on the sheet's own Cancel or settings row, reached by Tab, presses that instead.
     const at = e.key === "Enter" ? (e.target?.closest?.("[data-close], [data-settings], a") ? -1 : lit) : letters.indexOf(e.key.toLowerCase());
-    if (e.key === "Escape") close();
+    if (e.key === "Escape" || (plain && e.key === "Backspace")) close();
     else if (plain && choices.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) light(lit + (e.key === "ArrowDown" ? 1 : -1));
     else if (plain && at >= 0 && at < choices.length) { close(); go(choices[at]); }
     else return;
