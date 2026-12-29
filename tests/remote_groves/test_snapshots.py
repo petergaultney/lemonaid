@@ -1,10 +1,12 @@
 import dataclasses
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from lemonaid.grove import from_json
+from lemonaid.grove.source import tree_ids
 from lemonaid.grove.tui import frame, keys
 from lemonaid.grove.window import data
 from lemonaid.remote_groves import connections, find, snapshots
@@ -162,3 +164,24 @@ def test_what_a_stand_says_leaves_the_file_with_the_cookies_untouched(monkeypatc
 
     assert (kept.stat().st_ino, kept.stat().st_mtime_ns) == (was.st_ino, was.st_mtime_ns)
     assert snapshots.read(1002.0)[0].problem == "refused"
+
+
+def test_a_load_whose_tree_ids_couldnt_be_saved_leaves_the_last_copy_until_one_can(monkeypatch):
+    def refused(*_args):
+        raise sqlite3.OperationalError("database is locked")
+
+    connection, there = _saved(monkeypatch), shared.grove(monkeypatch)
+    snapshots.keep(connection, _sent(tree_ids.identified(there)), 1001.0)
+    before = snapshots.read(1001.0)[0].grove
+    assert all(tree.uid for block in before.blocks for tree in block.trees)
+
+    with monkeypatch.context() as failing:
+        failing.setattr(tree_ids, "_record", refused)
+        unsaved = _sent(tree_ids.identified(there))
+    with pytest.raises(ValueError, match="which tree is which"):
+        snapshots.keep(connection, unsaved, 1002.0)
+    assert snapshots.read(1002.0)[0].grove == before
+
+    snapshots.keep(connection, _sent(tree_ids.identified(there)), 1003.0)
+    (after,) = snapshots.read(1003.0)
+    assert (after.problem, after.grove) == ("", before)

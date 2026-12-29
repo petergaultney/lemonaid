@@ -96,7 +96,7 @@ def test_looking_around_returns_to_the_search_and_its_row(pages):
         assert table.has_focus and row == 1
         await _press(pilot, "tab")
         assert isinstance(app.screen, look.LookScreen)
-        await _press(pilot, "g", "escape", "escape")
+        await _press(pilot, "backspace", "escape", "escape")
         assert app.focused is table and table.cursor_row == row and app._search_mode
 
     _run(steps)

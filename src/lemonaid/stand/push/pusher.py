@@ -28,7 +28,7 @@ def _lemons(grove: Grove) -> dict[str, Lemon]:
         for block in grove.blocks
         for tree in block.trees
         for each in tree.lemons
-        if not each.grove
+        if not each.far
     }
 
 

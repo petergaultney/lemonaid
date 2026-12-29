@@ -64,6 +64,9 @@ def _tree(data: abc.Mapping[str, Any], kinds: abc.Mapping[str, Kind]) -> Tree:
         bool(data.get("lead")),
         kinds.get(data.get("kind", ""), CITRUS),
         str(data.get("uid", "")),
+        str(data.get("grove", "")),
+        str(data.get("grove_color", "")),
+        tuple(str(at) for at in data.get("grove_at") or ()),
     )
 
 

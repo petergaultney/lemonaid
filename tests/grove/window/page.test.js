@@ -10,6 +10,7 @@ const withViews = require("./with_views.js");
 const page = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/page.html"), "utf8");
 const keys = fs.readFileSync(path.join(__dirname, "../../../src/lemonaid/grove/window/static/keys.js"), "utf8");
 const {lemonKey} = require("../../../src/lemonaid/grove/window/static/keys.js");
+const {cutLabel, groveEnd, tagParts} = require("../../../src/lemonaid/grove/window/static/layout.js");
 const {groveStatuses} = require("./statuses_stand_in.js");
 const source = name => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
 
@@ -86,7 +87,7 @@ function choosing() {
     menuBeside: target => shown.push(target),
   };
   withViews(context);
-  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
+  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}\n${fromMenu("menuForLemon")}`, context);
   const type = (...ks) => ks.forEach(k => vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context));
   return {context, shown, type};
 }
@@ -242,7 +243,7 @@ test("tab's digits build a block's number, so 1 then 2 chooses in block 12", () 
   };
   context.zoomTo = d => { context.zoomed = d; };
   withViews(context);
-  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
+  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}\n${fromMenu("menuForLemon")}`, context);
 
   for (const k of ["1", "2", "a"]) vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context);
   assert.equal(shown[0].channel, "c:12");
@@ -255,7 +256,7 @@ test("backspace in select mode backs out to where it began, then leaves it", () 
     const context = {selecting: {}, selectFrom: from, zoomed: "2", DATA: {blocks: [{digit: "1"}, {digit: "2"}]}, draw: () => {}};
     context.goTo = d => { context.zoomed = d; };
     withViews(context);
-    vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
+    vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}\n${fromMenu("menuForLemon")}`, context);
     const seen = [];
     for (let i = 0; i < path.length; i++) {
       vm.runInContext("selectKey({key: 'Backspace'})", context);
@@ -274,7 +275,7 @@ test("a block number backed out of with backspace doesn't begin the next one", (
   };
   context.zoomTo = context.goTo = d => { context.zoomed = d; };
   withViews(context);
-  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}`, context);
+  vm.runInContext(`${keys}\n${menuJs.match(/^const farPart = .*$/m)[0]}\n${fromMenu("selectKey")}\n${fromMenu("menuForLemon")}`, context);
 
   for (const k of ["1", "Backspace", "2", "a"]) vm.runInContext(`selectKey({key: ${JSON.stringify(k)}})`, context);
   assert.equal(shown[0].channel, "c:2");
@@ -358,6 +359,27 @@ test("a toast goes after its time, and a newer one gets its own time", () => {
   assert.deepEqual([box.style.display, box.textContent, timers.size], ["block", "Can't jump to bea", 1]);
   timers.get(last)();
   assert.equal(box.style.display, "none");
+
+  context.toast("This device can't open orchard", "stays");
+  assert.deepEqual([box.style.display, timers.size], ["block", 0], "one that stays gets no timer");
+  context.toast("showing ada in herbs", "done");
+  assert.deepEqual([box.className, timers.size], ["done", 1]);
+  context.toast("Can't jump to ada");
+  assert.equal(box.className, "", "a problem is red again");
+});
+
+test("a message stays through a screenshot's keys, and goes at the next other key", () => {
+  const told = [];
+  const context = {
+    toast: text => told.push(text), awayKey: () => true, away: {}, window: {}, dialogOpen: () => false,
+    menuOpen: () => false, helpOpen: () => false, MODIFIERS: ["Shift", "Meta"],
+  };
+  vm.createContext(context);
+  vm.runInContext(source("onKey"), context);
+  for (const [key, metaKey] of [["Meta", true], ["Shift", true], ["4", true], ["Shift", false]]) context.onKey({key, metaKey, preventDefault() {}});
+  assert.deepEqual(told, []);
+  context.onKey({key: "a", metaKey: false, preventDefault() {}});
+  assert.deepEqual(told, [""]);
 });
 
 function listing(more = {}, real = []) {
@@ -368,6 +390,7 @@ function listing(more = {}, real = []) {
     drawTag: (_b, _t, x, y, parts) => painted.push([parts.key + parts.body, "", x, y]), otherPage: (l, x, _right, y) => painted.push(["other page", "", x, y]),
     lemonKey, txt: (text, x, y, color) => painted.push([text, color, x, y]), ...more,
   };
+  context.cutLabel = cutLabel;
   withViews(context);
   vm.runInContext([page.match(/^const rowEnd = .*$/m)[0], page.match(/^const contextColor = .*$/m)[0], ...[...real, "ageText", "listTitle", "titleTxt", "listColumns", "drawList"].map(source)].join("\n"), context);
   const draw = (t, w = 480) => context.drawList({color: ""}, t, 0, 0, w, context.listTitle(t, {key: ` ${t.letter} `, body: ` ${t.label} `}, w / 8));
@@ -501,14 +524,14 @@ test("the browser's back button closes an open tree, then the block, and the pag
 });
 
 for (const loaded of [true, false]) test(`a home key return ${loaded ? "to a restored page" : "before its data arrives"} shows the whole grove and keeps the zoom's history entry as a plain one`, () => {
-  const listeners = {}, stack = [null, {grove: "inside"}], store = {"lemonaid-grove-home": "1"}, calls = [];
+  const listeners = {}, stack = [null, {grove: "inside"}], store = {"lemonaid-grove-home": "1", "lemonaid-grove-zoomed": "6"}, calls = [];
   const history = {
     get state() { return stack[stack.length - 1]; },
     replaceState: s => { stack[stack.length - 1] = s; },
     back: () => calls.push("back"),
   };
   const sessionStorage = {getItem: k => store[k] ?? null, removeItem: k => { delete store[k]; }};
-  const context = {history, sessionStorage, window: {addEventListener: (n, f) => { listeners[n] = f; }}, DATA: loaded ? {} : null, zoomed: "6", openTree: null};
+  const context = {history, sessionStorage, zoomedKey: "lemonaid-grove-zoomed", window: {addEventListener: (n, f) => { listeners[n] = f; }}, DATA: loaded ? {} : null, zoomed: "6", openTree: null};
   context.wholeGrove = () => { context.zoomed = null; calls.push("whole"); };
   context.draw = () => calls.push("draw");
   withViews(context);
@@ -516,7 +539,7 @@ for (const loaded of [true, false]) test(`a home key return ${loaded ? "to a res
   listeners.pageshow();
   assert.deepEqual(calls, loaded ? ["whole", "draw"] : []);
   assert.equal(history.state, null);
-  assert.equal(store["lemonaid-grove-home"], undefined);
+  assert.deepEqual(store, {});
   listeners.pageshow();  // an ordinary restore afterwards leaves the grove as it is
   assert.deepEqual(calls, loaded ? ["whole", "draw"] : []);
 });
@@ -752,7 +775,7 @@ test("a packhouse bay draws lemons of a kind with only one sprite, in the middle
   const tree = {key: "t", label: "ada", letter: "a", lemons: [{}, {}], kind: {fruit: {sprites: [sprite]}}};
   const context = {
     zoomed: null, CW: 8, RH: 16, YS: 2, view: {k: 8}, sx: x => x, sy: y => y, hits: [], groveStatuses: groveStatuses(), ROOF: "", BG: "", FLOOR: "", TEXT: "", TAG: "",
-    ctx: {fillRect: noop}, mix: noop, frame: noop, txtAt: noop, worst: () => "",
+    ctx: {fillRect: noop}, mix: noop, frame: noop, txtAt: noop, cutLabel, worst: () => "",
     drawPixels: (x, y, px, color, flip, shape) => drawn.push({y, h: shape.length * px, shape}),
   };
   withViews(context);
@@ -801,4 +824,24 @@ test("a tree's tag writes its key's status and its name in the ink the config gi
   vm.runInContext(source("drawTag"), context);
   context.drawTag({}, {lemons: [{status: "merge"}]}, 0, 0, {key: " a ", body: " billing "});
   assert.deepEqual(painted.find(([text]) => text === " billing ").slice(1), ["#ffffff", "#1b5e20"]);
+});
+
+test("another grove's name is painted in its color at the end of a tree's title, and outlasts the tree's own name", () => {
+  const t = {letter: "a", label: "a long session name · Orchard", grove: "Orchard", grove_color: "#eba147", grove_ink: "#0b0e13", lemons: [{status: ""}]};
+  const parts = tagParts({digit: "1"}, t, null, false, 20), painted = [];
+  assert.equal(parts.body, " a long se… · Orchard ");
+  const context = {
+    CW: 8, RH: 16, BG: "#000", TEXT: "#e6ebf2", TAG: "#4a5260", PULSE_DEPTH: 0.45, flipped: false, zoomed: null, ctx: {fillRect() {}}, mix: a => a, phase: () => 0,
+    worst: () => "", txt() {}, txtAt: (text, x, _y, color, bg) => painted.push([text, x, color, bg]), groveStatuses: groveStatuses(), groveEnd,
+    window: {groveGroves: {chipOf: t => ({color: t.grove_color, ink: t.grove_ink})}},
+  };
+  vm.createContext(context);
+  vm.runInContext([source("groveChip"), source("drawTag")].join("\n"), context);
+  context.drawTag({}, t, 0, 0, parts);
+  const end = (parts.key + parts.body).length * 8;
+  assert.deepEqual(painted, [["  ", end - 11 * 8, "#e6ebf2", "#4a5260"], [" Orchard ", end - 9 * 8, "#0b0e13", "#eba147"]]);
+
+  painted.length = 0;
+  context.drawTag({}, t, 0, 0, {key: " a ", body: " 1/1 · 40% "});  // the flip key's figures
+  assert.deepEqual(painted, []);
 });

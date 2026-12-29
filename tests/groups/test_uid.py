@@ -5,6 +5,7 @@ import pytest
 from lemonaid.groups import snapshot, store
 from lemonaid.inbox import db
 from lemonaid.inbox.migrations import m038_add_lasting_ids
+from lemonaid.remote_groves import selections
 
 
 @pytest.fixture
@@ -46,3 +47,14 @@ def test_groups_from_before_uids_each_get_one(conn):
     conn.execute("UPDATE lemon_groups SET uid = ''")
     m038_add_lasting_ids.migrate(conn)
     assert len({g.uid for g in store.all_groups(conn)} - {""}) == 2
+
+
+def test_a_group_with_only_another_groves_lemons_is_still_itself_when_made_again(conn):
+    group = store.create(conn, "mint")
+    chosen = selections.Selection("g1", "lemon", "SageWise.tea", "SageWise", group.uid)
+    selections.add(conn, [chosen])
+    assert selections.groups_in_use(conn) == {group.uid}
+    assert store.create(conn, "mint").uid == group.uid
+
+    selections.remove(conn, chosen)
+    assert store.create(conn, "mint").uid != group.uid

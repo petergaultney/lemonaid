@@ -3,7 +3,7 @@
 import typing as ty
 from typing import Any
 
-from . import find, kept, snapshots
+from . import find, kept, selections, snapshots
 
 
 def search(text: str) -> list[dict[str, Any]]:
@@ -47,51 +47,41 @@ def grove(id: str) -> dict[str, Any] | None:
 class Seen(ty.TypedDict):
     """What the page showed when the user chose, by IDs its grove doesn't reuse."""
 
-    chosen: list[str]  # its channel and Lemon-ID
-    selected: list[list[str]]  # the same of each lemon selected
+    chosen: list[str]  # its channel and Lemon-ID, or its tree's or block's first lemon's
     tree: str
     block: str
 
 
-_CHANGED = "that has changed on its grove: look again, then choose"
+_KINDS: tuple[selections.Kind, ...] = ty.get_args(selections.Kind)
 
 
-def _chosen(id: str, seen: Seen) -> tuple[find.Found, list[find.Found]] | None:
+def _chosen(id: str, seen: Seen) -> find.Found | None:
     """What was *seen*, or None when any of it is no longer so."""
     remote = next((r for r in snapshots.read() if r.connection.id == id), None)
-    if remote is None:
+    channel, lemon_id = seen["chosen"]
+    found = find.on_channel(remote, channel) if remote else None
+    if found is None or found.lemon.lemon_id != lemon_id:
         return None
 
-    found = [
-        f
-        for channel, lemon_id in (seen["chosen"], *seen["selected"])
-        if (f := find.on_channel(remote, channel)) and f.lemon.lemon_id == lemon_id
-    ]
-    if len(found) != 1 + len(seen["selected"]):
-        return None
-
-    if (found[0].tree.uid, found[0].block.uid) != (seen["tree"], seen["block"]):
-        return None
-
-    return found[0], found[1:]
+    same = (found.tree.uid, found.block.uid) == (seen["tree"], seen["block"])
+    return found if same else None
 
 
-def offers(id: str, seen: Seen) -> dict[str, Any]:
-    """What can be shown here for what was *seen* of grove *id*, and the groups for it."""
-    if (chosen := _chosen(id, seen)) is None:
-        return {"problem": _CHANGED}
+def offers(id: str, seen: Seen, kind: str) -> dict[str, Any]:
+    """The groups here that what was *seen* of grove *id* can be shown in, or why it can't be."""
+    if (found := _chosen(id, seen)) is None:
+        return {"problem": kept.CHANGED}
+    if kind not in _KINDS:
+        return {"problem": f"can't follow a {kind}"}
 
-    return {
-        "problem": "",
-        "title": f"{chosen[0].said}: keep it here",
-        "offers": [list(offer) for offer in kept.offers(*chosen)],
-        "groups": kept.group_names(),
-    }
+    return {"problem": kept.problem(found, kind), "groups": kept.group_names()}
 
 
-def keep(id: str, seen: Seen, kind: str, group: str) -> str:
-    if (chosen := _chosen(id, seen)) is None:
-        return _CHANGED
+def keep(id: str, seen: Seen, kind: str, group: str) -> dict[str, Any]:
+    """What was *said* of showing it here, and whether that was *done*."""
+    if (found := _chosen(id, seen)) is None:
+        return kept.Chosen(kept.CHANGED)._asdict()
+    if kind not in _KINDS:
+        return kept.Chosen(f"can't follow a {kind}")._asdict()
 
-    offered = next((o.kind for o in kept.offers(*chosen) if o.kind == kind), None)
-    return kept.choose(*chosen, offered, group) if offered else f"can't follow a {kind}"
+    return kept.choose(found, kind, group)._asdict()

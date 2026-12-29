@@ -27,6 +27,15 @@ class Selection:
         return f"{self.grove}:{self.kind}:{self.target}"
 
 
+# The local groups that show something chosen, whether or not its grove answers, so a group with no
+# member of its own is still the one its choices name.
+GROUPS_IN_USE = "SELECT group_uid FROM remote_selections"
+
+
+def groups_in_use(conn: sqlite3.Connection) -> set[str]:
+    return {row["group_uid"] for row in conn.execute(GROUPS_IN_USE)}
+
+
 def listed(conn: sqlite3.Connection) -> list[Selection]:
     """The first chosen first."""
     return [

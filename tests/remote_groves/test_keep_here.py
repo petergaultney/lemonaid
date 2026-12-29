@@ -10,9 +10,12 @@ import pytest
 
 from lemonaid import groups
 from lemonaid.config import load_config
+from lemonaid.grove.draw import canvas as canvases
+from lemonaid.grove.draw import trees
 from lemonaid.grove.layout import state
 from lemonaid.grove.source import inbox_keys, live
 from lemonaid.grove.tui import frame, keys
+from lemonaid.grove.tui.screen import GroveScreen
 from lemonaid.grove.window import data, links
 from lemonaid.inbox import db
 from lemonaid.inbox.tui.app import LemonaidApp
@@ -22,6 +25,7 @@ from lemonaid.remote_groves import (
     cli,
     connections,
     find,
+    keep_dialog,
     kept,
     look,
     opening,
@@ -137,22 +141,46 @@ def _in_inbox(steps):
     asyncio.run(run())
 
 
-def test_two_lemons_found_by_search_are_kept_in_a_new_group_and_leave_the_search_as_it_was():
+def test_a_lemon_and_a_tree_are_chosen_as_in_select_mode_and_the_search_is_left_as_it_was():
     async def steps(app, pilot):
+        async def in_group(*typed):
+            await app.workers.wait_for_complete()
+            await pilot.pause()
+            assert isinstance(app.screen, GroupPickerScreen)
+            await _press(pilot, *typed, "enter")
+            await app.workers.wait_for_complete()
+            assert isinstance(app.screen, look.LookScreen)
+
         await _press(pilot, "slash", *"mint", "enter", "tab")
         assert isinstance(app.screen, look.LookScreen)
-        await _press(pilot, "space", "down", "space", "k", "enter")
-        await app.workers.wait_for_complete()
-        await pilot.pause()
-        assert isinstance(app.screen, GroupPickerScreen)
-        await _press(pilot, *"herbal", "enter")
-        await app.workers.wait_for_complete()
-        assert isinstance(app.screen, look.LookScreen)
+        await _press(pilot, "full_stop", "m", "1", "p")
+        await in_group(*"herbal")
+        await _press(pilot, "2", "dollar_sign", "b", "f")
+        await in_group(*"cellar")
         await _press(pilot, "escape")
         assert app._search_mode and app.focused is app.query_one(ElsewhereTable)
 
     _in_inbox(steps)
-    assert _lemons(_here()) == {"MintLeaf": "herbal", "SageWise": "herbal"}
+    assert _lemons(_here()) == {"SageWise": "herbal", "BeetRoot": "cellar"}
+
+
+def test_a_key_that_chooses_nothing_says_why_and_backspace_steps_out_to_the_whole_grove():
+    async def steps(app, pilot):
+        await _press(pilot, "slash", *"mint", "enter", "tab")
+        shown = app.screen
+        for typed, why in (("z", "no tree z"), ("7", "no block 7"), (".b", "no tree b")):
+            await _press(pilot, *(("full_stop", typed[1]) if len(typed) > 1 else typed))
+            assert app.screen is shown and why in shown._said
+        await _press(pilot, "full_stop", "backspace")
+        assert app.screen is shown
+        await _press(pilot, "number_sign")
+        assert isinstance(app.screen, keep_dialog.MenuScreen)
+        await _press(pilot, "escape", "backspace")
+        assert isinstance(app.screen, GroveScreen)
+        await _press(pilot, "escape")
+        assert app.screen is shown
+
+    _in_inbox(steps)
 
 
 def test_a_lemon_or_a_tree_is_chosen_only_when_its_grove_gives_it_a_lasting_id(says):
@@ -160,10 +188,11 @@ def test_a_lemon_or_a_tree_is_chosen_only_when_its_grove_gives_it_a_lasting_id(s
     (orchard,) = snapshots.read()
     mint, sage = (find.on_channel(orchard, c) for c in ("claude:m1", "codex:m2"))
 
-    assert [bool(o.problem) for o in kept.offers(mint, [])] == [True, False, False]
-    assert "no brief" in kept.choose(mint, [mint, sage], "lemon", "")
+    kinds = ("lemon", "tree", "block")
+    assert [bool(kept.problem(mint, kind)) for kind in kinds] == [True, False, False]
+    assert "no brief" in kept.choose(mint, "lemon", "").said
     assert _lemons(_here()) == {}
-    assert kept.choose(mint, [], "tree", "") == "following mint in no group"
+    assert kept.choose(mint, "tree", "") == ("following mint in no group", True)
     assert set(_lemons(_here()).values()) == {""}
 
 
@@ -192,6 +221,20 @@ def test_its_tree_is_labelled_with_its_grove_even_when_its_main_lemon_was_given_
     assert [spot.label for spot in _here().arrangement.trees.values()] == [f"{MINT.name} · Orchard"]
 
 
+def test_its_grove_is_named_in_that_groves_color_on_the_terminal_grove():
+    _choose(_follow("tree", "uid-mint", "mint"))
+    here, color = _here(), snapshots.read()[0].color
+    ((shown,),) = [block.trees for block in here.blocks]
+    assert (shown.grove, shown.grove_color) == ("Orchard", color)
+
+    canvas = canvases.blank(40, 1)
+    shown = dataclasses.replace(shown, label="a long session name · Orchard")
+    line = trees.short_tag(shown, "a", 24)
+    assert line.rstrip().endswith("… · Orchard")
+    trees.draw_tag(canvas, shown, (line,), 0, 0, (0, 0), 0.0)
+    assert "".join(cell.char for cell in canvas.rows[0] if cell.bg == color) == " Orchard "
+
+
 def test_a_remote_change_leaves_the_local_key_and_the_page_it_opens_alone(says):
     _add("local")
     _choose(_follow("lemon", "SageWise.work", "SageWise", _group("herbal")))
@@ -200,7 +243,11 @@ def test_a_remote_change_leaves_the_local_key_and_the_page_it_opens_alone(says):
     key = keys.names(before.blocks, before.arrangement)[channel]
 
     renamed = dataclasses.replace(SAGE, name="another name")
-    says(block("moved", "4", tree("elsewhere", BEET, renamed)))
+    says(
+        block(
+            "moved", "4", dataclasses.replace(tree("elsewhere", BEET, renamed), uid="uid-elsewhere")
+        )
+    )
     after = _here()
 
     assert keys.names(after.blocks, after.arrangement)[channel] == key
@@ -223,7 +270,8 @@ def test_offline_lemons_keep_their_place_uncounted_and_count_again_once_back(mon
 
 def test_a_follow_whose_tree_is_gone_says_so_until_it_is_removed(says, pages):
     _choose(_follow("tree", "uid-mint", "mint"))
-    says(*_garden(BEET, beet=())[:0], block("herbs", "1", tree("mint", BEET)))
+    later = dataclasses.replace(tree("mint", BEET), uid="uid-later")
+    says(block("herbs", "1", later))
 
     assert _lemons(_here()) == {"the tree mint is gone": ""}
     (gone,) = kept.shown()
@@ -346,50 +394,72 @@ def test_a_local_search_finds_an_embedded_lemon_once():
     assert keys.matches(_here().blocks, "sage") == []
 
 
-def _seen(*selected: str, chosen="claude:m1", block="uid-herbs") -> page.Seen:
+def _seen(chosen="claude:m1", block="uid-herbs") -> page.Seen:
     ids = {"claude:m1": "MintLeaf.work", "codex:m2": "SageWise.work"}
-    return {
-        "chosen": [chosen, ids.get(chosen, "")],
-        "selected": [[c, ids[c]] for c in selected],
-        "tree": "uid-mint",
-        "block": block,
+    return {"chosen": [chosen, ids.get(chosen, "")], "tree": "uid-mint", "block": block}
+
+
+def test_the_page_is_given_the_groups_and_keeps_the_answer():
+    _group("herbal", "claude:left")
+    offered = page.offers(_orchard(), _seen(), "lemon")
+    assert offered == {"problem": "", "groups": ["herbal"]}
+    assert page.keep(_orchard(), _seen(), "lemon", "herbal") == {
+        "said": 'showing MintLeaf in "herbal"',
+        "done": True,
     }
-
-
-def test_the_page_offers_what_the_dialog_does_and_keeps_the_answer():
-    both = _seen("claude:m1", "codex:m2")
-    assert [o[1] for o in page.offers(_orchard(), both)["offers"]] == [
-        "Show current selection (2 lemons)", "Follow this tree", "Follow this block",
-    ]  # fmt: skip
-    assert page.keep(_orchard(), both, "lemon", "herbal") == 'showing 2 lemons in "herbal"'
-    assert set(_lemons(_here()).values()) == {"herbal"}
-    assert page.offers(_orchard(), _seen(chosen="claude:left"))["problem"]
-    assert "can't follow" in page.keep(_orchard(), _seen(), "grove", "")
+    assert _lemons(_here()) == {"MintLeaf": "herbal"}
+    assert page.offers(_orchard(), _seen("claude:left"), "lemon")["problem"]
+    assert "can't follow" in page.offers(_orchard(), _seen(), "grove")["problem"]
+    assert "can't follow" in page.keep(_orchard(), _seen(), "grove", "")["said"]
 
 
 def test_the_page_keeps_nothing_when_what_it_showed_has_changed(says):
     says(*_garden(SAGE, beet=(BEET, MINT)))  # MintLeaf moved to the other tree and block
     for kind in ("tree", "block", "lemon"):
-        assert "has changed" in page.keep(_orchard(), _seen(), kind, "herbal")
-    says(*_garden(MINT))  # SageWise, selected, has gone
-    assert "has changed" in page.keep(_orchard(), _seen("codex:m2"), "lemon", "herbal")
+        assert page.keep(_orchard(), _seen(), kind, "herbal") == {
+            "said": kept.CHANGED,
+            "done": False,
+        }
     says(*_garden(MINT, dataclasses.replace(SAGE, lemon_id="Other.work")))
-    assert "has changed" in page.keep(_orchard(), _seen("codex:m2"), "lemon", "herbal")
+    assert "has changed" in page.keep(_orchard(), _seen("codex:m2"), "lemon", "herbal")["said"]
     assert _lemons(_here()) == {}
     with db.connect() as conn:
         assert groups.store.all_groups(conn) == []
 
 
-def test_the_dialog_keeps_nothing_else_when_a_selected_lemon_has_left(says):
+def test_a_marked_lemon_that_has_left_is_offered_nothing(says):
     async def steps(app, pilot):
-        await _press(pilot, "slash", *"mint", "enter", "tab", "down", "space", "up")
-        says(*_garden(MINT))
+        await _press(pilot, "slash", *"mint", "enter", "tab")
+        says(*_garden(SAGE))
         app.screen._refresh_block()
-        await _press(pilot, "k")
-        assert isinstance(app.screen, look.LookScreen) and "has left" in app.screen._said
+        for key in ("enter", "number_sign", "m"):
+            app.screen._said = ""
+            await _press(pilot, key)
+            assert isinstance(app.screen, look.LookScreen), key
+            assert "has changed" in app.screen._said, key
 
     _in_inbox(steps)
-    assert _lemons(_here()) == {}
+
+
+def test_a_lemon_that_leaves_while_its_group_is_asked_for_is_not_kept_and_makes_no_group(says):
+    async def steps(app, pilot):
+        await _press(pilot, "slash", *"mint", "enter", "tab", "enter", "p")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        says(*_garden(SAGE))
+        await _press(pilot, *"herbal", "enter")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert "has changed" in app.screen._said
+
+    _in_inbox(steps)
+    with db.connect() as conn:
+        assert selections.listed(conn) == [] and groups.store.all_groups(conn) == []
+
+
+def test_a_lemon_of_a_grove_that_stopped_answering_can_still_be_kept():
+    snapshots.lost(connections.listed()[0], "refused", 5000.0)
+    assert "showing MintLeaf" in page.keep(_orchard(), _seen(), "lemon", "")["said"]
 
 
 def test_removing_ends_the_choice_that_was_drawn_though_the_lemon_has_moved(says, pages):
@@ -433,7 +503,7 @@ def test_keeping_and_removing_leave_the_screens_thread_free(monkeypatch):
             await pilot.pause()
 
         app._content.inbox.main.move_cursor(row=1)
-        await _press(pilot, "tab", "k", "enter")
+        await _press(pilot, "tab", "enter", "p")
         await settle()
         await _press(pilot, *"herbal", "enter")
         await settle()
@@ -479,3 +549,28 @@ def test_disconnecting_removes_what_was_chosen_of_it(capsys):
     with db.connect() as conn:
         assert selections.listed(conn) == []
     assert state.load() is not None
+
+
+def test_the_picker_says_where_no_group_is_but_matches_only_group_names():
+    picker = keep_dialog._PullPicker("Which?", [keep_dialog._NO_GROUP, "no group", "pack"])
+    nowhere = (keep_dialog._NO_GROUP, "no group (the packhouse, or block 0)")
+    assert picker._choices("no group") == [nowhere, ("no group", "no group")]
+    assert picker._choices("pack") == [("pack", "pack")]
+
+
+@pytest.mark.parametrize(
+    "keys, said", [([], "in no group"), (["down"], 'in "no group"')], ids=["ungrouped", "a group"]
+)
+def test_a_group_called_no_group_and_no_group_are_chosen_apart(keys, said):
+    _group("no group", "claude:local")
+
+    async def steps(app, pilot):
+        await _press(pilot, "slash", *"mint", "enter", "tab", "enter", "p")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        await _press(pilot, *keys, "enter")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert said in app.screen._said
+
+    _in_inbox(steps)

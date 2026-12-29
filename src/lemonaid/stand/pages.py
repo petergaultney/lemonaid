@@ -80,6 +80,7 @@ def _keys(keys: stand_config.StandConfig, grove: Grove) -> str:
         f"window.groveName = {page.script_json('' if grove.name == Grove.name else grove.name)};\n"
         f"window.groveColor = {page.script_json(grove.color)};\n"
         f"{here.joinpath('groves.js').read_text()}\n"
+        f"{here.joinpath('visit.js').read_text()}\n"
         f"window.groveKeys = {page.script_json(_page_keys(keys))};\n"
         f"{here.joinpath('prefix.js').read_text()}"
     )
@@ -166,6 +167,11 @@ def groups(keys: stand_config.StandConfig, grove: Grove) -> str:
     return _phone(keys, grove, "groups.html", ("bar.js", "find.js", "find_history.js", "swipe.js"))
 
 
+def elsewhere(keys: stand_config.StandConfig, grove: Grove) -> str:
+    """Where a lemon of another grove is opened from a link here."""
+    return _phone(keys, grove, "elsewhere.html")
+
+
 def vaults(keys: stand_config.StandConfig, grove: Grove) -> str:
     return _phone(keys, grove, "vaults.html")
 
@@ -213,6 +219,7 @@ def served(
         "lemon": (lemon(keys, grove, thread_keys).encode(), html),
         "groups": (groups(keys, grove).encode(), html),
         "vaults": (vaults(keys, grove).encode(), html),
+        "elsewhere": (elsewhere(keys, grove).encode(), html),
         "settings": (settings(keys, grove).encode(), html),
         "pair": (
             here.joinpath("pair.html").read_bytes(),

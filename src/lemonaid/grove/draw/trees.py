@@ -6,7 +6,7 @@ from collections import abc
 
 from ..kinds.kind import Kind
 from ..model import Tree
-from . import clumps, colors, crown, hanging, outlines
+from . import clumps, colors, crown, grove_chip, hanging, outlines
 from .canvas import QUADRANTS, Canvas, box, mix, put, text, wide
 from .ground import noise, word_hash
 
@@ -59,6 +59,13 @@ def _leaves(kind: Kind, rx: float, ry: float, seed: int) -> crown.Leaves:
 GROWN = 4.4
 
 
+def short_tag(tree: Tree, letter: str, width: int) -> str:
+    """The one-line tag cut to *width*: the name shortened, down to just the letter."""
+    head = _head(letter, tree.lead, _emoji(tree))
+    room = width - len(head) - 1
+    return (head + grove_chip.cut(tree, room) if room > 0 else head).ljust(width)
+
+
 @functools.lru_cache(maxsize=4096)
 def shape(
     tree: Tree, letter: str, size: float, full_tag: bool = False, tallest: float = GROWN
@@ -86,10 +93,7 @@ def shape(
     )
     width = max(int(rx * 2) + 4, name + (3 if emoji else 0))
     if one_line:
-        whole = f"{_head(letter, tree.lead, emoji)}{tree.label} "
-        tag: tuple[str, ...] = (
-            (whole if len(whole) <= width else whole[: width - 2] + "… ").ljust(width),
-        )
+        tag: tuple[str, ...] = (short_tag(tree, letter, width),)
     else:
         tag = tuple(
             line.ljust(width) for line in _tag_lines(letter, tree.label, tree.lead, emoji, width)
@@ -179,14 +183,6 @@ def whole_tag(tree: Tree, letter: str) -> int:
 def least_tag(tree: Tree, letter: str) -> int:
     """The narrowest tag: its letter, crown and emoji."""
     return len(_head(letter, tree.lead, _emoji(tree)))
-
-
-def short_tag(tree: Tree, letter: str, width: int) -> str:
-    """The one-line tag cut to *width*: the name shortened, down to just the letter."""
-    head = _head(letter, tree.lead, _emoji(tree))
-    room = width - len(head) - 1
-    name = tree.label if len(tree.label) <= room else tree.label[: max(0, room - 1)] + "…"
-    return (head + name if room > 0 else head).ljust(width)
 
 
 def draw(
@@ -289,6 +285,7 @@ def draw_tag(
     tag_fg = colors.on_status(status) if status else colors.TEXT
     for i, line in enumerate(lines):
         text(canvas, x, y + i, line, tag_fg, tag_bg, bold=i == 0)
+        grove_chip.draw(canvas, tree, line, x, y + i, tag_bg)
     # The letter to type, on a cap in the tag's colors swapped, as a packhouse bay's is. An
     # underline would be drawn in the text's color, which some terminals lose against the row below.
     text(canvas, x, y, lines[0][: key + 2], tag_bg, tag_fg, bold=True)

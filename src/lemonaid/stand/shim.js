@@ -47,12 +47,13 @@
   };
   const here = {
     open_link: async url => open(url),
+    open_page: url => window.groveVisit(url),
     jump: async channel => {
       if (native && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) return call("switch", [channel]);
       if (window.groveNote) window.groveNote("jump", {channel});
       const r = await call("jump", [channel]);
       if (r && r.lemon) { window.groveLeaving = true; location.href = `lemon?channel=${encodeURIComponent(r.lemon)}`; return ""; }
-      if (r && r.page) { open(r.page); return ""; }  // a lemon shown from another grove
+      if (r && r.page) return here.open_page(r.page);  // a lemon shown from another grove
       return r;
     },
     // Leaving the grove (Backspace or Escape at the whole grove, Space, q) goes back to the last lemon,

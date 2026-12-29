@@ -5,12 +5,14 @@ import dataclasses
 import pytest
 
 from lemonaid.grove.layout.arrange import Arrangement
+from lemonaid.grove.tui import picking
 from lemonaid.grove.tui.frame import Grove
 from lemonaid.inbox import db
 from lemonaid.remote_groves import embedded, selections
 from lemonaid.remote_groves.connections import Connection
 from lemonaid.remote_groves.selections import Selection
 from lemonaid.remote_groves.snapshots import Remote
+from lemonaid.stand.push import pusher
 from tests.grove.shared import block, lemon, tree
 
 ORCHARD = Connection("g1", "https://orchard:8770", "Orchard")
@@ -133,3 +135,18 @@ def test_choices_are_kept_in_order_moved_removed_and_forgotten(conn):
 
     selections.forget(conn, "g1")
     assert selections.listed(conn) == []
+
+
+def test_what_a_grove_is_called_never_decides_who_may_change_its_lemons():
+    for called in ("Orchard", "", "Meadow"):
+        there = dataclasses.replace(lemon("far:g1:claude:m1", "MintLeaf"), grove=called)
+        here = dataclasses.replace(lemon("claude:m1", "MintLeaf"), grove=called)
+        theirs, own = (
+            dataclasses.replace(tree("mint", each), grove=called) for each in (there, here)
+        )
+
+        assert (theirs.far, own.far) == (True, False)
+        assert picking.refusal("rename", theirs) and not picking.refusal("remove", theirs)
+        assert not picking.refusal("rename", own) and picking.refusal("remove", own)
+        assert not pusher._lemons(Grove((block("herbs", "1", theirs),), None, {}))
+        assert pusher._lemons(Grove((block("herbs", "1", own),), None, {}))

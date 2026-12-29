@@ -1,10 +1,11 @@
 """The packhouse: the lemons in no group, drawn as bays in a building at the grove's middle."""
 
+import dataclasses
 from collections import abc
 
 from ..layout.arrange import Arrangement
 from ..model import Block, Tree
-from . import colors, lemon_list
+from . import colors, grove_chip, lemon_list
 from .canvas import BACKGROUND, DOUBLE, Canvas, box, fill, mix, put, text, wide
 from .plots import View
 
@@ -40,16 +41,11 @@ def _bay(
     shift = 3 if main.emoji else 0
     if main.emoji:
         wide(canvas, x + len(key) + 1, y, main.emoji, colors.TEXT, _FLOOR)
-    text(
-        canvas,
-        x + len(key) + 1 + shift,
-        y,
-        label,
-        colors.TEXT,
-        _FLOOR,
-        bold=True,
-        limit=width - 7 - dots - shift,
-    )
+    at, room = x + len(key) + 1 + shift, width - 7 - dots - shift
+    labeled = dataclasses.replace(tree, label=label)
+    name = grove_chip.cut(labeled, room) if tree.grove else label
+    text(canvas, at, y, name, colors.TEXT, _FLOOR, bold=True, limit=room)
+    grove_chip.draw(canvas, labeled, name, at, y, _FLOOR)
     for i, lemon in enumerate(tree.lemons):
         put(
             canvas,

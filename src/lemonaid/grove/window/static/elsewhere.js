@@ -1,7 +1,8 @@
 // Lemons on the groves this one is connected to: listed under a search of this one, and looked around
 // without leaving it, as a view of its own (views.js): the other grove's data is drawn, and nothing in it
 // can be moved, edited or kept from here. `away` is then freshView's, with {id, name, offline, heard, page,
-// channel, digit, chip, selected}: *channel* is the lemon marked, and *chip* how the top bar's was.
+// channel, digit, chip}: *channel* is the lemon marked, and *chip* how the top bar's was.
+// Its lemons, trees and block are chosen with select mode's keys, each for its own menu (menu.js).
 const elsewherePanel = document.getElementById("elsewhere"), chip = document.getElementById("groves-chip");
 const ELSEWHERE_ROWS = 8, AWAY_REFRESH_MS = 3000;
 
@@ -46,7 +47,7 @@ async function refreshElsewhere() {
   draw();
 }
 
-function openElsewhere(url) { window.pywebview.api.open_link(url); }
+async function openElsewhere(url) { toast(await window.pywebview.api.open_page(url), "stays"); }
 
 // The top bar's chip names the grove shown. A refresh of this grove names it again (groves.js).
 function nameChip() {
@@ -73,8 +74,8 @@ async function lookAt(match) {
   hideCard();
   raised = drag = press = moving = null;  // what the pointer had under it here
   away = {
-    ...freshView(), id: match.grove, channel: match.channel, digit: match.digit, chip: null, edits: false, selected: new Map(),
-    jump: l => l.grove ? toast(`That lemon runs on ${l.grove}: open it from there`) : l.bookmark ? toast("A bookmark is a terminal on that grove's own computer") : openElsewhere(away.page + encodeURIComponent(l.channel)),
+    ...freshView(), id: match.grove, channel: match.channel, digit: match.digit, chip: null, edits: false, selecting: {},
+    jump: l => l.far ? toast(`That lemon runs on ${l.grove || "another grove"}: open it from there`) : l.bookmark ? toast("A bookmark is a terminal on that grove's own computer") : openElsewhere(away.page + encodeURIComponent(l.channel)),
     keepView: () => {}, keptView: () => null, write: async () => "another grove can't be changed from here",
   };
   takeAway(got);
@@ -104,7 +105,6 @@ function awayBlock() {
   goTo(digit);
   raiseMark();
   draw();
-  return digit;
 }
 // The lemons of the block shown, a tree at a time from the back, each {b, t, l}.
 function awayLemons() {
@@ -137,14 +137,7 @@ function lemonBox({b, t, l}) {
   if (l !== t.lemons[0]) return row || label || on[0];
   return label && row ? {...label, h: row.h} : label || on[0];  // the main lemon's row is the label's title
 }
-function drawSelected({x, y, h}) {
-  const w = CW * 2.2;
-  ctx.fillStyle = "#f2d94e"; ctx.fillRect(x - w - 5, y - 1, w, h + 2);
-  ctx.strokeStyle = "#0b0e13"; ctx.lineWidth = 2; ctx.beginPath();
-  ctx.moveTo(x - w * 0.8 - 5, y + h * 0.5); ctx.lineTo(x - w * 0.6 - 5, y + h * 0.75); ctx.lineTo(x - w * 0.2 - 5, y + h * 0.2); ctx.stroke();
-}
 function drawMark() {
-  awayLemons().filter(({l}) => away.selected.has(l.channel)).map(lemonBox).forEach(box => { if (box) drawSelected(box); });
   const at = zoomed && awayAt();
   if (!at) return;
 
@@ -159,6 +152,7 @@ function goHome() {
   clearInterval(away.timer);
   const was = away.chip;
   away = null;
+  typed = "";
   groveStatuses.take(DATA.statuses);
   if (was) [chip.textContent, chip.style.background, chip.style.color] = was;
   flipped = false; layouts = {}; bgKey = "";
@@ -168,20 +162,24 @@ function goHome() {
 
 const awayLine = () => {
   const ago = Math.max(0, Date.now() / 1000 - (away.heard || 0)), age = ago < 3600 ? `${Math.round(ago / 60)}m` : ago < 86400 ? `${Math.round(ago / 3600)}h` : `${Math.round(ago / 86400)}d`;
-  return `Looking at ${away.name}${away.offline ? ` · offline, as it was ${age} ago` : ""} · ${zoomed ? `enter opens the marked lemon's page · arrows choose · space selects${away.selected.size ? ` (${away.selected.size} so far)` : ""} · k keeps or follows it here · g its whole grove` : "a digit or a click opens a block · esc back to the block"} · tab back to ${here.search ? "your search" : "your grove"}${away.offline ? ` · ${away.offline}` : ""}`;
+  return `Looking at ${away.name}${away.offline ? ` · offline, as it was ${age} ago` : ""} · ${zoomed ? "choose as in select mode, or with the arrows and enter, to open, pull in or follow · backspace its whole grove" : "a digit or a click opens a block"} · tab back to ${here.search ? "your search" : "your grove"}${away.offline ? ` · ${away.offline}` : ""}`;
 };
 
-// A key while the page shows another grove: true once it's handled. A block's digit and the other page
-// go on as in this grove; any other key does nothing there, letters too, as `g` may also be a tree's.
+// A key while the page shows another grove: true once it's handled. All but these are select mode's.
 const AWAY_MOVES = {ArrowDown: [1, false], ArrowUp: [-1, false], ArrowRight: [1, true], ArrowLeft: [-1, true]};
 function awayKey(e) {
-  if (e.key === "Tab") goHome();
-  else if (e.key === "Escape" || e.key === "Backspace") { if (openTree) { openTree = null; draw(); } else if (zoomed || !awayBlock()) goHome(); }
-  else if (e.key === "g") { openTree = null; goTo(null); draw(); }
-  else if (zoomed && AWAY_MOVES[e.key]) { moveMark(...AWAY_MOVES[e.key]); draw(); }
-  else if (zoomed && e.key === "Enter") jumpTo(awayAt()?.l);
-  else if (e.key === " ") toggleSelected();
-  else if (e.key === "k") keepHere();
-  else return !/^[0-9]$/.test(e.key) && !isFlipKey(e);
+  if (isFlipKey(e) && e.key.length > 1) return false;  // a letter is a tree's
+
+  const {sigil, comma, letter, partial} = selecting ??= {}, at = zoomed && awayAt();
+  said("");
+  if (e.key === "Tab" || e.key === "Escape") goHome();
+  else if (e.key === "Backspace") {
+    if (sigil || comma || letter || partial) { selecting = {}; typed = ""; draw(); }
+    else if (zoomed) { openTree = null; goTo(null); draw(); }
+    else goHome();
+  }
+  else if (zoomed && AWAY_MOVES[e.key]) { selecting = {}; moveMark(...AWAY_MOVES[e.key]); draw(); }
+  else if (e.key === "Enter") { if (at) menuForLemon(at.b, at.t, at.l); }
+  else selectKey(e);
   return true;
 }

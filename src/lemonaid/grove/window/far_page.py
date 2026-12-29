@@ -15,7 +15,7 @@ from PyObjCTools import AppHelper
 from webview.platforms import cocoa
 
 from ...log import get_logger
-from ...remote_groves import connections
+from ...remote_groves import connections, snapshots
 from ...remote_groves.connections import Connection
 from ...stand.pairing import gate
 from . import far_trust, links, native
@@ -77,8 +77,8 @@ class _Delegate(cocoa.BrowserView.BrowserDelegate):
 
         why = "its certificate can't be trusted" if self.refused else error.localizedDescription()
         self.refused = False
-        _log.warning("no page from %s: %s", self.connection.name, why)
-        said = html.escape(f"{self.connection.name} can't be shown: {why}")
+        _log.warning("no page from %s: %s", snapshots.name(self.connection), why)
+        said = html.escape(f"{snapshots.name(self.connection)} can't be shown: {why}")
         webview.loadHTMLString_baseURL_(
             f"<p style='font: 16px system-ui; margin: 3em'>{said}", None
         )
@@ -153,7 +153,7 @@ class Pages:
 
         cocoa.BrowserView.WebKitHost = _FreshHost
         window = webview.create_window(
-            f"lemon on {connection.name}",
+            f"lemon on {snapshots.name(connection)}",
             html="",
             js_api=links.LinkApi(),
             width=1000,

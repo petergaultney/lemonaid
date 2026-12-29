@@ -218,7 +218,7 @@ window.groveNoteReader = ({pane, reader, call, channel, toBrief, toChat, onChat}
   const open = async (found, said = "") => {
     if (!from) {
       from = {chat: onChat(), top: pane.scrollTop, entry: `${Date.now()}`};
-      history.pushState({lemonaidNote: from.entry}, "");
+      history.pushState({...history.state, lemonaidNote: from.entry}, "");  // a reload here still knows how the page was reached (visit.js, up.js)
     }
     pane.classList.add("reading");
     reader.hidden = false;

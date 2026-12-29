@@ -63,31 +63,41 @@ def _lemon(each: Shown) -> Lemon:
 
 
 def _tree(each: Shown) -> tuple[str, str]:
-    """The key and label of the tree it stands on here: one for each tree followed, there or in a
+    """The key, and the label but for its grove, of the tree it stands on here: one for each tree followed, there or in a
     followed block, and one of its own for each lemon kept, whose key here then stays the same
     whatever tree it moves to there."""
     if isinstance(each, Gone):
         return (
             opening.channel(each.by.grove, f"{each.by.kind}:{each.by.target}"),
-            f"{each.by.label} · {each.remote.name}",
+            each.by.label,
         )
 
     tree, remote = each.found.tree, each.found.remote
     if each.by.kind == "lemon":
         kept = opening.channel(remote.connection.id, f"lemon:{each.by.target}")
-        return kept, f"{each.found.lemon.name} · {remote.name}"
+        return kept, each.found.lemon.name
 
     key = opening.channel(remote.connection.id, f"tree:{tree.uid or tree.key}")
-    return key, f"{tree.label} · {remote.name}"
+    return key, tree.label
 
 
 def _trees(chosen: abc.Iterable[Shown]) -> tuple[Tree, ...]:
-    standing: dict[tuple[str, str], list[Lemon]] = {}
+    standing: dict[tuple[str, str, str, str, tuple[str, ...]], list[Lemon]] = {}
     for each in chosen:
-        standing.setdefault(_tree(each), []).append(_lemon(each))
+        remote = each.remote if isinstance(each, Gone) else each.found.remote
+        of = (remote.name, remote.color, remote.connection.addresses)
+        standing.setdefault((*_tree(each), *of), []).append(_lemon(each))
     return tuple(
-        Tree(key, label, attention.of_tree(lemons), False)
-        for (key, label), lemons in standing.items()
+        Tree(
+            key,
+            f"{own} · {grove}",
+            attention.of_tree(lemons),
+            False,
+            grove=grove,
+            grove_color=color,
+            grove_at=addresses,
+        )
+        for (key, own, grove, color, addresses), lemons in standing.items()
     )
 
 

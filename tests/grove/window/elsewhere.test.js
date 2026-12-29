@@ -23,24 +23,25 @@ const match = {grove: "g1", groveName: "Orchard", offline: "", digit: "1", key: 
 function searching() {
   const did = [], answers = {search: async () => [], remote_search: async () => [match], remote_grove: async () => ({name: "Orchard", offline: "", heard: 0, page: "https://orchard/lemon?channel=", data: grove("orchard", lemon("c:1", "one"), lemon("c:2", "two"))})};
   const element = {textContent: "maple", style: {}, innerHTML: "", querySelector: () => ({addEventListener() {}}), querySelectorAll: () => []};
+  const menus = {};
   const context = {
     module: undefined, console, performance, setInterval: () => 1, clearInterval: () => {}, did,
-    document: {getElementById: () => element, body: {classList: {toggle() {}}}},
-    DATA: grove("oak", lemon("h:1", "local")), view: {x: 5, y: 6, k: 7}, zoomed: "2", pending: null, selecting: null, typed: "", flipped: false, openTree: null,
+    document: {getElementById: id => (menus[id] ??= id === "menu" || id === "dialog" || id === "msg" || id === "help" ? {style: {}, contains: () => false, querySelectorAll: () => [], textContent: ""} : element), addEventListener() {}, body: {classList: {toggle() {}}}},
+    DATA: grove("oak", lemon("h:1", "local")), view: {x: 5, y: 6, k: 7}, zoomed: "2", openTree: null, pending: null, selecting: null, typed: "", flipped: false,
     layouts: {}, bgKey: "", searchAsked: 0, jumps: 0, drag: null, moving: null, menuTarget: null,
     search: {text: "t", found: [{digit: "1"}], elsewhere: [match], chosen: 1},
-    draw: () => {}, hideCard: () => {}, wholeGrove: () => {}, toast: text => { if (text) did.push(text); }, escaped: s => String(s), said: () => {}, status: () => {},
+    draw: () => {}, hideCard: () => {}, wholeGrove: () => {}, toast: text => { if (text) did.push(text); }, escaped: s => String(s), status: () => {}, cv: {getBoundingClientRect: () => ({left: 0, top: 0}), addEventListener: () => {}}, innerWidth: 900, innerHeight: 900,
     isFlipKey: () => false, raised: null, hits: [], goTo: d => { context.zoomed = d; context.view = {x: 0, y: 0, k: 1}; }, zoomTo: d => context.goTo(d),
     groveStatuses: {take: statuses => { context.statuses = statuses; }, text: () => ""},
     window: {pywebview: {api: {
-      open_link: url => did.push(url), search: (...args) => answers.search(...args), remote_search: (...args) => answers.remote_search(...args),
+      open_page: async url => { did.push(url); return ""; }, search: (...args) => answers.search(...args), remote_search: (...args) => answers.remote_search(...args),
       remote_grove: (...args) => answers.remote_grove(...args), jump: async channel => { did.push(`jump ${channel}`); return ""; },
     }}},
   };
   withViews(context);
   const names = ["focused", "searchKey", "askForMatches", "jumpTo", "jumpHere", "keepView", "keepOwnView", "takeData"];
-  vm.runInContext(`${read("keys.js")}\n${read("elsewhere.js")}\n${names.map(source).join("\n")}\n${page.match(/window\.groveData = async[^]*?\n\};/)[0]}`, context);
-  const type = async (...keys) => { for (const key of keys) { vm.runInContext(`away ? awayKey({key: ${JSON.stringify(key)}}) : searchKey({key: ${JSON.stringify(key)}})`, context); await settled(); } };
+  vm.runInContext(`${read("keys.js")}\n${read("elsewhere.js")}\n${read("menu.js")}\n${read("keep.js")}\n${names.map(source).join("\n")}\n${page.match(/window\.groveData = async[^]*?\n\};/)[0]}`, context);
+  const type = async (...keys) => { for (const key of keys) { vm.runInContext(`menuOpen() ? menuKey({key: ${JSON.stringify(key)}}) : away ? awayKey({key: ${JSON.stringify(key)}}) : searchKey({key: ${JSON.stringify(key)}})`, context); await settled(); } };
   return {context, did, type, answers};
 }
 
@@ -68,12 +69,10 @@ test("tab shows the match's block with it marked, g its grove, and coming back r
   await type("Tab");
   assert.deepEqual([context.away.name, chip.textContent], ["Orchard", "Orchard"]);
   assert.deepEqual([context.openTree, context.zoomed, context.away.channel, context.raised], [null, "1", "c:2", "1/orchard-tree"]);
-  await type("g");
+  await type("Backspace");
   assert.equal(context.zoomed, null);
   await type("Escape");
-  assert.deepEqual([context.zoomed, context.away.channel], ["1", "c:2"]);
-  await type("Escape");
-  assert.equal(context.away, null);
+  assert.deepEqual([context.away, context.selecting], [null, null]);
   assert.deepEqual([context.DATA, context.view, context.search, context.zoomed], [DATA, view, search, "2"]);
   assert.deepEqual([[...context.statuses], chip.textContent], [["oak"], "maple"]);
 });
@@ -88,10 +87,9 @@ test("the arrows move the mark through every tree of the block and round again",
 test("another block zoomed to has its first lemon marked", async () => {
   const {context, type} = searching();
 
-  await type("Tab", "g");
-  context.zoomed = "2";
+  await type("Tab", "2");
   vm.runInContext("drawElsewhere()", context);
-  assert.equal(context.away.channel, "c:4");
+  assert.deepEqual([context.zoomed, context.away.channel], ["2", "c:4"]);
 });
 
 test("a marked lemon that has gone leaves none marked for enter to open", async () => {
@@ -102,14 +100,14 @@ test("a marked lemon that has gone leaves none marked for enter to open", async 
   vm.runInContext("drawElsewhere()", context);
   await type("Enter");
   assert.deepEqual(did, []);
-  await type("ArrowUp", "Enter");
+  await type("ArrowUp", "Enter", "o");
   assert.deepEqual(did, ["https://orchard/lemon?channel=c%3A3"]);
 });
 
 test("escape goes back to the search from a grove whose block has gone", async () => {
   const {context, type, answers} = searching();
 
-  await type("Tab", "g");
+  await type("Tab");
   answers.remote_grove = async () => ({name: "Orchard", offline: "", heard: 0, page: "", data: {...grove("orchard"), blocks: []}});
   await vm.runInContext("refreshAway()", context);
   await type("Escape");
@@ -129,16 +127,40 @@ test("the mark is on the lemon's own row, and on the title for a tree's first", 
 test("a lemon chosen on the other grove opens that grove's page for it", async () => {
   const {did, type} = searching();
 
-  await type("Tab", "ArrowUp", "Enter");
+  await type("Tab", "ArrowUp", "Enter", "Enter");
   assert.deepEqual(did, ["https://orchard/lemon?channel=c%3A1"]);
 });
 
-test("keys that search, edit or arrange do nothing while another grove shows", async () => {
+test("keys that search or arrange here choose nothing there, and the choosing goes on", async () => {
   const {context, type} = searching();
 
   await type("Tab");
-  for (const key of ["/", "S", "T", "\\", "q", "a", "."]) assert.equal(vm.runInContext(`awayKey({key: ${JSON.stringify(key)}})`, context), true, key);
-  assert.equal(vm.runInContext("awayKey({key: '2'})", context), false);  // a block's digit, which zooms to it
+  for (const key of ["/", "S", "T", "\\", "q", " ", "k"]) {
+    await type(key);
+    assert.deepEqual([context.zoomed, {...context.selecting}, vm.runInContext("menuOpen()", context)], ["1", {}, false], key);
+  }
+});
+
+test("a letter, a place, a whole tree or the block opens the menu for what it chose, and marks it", async () => {
+  const {context, type} = searching(), offered = () => vm.runInContext("menuItems.map(([action]) => action).join()", context);
+
+  for (const [keys, marked, menu] of [[["g"], "c:3", "open,lemon"], [[".", "a", "1"], "c:2", "open,lemon"], [["$", "g"], "c:2", "tree"], [["#"], "c:2", "block"]]) {
+    await type("Tab", ...keys);
+    assert.deepEqual([context.away.channel, offered()], [marked, menu], keys.join(""));
+    await type("Escape", "Escape");
+  }
+  assert.equal(context.away, null);
+});
+
+test("backspace takes back a key half typed before it steps out to the whole grove, then home", async () => {
+  const {context, type} = searching();
+
+  await type("Tab", ".", "Backspace");
+  assert.deepEqual([context.zoomed, {...context.selecting}], ["1", {}]);
+  await type("Backspace");
+  assert.deepEqual([context.zoomed, context.away.name], [null, "Orchard"]);
+  await type("Backspace");
+  assert.equal(context.away, null);
 });
 
 test("a grove that answers after the search moved on isn't shown", async () => {
@@ -251,46 +273,38 @@ test("this grove's refreshes reach its own view while another shows, which write
   assert.notEqual(view, context.view);  // refitted for the block's new number, not the other grove's
 });
 
-// keep.js and menu.js over the same page, with the dialog's rows answered by *answers*.
+// The same, with the group asked for answered by *answers*.
 function keeping() {
-  const page = searching(), {context} = page, asked = [];
-  Object.assign(context, {toasts: page.did, asked, answers: []});
-  vm.runInContext(read("keep.js"), context);
-  vm.runInContext("askFor = (title, items, typed, done) => { asked.push([title, items.map(i => i[1])]); done(answers.shift()); };", context);
-  const api = context.window.pywebview.api, kept = [];
-  api.remote_offers = async () => ({problem: "", title: "two on Orchard: keep it here", offers: [["lemon", "Show current selection", ""], ["tree", "Follow this tree", ""]], groups: ["herbs"]});
-  api.remote_keep = async (...args) => { kept.push(JSON.parse(JSON.stringify(args))); return "showing them"; };
+  const page = searching(), {context} = page, asked = [], kept = [];
+  Object.assign(context, {asked, answers: []});
+  vm.runInContext("askGroup = (names, done) => { asked.push(names); done(answers.shift()); };", context);
+  const api = context.window.pywebview.api;
+  api.remote_offers = async () => ({problem: "", groups: ["herbs"]});
+  api.remote_keep = async (...args) => { kept.push(JSON.parse(JSON.stringify(args))); return {said: "showing it", done: true}; };
   return {...page, asked, kept};
 }
 
-test("space selects lemons and k keeps them in the group chosen, without leaving their block", async () => {
-  const {context, did, type, kept, asked} = keeping();
-  context.answers.push("lemon", "herbs");
+test("a lemon is pulled in, and a tree or block followed, in the group chosen, without leaving the block", async () => {
+  const {context, did, type, kept, asked} = keeping(), seen = {chosen: ["c:1", "one.work"], tree: "uid-t", block: "uid-b"};
+  context.answers.push("herbs", "\0no group", "no group");
 
-  await type("Tab", " ", "ArrowUp", " ", "k");
-  assert.deepEqual(kept, [["g1", {chosen: ["c:1", "one.work"], selected: [["c:2", "two.work"], ["c:1", "one.work"]], tree: "uid-t", block: "uid-b"}, "lemon", "herbs"]]);
-  assert.deepEqual([...asked[1][1]], ["no group", "herbs"]);
-  assert.deepEqual(did, ["showing them"]);
-  assert.equal(context.zoomed, "1");
-  await type(" ");
-  assert.deepEqual([...context.away.selected.keys()], ["c:2"]);
-});
-
-test("no group is kept as none, and a follow needs no selection", async () => {
-  const {context, type, kept} = keeping();
-  context.answers.push("tree", "no group");
-
-  await type("Tab", "k");
-  assert.deepEqual(kept, [["g1", {chosen: ["c:2", "two.work"], selected: [], tree: "uid-t", block: "uid-b"}, "tree", ""]]);
+  await type("Tab", "a", "p", "$", "a", "f", "#", "f");
+  assert.deepEqual(kept, [["g1", seen, "lemon", "herbs"], ["g1", seen, "tree", ""], ["g1", seen, "block", "no group"]]);
+  assert.deepEqual([...asked[0]], ["\0no group", "herbs"]);
+  assert.deepEqual([did.length, did[0], context.zoomed], [3, "showing it", "1"]);
 });
 
 test("typing narrows the groups and offers a new one unless a group is called exactly that", () => {
-  const {context} = keeping(), items = [["no group", "no group", ""], ["herbs", "herbs", ""]];
-  const choices = text => JSON.parse(JSON.stringify(context.keepChoices(items, text))).map(([value]) => value);
+  const {context} = keeping();
+  const choices = text => JSON.parse(JSON.stringify(context.groupChoices(["\0no group", "herbs"], text))).map(([value]) => value);
 
-  assert.deepEqual(choices(""), ["no group", "herbs"]);
+  assert.deepEqual(choices(""), ["\0no group", "herbs"]);
+  assert.equal(context.groupChoices(["\0no group"], "")[0][1], "no group (the packhouse, or block 0)");
+  assert.deepEqual(choices("pack"), ["pack"], "only the name is matched, not where it says no group is");
   assert.deepEqual(choices("her"), ["herbs", "her"]);
   assert.deepEqual(choices("herbs"), ["herbs"]);
+  const same = context.groupChoices(["\0no group", "no group"], "no group");
+  assert.deepEqual(JSON.parse(JSON.stringify(same)), [["\0no group", "no group (the packhouse, or block 0)"], ["no group", "no group"]], "a group may be called that");
 });
 
 test("a lemon shown here is looked around with no search, and coming back leaves none", async () => {
@@ -307,18 +321,17 @@ test("a lemon shown here is looked around with no search, and coming back leaves
   assert.deepEqual(did, ["Orchard no longer has it"]);
 });
 
-test("what no longer matches its grove is said, and the selection starts over", async () => {
+test("what no longer matches its grove is said, and nothing is kept", async () => {
   const {context, did, type, kept} = keeping();
   context.window.pywebview.api.remote_offers = async () => ({problem: "that has changed"});
 
-  await type("Tab", " ", "k");
-  assert.deepEqual([did, kept, context.away.selected.size], [["that has changed"], [], 0]);
+  await type("Tab", "a", "p");
+  assert.deepEqual([did, kept], [["that has changed"], []]);
 });
 
 test("removing names the choices the lemons were drawn by when the menu opened", () => {
-  const {context} = keeping(), menu = read("menu.js");
-  vm.runInContext(menu.slice(menu.indexOf("const farPart"), menu.indexOf("// A block's menu has")), context);
-  const lemons = ["g1:tree:t", "g1:tree:t", "g1:block:b"].map(shown_by => ({channel: "far:g1:c", name: "x", grove: "Orchard", shown_by}));
+  const {context} = keeping();
+  const lemons = ["g1:tree:t", "g1:tree:t", "g1:block:b"].map(shown_by => ({channel: "far:g1:c", name: "x", far: true, grove: "Orchard", shown_by}));
   const block = {digit: "1", group: "oak"}, tree = {key: "k", letter: "a", label: "l", lemons};
 
   assert.equal(context.editTarget({block, tree}).shownBy, "g1:tree:t\ng1:block:b");

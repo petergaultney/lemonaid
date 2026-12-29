@@ -394,7 +394,7 @@ class GroveScreen(ModalScreen[str]):
     def _go(self, channel: str) -> None:
         """Leave for a lemon of this grove, or open the page of one shown from another."""
         far = any(
-            lemon.grove and lemon.channel == channel
+            lemon.far and lemon.channel == channel
             for block in self._grove.blocks
             for tree in block.trees
             for lemon in tree.lemons

@@ -14,7 +14,7 @@ const carried = (...groves) => `#groves=${encodeURIComponent(JSON.stringify(grov
 const HOME = {name: "home", url: "http://home-server:8770/"};
 
 // The page at *href*, where an earlier hop kept *hopped*, in a desktop window showing *shows*.
-async function page(href, {hopped = "", shows = null, paired = false} = {}) {
+async function page(href, {hopped = "", shows = null, paired = false, takes = false} = {}) {
   const url = new URL(href);
   const kept = hopped ? {[HOP]: hopped} : {};
   const sent = [], shown = [], keys = [], went = [];
@@ -23,15 +23,15 @@ async function page(href, {hopped = "", shows = null, paired = false} = {}) {
     said: {}, code: {}, form: {addEventListener: () => {}},
   };
   const context = {
-    URL, JSON, String, Number, Date, encodeURIComponent, decodeURIComponent,
-    location: {href, host: url.host, pathname: url.pathname, hash: url.hash, replace: to => went.push(to)},
+    URL, URLSearchParams, JSON, String, Number, Date, encodeURIComponent, decodeURIComponent,
+    location: {href, host: url.host, pathname: url.pathname, search: url.search, hash: url.hash, replace: to => went.push(to)},
     history: {replaceState: () => {}},
     sessionStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }},
     fetch: async (to, {body}) => {
       if (to === "/api/named") return {ok: paired, status: paired ? 200 : 401};
 
       sent.push(JSON.parse(body).code);
-      return {ok: false, status: 403};
+      return takes ? {ok: true} : {ok: false, status: 403};
     },
     document: {
       getElementById: id => elements[id],
@@ -141,4 +141,26 @@ test("the pairing page keeps the overview the switch was after, going on or back
 
   assert.deepEqual(paired.went, ["/grove"]);
   assert.equal(unpaired.context.location.href, `${HOME.url}grove`);
+});
+
+test("pairing goes on to the lemon asked for, and only ever to a lemon's page here", async () => {
+  for (const [asked, to] of [["codex:m2", "/lemon?channel=codex%3Am2"], ["//evil.example/&x=1", "/lemon?channel=%2F%2Fevil.example%2F%26x%3D1"]]) {
+    const href = `http://laptop.local:8770/pair?channel=${encodeURIComponent(asked)}`;
+    const typed = await page(href, {takes: true, hopped: carried({...HOME, view: "grove"})});
+    await vm.runInContext('pair("BCDF-GHJK")', typed.context);
+
+    assert.deepEqual(typed.went, [to]);
+    assert.deepEqual((await page(href, {paired: true})).went, [to]);
+  }
+});
+
+test("a visit that has to pair first keeps its mark, and the way back when it brought the list", async () => {
+  for (const mark of ["#visit", `#visit&${carried(HOME).slice(1)}`]) {
+    const {context, kept} = await page(`http://laptop.local:8770/pair?channel=c${mark}`);
+    assert.equal(kept[HOP], mark, "not taken for a code");
+    assert.equal(context.location.hash === mark, true);
+  }
+  const listed = await page("http://laptop.local:8770/pair?channel=c", {hopped: `#visit&${carried(HOME).slice(1)}`});
+  listed.escape();
+  assert.deepEqual(labels(listed.buttons), ["Back to home"]);
 });

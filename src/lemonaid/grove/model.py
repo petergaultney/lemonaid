@@ -5,6 +5,8 @@ import dataclasses
 from .kinds.citrus import CITRUS
 from .kinds.kind import Kind
 
+FAR = "far:"  # starts the channel here of a connected grove's lemon (`remote_groves.opening`)
+
 
 @dataclasses.dataclass(frozen=True)
 class Lemon:
@@ -40,10 +42,15 @@ class Lemon:
     parent: str = ""  # the channel of its nearest live ancestor, or ""
     bookmark: bool = False  # a terminal `lemonaid mark` named, where no lemon runs
     lemon_id: str = ""  # the whole Lemon-ID, or "" without a brief
-    grove: str = ""  # the connected grove it runs on, or "" for one of this grove's own
+    grove: str = ""  # what to call the connected grove it runs on; `far` says whether it does
     offline: bool = False  # that grove doesn't answer, so this is how the lemon last was
     shown_by: str = ""  # the `remote_groves.selections.Selection.id` that puts it here, or ""
     party: str = ""  # who an `outside` status waits on, as its brief names them
+
+    @property
+    def far(self) -> bool:
+        """Whether it runs on a connected grove, which alone may change it or tell of its news."""
+        return self.channel.startswith(FAR)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,10 +61,23 @@ class Tree:
     lead: bool  # holds the group's lead
     kind: Kind = CITRUS
     uid: str = ""  # what another machine follows it by: see `source.tree_ids`
+    grove: str = (
+        ""  # what to call the connected grove its lemons run on, which ends its label (`grove_end`)
+    )
+    grove_color: str = ""
+    grove_at: tuple[str, ...] = ()  # its addresses, by which a browser knows the color it gave it
 
     @property
     def born(self) -> float:
         return min(lemon.born for lemon in self.lemons)
+
+    @property
+    def far(self) -> bool:
+        return any(lemon.far for lemon in self.lemons)
+
+    @property
+    def grove_end(self) -> str:
+        return f" · {self.grove}" if self.grove else ""
 
 
 LOOSE = "loose"  # the `uid` of the block for lemons in no group

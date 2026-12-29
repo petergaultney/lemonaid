@@ -65,7 +65,7 @@ def _at(url: str, address: str) -> str:
 
 
 def _chosen(served: dict, home: bool) -> dict:
-    """The server to pair with: the first, or with *home* the one on the home network."""
+    """The server to pair with: the first, or with *home* the one on the local network."""
     if not home:
         return served
 
@@ -86,7 +86,7 @@ def _cmd_pair(args: argparse.Namespace) -> None:
     if not url and kept.get("second"):
         sys.exit(
             "Pass --url with the address browsers reach the first server at, or --lan to pair with"
-            " the one on the home network"
+            " the one on the local network"
         )
     if not url:
         sys.exit(
@@ -181,7 +181,7 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     pair.add_argument(
         "--lan",
         action="store_true",
-        help="pair with the home-network server, on a machine that runs it as a second one",
+        help="pair with the local-network server, on a machine that runs it as a second one",
     )
     pair.add_argument(
         "--new-home",

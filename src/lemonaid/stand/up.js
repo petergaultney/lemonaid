@@ -1,7 +1,7 @@
 // On a phone, the browser's back from a lemon's page goes to its group's list, so another lemon of
 // the group is one back-press away however the page was opened. A page opened from the groups
 // (which flag it, `VIA`) already has them beneath it; one opened any other way (a notification, a
-// link) gets the groups put beneath it. The desktop browser's lemon page goes back to the grove, as before.
+// link) gets the groups put beneath it, but for one visited from another grove, whose page is beneath it. The desktop browser's lemon page goes back to the grove, as before.
 (() => {
   const KEPT = "lemonaid-groups", OPEN = "lemonaid-group";  // groups.html's
   const named = b => b.group || b.home || "packhouse";
@@ -16,7 +16,7 @@
   try { viaList = sessionStorage.getItem(VIA) !== null; sessionStorage.removeItem(VIA); } catch {}
   if (viaList) history.replaceState({lemonGroup: "on"}, "");
 
-  if (!phone || fromGrove || viaList || (history.state && history.state.lemonGroup)) return;
+  if (!phone || window.groveVisited || fromGrove || viaList || (history.state && history.state.lemonGroup)) return;
 
   // The group of this lemon: the one last open in this tab if it holds the lemon, else the first
   // that does, else the one last open; with none known, the list of groups.

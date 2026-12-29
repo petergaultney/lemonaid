@@ -7,7 +7,6 @@ server itself, which switches the terminal as the local window does. Each page h
 over its own open stream (`changes.py`), where the window has Python push it.
 """
 
-import dataclasses
 import functools
 import hashlib
 import http.server
@@ -28,6 +27,7 @@ from ..log import get_logger
 from ..pages import sandbox, serving, wake
 from ..pages.comments import readers
 from ..pages.comments import web as comments
+from ..remote_groves import opening
 from . import (
     attachment_serving,
     attachments,
@@ -155,7 +155,7 @@ def _handler(
                     self._set_cookie = (
                         gate.hopped_cookie(let_in.secure, keep=False) if hopped else ""
                     )
-                    self._redirect("/pair")
+                    self._redirect(gate.pairing_page(path, urllib.parse.urlsplit(self.path).query))
                 else:
                     self.close_connection = True  # a call's body is left unread
                     self._send(401, b"pair this browser with `lemonaid stand pair`", "text/plain")
@@ -210,6 +210,12 @@ def _handler(
 
             if not path and pages.for_phone(self.headers.get("User-Agent", "")):
                 self._redirect("groups")
+                return
+
+            asked = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            channel = asked.get("channel", [""])[0]
+            if path == "lemon" and opening.is_far(channel):
+                self._redirect(f"elsewhere?{urllib.parse.urlencode({'channel': channel})}")
                 return
 
             found = served.get(path or "grove")
@@ -361,7 +367,7 @@ def _reload(
                     keys.of_threads(shared.config.tui.keybindings),
                 )
             )
-        seen.saw(data.shown(shared.grove) | {"named": dataclasses.asdict(named)})
+        seen.saw(data.shown(shared.grove) | grove_name.said(named))
         told.saw(shared.grove)
     except Exception:  # a refresh thread's top: log it and keep the last grove
         _log.exception("can't load the grove")

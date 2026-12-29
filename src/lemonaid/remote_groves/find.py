@@ -79,3 +79,15 @@ def on_channel(remote: Remote, channel: str) -> Found | None:
         ),
         None,
     )
+
+
+def again(remotes: abc.Iterable[Remote], found: Found) -> Found | None:
+    """*found* as its grove now has it, or None when it has gone, moved to another tree or block, or
+    another lemon has its channel."""
+    remote = next((r for r in remotes if r.connection.id == found.remote.connection.id), None)
+    now = on_channel(remote, found.lemon.channel) if remote else None
+    return now if now and _ids(now) == _ids(found) else None
+
+
+def _ids(found: Found) -> tuple[str, str, str]:
+    return found.lemon.lemon_id, found.tree.uid, found.block.uid

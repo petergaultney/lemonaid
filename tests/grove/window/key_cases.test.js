@@ -28,7 +28,7 @@ function grove(selecting) {
   };
   context.zoomTo = digit => { if (blocks.some(b => b.digit === digit)) context.zoomed = digit; };
   withViews(context);
-  vm.runInContext([keys, source(page, "treeStep"), source(page, "onKey"), menu.match(/^const farPart = .*$/m)[0], source(menu, "selectKey")].join("\n"), context);
+  vm.runInContext([keys, source(page, "treeStep"), source(page, "onKey"), menu.match(/^const farPart = .*$/m)[0], source(menu, "selectKey"), source(menu, "menuForLemon")].join("\n"), context);
   const type = typed => typed.forEach(key => vm.runInContext(`onKey({key: ${JSON.stringify(key)}, preventDefault() {}})`, context));
   return {context, jumped, chosen, type};
 }

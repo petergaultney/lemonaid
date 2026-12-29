@@ -25,15 +25,23 @@
     return [...pinned, ...places];
   };
 
+  // The grove another grove's lemon runs on, in its color; "" for one of this grove's own.
+  const chip = l => {
+    if (!l.grove) return "";
+
+    const {color, ink} = window.groveGroves.chipOf(l);
+    return `<span class="of" style="background:${esc(color)};color:${esc(ink)}">${esc(l.grove)}</span>`;
+  };
+
   // *home* says where the lemonaid button goes (prefix.js's `groveKey`), or "" when nowhere, which dims it.
   const draw = (blocks, pins, home) => {
     const shown = lemons(blocks, pins, Math.max(2, Math.min(7, Math.floor((innerWidth - 80) / SLOT))));
     const buttons = shown.map(l => !l ? "<span></span>"
       : l.bookmark ? `<span class="lemon bookmark" title="a bookmarked terminal"><span class="label">${esc(l.name)}</span></span>`
-      : `<a class="lemon${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold style="--status:${window.groveStatuses.fill(l.status) || "transparent"}">${l.working ? '<i class="busy" title="mid-turn"></i>' : ""}${l.unread ? `<i class="badge" title="unread" style="background:${esc(l.fresh)}"></i>` : ""}<span class="label">${esc(l.emoji)}${esc(l.name)}</span></a>`);
+      : `<a class="lemon${l.unread ? " new" : ""}${l.far ? " far" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold style="--status:${window.groveStatuses.fill(l.status) || "transparent"}">${l.working ? '<i class="busy" title="mid-turn"></i>' : ""}${l.unread ? `<i class="badge" title="unread" style="background:${esc(l.fresh)}"></i>` : ""}<span class="label">${esc(l.emoji)}${esc(l.name)}</span>${chip(l)}</a>`);
     const button = `<a class="home${home ? "" : " none"}" href="#" title="${esc(home)}" data-groves onclick="event.preventDefault(); window.groveKey()"><img src="icon.svg" alt="lemonaid"></a>`;
     return {html: [button, ...buttons].join(""), lemons: shown};
   };
 
-  window.groveBar = {draw};
+  window.groveBar = {chip, draw};
 })();

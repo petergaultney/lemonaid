@@ -4,6 +4,7 @@
 header .attention { display:none; }
 @media (min-width: 761px) {
   html body > header .attention { display:block; flex:none; white-space:pre; line-height:17px; }
+  html body > header .of ~ .attention { display:none; }  /* the lemon's own grove's counts, on a page shown in another grove */
   html body > header, html body > nav { background:#161b24; color:#e6ebf2; border-radius:0; font:600 13px/20px "SF Mono", Menlo, monospace; }
   /* Each item sits where the grove's bar puts it, to the pixel, so switching views moves nothing. */
   html body > header { height:calc(22px + env(safe-area-inset-top)); padding:calc(1px + env(safe-area-inset-top)) 8px 0; align-items:center; gap:1ch; line-height:19px; }
@@ -18,7 +19,7 @@ header .attention { display:none; }
   html body > header .bid { color:#7c8696; opacity:1; }
   html body > header .group { padding:0; background:none; }
   html body.in-group > header h1 { padding:0; background:none; }
-  html body > header :is(.grove-name, .status), html body.grove-titled > header h1 { padding:0 6px; border-radius:0; box-shadow:none; font:800 13px/17px "SF Mono", Menlo, monospace; letter-spacing:normal; }
+  html body > header :is(.grove-name, .of, .status), html body.grove-titled > header h1 { padding:0 6px; border-radius:0; box-shadow:none; font:800 13px/17px "SF Mono", Menlo, monospace; letter-spacing:normal; }
   html body > header .grove-name, html body.grove-titled > header h1 { background:var(--grove-accent, #f2d94e); color:var(--grove-ink, #0b0e13); }
   html body > header .status { color:#0b0e13; }
   html body > header #edit { margin:0 0 0 auto; padding:0; background:none; color:#7c8696; font:inherit; text-decoration:underline dotted; cursor:pointer; }

@@ -52,7 +52,7 @@
       body: JSON.stringify({ code }),
     });
     if (answer.ok) {
-      location.replace(`/${view()}`);
+      location.replace(onward());
       return;
     }
     said.textContent = answer.status === 403
@@ -69,7 +69,7 @@
   // came from last (groves.js). It waits where the grove's next page reads it, as after the gate's
   // hop (pairing/gate.py).
   const HOP = "lemonaid-hop-hash";
-  const LIST = "#groves=";
+  const LIST = "groves=", CARRIED = /^#(visit(&|$)|groves=)/;
   const SENT_IN = "lemonaid-pair-sent-in";
   const AGAIN_MS = 30000;
 
@@ -87,18 +87,18 @@
       if (!answer.ok) return;
 
       sessionStorage.setItem(SENT_IN, String(Date.now()));
-      location.replace(`/${view()}`);
+      location.replace(onward());
     } catch {}
   }
 
   // A QR code carries its code in the fragment, which a browser never sends to a server. Take it
   // out of the address bar before using it, so a reload or the history can't use it again.
   const fragment = location.hash;
-  if (fragment) history.replaceState(null, "", location.pathname);
-  if (fragment.startsWith(LIST)) {
+  if (fragment) history.replaceState(null, "", location.pathname + location.search);
+  if (CARRIED.test(fragment)) {
     try { sessionStorage.setItem(HOP, fragment); } catch {}
   }
-  if (fragment && !fragment.startsWith(LIST)) pair(decodeURIComponent(fragment.slice(1)));
+  if (fragment && !CARRIED.test(fragment)) pair(decodeURIComponent(fragment.slice(1)));
   else sendIn();
 
   const otherHost = url => {
@@ -108,8 +108,13 @@
     } catch { return ""; }
   };
   const carriedLast = () => {
-    try { return JSON.parse(decodeURIComponent(sessionStorage.getItem(HOP).slice(LIST.length))).at(-1) || {}; }
+    try { return JSON.parse(decodeURIComponent(sessionStorage.getItem(HOP).split(LIST)[1])).at(-1) || {}; }
     catch { return {}; }
+  };
+  // Where a paired browser goes on to: the lemon it asked for (pairing/gate.py), else the grove.
+  const onward = () => {
+    const channel = new URLSearchParams(location.search).get("channel");
+    return channel ? `/lemon?channel=${encodeURIComponent(channel)}` : `/${view()}`;
   };
   // The overview the switch was after, which the way through this page would otherwise lose.
   const view = () => (["grove", "groups"].includes(carriedLast().view) ? carriedLast().view : "");

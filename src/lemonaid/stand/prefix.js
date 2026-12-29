@@ -19,32 +19,33 @@
     try { localStorage.setItem(lastKey, `?${search}`); } catch {}
   };
   if (onLemon) { try { localStorage.setItem(lastKey, location.search); } catch {} }
-  window.groveHome = () => {
-    // The desktop grove page reads this when it comes back, to show the whole grove rather than the
-    // block it was left in.
-    try { sessionStorage.setItem("lemonaid-grove-home", "1"); sessionStorage.setItem("lemonaid-grove-zoomed", ""); } catch {}
-    // Back, when this page was opened from the grove, so the browser shows that page as it was
-    // rather than loading it again; to the grove itself if that leaves this page standing.
+  // The overview that shows next reads this once: "1" shows it whole, the grove's canvas and a phone's list alike,
+  // and "canvas" keeps the list in the group the lemon was opened from.
+  const ask = how => { try { sessionStorage.setItem("lemonaid-grove-home", how); } catch {} };
+  // Going up from a lemon on another grove comes back here so (`origin` in groves.js).
+  if (location.search === "?home=1") {
+    ask("1");
+    history.replaceState(history.state, "", location.pathname);
+  }
+  // To the grove by Back, when what this page was opened from is beneath it, so the browser shows that page as it
+  // was rather than loading it again; else to the grove itself. A visited lemon goes to the grove it was visited from.
+  window.groveHome = (how = "canvas") => {
     const toGrove = () => { location.href = new URL("./", location.href).href; };
+    if (window.groveVisited) return window.groveVisitReturn(toGrove);
+
+    ask(how);
     const from = document.referrer ? new URL(document.referrer) : null;
-    if (from && from.origin === location.origin && !from.pathname.endsWith("/lemon") && history.length > 1) {
-      history.back();
-      const fallback = setTimeout(toGrove, 400);
-      addEventListener("pagehide", () => clearTimeout(fallback), {once: true});  // a restore from the back/forward cache must not resume it
-    } else toGrove();
+    const fromHere = from && from.origin === location.origin && !from.pathname.endsWith("/lemon");
+    if (fromHere || history.state?.lemonGroup === "on") window.groveReturn(toGrove, 0.4);
+    else toGrove();
   };
   window.groveBack = () => {
     let last = null;
     try { last = localStorage.getItem(lastKey); } catch {}
     if (last) location.href = new URL(`lemon${last}`, location.href).href;
   };
-  // What the home keys do here. A lemon's page asks a phone's list for its groups, not the group
-  // the lemon was opened from (`groveUp` on that list reads it).
-  window.groveKey = () => {
-    if (onLemon) {
-      try { sessionStorage.setItem("lemonaid-up", "1"); } catch {}
-      window.groveHome();
-    }
+  window.groveKey = () => {  // what the home keys do here
+    if (onLemon) window.groveHome("1");
     else if (!(window.groveUp && window.groveUp())) window.groveBack();
   };
 

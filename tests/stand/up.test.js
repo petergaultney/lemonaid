@@ -13,7 +13,7 @@ const BLOCKS = {data: {blocks: [
   {group: "b", trees: [{lemons: [{channel: "y"}]}]},
 ]}};
 
-function open({phone = true, via = false, state = null, referrer = "", open: openGroup = null, kept = BLOCKS} = {}) {
+function open({phone = true, via = false, state = null, referrer = "", visited = false, open: openGroup = null, kept = BLOCKS} = {}) {
   const calls = [];
   const listeners = [];
   const session = new Map(via ? [["lemonaid-via-groups", "1"]] : []);
@@ -27,8 +27,9 @@ function open({phone = true, via = false, state = null, referrer = "", open: ope
     sessionStorage: store(session),
     localStorage: store(new Map(kept ? [["lemonaid-groups", JSON.stringify(kept)]] : [])),
     addEventListener: (name, fn) => listeners.push(fn),
-    URL, URLSearchParams, encodeURIComponent,
+    URL, URLSearchParams, encodeURIComponent, groveVisited: visited,
   };
+  context.window = context;
   vm.runInNewContext(script, context);
   calls.back = () => { context.location.pathname = "/groups"; listeners.forEach(fn => fn()); };  // Back onto the group's entry
   return calls;
@@ -51,6 +52,7 @@ test("with no group known, the list of groups goes beneath", () => {
 test("a page already marked, a desktop window and the grove's jump are left alone", () => {
   assert.equal(open({state: {lemonGroup: "on"}}).length, 0);
   assert.equal(open({phone: false}).length, 0);
+  assert.equal(open({visited: true}).length, 0, "the page it was visited from is beneath it");
   assert.equal(open({referrer: "http://h/grove"}).length, 0);
 });
 

@@ -57,10 +57,9 @@ FAR = ("remove", "look")  # what can be done here with another grove's lemon
 
 def refusal(action: str, tree: Tree) -> str:
     """Why *action* can't be made on *tree*, or ""."""
-    grove = tree.lemons[0].grove if tree.lemons else ""
-    if grove and action not in FAR:
-        return f"it runs on {grove}, so it is changed there"
-    if not grove and action in FAR:
+    if tree.far and action not in FAR:
+        return f"it runs on {tree.grove or 'another grove'}, so it is changed there"
+    if not tree.far and action in FAR:
         return "it runs here: that is for lemons shown from other groves"
     return ""
 

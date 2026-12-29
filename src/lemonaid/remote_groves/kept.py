@@ -4,26 +4,22 @@ Each change is to what this machine shows (`selections`), so the other grove, it
 groups stay as they are.
 """
 
+import dataclasses
 import typing as ty
 from collections import abc
 
 from .. import groups
 from ..inbox import db
-from . import embedded, selections
+from . import embedded, find, selections, snapshots
 from .find import Found
 from .selections import Kind
 
-_LABELS: dict[Kind, str] = {
-    "lemon": "Show current selection",
-    "tree": "Follow this tree",
-    "block": "Follow this block",
-}
+CHANGED = "that has changed on its grove: look again, then choose"
 
 
-class Offer(ty.NamedTuple):
-    kind: Kind
-    label: str
-    problem: str  # why it can't be chosen, or ""
+class Chosen(ty.NamedTuple):
+    said: str
+    done: bool = False
 
 
 def shown() -> tuple[embedded.Embedded | embedded.Gone, ...]:
@@ -31,33 +27,19 @@ def shown() -> tuple[embedded.Embedded | embedded.Gone, ...]:
         return embedded.read(conn)
 
 
-def _lasting(lemons: abc.Sequence[Found], kind: Kind) -> str:
-    """Why *kind* can't be chosen for *lemons*, or ""."""
-    missing = [f.name for f in lemons if embedded.of_lemon(f, kind, "") is None]
-    if not missing:
+def problem(found: Found, kind: Kind) -> str:
+    """Why *found*, or its tree or block, can't be shown here, or ""."""
+    if embedded.of_lemon(found, kind, "") is not None:
         return ""
     if kind == "lemon":
-        return f"{', '.join(missing)}: no brief, so nothing here can keep to it"
-    return f"{lemons[0].remote.name} needs a newer lemonaid to be followed"
-
-
-def offers(chosen: Found, selected: abc.Sequence[Found]) -> list[Offer]:
-    """What can be shown here: the *selected* lemons, else the *chosen* one, or its tree or block."""
-    lemons = {"lemon": selected or [chosen], "tree": [chosen], "block": [chosen]}
-    return [
-        Offer(
-            kind,
-            label + (f" ({len(selected)} lemons)" if kind == "lemon" and len(selected) > 1 else ""),
-            _lasting(lemons[kind], kind),
-        )
-        for kind, label in _LABELS.items()
-    ]
+        return f"{found.name}: no brief, so nothing here can keep to it"
+    return f"{found.remote.name} needs a newer lemonaid to be followed"
 
 
 def group_names() -> list[str]:
     """The groups that show something: a member, or another grove's lemons."""
     with db.connect() as conn:
-        holding = {s.group_uid for s in selections.listed(conn)}
+        holding = selections.groups_in_use(conn)
         return [g.name for g in groups.store.all_groups(conn) if g.members or g.uid in holding]
 
 
@@ -71,23 +53,26 @@ def _group_uid(conn, name: str) -> str:
         return groups.store.create(conn, name).uid
 
 
-def choose(chosen: Found, selected: abc.Sequence[Found], kind: Kind, group: str) -> str:
-    """Show it in the local *group*, made if there is none, or in no group for ""; what happened."""
-    lemons = (selected or [chosen]) if kind == "lemon" else [chosen]
-    if problem := _lasting(lemons, kind):
-        return problem
+def choose(found: Found, kind: Kind, group: str) -> Chosen:
+    """Show *found*, or its tree or block, in the local *group*, made if there is none, or in no
+    group for ""; what happened, and whether it is shown."""
+    if find.again(snapshots.read(), found) is None:
+        return Chosen(CHANGED)
+
+    wanted = embedded.of_lemon(found, kind, "")
+    if wanted is None:
+        return Chosen(problem(found, kind))
 
     try:
         with db.connect() as conn:
             uid = _group_uid(conn, group)
-            wanted = [s for f in lemons if (s := embedded.of_lemon(f, kind, uid))]
-            selections.add(conn, wanted)
+            selections.add(conn, [dataclasses.replace(wanted, group_uid=uid)])
     except groups.store.GroupError as error:
-        return str(error)
+        return Chosen(str(error))
 
-    what = f"{len(wanted)} lemons" if len(wanted) > 1 else wanted[0].label
     where = f'in "{group.strip()}"' if uid else "in no group"
-    return f"{'showing' if kind == 'lemon' else 'following'} {what} {where}"
+    verb = "showing" if kind == "lemon" else "following"
+    return Chosen(f"{verb} {wanted.label} {where}", done=True)
 
 
 def remove(ids: abc.Container[str], channels: abc.Container[str]) -> str:

@@ -34,6 +34,8 @@ main { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; displ
 .age { flex:0 0 auto; align-self:center; padding:0 7px; border-radius:var(--r-pill); font-size:var(--t-s); line-height:18px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .row.new .age { font-weight:800; }
 .row.new .name { font-weight:700; color:#f4f6fa; }
+.line:has(.of) .name { flex-grow:0; }  /* the grove's name right after its lemon's */
+.line .of + .age { margin-left:auto; }
 .problem { color:var(--danger); padding:var(--s4); }
 /* A group's page keeps the grove's title bar, which meets the phone's bar, in the grove's color too;
    the group is a chip in it and the title bar's bottom edge. */
@@ -158,6 +160,7 @@ const MODEL = {anthropic: "#d88760", openai: "#c0c4c8"};
 // then what it is doing (status, Brief-ID, PRs, branch) and what it runs on (model, context).
 function lemonRow(l, cls, gut) {
   const sub = [
+    l.offline ? '<span style="color:var(--danger)">offline</span>' : "",
     l.status ? `<span style="color:${colorOf(l)}" title="${esc(statusTip(l))}">${esc(shownStatus(l, 12))}</span>` : "",
     l.brief_id ? `<span class="id">${esc(l.brief_id)}</span>` : "",
     ...(l.prs || []).map(([number]) => `<span class="pr">#${esc(number)}</span>`),
@@ -178,7 +181,7 @@ function lemonRow(l, cls, gut) {
   return `<a class="row ${cls}${l.unread ? " new" : ""}" href="lemon?channel=${encodeURIComponent(l.channel)}" data-channel="${esc(l.channel)}" data-hold>
     ${gut ? `<span class="gut">${dot}${gut}</span>` : dot}
     <span class="main">
-      <span class="line"><span class="name">${l.lead ? '<span class="crown" title="lead of its group">\u265b</span> ' : ""}${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span>${ageCell(l)}</span>
+      <span class="line"><span class="name">${l.lead ? '<span class="crown" title="lead of its group">\u265b</span> ' : ""}${esc(l.emoji)}${l.emoji ? " " : ""}${esc(l.name)}</span>${window.groveBar.chip(l)}${ageCell(l)}</span>
       <span class="line"><span class="sub">${sub || "<span>idle</span>"}</span><span class="meta">${meta}</span></span>
     </span></a>`;
 }
@@ -354,7 +357,7 @@ async function readAhead() {
   let last = "";
   try { last = new URLSearchParams(localStorage.getItem("lemonaid-last-lemon") || "").get("channel") || ""; } catch {}
   const all = DATA.blocks.flatMap(lemonsOf);
-  const ahead = [all.find(l => l.channel === last), ...inBar].filter(Boolean);
+  const ahead = [all.find(l => l.channel === last), ...inBar].filter(l => l && !l.far);
   await window.groveTalks.ahead([...new Map(ahead.map(l => [l.channel, l])).values()]);
   reading = false;
 }
@@ -367,14 +370,14 @@ window.groveUp = () => {
 };
 // A lemon's page asked for the groups (prefix.js), even if this list comes back showing a group.
 const goUp = () => {
-  let up = null;
-  try { up = sessionStorage.getItem("lemonaid-up"); sessionStorage.removeItem("lemonaid-up"); } catch {}
+  let up = false;
+  try { up = sessionStorage.getItem("lemonaid-grove-home") === "1"; sessionStorage.removeItem("lemonaid-grove-home"); } catch {}
   if (up) { remember(null); if (location.hash) history.replaceState(null, "", location.pathname); draw(); }
-  return Boolean(up);
 };
 // Back never returns to a search: it closes as the page is left, so what the browser keeps has none.
 addEventListener("pageshow", goUp);
 addEventListener("resize", draw);
+document.addEventListener("grove-listed", draw);
 // The phone's back gesture first hides the keyboard, without telling the page. The page shrinks to
 // fit the keyboard, so search with its keyboard taken away again is that gesture: close the search.
 let keyboardUp = false, lastHeight = innerHeight;
