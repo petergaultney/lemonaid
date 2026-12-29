@@ -5,6 +5,7 @@ import ipaddress
 
 import pytest
 
+from lemonaid.stand import cli as web_cli
 from lemonaid.stand import lan_place
 from lemonaid.stand.pairing import cli, codes, lan, store
 
@@ -16,9 +17,11 @@ _PHONE = lan.Spot(
 )
 
 
-def _pair(new_home=False, url="", lasts=7, add_home=False):
+def _pair(new_home=False, url="", lasts=7, add_home=False, lan=False):
     cli._cmd_pair(
-        argparse.Namespace(label="", url=url, new_home=new_home, add_home=add_home, lasts=lasts)
+        argparse.Namespace(
+            label="", url=url, new_home=new_home, add_home=add_home, lasts=lasts, lan=lan
+        )
     )
 
 
@@ -122,6 +125,62 @@ def test_pairing_on_a_hotspot_links_to_its_hotspot_name_and_records_no_home(monk
 
     assert "open https://10-66-12-7.sslip.io:8770/pair and type" in capsys.readouterr().out
     assert lan.home() == frozenset()
+
+
+def test_a_second_server_leaves_pairing_with_the_first(monkeypatch, capsys):
+    monkeypatch.setattr(lan, "here", lambda: _HOME)
+    web_cli._note_served("http://100.64.0.1:8770", lan=False, second=False)
+    web_cli._note_served("https://grove-host.local:8770", lan=True, second=True)
+
+    _pair()
+    assert "open http://100.64.0.1:8770/pair and type" in capsys.readouterr().out
+    assert not lan.home()
+
+    _pair(lan=True)
+    assert "open https://grove-host.local:8770/pair" in capsys.readouterr().out
+    assert lan.home() == {_HOME.router}
+
+
+def test_a_second_server_gives_back_the_address_it_had_taken():
+    web_cli._note_served("http://127.0.0.1:8770", lan=False, second=False)
+    _serving_lan()
+    web_cli._note_served("https://grove-host.local:8770", lan=True, second=True)
+
+    with pytest.raises(SystemExit, match=r"--url .* or --lan"):
+        _pair()
+    assert store.read(cli.SERVED_FILE)["local"] == "http://127.0.0.1:8770"
+
+
+def test_the_home_network_server_started_last_is_the_one_paired_with(monkeypatch, capsys):
+    monkeypatch.setattr(lan, "here", lambda: _HOME)
+    _serving_lan()
+    web_cli._note_served("https://grove-host.local:8771", lan=True, second=True)
+    _pair(lan=True)
+    assert "open https://grove-host.local:8771/pair" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="Pass --url"):
+        _pair()
+
+    web_cli._note_served("https://grove-host.local:8772", lan=True, second=False)
+    for home in (False, True):
+        _pair(lan=home)
+        assert "open https://grove-host.local:8772/pair" in capsys.readouterr().out
+
+
+def test_a_new_router_is_retried_with_the_same_server(monkeypatch):
+    web_cli._note_served("https://grove-host.local:8770", lan=True, second=True)
+    monkeypatch.setattr(lan, "here", lambda: _HOME)
+    _pair(lan=True)
+
+    monkeypatch.setattr(lan, "here", lambda: _CAFE)
+    with pytest.raises(SystemExit, match="stand pair --lan --new-home"):
+        _pair(lan=True)
+
+
+def test_pairing_at_home_needs_a_server_there():
+    web_cli._note_served("http://100.64.0.1:8770", lan=False, second=False)
+
+    with pytest.raises(SystemExit, match="stand serve --lan"):
+        _pair(lan=True)
 
 
 def test_pair_refuses_a_device_that_lasts_no_time():

@@ -4,6 +4,7 @@ import argparse
 import sys
 import time
 import urllib.parse
+from pathlib import Path
 
 from ..brief import status
 from ..inbox import db, watcher_service
@@ -11,19 +12,44 @@ from . import connections, kept, selections, snapshots, stand_client
 from .connections import Connection
 
 
+def _authority(path: str) -> str:
+    try:
+        ca = Path(path).expanduser().read_text()
+        if "PRIVATE KEY" in ca:  # it would be kept here, and could sign for the other machine
+            sys.exit(f"{path} holds a private key; --ca takes the authority's certificate, ca.crt")
+
+        if "BEGIN CERTIFICATE" not in ca:
+            sys.exit(f"--ca {path} has no certificate in PEM")
+
+        stand_client.trusting(ca)
+    except (OSError, ValueError) as error:  # ssl.SSLError is an OSError
+        sys.exit(f"--ca {path} can't be read as a certificate: {error}")
+
+    return ca
+
+
 def _cmd_connect(args: argparse.Namespace) -> None:
     try:
         url = connections.origin(args.url)
         had = next((c for c in connections.listed() if c.url == url), None)
-        cookie = stand_client.pair(url, args.code) if args.code else had.cookie if had else ""
+        ca = _authority(args.ca) if args.ca else had.ca if had else ""
+        if ca and not url.startswith("https:"):
+            sys.exit("--ca is for an https address")
+
+        cookie = stand_client.pair(url, args.code, ca) if args.code else had.cookie if had else ""
         asked = time.time()
-        data = stand_client.grove(Connection("", url, "", cookie))
+        data = stand_client.grove(Connection("", url, "", cookie, ca))
     except ValueError as error:
         sys.exit(str(error))
     except stand_client.Unpaired:
         sys.exit(
             f"{url} answers paired browsers only. Run `lemonaid stand pair` on its machine, then"
             " `lemonaid grove connect` here again with the code it prints."
+        )
+    except stand_client.Untrusted as error:
+        sys.exit(
+            f"Can't connect to {url}: {error}. If that machine made its own certificate authority"
+            " (docs/stand.md), copy its ca.crt here and pass --ca ca.crt."
         )
     except stand_client.Refused as error:
         sys.exit(f"Can't connect to {url}: {error}")
@@ -35,7 +61,7 @@ def _cmd_connect(args: argparse.Namespace) -> None:
             f"Another connected grove is called {name!r}; pass --name to call this one another"
         )
 
-    connection = connections.save(url, str(name), cookie)
+    connection = connections.save(url, str(name), cookie, ca)
     try:
         snapshots.keep(connection, data, asked)
     except ValueError as error:
@@ -95,6 +121,13 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     )
     connect.add_argument(
         "--name", default="", help="what to call it here (default: its own name, else its host)"
+    )
+    connect.add_argument(
+        "--ca",
+        default="",
+        metavar="CA.CRT",
+        help="the certificate authority its stand's certificate comes from, a PEM file, when it"
+        " isn't one this machine trusts already; trusted for this grove alone, and kept",
     )
     connect.set_defaults(func=_cmd_connect)
 

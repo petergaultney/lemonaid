@@ -8,6 +8,8 @@ import sqlite3
 import ssl
 import sys
 import time
+import urllib.parse
+from collections import abc
 
 from .. import grove_name
 from ..config import load_config
@@ -85,6 +87,31 @@ def _name_once(conn: sqlite3.Connection, given: grove_name.GroveName) -> None:
         )
 
 
+def _pushable(none: bool, paired: bool) -> abc.Callable[[], abc.Container[str]] | None:
+    """The devices notifications may go to: none, the paired ones, or None for every one."""
+    if none:
+        return tuple
+
+    return (lambda: devices.pushable(time.time())) if paired else None
+
+
+def _note_served(url: str, lan: bool, second: bool, hotspot_name: str = "") -> None:
+    """Keep where this server is, for `stand pair` and for links from this machine's terminals."""
+    where = {"url": url, "lan": lan, "hotspot_name": hotspot_name}
+    with store.changing(pairing_cli.SERVED_FILE) as served:
+        if second:
+            served["second"] = where
+            if served.get("url") == url or (lan and served.get("lan")):
+                del served["url"]  # from when it ran as the only server
+                served["lan"] = False
+        elif urllib.parse.urlsplit(url).hostname in _LOOPBACK:  # for terminal links, not pairing
+            served.update(local=url)
+        else:
+            served.update(where)
+            if lan and served.get("second", {}).get("lan"):  # from when it ran as the second
+                del served["second"]
+
+
 def _cmd_serve(args: argparse.Namespace) -> None:
     config = load_config()
     with db.connect() as conn:
@@ -101,8 +128,9 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         url = f"{scheme}://{name}:{args.port}"
         places = functools.partial(lan_place.place, name, tls is not None, args.hotspot_name)
         told = functools.partial(lan_place.told, url, args.port, args.hotspot_name)
+        pair = f"lemonaid stand pair{' --lan' if args.no_push else ''}"
         if not lan.home():
-            print("Run `lemonaid stand pair` at home to record it as home and pair a browser.")
+            print(f"Run `{pair}` at home to record it as home and pair a browser.")
         print(f"Waiting for the home network to serve at {url}/ ...", flush=True)
     else:
         host = args.host or tailnet.address()
@@ -116,13 +144,16 @@ def _cmd_serve(args: argparse.Namespace) -> None:
         place = (host, gate.Gate(hosts, pairing=args.pair, secure=tls is not None))
         places, told = (lambda: place), functools.partial(_told_tailnet, url)
 
-    with store.changing(pairing_cli.SERVED_FILE) as served:
-        if not args.lan and host in _LOOPBACK:  # for this machine's terminal links, not pairing
-            served.update(local=url)
-        else:
-            served.update(url=url, lan=args.lan, hotspot_name=args.hotspot_name if args.lan else "")
-    pushable = (lambda: devices.pushable(time.time())) if args.lan or args.pair else None
-    serve(config, places, args.port, tls, told, EVERY_SECONDS, pushable)
+    _note_served(url, args.lan, args.no_push, args.hotspot_name if args.lan else "")
+    serve(
+        config,
+        places,
+        args.port,
+        tls,
+        told,
+        EVERY_SECONDS,
+        _pushable(args.no_push, args.lan or args.pair),
+    )
 
 
 def _add_serve(subparsers: argparse._SubParsersAction) -> None:
@@ -156,6 +187,12 @@ def _add_serve(subparsers: argparse._SubParsersAction) -> None:
         metavar="NAME",
         help="another name browsers reach this server by, besides its address and MagicDNS name;"
         " a request naming any other is refused (repeatable)",
+    )
+    serve.add_argument(
+        "--no-push",
+        action="store_true",
+        help="send no push notifications, for a second server on a machine whose first, run with"
+        " --pair, sends them",
     )
     serve.add_argument("--cert", default="", help="the HTTPS certificate, a PEM file")
     serve.add_argument("--key", default="", help="the certificate's private key, a PEM file")

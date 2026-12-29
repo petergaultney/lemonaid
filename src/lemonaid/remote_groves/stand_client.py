@@ -7,6 +7,7 @@ import contextlib
 import http.client
 import http.cookies
 import json
+import ssl
 import urllib.parse
 from collections import abc
 from typing import Any
@@ -29,22 +30,42 @@ class Unpaired(Refused):
     """The stand answers paired browsers only, and we are not one, or no longer."""
 
 
+class Untrusted(Refused):
+    """The stand's certificate doesn't check out."""
+
+
+def trusting(ca: str) -> ssl.SSLContext:
+    """Trusts the authority *ca* alone, in PEM, or this machine's usual ones for ""; ssl.SSLError
+    when it isn't one."""
+    return ssl.create_default_context(cadata=ca or None)
+
+
+def _link(connection: Connection, timeout: float) -> http.client.HTTPConnection:
+    parts = urllib.parse.urlsplit(connection.url)
+    if parts.scheme == "https":
+        return http.client.HTTPSConnection(
+            parts.netloc, timeout=timeout, context=trusting(connection.ca)
+        )
+
+    return http.client.HTTPConnection(parts.netloc, timeout=timeout)
+
+
 @contextlib.contextmanager
 def _asked(
     connection: Connection, method: str, path: str, body: bytes | None, timeout: float
 ) -> abc.Iterator[http.client.HTTPResponse]:
-    parts = urllib.parse.urlsplit(connection.url)
-    kind = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
     headers = {"Content-Type": "application/json"} if body is not None else {}
     if connection.cookie:
         headers["Cookie"] = f"{gate.COOKIE}={connection.cookie}"
-    link = kind(parts.netloc, timeout=timeout)
+    link = _link(connection, timeout)
     try:
         link.request(method, path, body, headers)
         response = link.getresponse()
         if response.status == 401:
             raise Unpaired("it answers paired browsers only")
         yield response
+    except ssl.SSLCertVerificationError as error:
+        raise Untrusted(f"its certificate can't be trusted: {error.verify_message}") from error
     except (OSError, http.client.HTTPException) as error:
         raise Refused(
             getattr(error, "strerror", "") or str(error) or type(error).__name__
@@ -71,9 +92,9 @@ def _posted(connection: Connection, name: str, sent: object) -> tuple[Any, str]:
             raise Refused("it isn't a lemonaid stand") from error
 
 
-def pair(url: str, code: str) -> str:
+def pair(url: str, code: str, ca: str = "") -> str:
     """The cookie the stand at *url* gives for the one-time *code*."""
-    _, header = _posted(Connection("", url, ""), "pair", {"code": code})
+    _, header = _posted(Connection("", url, "", ca=ca), "pair", {"code": code})
     jar = http.cookies.SimpleCookie(header)
     if gate.COOKIE not in jar:
         raise Refused("it gave no pairing cookie")

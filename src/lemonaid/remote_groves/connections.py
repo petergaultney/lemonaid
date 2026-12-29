@@ -19,6 +19,7 @@ class Connection:
     url: str  # its stand's origin, as `https://host:port`
     name: str
     cookie: str = field(default="", repr=False)  # "" for a stand that pairs no one
+    ca: str = field(default="", repr=False)  # the only authority to trust, in PEM; "" for the usual
 
     @property
     def folder(self) -> Path:
@@ -39,7 +40,7 @@ def origin(url: str) -> str:
 
 def _all(found: dict) -> list[Connection]:
     return [
-        Connection(id, entry["url"], entry["name"], entry.get("cookie", ""))
+        Connection(id, entry["url"], entry["name"], entry.get("cookie", ""), entry.get("ca", ""))
         for id, entry in found.get("groves", {}).items()
     ]
 
@@ -49,12 +50,13 @@ def listed() -> list[Connection]:
     return _all(store.read(_FILE))
 
 
-def save(url: str, name: str, cookie: str) -> Connection:
-    """Connect the stand at *url*, or replace the name and cookie of the connection it has."""
+def save(url: str, name: str, cookie: str, ca: str = "") -> Connection:
+    """Connect the stand at *url*, or replace the rest of the connection it has."""
     with store.changing(_FILE) as found:
         id = next((c.id for c in _all(found) if c.url == url), "") or secrets.token_hex(6)
-        found.setdefault("groves", {})[id] = {"url": url, "name": name, "cookie": cookie}
-    return Connection(id, url, name, cookie)
+        entry = {"url": url, "name": name, "cookie": cookie} | ({"ca": ca} if ca else {})
+        found.setdefault("groves", {})[id] = entry
+    return Connection(id, url, name, cookie, ca)
 
 
 @contextlib.contextmanager

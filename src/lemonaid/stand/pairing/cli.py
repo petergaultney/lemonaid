@@ -27,14 +27,14 @@ def _located() -> lan.Spot:
     return spot
 
 
-def _home_checked(spot: lan.Spot, new_home: bool, add_home: bool) -> None:
+def _home_checked(spot: lan.Spot, new_home: bool, add_home: bool, pair: str) -> None:
     """Records this network's router as home if none is yet, or as *new_home* or *add_home* say;
     refuses to pair on another network."""
     home = lan.home()
     if home and spot.router not in home and not (new_home or add_home):
         sys.exit(
             "This isn't a home network `stand pair` recorded. If the router is new, run"
-            " `lemonaid stand pair --new-home`; to keep the others and add this one, `--add-home`."
+            f" `{pair} --new-home`; to keep the others and add this one, `--add-home`."
         )
     if new_home or spot.router not in home:
         lan.record_home(spot.router, keep_others=not new_home)
@@ -64,12 +64,30 @@ def _at(url: str, address: str) -> str:
     return f"{parts.scheme}://{address}{port}"
 
 
+def _chosen(served: dict, home: bool) -> dict:
+    """The server to pair with: the first, or with *home* the one on the home network."""
+    if not home:
+        return served
+
+    found = next((s for s in (served, served.get("second", {})) if s.get("lan")), None)
+    if found is None:
+        sys.exit("Start `lemonaid stand serve --lan` first, so pairing knows its address")
+
+    return found
+
+
 def _cmd_pair(args: argparse.Namespace) -> None:
     if args.lasts < 1:
         sys.exit("--lasts takes a whole number of days, at least 1")
 
-    served = store.read(SERVED_FILE)
+    kept = store.read(SERVED_FILE)
+    served = _chosen(kept, args.lan)
     url = (args.url or served.get("url", "")).rstrip("/")
+    if not url and kept.get("second"):
+        sys.exit(
+            "Pass --url with the address browsers reach the first server at, or --lan to pair with"
+            " the one on the home network"
+        )
     if not url:
         sys.exit(
             "Start `lemonaid stand serve --lan` (or `--pair`) first, so pairing knows its address,"
@@ -77,13 +95,14 @@ def _cmd_pair(args: argparse.Namespace) -> None:
         )
     by_address, either = url, ""
     if served.get("lan"):
+        pair = f"lemonaid stand pair{' --lan' if args.lan else ''}"
         spot = _located()
         if _on_hotspot(spot, served, args):
             if not args.url:
                 hotspot = lan_place.hotspot_name(served["hotspot_name"], spot.address)
                 url = by_address = _at(url, hotspot)
         else:
-            _home_checked(spot, args.new_home, args.add_home)
+            _home_checked(spot, args.new_home, args.add_home, pair)
             if not args.url:  # many phones can't look up a .local name
                 by_address = _at(url, spot.address)
                 either = f" (or {by_address}/pair)"
@@ -158,6 +177,11 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
     )
     pair.add_argument(
         "--url", default="", help="the grove's address for the link (default: where it serves)"
+    )
+    pair.add_argument(
+        "--lan",
+        action="store_true",
+        help="pair with the home-network server, on a machine that runs it as a second one",
     )
     pair.add_argument(
         "--new-home",

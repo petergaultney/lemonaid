@@ -2,6 +2,7 @@
 
 import contextlib
 import http.server
+import ssl
 import threading
 from collections import abc
 
@@ -49,14 +50,21 @@ class Calls:
 
 
 @contextlib.contextmanager
-def stand(calls: Calls, seen: changes.Changes, let_in: gate.Gate = gate.OPEN) -> abc.Iterator[str]:
+def stand(
+    calls: Calls,
+    seen: changes.Changes,
+    let_in: gate.Gate = gate.OPEN,
+    tls: ssl.SSLContext | None = None,
+) -> abc.Iterator[str]:
     httpd = http.server.ThreadingHTTPServer(
         ("127.0.0.1", 0), server._handler(calls, {}, seen, let_in)
     )
     httpd.daemon_threads = True
+    if tls:
+        httpd.socket = tls.wrap_socket(httpd.socket, server_side=True)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        yield f"http://127.0.0.1:{httpd.server_address[1]}"
+        yield f"{'https' if tls else 'http'}://127.0.0.1:{httpd.server_address[1]}"
     finally:
         httpd.shutdown()
         httpd.server_close()
