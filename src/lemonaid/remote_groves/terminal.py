@@ -3,17 +3,26 @@
 from dataclasses import dataclass
 
 from ..grove.tui.elsewhere import Elsewhere
-from ..grove.window import links
+from ..grove.window import control, links
 from . import find, look, opening, snapshots
+
+
+def _open_page(url: str) -> None:
+    """In the grove window's process, which opens it as this machine's connection, else in the
+    browser, a device of its own there."""
+    try:
+        control.send(f"page {url}")
+    except OSError:
+        links.open_link(url)
 
 
 @dataclass(frozen=True)
 class _Found(find.Found):
     def open(self) -> None:
-        links.open_link(self.page)
+        _open_page(self.page)
 
     def look(self) -> "look.LookScreen":
-        return look.LookScreen(self, links.open_link)
+        return look.LookScreen(self, _open_page)
 
 
 def _reached(found: find.Found) -> _Found:
@@ -27,7 +36,7 @@ def _find(text: str) -> list[_Found]:
 def _show(channel: str) -> str:
     url, problem = opening.page(channel)
     if url:
-        links.open_link(url)
+        _open_page(url)
     return problem
 
 

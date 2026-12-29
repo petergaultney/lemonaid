@@ -11,7 +11,7 @@ from ...front_end import pick
 from ...front_end.tmux import adapter
 from ...inbox import db
 from ...log import get_logger
-from ...remote_groves import opening, terminal
+from ...remote_groves import opening
 from ...remote_groves import page as remote_page
 from ..tui.frame import Grove
 from . import data, edits, home, jump, links, settings, steps, turns, usage
@@ -44,7 +44,8 @@ class Api:
     """pywebview exposes an object's methods to the page; *hide* hides the window, *leave* goes back
     to the terminal, hiding the window only over it, *stick* puts the window back over the terminal,
     *drag* moves it with the pointer, *refresh* starts a reload of the grove without waiting for it,
-    and *home* shows this machine's grove again after another grove's pages."""
+    *home* shows this machine's grove again after another grove's pages, and *link* opens an
+    address."""
 
     def __init__(
         self,
@@ -55,9 +56,11 @@ class Api:
         stick: abc.Callable[[], None],
         drag: abc.Callable[[], None],
         home: abc.Callable[[], None],
+        link: abc.Callable[[str], None] = links.open_link,
     ) -> None:
         self._shared, self._hide, self._refresh = shared, hide, refresh
         self._leave, self._stick, self._drag, self._home = leave, stick, drag, home
+        self._link = link
         self._turns = turns.Turns()
 
     def data(self) -> dict | None:
@@ -72,7 +75,10 @@ class Api:
         """Leaves for the terminal once the jump is made. A newer jump stops one still under way,
         which then neither switches nor leaves."""
         if opening.is_far(channel):
-            return terminal.elsewhere().show(channel)
+            url, problem = opening.page(channel)
+            if url:
+                self._link(url)
+            return problem
 
         shared = self._shared
         known = shared.grove.rows.get(channel) if shared.grove else None
@@ -167,7 +173,7 @@ class Api:
         return done
 
     def open_link(self, url: str) -> None:
-        links.open_link(url)
+        self._link(url)
 
     def groves(self) -> list[dict]:
         """The grove the window shows itself, which has no address: the way back to it from

@@ -9,7 +9,7 @@ from lemonaid.grove.layout import state
 from lemonaid.grove.tui import elsewhere
 from lemonaid.grove.tui.app import GroveApp
 from lemonaid.grove.tui.screen import GroveScreen
-from lemonaid.grove.window import data, links
+from lemonaid.grove.window import control, data, links
 from lemonaid.remote_groves import connections, look, snapshots, terminal
 from tests.grove.shared import block, lemon, opened, tree
 from tests.remote_groves import shared
@@ -225,3 +225,14 @@ def test_one_redraw_searches_once_and_drawing_again_changes_no_choice(local, pag
         assert (screen._found, screen._chosen_there, asked) == (found, held, ["sage"])
 
     _run(local, steps)
+
+
+def test_a_running_grove_window_is_given_the_page_to_open(local, pages, monkeypatch):
+    sent = []
+    monkeypatch.setattr(control, "send", sent.append)
+
+    async def steps(app, pilot):
+        await _press(pilot, "slash", *"sagewise", "enter")
+
+    _run(local, steps)
+    assert (sent, pages) == (["page https://orchard:8770/lemon?channel=codex%3Am2"], [])

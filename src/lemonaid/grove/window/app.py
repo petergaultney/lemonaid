@@ -9,6 +9,7 @@ import contextlib
 import socketserver
 import threading
 import time
+from collections import abc
 
 import webview
 from PyObjCTools import AppHelper
@@ -17,7 +18,7 @@ from ... import grove_name
 from ...config import Config
 from ...front_end.tmux import adapter
 from ...log import get_logger
-from . import api, control, home, native, position
+from . import api, control, far_page, home, native, position
 
 _log = get_logger("grove.window")
 REFRESH_SECONDS = 3.0
@@ -46,7 +47,7 @@ def _show(window: webview.Window, shared: api.Shared, client: str) -> None:
     position.show(window, shared, client)
 
 
-def _serve(window: webview.Window, shared: api.Shared) -> None:
+def _serve(window: webview.Window, shared: api.Shared, page: abc.Callable[[str], None]) -> None:
     path = control.socket_path()
     with contextlib.suppress(FileNotFoundError):
         path.unlink()
@@ -57,6 +58,7 @@ def _serve(window: webview.Window, shared: api.Shared) -> None:
                 self.rfile.readline().decode(),
                 show=lambda client: _show(window, shared, client),
                 hide=lambda: position.hide(window, shared),
+                page=page,
             )
 
     with socketserver.ThreadingUnixStreamServer(str(path), Handler) as server:
@@ -64,7 +66,7 @@ def _serve(window: webview.Window, shared: api.Shared) -> None:
 
 
 def run(config: Config) -> None:
-    shared, window_ref = api.Shared(config), []
+    shared, window_ref, pages = api.Shared(config), [], far_page.Pages()
     page_api = api.Api(
         shared,
         hide=lambda: position.hide(window_ref[0], shared),
@@ -77,6 +79,7 @@ def run(config: Config) -> None:
         home=lambda: threading.Timer(
             home.ANSWERED_SECONDS, window_ref[0].load_html, [home.load()]
         ).start(),
+        link=pages.open,
     )
     window = webview.create_window(
         "lemon grove",
@@ -99,7 +102,7 @@ def run(config: Config) -> None:
         AppHelper.callAfter(
             native.on_displays_changed, lambda: position.displays_changed(window, shared)
         )
-        threading.Thread(target=_serve, args=(window, shared), daemon=True).start()
+        threading.Thread(target=_serve, args=(window, shared, pages.open), daemon=True).start()
         _log.info("listening on %s", control.socket_path())
 
     # The first load runs while WebKit starts; it hands the page the grove once the page is loaded.

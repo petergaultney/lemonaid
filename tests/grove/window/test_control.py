@@ -12,15 +12,23 @@ import pytest
 from lemonaid.grove.window import control
 
 
-def test_a_request_shows_over_its_client_or_hides_and_an_unknown_one_does_neither():
+def test_a_request_shows_over_its_client_hides_or_opens_a_page_and_an_unknown_one_does_nothing():
     done = []
 
-    for line in ("show /dev/ttys004\n", "show\n", "hide\n", "raise\n", "\n"):
+    for line in (
+        "show /dev/ttys004\n",
+        "show\n",
+        "hide\n",
+        "page https://orchard/lemon\n",
+        "page\n",
+        "raise\n",
+        "\n",
+    ):
         control.dispatch(
-            line, show=lambda client: done.append(client), hide=lambda: done.append("hidden")
+            line, show=done.append, hide=lambda: done.append("hidden"), page=done.append
         )
 
-    assert done == ["/dev/ttys004", "", "hidden"]
+    assert done == ["/dev/ttys004", "", "hidden", "https://orchard/lemon"]
 
 
 def test_the_binding_summons_the_window_on_macos_and_starts_it_when_it_isnt_running():

@@ -11,7 +11,7 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from lemonaid.remote_groves import connections, follower, snapshots, stand_client
 from lemonaid.stand import changes
@@ -75,6 +75,7 @@ def _made(folder, address: str = "127.0.0.1") -> tuple[str, ssl.SSLContext]:
         root,
         (x509.BasicConstraints(False, None), True),
         (names, False),
+        (x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False),
     )
     for file, content in {
         "ca.crt": authority.public_bytes(serialization.Encoding.PEM),

@@ -9,6 +9,7 @@ from lemonaid import grove_name
 from lemonaid.config import load_config
 from lemonaid.grove.window import api, data, jump
 from lemonaid.inbox import db
+from lemonaid.remote_groves import connections, opening
 
 
 def _api(grove=None):
@@ -22,6 +23,7 @@ def _api(grove=None):
         stick=lambda: calls.append("stick"),
         drag=lambda: calls.append("drag"),
         home=lambda: calls.append("home"),
+        link=calls.append,
     ), calls
 
 
@@ -210,3 +212,15 @@ def test_naming_the_grove_saves_it_for_every_view_and_offers_it_by_that_name():
     assert page_api.groves() == [{"name": "desk", "url": ""}]
     assert page_api.named() == {"name": "desk", "color": "#2e7d5b"}
     assert "not a color" in page_api.name_grove("desk", "blue")
+
+
+def test_another_groves_lemon_opens_as_a_link_whether_searched_or_shown_here():
+    page_api, calls = _api()
+    orchard = connections.save("https://orchard:8770", "Orchard", "")
+    channel = opening.channel(orchard.id, "claude:m1")
+
+    page_api.open_link(orchard.lemon_page("claude:m1"))
+    assert page_api.jump(channel) == ""
+    connections.remove(orchard)
+    assert "no longer connected" in page_api.jump(channel)
+    assert calls == ["https://orchard:8770/lemon?channel=claude%3Am1"] * 2
