@@ -52,7 +52,7 @@
       body: JSON.stringify({ code }),
     });
     if (answer.ok) {
-      location.replace("/");
+      location.replace(`/${view()}`);
       return;
     }
     said.textContent = answer.status === 403
@@ -87,7 +87,7 @@
       if (!answer.ok) return;
 
       sessionStorage.setItem(SENT_IN, String(Date.now()));
-      location.replace("/");
+      location.replace(`/${view()}`);
     } catch {}
   }
 
@@ -107,10 +107,16 @@
       return /^https?:$/.test(to.protocol) && to.host !== location.host ? to.host : "";
     } catch { return ""; }
   };
+  const carriedLast = () => {
+    try { return JSON.parse(decodeURIComponent(sessionStorage.getItem(HOP).slice(LIST.length))).at(-1) || {}; }
+    catch { return {}; }
+  };
+  // The overview the switch was after, which the way through this page would otherwise lose.
+  const view = () => (["grove", "groups"].includes(carriedLast().view) ? carriedLast().view : "");
   function cameFrom() {
     try {
-      const {name, url} = JSON.parse(decodeURIComponent(sessionStorage.getItem(HOP).slice(LIST.length))).at(-1);
-      return otherHost(url) ? {label: `Back to ${name}`, url, go: () => { location.href = url; }} : null;
+      const {name, url} = carriedLast();
+      return otherHost(url) ? {label: `Back to ${name}`, url, go: () => { location.href = new URL(view(), url).href; }} : null;
     } catch { return null; }
   }
 
