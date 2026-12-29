@@ -125,8 +125,9 @@ def _spawn_reaper(
             check=True,
         )
     except (OSError, subprocess.CalledProcessError) as e:
-        _log.warning("could not spawn a reaper for %r: %s", what, e)
-        return f"Could not start teardown of {what!r}: {e}"
+        why = (getattr(e, "stderr", None) or "").strip() or e
+        _log.warning("could not spawn a reaper for %r: %s", what, why)
+        return f"Could not start teardown of {what!r}: {why}"
 
     return None
 

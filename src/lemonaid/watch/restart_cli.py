@@ -5,7 +5,8 @@ import sys
 
 from ..brief import lemon
 from ..inbox import db
-from . import lemon_restart, registry, restart, restart_fallback
+from ..log import LOG_PATH
+from . import lemon_restart, registry, restart, restart_fallback, scout_start
 
 _HELP = """\
 Ask running `watch --self` waiters, push scouts included, to restart into the
@@ -32,12 +33,17 @@ restarts only watchers, and leaves hand-started waiters running.
 def _restart_watchers(chosen: list[registry.Waiter], wait: float) -> bool:
     """Ask *chosen* to restart, replacing those that don't; whether there were any."""
     hosts = (
-        restart.send(w for w in registry.running() if w.kind == "host")
-        if any(w.hosted for w in chosen)
-        else []
+        [w for w in registry.running() if w.kind == "host"] if any(w.hosted for w in chosen) else []
     )
+    asked = restart.send(hosts)
     for host in hosts:
-        print(f"Asked the scout host (pid {host.pid}) to restart, with every scout it runs")
+        if host in asked:
+            print(f"Asked the scout host (pid {host.pid}) to restart, with every scout it runs")
+        else:
+            why = (
+                scout_start.refusal() or f"nothing could start another in its place; see {LOG_PATH}"
+            )
+            print(f"Didn't ask the scout host (pid {host.pid}) to restart: {why}")
     chosen = [w for w in chosen if not w.hosted]
     sent = restart.send(chosen)
     for waiter in sent:

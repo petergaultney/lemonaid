@@ -8,7 +8,7 @@ from typing import Any
 from ...config import Config
 from ...log import get_logger
 from ...resume import build_resume_command
-from . import navigation
+from . import command, navigation
 
 _log = get_logger("tmux.recreate")
 
@@ -172,11 +172,7 @@ def _resume_in_session(
                     check=True,
                     timeout=2,
                 )
-                subprocess.run(
-                    [*navigation.server_args(socket), "attach-session", "-t", f"={destination}"],
-                    check=True,
-                    timeout=5,
-                )
+                command.attach(f"={destination}", socket, timeout=5)
                 return tty
             except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
                 _log.warning("could not attach to tmux session %s: %s", destination, e)

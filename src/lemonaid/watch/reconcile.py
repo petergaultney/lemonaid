@@ -20,10 +20,11 @@ from pathlib import Path
 
 from ..brief import attached, identity, status
 from ..config import load_config
+from ..harness import command_environment
 from ..inbox import db
 from ..log import LOG_PATH, get_logger
 from ..messages import recipient
-from . import codex_waiter, push_scout, registry, restart, wait_state, waiter_lock
+from . import codex_waiter, push_scout, registry, restart, scout_start, wait_state, waiter_lock
 
 _log = get_logger("watch.reconcile")
 
@@ -141,7 +142,8 @@ def after_install() -> None:
     """Start a background pass until one settles every lemon for the installed version.
 
     Retries are spaced `_RETRY_SECONDS` apart and stop after `_ATTEMPTS`, so a lemon that
-    can't be settled doesn't turn every command into a pass.
+    can't be settled doesn't turn every command into a pass. A command in a harness's sandbox
+    uses up none of them: its pass could start no scout host.
     """
     current = restart.version()
     last = _progress()
@@ -151,7 +153,12 @@ def after_install() -> None:
     ):
         return
 
-    if waiter_lock.held(_lock_path()) or editable_install() or not load_config().watch.reconcile:
+    if (
+        scout_start.refusal()
+        or waiter_lock.held(_lock_path())
+        or editable_install()
+        or not load_config().watch.reconcile
+    ):
         return
 
     _record(
@@ -163,7 +170,7 @@ def after_install() -> None:
         with LOG_PATH.open("a") as log:
             subprocess.Popen(
                 [sys.executable, "-m", "lemonaid", "watch", "reconcile"],
-                env={k: v for k, v in os.environ.items() if k != "CODEX_THREAD_ID"},
+                env=command_environment.without(os.environ),
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,

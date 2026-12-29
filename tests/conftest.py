@@ -10,6 +10,7 @@ os.environ["LEMONAID_LOG"] = str(_LAST_RESORT / "lemonaid.log")
 
 import pytest  # noqa: E402
 
+from lemonaid.harness import command_environment  # noqa: E402
 from lemonaid.harness.claude import notify, print_mode, session_socket  # noqa: E402
 from lemonaid.harness.codex import app_server as codex_app_server  # noqa: E402
 from lemonaid.harness.codex import invocation as codex_invocation  # noqa: E402
@@ -84,6 +85,12 @@ def _off_the_developers_tmux():
 def _not_under_codex(monkeypatch):
     """Hooks under test must not see whatever `codex` is running the suite."""
     monkeypatch.setattr(codex_invocation, "command", lambda: [])
+
+
+@pytest.fixture(autouse=True)
+def _not_in_a_harness_s_sandbox(monkeypatch):
+    """Tests may start servers of their own from whatever sandbox runs the suite."""
+    monkeypatch.setattr(command_environment, "refusal", lambda env, what: "")
 
 
 @pytest.fixture(autouse=True)

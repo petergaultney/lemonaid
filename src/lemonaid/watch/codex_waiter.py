@@ -8,7 +8,7 @@ from pathlib import Path
 from ..brief import attached, identity, status
 from ..brief.handoff import state as handoff_state
 from ..harness.codex import channels, processes, threads
-from ..log import get_logger
+from ..log import LOG_PATH, get_logger
 from . import deaf_waiter, scout_start, wait_state, waiter_lock
 
 _log = get_logger("watch.codex_waiter")
@@ -17,30 +17,38 @@ RETRY_SECONDS = 60.0  # between restores of one lemon, so a scout that keeps fai
 _restored: dict[str, float] = {}
 
 
-def ensure(channel: str, thread: str, lemon_id: str) -> bool:
+def attempt(channel: str, thread: str, lemon_id: str) -> str:
+    """Start the lemon's scout unless a watcher runs; why none does now, or ""."""
+    unarmed = f"the scout did not take its lock; see {LOG_PATH}"
     deaf_waiter.clear(lemon_id, channel)
     if wait_state.is_armed(lemon_id):
-        return True
+        return ""
     path = wait_state.lock_path(lemon_id).with_suffix(".start.lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     lock = waiter_lock.acquire(path, grace=0)
     if lock is None:
-        return False
+        return unarmed
     try:
         if not wait_state.is_armed(lemon_id):
-            scout_start.host(lemon_id, channel, thread, str(Path.home()))
+            if why := scout_start.host(lemon_id, channel, thread, str(Path.home())):
+                return why
+
             _log.info("starting Codex push scout channel=%s thread=%s", channel, thread)
         armed = wait_state.is_armed(lemon_id, grace=3)
         if not armed:
             _log.warning(
                 "restored watcher for %s did not remain armed; refresh will retry", channel
             )
-        return armed
+        return "" if armed else unarmed
     except OSError as error:
         _log.warning("could not restore watcher for %s: %s", channel, error)
-        return False
+        return unarmed
     finally:
         lock.close()
+
+
+def ensure(channel: str, thread: str, lemon_id: str) -> bool:
+    return not attempt(channel, thread, lemon_id)
 
 
 def _due(lemon_id: str) -> bool:

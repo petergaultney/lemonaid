@@ -5,6 +5,8 @@ import subprocess
 from pathlib import Path
 
 from lemonaid.brief import attached, store
+from lemonaid.harness import command_environment
+from lemonaid.harness.codex import command_variables as codex_variables
 from lemonaid.inbox import db
 from lemonaid.messages import recipient
 from lemonaid.watch import (
@@ -139,6 +141,29 @@ def test_commands_after_an_install_start_passes_a_minute_apart_until_one_settles
 
     assert len(envs) == 2
     assert all("CODEX_THREAD_ID" not in env for env in envs)
+
+
+def test_a_host_the_pass_starts_has_none_of_the_calling_lemon_s_settings(monkeypatch):
+    envs, _ = _spawns(monkeypatch)
+    monkeypatch.setenv("CODEX_THREAD_ID", "calling-codex")
+    for name, value in codex_variables.SETTINGS.items():
+        monkeypatch.setenv(name, value)
+
+    reconcile.after_install()
+
+    [env] = envs
+    assert not codex_variables.SETTINGS.items() & command_environment.for_background(env).items()
+
+
+def test_a_command_in_a_sandbox_leaves_the_pass_to_one_outside(monkeypatch):
+    envs, _ = _spawns(monkeypatch)
+    monkeypatch.setattr(command_environment, "refusal", lambda env, what: "in a sandbox")
+    reconcile.after_install()
+    assert envs == []
+
+    monkeypatch.setattr(command_environment, "refusal", lambda env, what: "")
+    reconcile.after_install()
+    assert len(envs) == 1
 
 
 def test_a_pass_that_fails_to_start_is_tried_again_later(monkeypatch):

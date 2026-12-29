@@ -218,7 +218,7 @@ def test_without_a_layout_the_recreated_session_is_one_shell(tmux):
 def test_a_created_session_puts_each_window_at_its_position(tmux, monkeypatch):
     monkeypatch.setattr(session.subprocess, "run", lambda *a, **kw: None)
 
-    assert session.create_session(
+    assert not session.create_session(
         "feat-x",
         ["editor .", "claude", ""],
         "/work/x",

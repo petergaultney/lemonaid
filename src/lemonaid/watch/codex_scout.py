@@ -13,7 +13,7 @@ from .. import slots
 from ..harness.codex import channels, processes
 from ..inbox import db
 from ..launch.restart import process
-from ..log import LOG_PATH, get_logger
+from ..log import get_logger
 from ..messages import codex_steer
 from . import (
     batch_text,
@@ -132,12 +132,12 @@ def ensure_for(thread: str, lemon_id: str) -> bool:
 
 
 def start(channel: str, thread: str, lemon_id: str) -> int:
-    if codex_waiter.ensure(channel, thread, lemon_id):
-        print("push scout running" if push_scout.running(lemon_id) else "watcher running")
-        return 0
+    if why := codex_waiter.attempt(channel, thread, lemon_id):
+        print(f"not started: {why}")
+        return 2
 
-    print(f"not started: the scout did not take its lock; see {LOG_PATH}")
-    return 2
+    print("push scout running" if push_scout.running(lemon_id) else "watcher running")
+    return 0
 
 
 def _reach(registration: scout_roster.Registration) -> Reach | str:

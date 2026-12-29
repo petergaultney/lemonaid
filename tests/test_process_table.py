@@ -89,6 +89,20 @@ def test_a_process_knows_when_it_runs_in_a_sandbox():
     assert subprocess.run(inside, capture_output=True, text=True).stdout.split() == ["True"]
 
 
+@pytest.mark.skipif(not shutil.which("sandbox-exec"), reason="macOS sandboxes only")
+def test_another_process_s_sandbox_shows_from_outside():
+    code = "print(flush=True); input()"
+    python = [sys.executable, "-c", code]
+    for argv, sandboxed in (
+        (python, False),
+        (["sandbox-exec", "-p", "(version 1)(allow default)", *python], True),
+    ):
+        with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+            process.stdout.readline()
+            assert process_table.in_sandbox(process.pid) is sandboxed
+            process.communicate(b"\n")
+
+
 def test_a_start_read_now_is_the_same_start_only_to_the_second():
     assert process_table.same_start("1763317638", "1763317638")
     assert not process_table.same_start("1763317638", str(1763317638 + 900))

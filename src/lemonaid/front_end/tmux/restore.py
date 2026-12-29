@@ -15,6 +15,7 @@ from ...launch import window as launch_window
 from ...log import get_logger
 from ...restore import run
 from . import (
+    command,
     home,
     inspect,
     keep_indices,
@@ -33,11 +34,9 @@ _SPAWN_TIMEOUT_SECONDS = 10
 
 
 def _output(*argv: str) -> tuple[str, str]:
-    """(what `argv` printed, why it failed or "")."""
+    """(what *argv*, a tmux command, printed, why it failed or "")."""
     try:
-        done = subprocess.run(
-            argv, check=True, capture_output=True, text=True, timeout=_SPAWN_TIMEOUT_SECONDS
-        )
+        done = command.run(argv[1:], check=True, timeout=_SPAWN_TIMEOUT_SECONDS)
         return done.stdout.strip(), ""
     except subprocess.CalledProcessError as e:
         _log.warning("%s failed: %s", " ".join(argv), e.stderr)
@@ -48,7 +47,7 @@ def _output(*argv: str) -> tuple[str, str]:
 
 
 def _run(*argv: str) -> str:
-    """Why `argv` failed, or "" when it ran."""
+    """Why *argv*, a tmux command, failed, or "" when it ran."""
     return _output(*argv)[1]
 
 

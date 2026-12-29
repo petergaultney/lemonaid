@@ -11,7 +11,7 @@ from ...config import TmuxSessionConfig
 from ...harness.claude.projects import find_session_project
 from ...launch import resolve
 from ...log import get_logger
-from . import new_session, submit
+from . import command, new_session, submit
 from .navigation import is_inside_tmux
 
 _log = get_logger("tmux.session")
@@ -30,8 +30,8 @@ def create_session(
     attach: bool = True,
     environments: abc.Sequence[abc.Mapping[str, str]] = (),
     claude_submit_key: str = "Enter",
-) -> bool:
-    """Create a new tmux session with the specified windows.
+) -> str:
+    """Create a new tmux session with the specified windows; why it failed, or "".
 
     Args:
         name: Session name
@@ -41,8 +41,6 @@ def create_session(
         attach: If True, attach to the session after creation
         environments: Variables each window's shell starts with, by position
         claude_submit_key: Key for the optional interactive Claude rename
-
-    Returns True on success.
     """
     directory = str(Path.cwd() if directory is None else directory)
     base_index, why = new_session.build(
@@ -52,7 +50,7 @@ def create_session(
     )
     if why:
         _log.warning("create_session failed: %s", why)
-        return False
+        return why
 
     try:
         # Select first window
@@ -88,17 +86,14 @@ def create_session(
                     check=True,
                 )
             else:
-                subprocess.run(
-                    ["tmux", "attach-session", "-t", name],
-                    check=True,
-                )
+                command.attach(name)
 
-        return True
+        return ""
 
     except subprocess.CalledProcessError as e:
         stderr_msg = e.stderr.decode().strip() if e.stderr else ""
         _log.warning("create_session failed: %s — %s", e, stderr_msg)
-        return False
+        return stderr_msg or str(e)
 
 
 def sanitize_name(name: str) -> str:
@@ -205,14 +200,14 @@ def _spawn(
 
     _log.info("spawn_session: %s -> session '%s' in %s", channel or "no channel", session_name, cwd)
 
-    if not create_session(
+    if why := create_session(
         name=session_name,
         windows=windows,
         directory=cwd,
         attach=attach,
         environments=environments,
     ):
-        return f"Failed to create tmux session '{session_name}' (name may already exist)", ""
+        return f"Failed to create tmux session '{session_name}' ({why})", ""
 
     return None, f"={session_name}:{get_base_index() + idx}"
 

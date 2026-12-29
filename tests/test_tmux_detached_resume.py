@@ -88,7 +88,7 @@ def test_resume_attaches_to_the_session_when_run_outside_tmux(monkeypatch):
 
     def run(command, **kwargs):
         calls.append(command)
-        return SimpleNamespace(stdout="%42|@7|/dev/ttys009\n")
+        return SimpleNamespace(stdout="%42|@7|/dev/ttys009\n", returncode=0)
 
     monkeypatch.setattr(recreate.subprocess, "run", run)
     monkeypatch.setattr(

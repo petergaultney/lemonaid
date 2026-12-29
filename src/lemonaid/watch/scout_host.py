@@ -20,6 +20,8 @@ import threading
 import time
 from collections import abc
 
+from .. import process_table
+from ..harness import command_environment
 from ..log import get_logger
 from . import (
     host_services,
@@ -30,6 +32,7 @@ from . import (
     restart,
     scout_failures,
     scout_roster,
+    scout_start,
     waiter_lock,
     waits,
 )
@@ -187,7 +190,23 @@ def serve(
     return 0
 
 
+def _keep_no_lemons_environment() -> None:
+    """A restart keeps this process's environment, so a host that an older lemonaid started
+    has a lemon's variables until here."""
+    kept = command_environment.for_background(os.environ)
+    for name in set(os.environ) - set(kept):
+        del os.environ[name]
+
+
 def _main(services: abc.Sequence[host_services.Factory]) -> int:
+    if process_table.sandboxed() and (why := scout_start.refusal()):
+        _log.warning("this scout host stops, for one outside to take over: %s", why)
+        return 1
+
+    # `restart.send` asks the same of the host, so one that stops here has a successor. The
+    # variables alone, which an environment can pass on outside the sandbox, stop no host.
+
+    _keep_no_lemons_environment()
     inherited_children.reap()
     return serve(services=services)
 

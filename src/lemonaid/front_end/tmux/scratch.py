@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 from ...log import get_logger
-from . import follow, here
+from . import command, follow, here
 from .navigation import get_state_path, server_args
 
 _log = get_logger("tmux.scratch")
@@ -448,9 +448,8 @@ def _create_pane() -> str:
             width, height = parts
 
     # Create a new session with lma in scratch mode
-    subprocess.run(
+    command.run(
         [
-            "tmux",
             "new-session",
             "-d",
             "-s",
@@ -547,10 +546,7 @@ def _ensure_scratch_session() -> None:
     it back so break-pane has somewhere to send the pane.
     """
     if not _session_exists():
-        subprocess.run(
-            ["tmux", "new-session", "-d", "-s", _SCRATCH_SESSION, "-n", "_placeholder", "sh"],
-            capture_output=True,
-        )
+        command.run(["new-session", "-d", "-s", _SCRATCH_SESSION, "-n", "_placeholder", "sh"])
 
 
 def _hide(pane_id: str) -> bool:

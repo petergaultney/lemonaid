@@ -186,40 +186,42 @@ def _hosted(lemon_id: str, channel: str, grace: float, restart_wait: float) -> b
     return True
 
 
-def ensure(
+def attempt(
     session_id: str,
     lemon_id: str,
     grace: float = 3.0,
     wait: float = 0,
     restart_wait: float = RESTART_WAIT,
-) -> bool:
-    """Have the scout host push into *session_id* for the lemon unless a waiter it armed itself runs; whether one now does.
+) -> str:
+    """Have the scout host push into *session_id* for the lemon unless a waiter it armed itself runs; why none does now, or "".
 
     A scout still pushing into the lemon's previous session (before `/clear` or a resume)
     is replaced: the new registration stops a hosted one, and an older scout process exits
     once it notices its session is gone. While a host is restarting or starting, waits up to
     *restart_wait* seconds for it, then *grace* more for it to start the scout.
     """
+    unarmed = f"the scout did not take its lock; see {scout_roster.log_path()}"
     channel = channel_id("claude", session_id)
     deaf_waiter.clear(lemon_id, channel)
     scouts = _scout_channels(lemon_id)
     if wait_state.is_armed(lemon_id) and (channel in scouts or not scouts):
-        return True
+        return ""
 
     entry = session(session_id, wait)
     if why := problem(entry):
         _log.info("no push scout for %s: %s", lemon_id, why)
-        return False
+        return why
 
     assert entry is not None  # problem() names a missing session
     try:
-        scout_start.host(lemon_id, channel, "", entry.cwd)
+        if why := scout_start.host(lemon_id, channel, "", entry.cwd):
+            return why
     except OSError as error:
         _log.warning("could not start a push scout for %s: %s", lemon_id, error)
-        return False
+        return unarmed
 
     if _hosted(lemon_id, channel, grace, restart_wait):
-        return True
+        return ""
 
     _log.warning(
         "push scout for %s did not start within %ss; see %s",
@@ -227,18 +229,25 @@ def ensure(
         grace,
         scout_roster.log_path(),
     )
-    return False
+    return problem(session(session_id)) or unarmed
+
+
+def ensure(
+    session_id: str,
+    lemon_id: str,
+    grace: float = 3.0,
+    wait: float = 0,
+    restart_wait: float = RESTART_WAIT,
+) -> bool:
+    """Whether a waiter now runs for the lemon, after an `attempt` at one."""
+    return not attempt(session_id, lemon_id, grace, wait, restart_wait)
 
 
 def start(session_id: str, lemon_id: str) -> int:
     """`watch --self --push`: the exit code, after saying what now runs."""
-    if ensure(session_id, lemon_id):
-        print("push scout running" if running(lemon_id) else "watcher running")
-        return 0
+    if why := attempt(session_id, lemon_id):
+        print(f"not started: {why}")
+        return 2
 
-    why = (
-        problem(session(session_id))
-        or f"the scout did not take its lock; see {scout_roster.log_path()}"
-    )
-    print(f"not started: {why}")
-    return 2
+    print("push scout running" if running(lemon_id) else "watcher running")
+    return 0
