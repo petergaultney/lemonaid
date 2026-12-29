@@ -169,6 +169,12 @@ class Api:
 
         return ""
 
+    def letters(self) -> dict:
+        return settings.letters()
+
+    def keep_letters(self, kept: dict) -> None:
+        settings.update({"letters": kept})
+
     def show_grove(self, url: str) -> bool:
         if url:
             return False
