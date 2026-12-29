@@ -5,11 +5,14 @@
 // reaches a server. The grove it opens adds every grove it has no entry for, the one it came from
 // included, and itself too, so a name and color given to a grove anywhere reach that grove's own
 // pages. A later switch updates what an earlier one taught, but never what was added or edited here.
-// Removing a grove removes it here only. A desktop grove window also offers the groves it shows
+// Removing a grove removes it here only. Each grove gets a letter for the picker and keeps it: the
+// switch carries the letters too, and the grove it opens takes them, so they read the same in every
+// grove. A desktop window keeps them with its Python, which all its pages share. A desktop grove window also offers the groves it shows
 // itself (`groves` on its Python side): `grove window remote`'s other windows, or the window's own
 // grove once it shows another's pages; the picker shows those as they are rather than navigating.
 (() => {
   const KEY = "lemonaid-groves";  // [{name, url, color, mine}], url the grove's base address, ending in "/"; mine when added or edited here
+  const LETTERS_KEPT = "lemonaid-grove-letters";  // {address without its scheme: letter}
   const HOP = "lemonaid-hop-hash";  // the fragment a pairing gate's hop kept (pairing/gate.py)
   const PREFIX = "#groves=";
   const ASK_SECONDS = 10;  // how often a served page asks for the grove's name and color
@@ -41,6 +44,65 @@
     .map(g => ({name: g.name.trim().slice(0, 60), url: base(g.url), color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : "", mine: g.mine === true}))
     .filter(g => g.name && g.url);
   const shown = g => ({...g, color: g.color || hued(g.url)});
+
+  const LETTERS = "abcdefghijklmnopqrstuvwxyz";
+  const address = url => url.replace(/^https?:/i, "");
+  const only = given => Object.fromEntries(Object.entries(given || {}).filter(([, letter]) => /^[a-z]$/.test(letter)));
+  let windowLetters = {}, windowRead = false;  // as the desktop window's Python last gave them
+  const readWindowLetters = async () => {
+    const api = native();
+    if (!api || !api.letters) return;
+
+    try { windowLetters = only(await api.letters()); windowRead = true; } catch {}
+  };
+  const heldLetters = () => {
+    let found = {};
+    try { found = only(JSON.parse(localStorage.getItem(LETTERS_KEPT))); } catch {}
+    return {...found, ...windowLetters};
+  };
+  const keepLetters = held => {
+    try { localStorage.setItem(LETTERS_KEPT, JSON.stringify(held)); } catch {}
+    const api = native();
+    if (windowRead && api && api.keep_letters) { windowLetters = held; api.keep_letters(held); }
+  };
+  // Each of *groves*' letter by its address: the one it holds, else the first free one from its
+  // name, as the terminal grove gives its trees (`pick_letter` in grove/layout/labels.py). New ones
+  // are given in address order, so two groves that never exchanged letters still tend to agree.
+  const lettered = groves => {
+    const held = heldLetters(), owners = new Map();
+    let given = false;
+    // Two maps made apart can give one letter to two addresses. The window's keeps it.
+    for (const [at, letter] of [...Object.entries(windowLetters), ...Object.entries(held)]) if (!owners.has(letter)) owners.set(letter, at);
+    for (const [at, letter] of Object.entries(held)) {
+      if (owners.get(letter) === at) continue;
+
+      delete held[at];
+      given = true;
+    }
+    const taken = new Set(Object.values(held));
+    for (const {name, url} of [...groves].sort((a, b) => address(a.url).localeCompare(address(b.url)))) {
+      const at = address(url);
+      if (held[at]) continue;
+
+      const lowered = name.toLowerCase();
+      const found = [...lowered.split(/\s+/).map(w => w[0] || ""), ...lowered, ...LETTERS].find(c => LETTERS.includes(c) && !taken.has(c));
+      if (!found) continue;
+
+      held[at] = found;
+      taken.add(found);
+      given = true;
+    }
+    if (given) keepLetters(held);
+    return held;
+  };
+  // Another grove's letters, which stand over this browser's: they are what was just on screen.
+  const adopt = given => {
+    const theirs = only(Object.fromEntries((Array.isArray(given) ? given : []).filter(g => g && typeof g.url === "string").map(g => [address(g.url ? base(g.url) : ""), g.letter])));
+    if (!Object.keys(theirs).length) return;
+
+    const claimed = new Set(Object.values(theirs));
+    keepLetters({...Object.fromEntries(Object.entries(heldLetters()).filter(([, letter]) => !claimed.has(letter))), ...theirs});
+  };
 
   // "" for the local grove window's own page, which has no address another grove could open.
   const self = () => ("groveSelf" in window ? window.groveSelf : base(location.href));
@@ -87,7 +149,13 @@
     if (list().some(g => same(g.url, url))) return "That grove is listed already; edit it above";
     return named(name, url, color);
   };
-  const remove = url => write(clean(read()).filter(g => !same(g.url, url) || same(url, self())));
+  const remove = url => {
+    if (same(url, self())) return;
+
+    write(clean(read()).filter(g => !same(g.url, url)));
+    const {[address(url)]: _, ...rest} = heldLetters();
+    keepLetters(rest);
+  };
   const repainting = change => (...args) => { const said = change(...args); paint(); return said; };
 
   // The desktop window's own Python, which shim.js keeps as `groveNative` on the canvas.
@@ -127,12 +195,13 @@
   // the address alike on every grove.
   const open = grove => {
     const page = location.pathname.endsWith("/grove") || window.groveSettings ? "grove" : "groups";
-    location.href = `${grove.url}${page}${PREFIX}${encodeURIComponent(JSON.stringify([...others(), own()].map(({name, url, color}) => ({name, url, color}))))}`;
+    const carried = [...others(), own()], letters = lettered([...others(), here()]);
+    location.href = `${grove.url}${page}${PREFIX}${encodeURIComponent(JSON.stringify(carried.map(({name, url, color}) => ({name, url, color, letter: letters[address(url)]}))))}`;
   };
 
   const take = hash => {
     if (!hash.startsWith(PREFIX)) return false;
-    try { merge(JSON.parse(decodeURIComponent(hash.slice(PREFIX.length)))); } catch {}
+    try { const given = JSON.parse(decodeURIComponent(hash.slice(PREFIX.length))); merge(given); adopt(given); } catch {}
     return true;
   };
   // Every grove to switch to: this browser's list, then the ones the window shows itself that it
@@ -141,6 +210,7 @@
     const api = native();
     let shows = [];
     try { shows = api && api.groves ? await api.groves() : []; } catch {}
+    await readWindowLetters();
     const theirs = (Array.isArray(shows) ? shows : []).filter(g => g && typeof g.url === "string" && !same(g.url, self()));
     const urls = new Set(theirs.map(g => g.url)), kept = list();
     return [
@@ -157,40 +227,39 @@
 
   const dot = g => `<i style="display:inline-block;flex:0 0 auto;width:14px;height:14px;border-radius:50%;background:${esc(g.color)};margin-right:10px;vertical-align:-1px"></i>`;
 
-  // Letters as the terminal grove gives its trees (`pick_letter` in grove/layout/labels.py).
-  const LETTERS = "abcdefghijklmnopqrstuvwxyz";
-  const lettered = names => {
-    const taken = new Set();
-    return names.map(name => {
-      const lowered = name.toLowerCase();
-      const found = [...lowered.split(/\s+/).map(w => w[0] || ""), ...lowered, ...LETTERS].find(c => LETTERS.includes(c) && !taken.has(c)) || "";
-      taken.add(found);
-      return found;
-    });
-  };
-
   // What tells apart groves that share a name.
-  const address = url => (url ? new URL(url).host : "this machine");
+  const host = url => (url ? new URL(url).host : "this machine");
   const shared = groves => {
     const names = groves.map(g => g.name.toLowerCase());
-    return g => (names.indexOf(g.name.toLowerCase()) !== names.lastIndexOf(g.name.toLowerCase()) ? address(g.url) : "");
+    return g => (names.indexOf(g.name.toLowerCase()) !== names.lastIndexOf(g.name.toLowerCase()) ? host(g.url) : "");
   };
 
   // The picker: this grove, then each other one to switch to.
   let sheet = null;
   const close = () => { if (sheet) { sheet.remove(); sheet = null; } };
-  let choices = [], letters = [];
+  let choices = [], letters = [], lit = 0;  // the row Enter chooses
+  const mark = at => {
+    lit = at;
+    sheet.querySelectorAll("[data-at]").forEach((row, i) => { row.style.outline = i === lit ? "2px solid var(--text,#e6e9ef)" : ""; });
+  };
+  // Focus goes with the highlight, so Tab and the arrows move the same thing.
+  const light = at => {
+    mark((at + choices.length) % choices.length);
+    sheet.querySelectorAll("[data-at]")[lit]?.focus?.();
+  };
   const pick = async () => {
     close();
-    choices = await every();
-    letters = lettered(choices.map(g => g.name));
-    const me = here(), apart = shared([me, ...choices]);
+    const found = await every(), me = here(), held = lettered([me, ...found]);
+    const letter = g => held[address(g.url)] || "";
+    choices = found.sort((a, b) => letter(a).localeCompare(letter(b)));
+    letters = choices.map(letter);
+    const apart = shared([me, ...choices]);
     const under = g => (apart(g) ? `<small style="display:block;opacity:0.6;margin-left:24px;overflow-wrap:anywhere">${esc(apart(g))}</small>` : "");
     sheet = document.createElement("div");
     sheet.id = "groves";
     sheet.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,0.45);display:flex;justify-content:center;font:16px system-ui,sans-serif;align-items:" + (matchMedia("(pointer: fine)").matches ? "center" : "flex-end");
     const row = "display:block;width:100%;box-sizing:border-box;min-height:52px;padding:12px 16px;margin-top:6px;border:0;border-radius:10px;text-align:left;font:inherit;color:inherit;text-decoration:none";
-    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${letters[i] ? `<small style="float:right;opacity:0.5">${letters[i]}${i < 9 ? ` · ${i + 1}` : ""}</small>` : ""}${under(g)}</button>`);
+    const rows = choices.map((g, i) => `<button data-at="${i}" style="${row};background:var(--raised,#2a3140);border-left:6px solid ${esc(g.color)}">${dot(g)}<b>${esc(g.name)}</b>${letters[i] ? `<small style="float:right;opacity:0.5">${letters[i]}</small>` : ""}${under(g)}</button>`);
     sheet.innerHTML = `<div style="width:min(480px,100%);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:14px;background:var(--surface,#161b24);color:var(--text,#e6e9ef)">`
       + `<div style="opacity:0.75;padding:0 4px 4px">${dot(me)}In <b>${esc(me.name)}</b>${apart(me) ? ` (${esc(apart(me))})` : ""}. Switch to:</div>`
       + (rows.length ? rows.join("") : `<div style="margin-top:10px;padding:0 4px">No other groves yet.</div>`)
@@ -202,13 +271,21 @@
       if (e.target.closest("[data-settings]")) { close(); return window.groveSettings(); }
       if (e.target === sheet || e.target.closest("[data-close]")) close();
     });
+    sheet.addEventListener("focusin", e => {
+      const row = e.target.closest("[data-at]");
+      if (row) mark(Number(row.dataset.at));
+    });
     document.body.appendChild(sheet);
+    if (choices.length) light(0);
   };
   document.addEventListener("keydown", e => {
     if (!sheet) return;
-    const at = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : letters.indexOf(e.key.toLowerCase());
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    // Enter on the sheet's own Cancel or settings row, reached by Tab, presses that instead.
+    const at = e.key === "Enter" ? (e.target?.closest?.("[data-close], [data-settings], a") ? -1 : lit) : letters.indexOf(e.key.toLowerCase());
     if (e.key === "Escape") close();
-    else if (!e.ctrlKey && !e.metaKey && !e.altKey && at >= 0 && at < choices.length) { close(); go(choices[at]); }
+    else if (plain && choices.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) light(lit + (e.key === "ArrowDown" ? 1 : -1));
+    else if (plain && at >= 0 && at < choices.length) { close(); go(choices[at]); }
     else return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -252,6 +329,7 @@
     name.textContent = me.name;
   }
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", paint); else paint();
+  addEventListener("pywebviewready", readWindowLetters);
 
   // The name and color the server sends with the grove's data (`named`), so a page shows a change
   // made from another view without loading again.

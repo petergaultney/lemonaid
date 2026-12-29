@@ -53,6 +53,12 @@ class _GroveApi(links.LinkApi):
     def keep_zoom(self, grove: str, kept: dict) -> None:
         settings.keep_zoom(grove, kept)
 
+    def letters(self) -> dict:
+        return settings.letters()
+
+    def keep_letters(self, kept: dict) -> None:
+        settings.update({"letters": kept})
+
     def groves(self) -> list[dict]:
         return [{"name": urllib.parse.urlsplit(base).netloc, "url": base} for base in self._bases]
 

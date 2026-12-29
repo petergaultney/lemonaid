@@ -167,6 +167,13 @@ def test_paths_are_drawn_only_when_the_config_turns_them_on():
     assert _api()[0].look()["paths"] is True
 
 
+def test_the_letters_the_grove_picker_gave_come_back_on_the_next_load():
+    page_api, _ = _api()
+    page_api.keep_letters({"//home-server:8770/": "h"})
+
+    assert page_api.letters() == {"//home-server:8770/": "h"}
+
+
 def test_the_lists_flip_on_the_terminal_groves_key():
     flip = {k: _api()[0].look()[k] for k in ("flipKey", "flipHold")}
     assert flip == {"flipKey": ";", "flipHold": True}

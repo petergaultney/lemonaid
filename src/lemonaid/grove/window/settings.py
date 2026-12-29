@@ -56,6 +56,11 @@ def keep_zoom(grove: str, kept: dict, where: Path | None = None) -> None:
     _change(lambda saved: saved | {"zoom": saved.get("zoom", {}) | {grove: kept}}, where)
 
 
+def letters(where: Path | None = None) -> dict:
+    """The letter the grove picker gave each grove, by its address (`stand/groves.js`)."""
+    return load(where).get("letters", {})
+
+
 def frame(displays: str, where: Path | None = None) -> list[float] | None:
     """The window's frame, (x, y, w, h) as AppKit has it, last left with *displays* connected."""
     return load(where).get("frames", {}).get(displays)

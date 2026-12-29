@@ -73,12 +73,6 @@ test("an alias saved here wins over one another grove taught, in either order", 
   }
 });
 
-test("groves get letters from their names, each free", () => {
-  const {api} = page("http://work.local:8770/groups");
-
-  assert.deepEqual(Array.from(api.lettered(["home server", "hq", "work", "Home"])), ["h", "q", "w", "o"]);
-});
-
 test("a switch carries the list and the grove it came from in the fragment", () => {
   const {api, context} = page("http://work.local:8770/groups", {window: {groveName: "work"}});
   api.add("home", "http://home-server:8770/");
@@ -352,20 +346,44 @@ test("the window's own page saves through the window's Python", async () => {
 
 // The picker's markup for a browser at *href* that lists *stored*.
 async function picked(href, stored) {
-  const sheet = {style: {}, addEventListener: () => {}, remove: () => {}};
+  return (await picker(href, {"lemonaid-groves": JSON.stringify(stored)})).sheet.innerHTML;
+}
+
+// An open picker, with a way to press keys in it and see which row is highlighted.
+async function picker(href, local, window = {}) {
+  let rows = [], keys;
+  const heard = {};
+  const row = (_, at) => {
+    const made = {style: {}, dataset: {at: String(at)}, closest: selector => (selector === "[data-at]" ? made : null)};
+    made.focus = () => heard.focusin({target: made});
+    return made;
+  };
+  const sheet = {style: {}, addEventListener: (kind, run) => { heard[kind] = run; }, remove: () => {},
+    querySelectorAll: () => rows = rows.length ? rows : [...sheet.innerHTML.matchAll(/data-at=/g)].map(row)};
   const {context} = page(href, {
-    local: {"lemonaid-groves": JSON.stringify(stored)},
-    window: {groveName: "desk"},
+    local,
+    window: {groveName: "desk", ...window},
     document: {
-      readyState: "loading", addEventListener: () => {}, querySelector: () => null,
+      readyState: "loading", addEventListener: (kind, run) => { if (kind === "keydown") keys = run; }, querySelector: () => null,
       documentElement: {style: {setProperty: () => {}}},
       createElement: () => sheet, body: {appendChild: () => {}},
     },
   });
   context.matchMedia = () => ({matches: true});
   await context.window.grovePick();
-  return sheet.innerHTML;
+  return {
+    sheet, context, local,
+    press: (key, target) => keys({key, target, preventDefault: () => {}, stopImmediatePropagation: () => {}}),
+    tab: at => rows[at].focus(),
+    row: at => rows[at],
+    lit: () => rows.findIndex(r => r.style.outline),
+  };
 }
+
+const GROVES = [{name: "work", url: "http://work.local:8770/", mine: true}, {name: "home", url: "http://home-server:8770/", mine: true}, {name: "web", url: "http://web:8770/", mine: true}];
+// The letter beside each grove in an open picker, by name, in the picker's order.
+const lettersIn = sheet => Array.from(sheet.innerHTML.matchAll(/<b>([^<]*)<\/b><small style="float:right[^>]*>([^<]*)</g), m => `${m[1]} ${m[2]}`);
+const carriedBy = context => decodeURIComponent(new URL(context.location.href).hash);
 
 test("the picker shows the address of groves that share a name, and of no other", async () => {
   const shown = await picked("http://laptop:8770/groups", [
@@ -377,4 +395,106 @@ test("the picker shows the address of groves that share a name, and of no other"
 
   for (const told of ["work.local:8770", "192.0.2.7:8770", "old-desk:8770", "(laptop:8770)"]) assert.ok(shown.includes(told), told);
   assert.ok(!shown.includes("home-server:8770"));
+});
+
+test("each grove keeps its letter in every grove it switches to", async () => {
+  const first = await picker("http://laptop:8770/groups", {"lemonaid-groves": JSON.stringify(GROVES)});
+  assert.deepEqual(lettersIn(first.sheet), ["home h", "work o", "web w"]);
+  first.press("w");
+
+  // The grove opened has no letters of its own yet, and lists the grove switched from too.
+  const carried = carriedBy(first.context);
+  const second = await picker(`http://work.local:8770/groups${carried}`, {}, {groveName: "work"});
+
+  assert.deepEqual(lettersIn(second.sheet), ["desk d", "home h", "web w"]);
+});
+
+test("letters carried here stand over this browser's own", async () => {
+  const carried = [{name: "home", url: "http://home-server:8770/", letter: "z"}];
+  const local = {"lemonaid-grove-letters": JSON.stringify({"//home-server:8770/": "h", "//web:8770/": "z"})};
+
+  const {sheet} = await picker(`http://laptop:8770/groups#groves=${encodeURIComponent(JSON.stringify(carried))}`, local);
+
+  assert.deepEqual(lettersIn(sheet), ["home z"]);
+});
+
+test("a grove added later takes a free letter and moves no other", async () => {
+  const local = {"lemonaid-groves": JSON.stringify(GROVES.slice(0, 1))};
+  await picker("http://laptop:8770/groups", local);
+  local["lemonaid-groves"] = JSON.stringify([{name: "wiki", url: "http://alpha:8770/", mine: true}, ...GROVES.slice(0, 1)]);
+
+  const {sheet} = await picker("http://laptop:8770/groups", local);
+
+  assert.deepEqual(lettersIn(sheet), ["wiki i", "work w"]);
+});
+
+test("the arrows move the highlight around the groves and Enter chooses it", async () => {
+  const opened = await picker("http://laptop:8770/groups", {"lemonaid-groves": JSON.stringify(GROVES)});
+
+  assert.equal(opened.lit(), 0);
+  opened.press("ArrowUp");
+  assert.equal(opened.lit(), 2);
+  opened.press("ArrowDown");
+  opened.press("ArrowDown");
+  opened.press("1");  // numbers choose nothing
+  assert.equal(opened.context.location.href, "http://laptop:8770/groups");
+  opened.press("Enter");
+
+  assert.ok(opened.context.location.href.startsWith("http://work.local:8770/groups#groves="));
+});
+
+test("a desktop window keeps the letters with its Python", async () => {
+  let kept = {"//home-server:8770/": "q"};
+  const groveNative = {groves: async () => [], letters: async () => kept, keep_letters: async given => { kept = given; }};
+  const local = {"lemonaid-groves": JSON.stringify(GROVES.slice(0, 2))};
+
+  const {sheet} = await picker("http://laptop:8770/grove", local, {groveNative});
+
+  assert.deepEqual(lettersIn(sheet), ["home q", "work w"]);
+  assert.deepEqual({...kept}, {"//home-server:8770/": "q", "//work.local:8770/": "w", "//laptop:8770/": "d"});
+});
+
+test("Enter chooses the grove that Tab moved to, and the arrows go on from there", async () => {
+  const stored = {"lemonaid-groves": JSON.stringify(GROVES)};  // shown as home, work, web
+  const tabbed = await picker("http://laptop:8770/groups", {...stored});
+  tabbed.tab(1);
+  assert.equal(tabbed.lit(), 1);
+  tabbed.press("Enter", tabbed.row(1));
+  assert.ok(tabbed.context.location.href.startsWith("http://work.local:8770/groups#groves="));
+
+  const arrowed = await picker("http://laptop:8770/groups", {...stored});
+  arrowed.tab(1);
+  arrowed.press("ArrowDown", arrowed.row(1));
+  arrowed.press("Enter", arrowed.row(2));
+  assert.ok(arrowed.context.location.href.startsWith("http://web:8770/groups#groves="));
+});
+
+test("two groves never share a letter, and the window's map wins", async () => {
+  let kept = {"//home-server:8770/": "h"};
+  const groveNative = {groves: async () => [], letters: async () => kept, keep_letters: async given => { kept = given; }};
+  const local = {"lemonaid-groves": JSON.stringify(GROVES.slice(0, 2)), "lemonaid-grove-letters": JSON.stringify({"//work.local:8770/": "h"})};
+
+  const {sheet} = await picker("http://laptop:8770/grove", local, {groveNative});
+
+  assert.deepEqual(lettersIn(sheet), ["home h", "work w"]);
+  assert.equal(kept["//work.local:8770/"], "w");
+});
+
+test("letters carried for two groves alike are told apart", async () => {
+  const carried = GROVES.slice(0, 2).map(g => ({...g, letter: "z"}));
+
+  const {sheet} = await picker(`http://laptop:8770/groups#groves=${encodeURIComponent(JSON.stringify(carried))}`, {});
+
+  assert.equal(new Set(lettersIn(sheet).map(l => l.slice(-1))).size, 2);
+});
+
+test("a window's letters aren't replaced before they were read", async () => {
+  const given = [];
+  const groveNative = {letters: async () => ({}), keep_letters: async map => given.push(map)};
+  const {api} = page("http://laptop:8770/settings", {window: {groveNative}});
+  api.add("home", "http://home-server:8770/");
+
+  api.open(api.list()[0]);
+
+  assert.deepEqual(given, []);
 });
