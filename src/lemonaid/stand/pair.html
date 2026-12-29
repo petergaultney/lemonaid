@@ -25,6 +25,7 @@
     width: 100%; padding: 0.6rem; font: inherit; border: 0; border-radius: 6px;
     background: #e6b450; color: #0b0e13;
   }
+  #back button { margin-top: 0.75rem; background: transparent; color: inherit; border: 1px solid #39404a; }
   #said { min-height: 1.5em; margin-top: 0.75rem; color: #f07178; }
 </style>
 </head>
@@ -38,6 +39,7 @@
     <button>Pair</button>
   </form>
   <div id="said" role="status"></div>
+  <nav id="back"></nav>
 </main>
 <script>
   const said = document.getElementById("said");
@@ -63,13 +65,66 @@
     pair(document.getElementById("code").value);
   });
 
+  // A switch from another grove carries that browser's list of groves in the fragment, the grove it
+  // came from last (groves.js). It waits where the grove's next page reads it, as after the gate's
+  // hop (pairing/gate.py).
+  const HOP = "lemonaid-hop-hash";
+  const LIST = "#groves=";
+
   // A QR code carries its code in the fragment, which a browser never sends to a server. Take it
   // out of the address bar before using it, so a reload or the history can't use it again.
-  const fromQr = location.hash.slice(1);
-  if (fromQr) {
-    history.replaceState(null, "", location.pathname);
-    pair(decodeURIComponent(fromQr));
+  const fragment = location.hash;
+  if (fragment) history.replaceState(null, "", location.pathname);
+  if (fragment.startsWith(LIST)) {
+    try { sessionStorage.setItem(HOP, fragment); } catch {}
+  } else if (fragment) {
+    pair(decodeURIComponent(fragment.slice(1)));
   }
+
+  const otherHost = url => {
+    try {
+      const to = new URL(url);
+      return /^https?:$/.test(to.protocol) && to.host !== location.host ? to.host : "";
+    } catch { return ""; }
+  };
+  function cameFrom() {
+    try {
+      const {name, url} = JSON.parse(decodeURIComponent(sessionStorage.getItem(HOP).slice(LIST.length))).at(-1);
+      return otherHost(url) ? {label: `Back to ${name}`, url, go: () => { location.href = url; }} : null;
+    } catch { return null; }
+  }
+
+  // The ways out without a code. A desktop grove window has no back button, so it also offers the
+  // groves it shows itself: its own machine's has the address "".
+  let ways = [];
+  async function offer() {
+    const native = window.pywebview && window.pywebview.api;
+    let shows = [];
+    try { shows = native && native.groves ? await native.groves() : []; } catch {}
+    const from = cameFrom();
+    const windowed = shows
+      .filter(g => g.url === "" || otherHost(g.url))
+      .map(g => ({
+        label: `${g.url === "" || (from && otherHost(g.url) === otherHost(from.url)) ? "Back" : "Switch"} to ${g.name}`,
+        url: g.url,
+        go: () => native.show_grove(g.url),
+      }));
+    // The grove switched from goes first, where Escape takes it, through the window if it shows it.
+    const same = way => from && otherHost(way.url) === otherHost(from.url);
+    ways = [...(from ? [windowed.find(same) || from] : []), ...windowed.filter(way => !same(way))];
+    document.getElementById("back").replaceChildren(...ways.map(way => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = way.label;
+      button.addEventListener("click", way.go);
+      return button;
+    }));
+  }
+  offer();
+  window.addEventListener("pywebviewready", offer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && ways.length) ways[0].go();
+  });
 </script>
 </body>
 </html>
