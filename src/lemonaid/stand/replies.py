@@ -49,7 +49,13 @@ class Replies(connections.Traced):
             self.send_header("Set-Cookie", cookie)
 
     def _send(
-        self, status: int, content: bytes, kind: str, cache: str = "no-store", tag: str = ""
+        self,
+        status: int,
+        content: bytes,
+        kind: str,
+        cache: str = "no-store",
+        tag: str = "",
+        hop: bool = False,
     ) -> None:
         zipped = len(content) > _ZIP_ABOVE and "gzip" in self.headers.get("Accept-Encoding", "")
         sent = gzip.compress(content, compresslevel=5) if zipped else content
@@ -65,6 +71,8 @@ class Replies(connections.Traced):
             self.send_header("Content-Encoding", "gzip")
         if tag:
             self.send_header("ETag", tag)
+        if hop:
+            self.send_header("Lemonaid-Hop", "1")  # the service worker keeps no copy (sw.js)
         self.end_headers()
         self.wfile.write(sent)
 

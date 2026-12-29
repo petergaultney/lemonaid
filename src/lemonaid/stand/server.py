@@ -149,7 +149,7 @@ def _handler(
                 hopped = bool(gate.cookie(self.headers.get("Cookie", ""), gate.HOPPED))
                 if page and gate.hops(site, mode, hopped):
                     self._set_cookie = gate.hopped_cookie(let_in.secure, keep=True)
-                    self._send(200, gate.HOP, "text/html; charset=utf-8")
+                    self._send(200, gate.HOP, "text/html; charset=utf-8", hop=True)
                 elif page:
                     self._set_cookie = (
                         gate.hopped_cookie(let_in.secure, keep=False) if hopped else ""

@@ -60,37 +60,54 @@ test("the worker keeps each library the lemon page loads under the hash the page
 
 const navigation = (kept, fetching, broken = {}) => {
   const handlers = {}, store = new Map(kept ? [[`${SCOPE}groups`, "kept page"]] : []);
+  let puts = 0;
   const caches = {
     keys: async () => [],
     open: async () => {
       if (broken.open) throw new Error("no cache");
-      return {match: async url => store.get(url), put: async (url, r) => { if (broken.put) throw new Error("full"); store.set(url, r); }};
+      return {match: async url => store.get(url), put: async (url, r) => { puts += 1; if (broken.put) throw new Error("full"); store.set(url, r); }};
     },
   };
   const self = {addEventListener: (name, handler) => { handlers[name] = handler; }, registration: {scope: SCOPE}, clients: {}};
-  const quick = {timeout: () => AbortSignal.abort(new Error("timed out"))};  // the deadline, already passed
-  vm.runInNewContext(script, {self, URL, caches, console, AbortSignal: quick, fetch: fetching, location: {origin: new URL(SCOPE).origin}});
-  return async () => {
+  const quick = run => setImmediate(run);  // every deadline, passed at once
+  vm.runInNewContext(script, {self, URL, caches, console, Response: {redirect: to => `to ${to}`}, setTimeout: quick, fetch: fetching, location: {origin: new URL(SCOPE).origin}});
+  const get = async () => {
     let answered;
     handlers.fetch({request: {method: "GET", url: `${SCOPE}groups`, mode: "navigate"}, respondWith: p => { answered = p; }});
     return answered;
   };
+  return Object.assign(get, {puts: () => puts});
 };
-const silent = async (_url, {signal}) => { signal.throwIfAborted(); await new Promise(() => {}); };
+const silent = () => new Promise(() => {});
 
 test("a page the server doesn't answer for is shown from what was kept, after a wait", async () => {
   const get = navigation(true, silent);
   assert.equal(await get(), "kept page");
 });
 
-test("a page with nothing kept has no deadline on its fetch", async () => {
-  let given;
-  const get = navigation(false, async (_url, options) => { given = options.signal; return {ok: false}; });
-  await get();
-  assert.equal(given, undefined);
+test("a navigation is asked for by its address, so the worker's request carries the cookie", async () => {
+  for (const kept of [true, false]) {
+    let given;
+    const get = navigation(kept, async (...args) => { given = args; return fresh; });
+    await get();
+    assert.deepEqual(given, [`${SCOPE}groups`]);
+  }
 });
 
-const fresh = {ok: true, type: "basic", redirected: false, clone() { return this; }};
+test("a navigation the server redirects sends the browser on", async () => {
+  const redirected = {redirected: true, url: `${SCOPE}pair`};
+  const get = navigation(false, async () => redirected);
+  assert.equal(await get(), `to ${SCOPE}pair`);
+});
+
+const answer = headers => ({ok: true, type: "basic", redirected: false, headers: new Map(headers), clone() { return this; }});
+const fresh = answer([]);
+
+test("the pairing gate's hop isn't kept in place of the page", async () => {
+  const get = navigation(true, async () => answer([["Lemonaid-Hop", "1"]]), {put: true});
+  await get();  // `put` throws, and the worker logs what it can't write
+  assert.equal(get.puts(), 0);
+});
 
 test("a cache that can't be opened is a miss, and the network's page is still shown", async () => {
   const get = navigation(false, async () => fresh, {open: true});
