@@ -142,3 +142,21 @@ def test_the_accept_key_is_configurable(monkeypatch):
 
     assert _select_then_press(monkeypatch, "a") == (ResumeErrorScreen, "archived")
     assert _select_then_press(monkeypatch, "A") == (ResumeErrorScreen, "unread")
+
+
+def test_a_document_that_cannot_be_opened_is_not_called_a_gone_pane(monkeypatch):
+    uri = "file:///notes/a[1].md"
+    monkeypatch.setattr("lemonaid.system_open.succeeded", lambda *_: False)
+    with db.connect() as conn:
+        row = db.add(conn, "my-tool:a", "2 replies", "a.md", {"open_uri": uri})
+
+    async def run():
+        app = LemonaidApp()
+        async with app.run_test(size=(120, 20)) as pilot:
+            await pilot.pause()
+            before = app.screen
+            app._switch_to_notification(row)
+            await pilot.pause()
+            return app.screen is before, [toast.message for toast in app._notifications]
+
+    assert asyncio.run(run()) == (True, [f"Could not open {uri}"])

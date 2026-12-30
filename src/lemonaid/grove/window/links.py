@@ -1,27 +1,21 @@
 """Opening a link a page asks the window to open."""
 
-import subprocess
-import sys
-
+from ... import system_open
 from ...log import get_logger
 
 _log = get_logger("grove.window.links")
 
-_OPENER = ["open"] if sys.platform == "darwin" else ["xdg-open"]
 _SCHEMES = ("https://", "http://", "mailto:", "obsidian://")  # what the page's own sanitizer allows
 
 
 def open_link(url: str) -> None:
-    """Hand *url* to the system opener, which knows which app owns its scheme; any other scheme is refused."""
+    """Hand *url* to the system opener, unless its scheme is one no page may link to."""
     if not url.startswith(_SCHEMES):
         _log.warning("not opening %r", url)
 
         return
 
-    try:
-        subprocess.Popen([*_OPENER, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError as e:
-        _log.warning("could not open %s with %s: %s", url, _OPENER[0], e)
+    system_open.start(url)
 
 
 class LinkApi:

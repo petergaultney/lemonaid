@@ -10,7 +10,7 @@ import sys
 from collections import abc
 from pathlib import Path
 
-from .. import obsidian
+from .. import obsidian, system_open
 from ..config import load_config
 from . import iterm2_rules, pattern, vault_files, wezterm_rules
 
@@ -126,7 +126,8 @@ def cmd_vault_links(args: argparse.Namespace) -> None:
 
 
 def _open(target: str) -> None:
-    subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", target], check=True)
+    if not system_open.succeeded(target):
+        sys.exit(f"Could not open {target}")
 
 
 def cmd_open_vault(args: argparse.Namespace) -> None:
