@@ -12,7 +12,7 @@ def _cmd_run(_args: argparse.Namespace) -> None:
         sys.exit("The grove window runs on macOS only, for now")
     try:
         # Optional: pywebview and PyObjC come with the `web` extra, not with lemonaid itself.
-        from . import app
+        from .macos import app
     except ImportError as error:
         sys.exit(
             f"The grove window needs the web extra ({error.name} is missing): "
@@ -25,7 +25,7 @@ def _cmd_remote(args: argparse.Namespace) -> None:
     if sys.platform != "darwin":
         sys.exit("The grove window runs on macOS only, for now")
     try:
-        from . import remote  # the web extra, as for `run`
+        from .macos import remote  # the web extra, as for `run`
     except ImportError as error:
         sys.exit(
             f"The grove window needs the web extra ({error.name} is missing): "

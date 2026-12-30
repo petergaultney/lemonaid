@@ -12,8 +12,9 @@ from collections import abc
 import webview
 from PyObjCTools import AppHelper
 
-from ...log import get_logger
-from . import api, native, placement, settings
+from ....log import get_logger
+from .. import api, placement, settings
+from . import native
 
 _log = get_logger("grove.window")
 

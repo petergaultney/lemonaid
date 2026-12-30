@@ -39,7 +39,7 @@ def test_every_method_a_page_calls_on_the_remote_window_exists_or_is_checked_for
     called = _names(rf"{_REMOTE_OBJECT}\??\.(\w+)\(", _ALL_PAGES)
     guarded = {name for guard in _GUARDS for name in _names(guard, _ALL_PAGES)}
 
-    has = _methods(_SRC / "grove/window/remote.py", "_GroveApi") | _methods(
+    has = _methods(_SRC / "grove/window/macos/remote.py", "_GroveApi") | _methods(
         _SRC / "grove/window/links.py", "LinkApi"
     )
     missing = called - guarded - has

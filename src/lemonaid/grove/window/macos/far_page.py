@@ -4,7 +4,6 @@ authority it trusts and paired as it is, where a browser would need both set up 
 import dataclasses
 import html
 import threading
-from collections import abc
 from typing import Any
 
 import Foundation
@@ -14,38 +13,15 @@ import webview
 from PyObjCTools import AppHelper
 from webview.platforms import cocoa
 
-from ...log import get_logger
-from ...remote_groves import connections, snapshots
-from ...remote_groves.connections import Connection
-from ...stand.pairing import gate
-from . import far_trust, links, native
+from ....log import get_logger
+from ....remote_groves import connections, snapshots
+from ....remote_groves.connections import Connection
+from ....stand.pairing import gate
+from .. import far_address, links
+from . import far_trust, native
 
 _log = get_logger("grove.window")
 _SUPERSEDED = {-999, 102}  # a load given up for another, or refused by the delegate itself
-
-
-def of(url: str, among: abc.Iterable[Connection]) -> Connection | None:
-    """The connection *url* is a page of, if any."""
-    try:
-        at = far_trust.address(url)
-    except ValueError:
-        return None
-
-    return next((c for c in among if far_trust.address(c.url) == at), None)
-
-
-def stays(url: str, main_frame: bool, connection: Connection) -> bool:
-    """Whether a page of *connection* may go to *url* in its window. Cookies ignore ports, so no
-    other server on its host may be asked there, in a frame either."""
-    if url.startswith("about:"):
-        return True
-
-    try:
-        at, home = far_trust.address(url), far_trust.address(connection.url)
-    except ValueError:
-        return False
-
-    return at == home or (not main_frame and at[1] != home[1])
 
 
 class _Delegate(cocoa.BrowserView.BrowserDelegate):
@@ -61,7 +37,7 @@ class _Delegate(cocoa.BrowserView.BrowserDelegate):
 
     def webView_decidePolicyForNavigationAction_decisionHandler_(self, webview, action, handler):
         url, frame = str(action.request().URL().absoluteString()), action.targetFrame()
-        if frame is None or stays(url, frame.isMainFrame(), self.connection):
+        if frame is None or far_address.stays(url, frame.isMainFrame(), self.connection):
             objc.super(_Delegate, self).webView_decidePolicyForNavigationAction_decisionHandler_(
                 webview, action, handler
             )
@@ -101,7 +77,7 @@ class _FreshHost(_ViewHost):
 
 def _cookie(connection: Connection) -> Any:
     """Its pairing, as its stand gives a browser one."""
-    scheme, host, _ = far_trust.address(connection.url)
+    scheme, host, _ = far_address.address(connection.url)
     secure = {Foundation.NSHTTPCookieSecure: "TRUE"} if scheme == "https" else {}
     return Foundation.NSHTTPCookie.cookieWithProperties_(
         {
@@ -170,7 +146,7 @@ class Pages:
     def open(self, url: str) -> None:
         """Show *url* here if it is a connected grove's, else hand it to the system. Called off the
         main thread, which makes the window."""
-        connection = of(url, connections.listed())
+        connection = far_address.of(url, connections.listed())
         if connection is None:
             links.open_link(url)
             return

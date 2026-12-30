@@ -8,7 +8,8 @@ import pytest
 pytest.importorskip("webview")
 pytest.importorskip("PyObjCTools")  # pywebview installs on Linux too; the window needs macOS
 
-from lemonaid.grove.window import home, remote  # noqa: E402
+from lemonaid.grove.window import home  # noqa: E402
+from lemonaid.grove.window.macos import remote  # noqa: E402
 
 
 @dataclasses.dataclass
