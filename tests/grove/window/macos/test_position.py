@@ -1,5 +1,5 @@
 """Where the window goes and whether it stays up, with macOS stood in for: the decisions in
-`window/position.py`, which needs the `web` extra to import."""
+`window/macos/position.py`, which needs the `web` extra to import."""
 
 import threading
 
@@ -9,7 +9,8 @@ pytest.importorskip("webview")
 pytest.importorskip("PyObjCTools")  # pywebview installs on Linux too; the window needs macOS
 
 from lemonaid.config import load_config  # noqa: E402
-from lemonaid.grove.window import api, position, settings  # noqa: E402
+from lemonaid.grove.window import api, settings  # noqa: E402
+from lemonaid.grove.window.macos import position  # noqa: E402
 
 TERMINAL = [0, 0, 1000, 800]
 DESK = "desk-displays"

@@ -2,7 +2,7 @@ import pytest
 
 pytest.importorskip("AppKit")  # the window needs macOS
 
-from lemonaid.grove.window import zooming  # noqa: E402
+from lemonaid.grove.window.macos import zooming  # noqa: E402
 
 _ZERO, _A = 29, 0
 _CMD_SHIFT = zooming.NSEventModifierFlagCommand | zooming.NSEventModifierFlagShift

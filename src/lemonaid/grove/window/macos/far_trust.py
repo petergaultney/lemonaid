@@ -3,27 +3,20 @@ the connection trusts, and any other by WebKit's usual checks."""
 
 import re
 import ssl
-import urllib.parse
 from typing import Any
 
 import Foundation
 import Security
 
-from ...log import get_logger
-from ...remote_groves.connections import Connection
+from ....log import get_logger
+from ....remote_groves.connections import Connection
+from .. import far_address
 
 _log = get_logger("grove.window")
 _CERTIFICATE = re.compile(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", re.DOTALL)
-_PORTS = {"https": 443, "http": 80}
 
 USUAL = (Foundation.NSURLSessionAuthChallengePerformDefaultHandling, None)
 REFUSED = (Foundation.NSURLSessionAuthChallengeCancelAuthenticationChallenge, None)
-
-
-def address(url: str) -> tuple[str, str, int]:
-    """*url*'s scheme, host and port, the usual port when it names none."""
-    parts = urllib.parse.urlsplit(url)
-    return parts.scheme, parts.hostname or "", parts.port or _PORTS.get(parts.scheme, 0)
 
 
 def _authorities(ca: str) -> list[Any]:
@@ -58,7 +51,7 @@ def judge(challenge: Any, connection: Connection) -> tuple[int, Any | None]:
     if (
         not connection.ca
         or space.authenticationMethod() != Foundation.NSURLAuthenticationMethodServerTrust
-        or asked != address(connection.url)
+        or asked != far_address.address(connection.url)
     ):
         return USUAL
 

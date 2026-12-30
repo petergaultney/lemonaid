@@ -148,7 +148,7 @@ window.setPlacement = over => {
   chip.title = "click, or press T, to put the window back over the terminal that summoned it";
 };
 document.getElementById("placement").addEventListener("click", () => window.pywebview.api.stick());
-// The top bar moves the window; Python follows the pointer until it's let go (window/native.py's `drag`).
+// The top bar moves the window; Python follows the pointer until it's let go (window/macos/native.py's `drag`).
 document.getElementById("top").addEventListener("mousedown", e => {
   if (e.button === 0 && e.target.id !== "placement") window.pywebview.api.drag();
 });

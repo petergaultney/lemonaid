@@ -14,11 +14,12 @@ from collections import abc
 import webview
 from PyObjCTools import AppHelper
 
-from ... import grove_name
-from ...config import Config
-from ...front_end.tmux import adapter
-from ...log import get_logger
-from . import api, control, far_page, home, native, position
+from .... import grove_name
+from ....config import Config
+from ....front_end.tmux import adapter
+from ....log import get_logger
+from .. import api, control, home
+from . import far_page, native, position
 
 _log = get_logger("grove.window")
 REFRESH_SECONDS = 3.0

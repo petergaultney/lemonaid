@@ -22,7 +22,8 @@ import webview
 from PyObjCTools import AppHelper
 from webview import menu
 
-from . import home, links, native, settings, zooming
+from .. import home, links, settings
+from . import native, zooming
 
 
 class _GroveApi(links.LinkApi):
