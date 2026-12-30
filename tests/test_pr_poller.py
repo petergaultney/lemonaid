@@ -203,20 +203,48 @@ def test_a_head_read_from_github_is_never_followed_by_an_older_snapshot(github):
     assert pr_poller.read(*_KEY)["pullRequest"]["headRefOid"] == "b" * 40
 
 
+class _Steps(threading.Event):
+    """A stop event the test steps through, so the heartbeat runs on simulated time: each wait
+    records its timeout and returns only when the test allows the next beat."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.timeouts: list[float] = []
+        self._next = threading.Semaphore(0)
+
+    def wait(self, timeout: float | None = None) -> bool:
+        self.timeouts.append(float("inf") if timeout is None else timeout)
+        self._next.acquire()
+        return self.is_set()
+
+    def step(self) -> None:
+        self._next.release()
+
+
+def _until(condition) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline, "the heartbeat stopped beating"
+        time.sleep(0.01)
+
+
 def test_slow_github_reads_never_make_the_live_poller_look_dead(github, monkeypatch):
-    monkeypatch.setattr(pr_poller, "_BEAT", 0.01)
-    monkeypatch.setattr(pr_poller, "_STALE", 0.3)
-    monkeypatch.setattr(pr_poller, "_BEHIND", 60)
     pr_poller.interested(*_KEY, "lemon-a")
     pr_poller._cycle(time.time())
-    _age(pr_poller._snapshot_path(*_KEY), 1)
-    stop = threading.Event()
+    _age(pr_poller._snapshot_path(*_KEY), pr_poller._STALE + 1)  # read only while the poller lives
+    stop = _Steps()
     beating = threading.Thread(target=pr_poller._keep_beating, args=(stop,), daemon=True)
     beating.start()
     seen = []
 
     def slow_fingerprints(keys):
-        time.sleep(0.9)  # three times the heartbeat's lifetime
+        _until(lambda: stop.timeouts)
+        for waits in range(1, 4):  # three beats
+            assert 0 < stop.timeouts[-1] < pr_poller._STALE
+            _age(pr_poller._heartbeat_path(), pr_poller._STALE + 1)  # as if that wait had passed
+            stop.step()
+            _until(lambda waits=waits: len(stop.timeouts) > waits)  # it beat, and waits again
+            assert pr_poller._age(pr_poller._heartbeat_path(), time.time()) < pr_poller._STALE
         seen.append(pr_poller.read(*_KEY))
         return {}
 
@@ -225,7 +253,8 @@ def test_slow_github_reads_never_make_the_live_poller_look_dead(github, monkeypa
         pr_poller._cycle(time.time())
     finally:
         stop.set()
-        beating.join()
+        stop.step()
+        beating.join(5)
 
     assert seen == [github["repository"]]
     assert github["reads"] == [_KEY]
