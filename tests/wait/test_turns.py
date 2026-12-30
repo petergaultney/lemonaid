@@ -3,7 +3,7 @@
 import time
 
 from lemonaid.messages import store
-from lemonaid.watch import scout_pollers, turns
+from lemonaid.watch import doc_body, scout_pollers, turns
 
 from . import shared
 
@@ -33,12 +33,19 @@ def test_a_body_change_made_during_the_turn_wakes_nobody_and_a_later_comment_doe
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(scout_pollers, "_THREAD_SETTLE", 0.1)
+    observed, observe = [], doc_body.observe
+
+    def observing(w, body, latest_turn):
+        observe(w, body, latest_turn)
+        observed.append(body)
+
+    monkeypatch.setattr(doc_body, "observe", observing)
     doc = tmp_path / "draft.md"
     doc.write_text("body\n")
     text = shared.BRIEF + f"- `lemonaid watch doc --wait {doc} --quiet .02 --interval .01`\n"
     turn = [turns.Turn(False, 0, 0)]
     sent = []
-    _path, _inbox, root, stop, thread, errors = shared.start(
+    _path, _inbox, _root, stop, thread, errors = shared.start(
         tmp_path,
         text,
         sent.append,
@@ -47,11 +54,10 @@ def test_a_body_change_made_during_the_turn_wakes_nobody_and_a_later_comment_doe
         edits_by_turn=True,
     )
     try:
-        shared.eventually(lambda: (root / "doc").exists())
-        time.sleep(0.3)  # the scout sees the body before the turn
+        shared.eventually(lambda: observed)  # the scout sees the body before the turn
         turn[0] = turns.Turn(True, time.time(), 0)
         doc.write_text("body\n\nThe lemon's own paragraph.\n")
-        time.sleep(0.5)  # past the scout's settle, so the change is seen while running
+        shared.eventually(lambda: "own paragraph" in observed[-1])
         turn[0] = turns.Turn(False, turn[0].started, time.time())
         time.sleep(0.5)
         assert sent == []

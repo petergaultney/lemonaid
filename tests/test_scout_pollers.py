@@ -93,9 +93,7 @@ def _drop(ago):
     cursors.write_json(github_drops._path(), drop)
 
 
-def test_a_flapping_connection_is_one_outage_until_it_holds(tmp_path, monkeypatch):
-    # The monotonic clock starts at boot, which can be under half an hour ago on a CI host.
-    monkeypatch.setattr(github_failures, "_CALM", 0.05)
+def test_a_flapping_connection_is_one_outage_until_it_holds(tmp_path):
     failure = tmp_path / "failures" / "12.json"
     sent = []
     for _ in range(5):
@@ -104,7 +102,7 @@ def test_a_flapping_connection_is_one_outage_until_it_holds(tmp_path, monkeypatc
         github_failures.recovered(tmp_path, failure, sent.append)
     assert len(sent) == 1
 
-    time.sleep(0.06)
+    _drop(github_failures._CALM + 1)
     github_failures.recovered(tmp_path, failure, sent.append)
     github_failures.recovered(tmp_path, failure, sent.append)
     assert len(sent) == 2 and "with no dropped connection since" in sent[1]
