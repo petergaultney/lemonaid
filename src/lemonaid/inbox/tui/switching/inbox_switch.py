@@ -94,6 +94,10 @@ def switch_to(
     ):
         return True
 
+    if uri := notification.metadata.get("open_uri"):  # a document: it has no pane to bring back
+        widget.notify(f"Could not open {uri}", severity="error", markup=False)
+        return False
+
     if told := asked.ask(notification.channel, notification.metadata, notification.name or ""):
         widget.notify(told)
         return True

@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -175,7 +176,7 @@ def test_the_sidebar_adds_a_terminal_hyperlink_to_each_markdown_link():
 
 def test_a_click_in_the_sidebar_opens_each_link_as_written(monkeypatch):
     opened: list[list[str]] = []
-    monkeypatch.setattr(brief_view.subprocess, "Popen", lambda argv, **_: opened.append(argv))
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **_: opened.append(argv))
     source = (
         "- first [PR #74](https://github.com/o/r/pull/74) here\n"
         "- then ~/trove/94 System Lemons/pr-reviews/lemonaid-74.md there\n"
@@ -206,7 +207,7 @@ def test_a_click_in_the_sidebar_opens_each_link_as_written(monkeypatch):
 def test_a_click_on_a_table_cell_link_opens_it_as_written(monkeypatch):
     opened: list[list[str]] = []
     browsed: list[str] = []
-    monkeypatch.setattr(brief_view.subprocess, "Popen", lambda argv, **_: opened.append(argv))
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **_: opened.append(argv))
     review = "obsidian://open?vault=trove&file=94%20System%20Lemons%2Fpr-reviews%2Flemonaid-81"
     source = (
         "| Work | PR | Review |\n|---|---|---|\n"
@@ -238,7 +239,7 @@ def test_a_click_on_a_table_cell_link_opens_it_as_written(monkeypatch):
 
 def test_a_heading_link_is_a_terminal_hyperlink_and_opens_as_written(monkeypatch):
     opened: list[list[str]] = []
-    monkeypatch.setattr(brief_view.subprocess, "Popen", lambda argv, **_: opened.append(argv))
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **_: opened.append(argv))
     review = "obsidian://open?vault=trove&file=94%20System%20Lemons%2Fpr-reviews%2Flemonaid-81"
 
     class _Show(App):
@@ -287,9 +288,7 @@ def test_docs_cells_are_terminal_links_and_click_the_correct_opener(
             f"| `{path}` | Review | Relay comments |" for path in paths
         )
     opened = []
-    monkeypatch.setattr(
-        brief_view.subprocess, "Popen", lambda argv, **kwargs: opened.append(argv[-1])
-    )
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **kwargs: opened.append(argv[-1]))
 
     class Show(App):
         def compose(self):
@@ -374,9 +373,7 @@ def test_wrapped_document_link_clicks_on_each_line(tmp_path, monkeypatch, mode):
         )
     )
     opened = []
-    monkeypatch.setattr(
-        brief_view.subprocess, "Popen", lambda argv, **kwargs: opened.append(argv[-1])
-    )
+    monkeypatch.setattr(subprocess, "Popen", lambda argv, **kwargs: opened.append(argv[-1]))
 
     class Show(App):
         def compose(self):

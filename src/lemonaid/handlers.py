@@ -1,11 +1,10 @@
 """Notification handlers for lemonaid."""
 
 import sqlite3
-import subprocess
 from collections import abc
 from typing import Any, Literal
 
-from . import front_end
+from . import front_end, system_open
 from .config import Config, load_config
 from .front_end import cmux, tmux
 from .harness.codex import channels as codex_channels
@@ -14,6 +13,8 @@ from .inbox import db, openers
 from .log import get_logger
 
 _log = get_logger("handlers")
+
+_OPENER_SECONDS = 1.0  # the inbox takes no keys while it waits
 
 
 # Switch sources whose sessions can outlive their tty, so the watcher asks them
@@ -50,7 +51,7 @@ def handle_notification(
 
     A row that names a document rather than a session opens it: first with the
     configured `[inbox.openers]` command its `opener` names, then its `open_uri` with
-    `open`, instead of a switch-handler.
+    the system's opener, instead of a switch-handler.
 
     Otherwise the front end the switch_source names shows it.
 
@@ -68,7 +69,7 @@ def handle_notification(
     uri = (metadata or {}).get("open_uri")
     if uri:
         _log.info("opening %s", uri)
-        return subprocess.run(["open", uri], check=False).returncode == 0
+        return system_open.succeeded(uri, _OPENER_SECONDS)
 
     found = front_end.terminals.named(switch_source)
     return found.show(metadata, config, on_tmux_resume) if found else False

@@ -4,8 +4,6 @@ import ast
 import dataclasses
 import functools
 import re
-import subprocess
-import sys
 import time
 import urllib.parse
 from collections import abc
@@ -25,16 +23,12 @@ from textual.widgets._markdown import (  # no public name
     MarkdownTable,
 )
 
-from .... import threads
+from .... import system_open, threads
 from ....brief import attached, family, identity, links, pr, render, target
 from ....config import KeybindingsConfig, PlaceRoot
-from ....log import get_logger
 from ... import db, turns
 from .. import scroll_position, utils
 from . import brief_detail, brief_pages, brief_questions, brief_tables, brief_threads
-
-_log = get_logger("tui.brief_view")
-_OPENER = ["open"] if sys.platform == "darwin" else ["xdg-open"]
 
 _DEFAULT_KEYS = KeybindingsConfig()
 _CLICK_LINK = re.compile(r"link\((?P<href>'[^']*'|\"[^\"]*\")\)")
@@ -125,18 +119,6 @@ class _Card(Static):
         return len(self._header(width).wrap(self.app.console, width)) if width else 0
 
 
-def open_link(url: str) -> None:
-    """Hand *url* to the system opener, which knows which app owns its scheme.
-
-    Textual's default goes through `webbrowser`, which gives an `obsidian://`
-    link to the browser instead of Obsidian.
-    """
-    try:
-        subprocess.Popen([*_OPENER, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError as e:
-        _log.warning("could not open %s with %s: %s", url, _OPENER[0], e)
-
-
 def _linked(content: Content) -> Content:
     """*content* with each link a terminal hyperlink too, clicked with its URL quoted once more.
 
@@ -205,8 +187,8 @@ class _Markdown(Markdown):
         )
 
     def on_markdown_link_clicked(self, event: Markdown.LinkClicked) -> None:
-        event.prevent_default()
-        open_link(event.href)
+        event.prevent_default()  # Textual's own opening goes through `webbrowser`
+        system_open.start(event.href)
 
 
 class _SessionBar(Static):

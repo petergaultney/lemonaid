@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from lemonaid import handlers
+from lemonaid import handlers, system_open
 from lemonaid.config import Config, InboxConfig
 from lemonaid.inbox import openers
 
@@ -61,6 +61,7 @@ def test_a_failed_or_unknown_opener_falls_back_to_the_rows_uri(monkeypatch):
         return subprocess.CompletedProcess(argv, 1 if argv[0] == "my-editor" else 0)
 
     monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(system_open, "succeeded", lambda uri, _: ran.append([uri]) or True)
     config = _config(editor="my-editor {path}")
     row = {"path": "/notes/a.md", "open_uri": "file:///notes/a.md"}
 
@@ -68,8 +69,8 @@ def test_a_failed_or_unknown_opener_falls_back_to_the_rows_uri(monkeypatch):
     assert handlers.handle_notification({**row, "opener": "rm -rf"}, config)
     assert ran == [
         ["my-editor", "/notes/a.md"],
-        ["open", "file:///notes/a.md"],
-        ["open", "file:///notes/a.md"],
+        ["file:///notes/a.md"],
+        ["file:///notes/a.md"],
     ]
 
 
