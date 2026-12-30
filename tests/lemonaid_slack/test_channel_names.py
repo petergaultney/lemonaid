@@ -31,6 +31,7 @@ def test_a_slow_lookup_holds_up_no_one_and_its_name_is_kept_once_known():
     assert names("C0SLOW") == "name-C0SLOW"
     assert asked == ["C0SLOW", "C0OTHER"]
     stored = channel_names.wakes.state_dir() / "channels.json"
+    _wait(lambda: stored.exists() and len(json.loads(stored.read_text())) == 2)  # written after
     assert json.loads(stored.read_text()) == {"C0SLOW": "name-C0SLOW", "C0OTHER": "name-C0OTHER"}
     assert channel_names.Names(lambda channel: None)("C0SLOW") == "name-C0SLOW"
 
