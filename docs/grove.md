@@ -265,7 +265,7 @@ This machine's own window goes by the machine's name in the picker, and keeps it
 
 ## Lemons on other groves
 
-Connect a grove that another machine serves with [`stand serve`](stand.md), and `/` finds its live lemons too, in the inbox, the terminal grove, the grove window and the stand's canvas:
+Connect a grove that another machine serves with [`stand serve`](stand.md), and `/` finds its live lemons too, in the inbox, the terminal grove, the grove window, and the stand's canvas and [phone list](stand.md):
 
 ```sh
 lemonaid grove connect http://orchard:8770            # a stand with no pairing
@@ -296,6 +296,8 @@ Looking and pulling in change nothing there: nothing on the other grove can be r
 One background process keeps a copy of each connected grove and updates it as the other machine reports changes, so a search never waits on the network. When a grove stops answering, its lemons stay in the search as they were last seen, marked offline, until it answers again. The copies and the pairing cookies are kept in `grove-pairing/` beside the inbox database, readable only by you. The cookie is as good as a paired browser's, so connect over `https` or a private network such as a tailnet.
 
 ### Pulling in lemons from other groves
+
+On a phone, search for the lemon and hold its row: a sheet asks which group to pull it into, or the name of a new one. Hold one shown here to remove it from this view, or, when a tree or block you follow shows it, to stop following that. Following is started from the larger views below.
 
 While you look around another grove, choosing a lemon, a tree or a block opens its menu:
 

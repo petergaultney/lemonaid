@@ -92,6 +92,34 @@
     s.querySelectorAll("[data-action]").forEach(b => { b.onclick = () => begin(b.dataset.action, lemon, after); });
   };
 
+  // Holding another grove's lemon that a search found: pull it into a group here, one of this grove's, a
+  // new one, or none. *grove* and *seen* name it for the grove (remote_groves/page.py).
+  window.grovePull = async ({lemon, grove, seen}) => {
+    let offered;
+    try { offered = await ask("remote_offers", [grove, seen, "lemon"]); } catch (e) { return say(failure(e), true); }
+    if (offered.problem) return say(offered.problem, true);
+
+    const pull = async group => {
+      let done;
+      try { done = await ask("remote_keep", [grove, seen, "lemon", group]); } catch (e) { return say(failure(e), true); }
+      say(done.said, !done.done);
+    };
+    const s = open(`<div class="title">Pull ${esc(lemon.name)} from ${esc(lemon.grove)} into</div>`
+      + offered.groups.map(g => `<button data-group="${esc(g)}">${esc(g)}</button>`).join("") + '<button data-group="">No group</button>'
+      + '<input placeholder="or a new group\'s name" spellcheck="false" autocapitalize="off" enterkeyhint="done"><button class="go" data-go>Pull into a new group</button><button class="quiet" data-close>Cancel</button>');
+    const input = s.querySelector("input"), go = () => { if (input.value.trim()) pull(input.value.trim()); else input.focus(); };
+    s.querySelectorAll("[data-group]").forEach(b => { b.onclick = () => pull(b.dataset.group); });
+    s.querySelector("[data-go]").onclick = go;
+    input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+  };
+  // Holding one that is shown here: its own grove makes its other edits. Its `shown_by` names the choice
+  // that shows it (remote_groves/selections.py's `Selection.id`), which removing it ends whole.
+  const REMOVES = {tree: "Stop following its tree", block: "Stop following its block"};
+  window.groveRemove = lemon => {
+    const s = open(`<div class="title">${esc(lemon.name)}${lemon.grove ? ` on ${esc(lemon.grove)}` : ""}</div><button data-remove>${REMOVES[lemon.shown_by.split(":")[1]] || "Remove from this view"}</button><button class="quiet" data-close>Cancel</button>`);
+    s.querySelector("[data-remove]").onclick = () => make("remove", lemon, lemon.shown_by, () => {});
+  };
+
   // Holding a group in the list: rename it, recolor it, or delete it (its lemons stay), which asks
   // once more first. *after()* runs once what an edit did is read and closed.
   window.groveGroupEdit = (name, after = () => {}) => {

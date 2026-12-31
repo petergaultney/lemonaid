@@ -218,18 +218,26 @@ function counts(lemons) {
   return [`${lemons.length} lemons`, working ? `${working} mid-turn` : "", unread ? `${unread} unread` : ""].filter(Boolean).join(" \u00b7 ");
 }
 
-// FOUND is the channels a search matched (best first, which the list draws lowest), or null while
-// no search is open.
+// FOUND is what a search matched (best first, which the list draws lowest), or null while no search is
+// open: a lemon here by its {channel}, and after those the ones on connected groves, each also with its
+// {lemon, grove, seen} (remote_groves/page.py's `listed`). One pulled in here is found once, and keeps
+// those, so it is still a match when it is removed from this view with the search open.
 let FOUND = null;
 function findRows() {
   const all = new Map(DATA.blocks.flatMap(lemonsOf).map(l => [l.channel, l]));
-  const rows = FOUND.map(c => all.get(c)).filter(Boolean).map(l => lemonRow(l, "", ""));
+  const rows = FOUND.map(m => all.get(m.channel) || m.lemon).filter(Boolean).map(l => lemonRow(l, "", ""));
   return rows.length ? rows.join("") : `<div class="nomatch">${document.getElementById("q").value.trim() ? "no lemon matches" : "type to search Brief-IDs, sessions and names"}</div>`;
 }
+async function matches(call, text) {
+  const r = await fetch(`api/${call}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify([text])});
+  if (!r.ok) throw new Error(`${call}: HTTP ${r.status}`);
+  return r.json();
+}
 const searching = window.groveFind.create(async text => {
-  const r = await fetch("api/search", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify([text])});
-  if (!r.ok) throw new Error(`search: HTTP ${r.status}`);
-  return (await r.json()).map(m => m.channel);
+  const [here, there] = await Promise.all([matches("search", text), matches("remote_listed", text).catch(e => { window.groveNote?.("problem", {message: String(e)}); return []; })]);
+  const found = new Map(here.map(m => [m.channel, m]));
+  for (const m of there) found.set(m.lemon.channel, {...m, channel: m.lemon.channel});  // in its place, if here too
+  return [...found.values()];
 }, () => {
   if (FOUND === null) return;
 
@@ -280,8 +288,9 @@ document.getElementById("q").addEventListener("input", e => searching.type(e.tar
 document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Escape") finding.close(); });
 document.getElementById("find").addEventListener("submit", async e => {
   e.preventDefault();
-  const channel = await searching.best();
-  [...document.querySelectorAll("#list [data-channel]")].find(row => row.dataset.channel === channel)?.click();
+  await searching.best();
+  const rows = new Map([...document.querySelectorAll("#list [data-channel]")].map(row => [row.dataset.channel, row]));
+  rows.get(searching.found().find(m => rows.has(m.channel))?.channel)?.click();
 });
 
 function draw() {
@@ -413,6 +422,9 @@ document.addEventListener("click", e => {
 window.groveHold(el => {
   if (el.dataset.group) return window.groveGroupEdit(el.dataset.group, refresh);
   const l = DATA && DATA.blocks.flatMap(lemonsOf).find(l => l.channel === el.dataset.channel);
+  const there = !l && (FOUND || []).find(m => m.channel === el.dataset.channel);
+  if (there) return window.grovePull(there);
+  if (l?.far) return window.groveRemove(l);
   if (l) window.groveEdit({channel: l.channel, name: l.name, pinned: PINS.includes(l.channel), unread: l.unread});
 });
 try {

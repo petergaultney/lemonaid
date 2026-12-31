@@ -1,9 +1,12 @@
-"""The connected groves as the grove window's page searches and draws them."""
+"""The connected groves as the grove window's page and a phone's list search and draw them."""
 
 import typing as ty
 from typing import Any
 
+from ..grove import as_json
+from ..grove.source import embedding
 from . import find, kept, selections, snapshots
+from .embedded import Embedded
 
 
 def search(text: str) -> list[dict[str, Any]]:
@@ -44,12 +47,35 @@ def grove(id: str) -> dict[str, Any] | None:
     return None
 
 
+_UNCHOSEN = selections.Selection("", "lemon", "", "", "")  # nothing shows it here
+
+
 class Seen(ty.TypedDict):
     """What the page showed when the user chose, by IDs its grove doesn't reuse."""
 
     chosen: list[str]  # its channel and Lemon-ID, or its tree's or block's first lemon's
     tree: str
     block: str
+
+
+def listed(text: str) -> list[dict[str, Any]]:
+    """The lemons elsewhere that match *text*, for a phone's list: each as it would be drawn once
+    pulled in here, and what `keep` needs to pull it in. A lemon its grove shows from a third one
+    is left out, since only its own grove can open it or let it be pulled in."""
+    found = [f for f in find.matching(snapshots.read(), text) if not f.lemon.far] if text else []
+    return [
+        {
+            "grove": each.remote.connection.id,
+            "seen": Seen(
+                chosen=[each.lemon.channel, each.lemon.lemon_id],
+                tree=each.tree.uid,
+                block=each.block.uid,
+            ),
+            "lemon": as_json.lemon(tree.lemons[0], tree),
+        }
+        for each in found
+        for tree in embedding.trees([Embedded(each, _UNCHOSEN)])
+    ]
 
 
 _KINDS: tuple[selections.Kind, ...] = ty.get_args(selections.Kind)
