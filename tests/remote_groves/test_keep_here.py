@@ -413,6 +413,34 @@ def test_the_page_is_given_the_groups_and_keeps_the_answer():
     assert "can't follow" in page.keep(_orchard(), _seen(), "grove", "")["said"]
 
 
+def test_a_phones_list_finds_a_lemon_to_pull_in_and_then_shows_it_as_its_own():
+    _group("herbal", "claude:left")
+    api = object.__new__(browser_calls.WebApi)
+    assert api.remote_listed("") == [] and "remote_listed" in browser_calls.CALLS
+    [found] = api.remote_listed("mintleaf")
+    lemon = found["lemon"]
+    assert (lemon["brief_id"], lemon["grove"], lemon["status"]) == (
+        "MintLeaf",
+        "Orchard",
+        "blocked",
+    )
+    assert lemon["channel"] == opening.channel(_orchard(), "claude:m1")
+
+    assert page.keep(found["grove"], found["seen"], "lemon", "herbal")["done"]
+    drawn = [
+        each
+        for block in data.shown(_here())["blocks"]
+        for tree in block["trees"]
+        for each in tree["lemons"]
+    ]
+    assert {**drawn[0], "shown_by": ""} == {**lemon, "shown_by": ""}
+
+
+def test_a_phones_list_leaves_out_what_a_grove_shows_from_a_third(says):
+    says(*_garden(MINT, dataclasses.replace(SAGE, channel="far:maple:codex:m2")))
+    assert [m["lemon"]["brief_id"] for m in page.listed("e")] == ["MintLeaf", "BeetRoot"]
+
+
 def test_the_page_keeps_nothing_when_what_it_showed_has_changed(says):
     says(*_garden(SAGE, beet=(BEET, MINT)))  # MintLeaf moved to the other tree and block
     for kind in ("tree", "block", "lemon"):

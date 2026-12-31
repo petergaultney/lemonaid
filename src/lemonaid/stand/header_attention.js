@@ -6,6 +6,8 @@
   const wide = matchMedia("(min-width: 761px)");
   addEventListener("DOMContentLoaded", () => {
     const bar = document.querySelector("body > header");
+    if (!bar) return;
+
     const counts = document.createElement("span");
     counts.className = "attention";
     bar.insertBefore(counts, bar.querySelector("#edit, .icon"));

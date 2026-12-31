@@ -15,6 +15,7 @@ from ..grove.window import api, edits
 from ..harness import askers
 from ..inbox import db, pins
 from ..remote_groves import opening
+from ..remote_groves import page as remote_page
 from . import (
     attachments,
     brief_comments,
@@ -88,6 +89,9 @@ class WebApi(api.Api):
 
     def remote_visit(self, asked: str) -> dict:
         return opening.visit(str(asked))
+
+    def remote_listed(self, text: str) -> list[dict]:
+        return remote_page.listed(str(text))
 
     def attention(self) -> list[tuple[str, str, str, bool]]:
         """The grove's counts by status, as runs for `attention.js`; none before it first loads."""
@@ -312,6 +316,7 @@ CALLS = frozenset(
         "reframe",
         "remote_grove",
         "remote_keep",
+        "remote_listed",
         "remote_offers",
         "remote_visit",
         "remote_search",

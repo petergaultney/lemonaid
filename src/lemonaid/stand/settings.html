@@ -211,6 +211,7 @@ addEventListener("resize", drawBar);
 document.addEventListener("grove-listed", drawBar);
 window.groveHold(el => {
   const l = blocks.flatMap(b => b.trees.flatMap(t => t.lemons)).find(l => l.channel === el.dataset.channel);
+  if (l?.far) return window.groveRemove(l);
   if (l) window.groveEdit({channel: l.channel, name: l.name, pinned: pins.includes(l.channel)});
 });
 refreshBar();

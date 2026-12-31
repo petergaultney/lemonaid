@@ -8,7 +8,19 @@ from .. import freshness
 from .draw import colors
 from .kinds import choosing
 from .layout import arrange
-from .model import Block
+from .model import Block, Lemon, Tree
+
+
+def lemon(shown: Lemon, tree: Tree) -> dict[str, Any]:
+    return {
+        **dataclasses.asdict(shown),
+        "far": shown.far,
+        "fresh_ink": shown.fresh and freshness.ink(shown.fresh),
+        "fresh_text": shown.fresh and freshness.legible(shown.fresh),
+        "grove_color": tree.grove_color,
+        "grove_at": list(tree.grove_at),
+        "grove_ink": tree.grove_color and colors.ink_on(tree.grove_color),
+    }
 
 
 def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dict[str, Any]:
@@ -38,18 +50,7 @@ def grove(found: abc.Collection[Block], arrangement: arrange.Arrangement) -> dic
                         "spot": [standing.cx, standing.cy],
                         "size": standing.size,
                         "bay": standing.bay,
-                        "lemons": [
-                            {
-                                **dataclasses.asdict(lemon),
-                                "far": lemon.far,
-                                "fresh_ink": lemon.fresh and freshness.ink(lemon.fresh),
-                                "fresh_text": lemon.fresh and freshness.legible(lemon.fresh),
-                                "grove_color": tree.grove_color,
-                                "grove_at": list(tree.grove_at),
-                                "grove_ink": tree.grove_color and colors.ink_on(tree.grove_color),
-                            }
-                            for lemon in tree.lemons
-                        ],
+                        "lemons": [lemon(each, tree) for each in tree.lemons],
                     }
                     for tree in block.trees
                     for standing in (arrangement.trees[(block.name, tree.key)],)

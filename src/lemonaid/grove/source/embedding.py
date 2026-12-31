@@ -81,7 +81,7 @@ def _tree(each: Shown) -> tuple[str, str]:
     return key, tree.label
 
 
-def _trees(chosen: abc.Iterable[Shown]) -> tuple[Tree, ...]:
+def trees(chosen: abc.Iterable[Shown]) -> tuple[Tree, ...]:
     standing: dict[tuple[str, str, str, str, tuple[str, ...]], list[Lemon]] = {}
     for each in chosen:
         remote = each.remote if isinstance(each, Gone) else each.found.remote
@@ -120,14 +120,14 @@ def embedded(
         at.setdefault(group.name if group and group.name != home else "", []).append(each)
     has = {block.name for block in blocks}
     grown = [
-        dataclasses.replace(block, trees=(*block.trees, *_trees(at.get(block.name, ()))))
+        dataclasses.replace(block, trees=(*block.trees, *trees(at.get(block.name, ()))))
         for block in blocks
     ]
     colors = {group.name: (group.color, group.uid) for group in by_uid.values()}
     added = [
-        Block(name, digits[name], colors[name][0], _trees(each), uid=colors[name][1])
+        Block(name, digits[name], colors[name][0], trees(each), uid=colors[name][1])
         if name
-        else Block("", str(first), color, _trees(each), home, uid=LOOSE)
+        else Block("", str(first), color, trees(each), home, uid=LOOSE)
         for name, each in at.items()
         if name not in has
     ]
