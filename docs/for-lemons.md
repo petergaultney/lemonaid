@@ -1567,6 +1567,8 @@ task, or with `--codex-thread`.
 
 ## Following a Slack thread or channel
 
+To read the message a Slack link points to, run `lemonaid slack message <link>`. It prints the message's author, permalink and text, with its reactions and reply count; `--json` prints all of that as one object. Use a message's link (Copy link on the message) from the workspace your user is signed in to.
+
 To hear each new reply in a Slack thread, list it under your brief's `## Watching`. The link can be the thread's root or any reply in it. A channel's link (`/archives/<channel>`, no `/p...`) follows the messages posted in the channel itself, not the replies in its threads:
 
 ```bash
