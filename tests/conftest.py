@@ -24,7 +24,7 @@ from lemonaid.inbox.tui import app as tui_app  # noqa: E402
 from lemonaid.inbox.tui.views import usage_view  # noqa: E402
 from lemonaid.lemon_watchers import watcher  # noqa: E402
 from lemonaid.messages import service  # noqa: E402
-from lemonaid.watch import restart, scout_start  # noqa: E402
+from lemonaid.watch import pr_poller, restart, scout_start  # noqa: E402
 from lemonaid_slack import api as slack_api  # noqa: E402
 from lemonaid_slack import session as slack_session  # noqa: E402
 from lemonaid_slack import session_linux as slack_session_linux  # noqa: E402
@@ -278,6 +278,13 @@ def _no_detached_delivery_service(monkeypatch):
     never sees. Tests of starting the service stub `subprocess.Popen` instead.
     """
     monkeypatch.setattr(service, "ensure_running", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_background_pr_poller(monkeypatch):
+    """The poller thread outlives the test that starts it, and every minute it runs a cycle
+    inside whichever test is running then, with that test's state and its stubs of GitHub."""
+    monkeypatch.setattr(pr_poller, "ensure_running", lambda: None)
 
 
 @pytest.fixture(autouse=True)
