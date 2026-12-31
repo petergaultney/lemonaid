@@ -84,6 +84,13 @@ def test_a_live_harness_is_stopped_though_its_card_was_archived(runtime):
     assert _cause() == ended.ARCHIVED
 
 
+def test_a_live_harness_is_stopped_though_its_shell_moved_to_a_subfolder(runtime, tmp_path):
+    path, lemon_id, _ = runtime
+    runtime_fixture.shared.after_a_cd(tmp_path)
+
+    assert _end(path, lemon_id)[0].startswith("stopped its harness, pid ")
+
+
 def test_an_interrupted_end_asks_for_inspection_before_a_resume(runtime):
     path, lemon_id, _ = runtime
     token = state.reserve(_plan(path, lemon_id))

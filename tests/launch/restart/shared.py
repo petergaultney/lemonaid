@@ -1,4 +1,6 @@
 import dataclasses
+import json
+from pathlib import Path
 
 from lemonaid.brief import attached, store
 from lemonaid.inbox import db
@@ -38,6 +40,20 @@ def setup(conn, tmp_path):
     )
     conn.commit()
     return path, lemon_id
+
+
+def after_a_cd(directory: Path) -> str:
+    """The subfolder of *directory* the lemon's row records once its shell has moved there, as
+    a Claude hook does after a Bash `cd`; the harness, and so its pane, stays in *directory*."""
+    moved = directory / "subfolder"
+    moved.mkdir()
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE notifications SET metadata = json_patch(metadata, ?) WHERE channel = ?",
+            (json.dumps({"cwd": str(moved)}), CHANNEL),
+        )
+        conn.commit()
+    return str(moved)
 
 
 def plan():

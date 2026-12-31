@@ -96,6 +96,14 @@ def test_refuses_stale_process_even_with_force(prepared, monkeypatch):
         planning.build(conn, shared.CHANNEL, Config(), True)
 
 
+def test_refuses_a_dead_pane_by_name(prepared, monkeypatch):
+    dead = dataclasses.replace(prepared, dead=True)
+    monkeypatch.setattr(pane, "locate", lambda *a: dead)
+
+    with db.connect() as conn, pytest.raises(ValueError, match=f"pane {dead.pane} is dead"):
+        planning.build(conn, shared.CHANNEL, Config(), True)
+
+
 def test_refuses_unrelated_terminal_job(prepared, monkeypatch):
     monkeypatch.setattr(
         process,

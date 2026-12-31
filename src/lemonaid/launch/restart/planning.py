@@ -47,8 +47,8 @@ def owned(row: db.Notification) -> Owned:
     target_pane = pane.locate(
         str(row.metadata.get("tmux_socket") or ""), str(row.metadata.get("tty") or "")
     )
-    if target_pane.dead or target_pane.cwd != row.metadata.get("cwd"):
-        raise ValueError("The live pane and recorded directory disagree")
+    if target_pane.dead:
+        raise ValueError(f"The recorded pane {target_pane.pane} is dead")
     native.refresh(row.channel)
     recorded = native.binding(row.channel)
     if not recorded or recorded["session_id"] != row.metadata.get("session_id"):
