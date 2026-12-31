@@ -17,6 +17,7 @@ _ALLOWED = {
     "lemonaid/for_lemons_topics.py": (
         '"slack",',
         "a Slack thread or channel",
+        "read a Slack link",
     ),
 }
 

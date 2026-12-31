@@ -211,7 +211,7 @@ TOPICS = (
     Topic("run", "be woken when a long command ends", ("Waiting on a long command",)),
     Topic(
         "slack",
-        "be woken by a Slack thread or channel",
+        "read a Slack link, or be woken by a thread or channel",
         ("Following a Slack thread or channel",),
     ),
     Topic("stop-watching", "stop or restart your waiters", ("Stopping your waiters",)),
