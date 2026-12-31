@@ -1,11 +1,16 @@
 """WezTerm as a front end: a lemon is a pane in a workspace of a GUI instance."""
 
+import contextlib
 import json
 import subprocess
 from collections import abc
 
 from ...config import Config
 from .. import interface, wezterm
+
+
+class _WezTermUnavailable(Exception):
+    """WezTerm could not say which panes it has: it isn't installed, or didn't answer."""
 
 
 def _pane_for_tty(tty: str) -> tuple[str | None, int | None]:
@@ -18,13 +23,12 @@ def _pane_for_tty(tty: str) -> tuple[str | None, int | None]:
             check=True,
         )
         panes = json.loads(result.stdout)
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
+        raise _WezTermUnavailable(str(error)) from error
 
-        for pane in panes:
-            if pane.get("tty_name") == tty:
-                return pane.get("workspace"), pane.get("pane_id")
-
-    except (subprocess.CalledProcessError, json.JSONDecodeError, KeyError):
-        pass
+    for pane in panes:
+        if pane.get("tty_name") == tty:
+            return pane.get("workspace"), pane.get("pane_id")
 
     return None, None
 
@@ -49,7 +53,8 @@ def show(
         # Resolve from TTY by querying wezterm cli list
         tty = metadata.get("tty")
         if tty:
-            workspace, pane_id = _pane_for_tty(tty)
+            with contextlib.suppress(_WezTermUnavailable):
+                workspace, pane_id = _pane_for_tty(tty)
 
     if workspace is None or pane_id is None:
         # Fallback to metadata if TTY resolution failed
@@ -63,7 +68,11 @@ def show(
 
 
 def exists(tty: str, socket: str | None = None, not_after: float | None = None) -> bool | None:
-    workspace, pane_id = _pane_for_tty(tty)
+    try:
+        workspace, pane_id = _pane_for_tty(tty)
+    except _WezTermUnavailable:
+        return None
+
     return workspace is not None and pane_id is not None
 
 
