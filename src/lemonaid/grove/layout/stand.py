@@ -5,6 +5,8 @@ A tree standing on an older one's ground moves to free ground, keeping its lette
 """
 
 import dataclasses
+import itertools
+from collections import abc
 from typing import Any
 
 from ..model import Block, Plot, Tree
@@ -20,7 +22,7 @@ class Standing:
     letter: str  # `l` while the tree holds the group's lead
     label: str
     size: float  # 1 for a grown tree in a roomy block
-    bay: int = -1  # its bay in the packhouse, kept while it is gone; -1 in any other block
+    bay: int = -1  # its bay in the packhouse, kept if still free when it returns; -1 elsewhere
 
 
 def _spaced(
@@ -104,6 +106,43 @@ def _untangle(
             spots[tree.key] = {**moved, "letter": letter}
 
 
+def _lowest(taken: abc.Container[int]) -> int:
+    return next(bay for bay in itertools.count() if bay not in taken)
+
+
+def _give_bays(
+    trees: abc.Iterable[Tree], spots: dict[str, Any], back: abc.Container[str], now: float
+) -> None:
+    """Give each of *trees* a bay of its own: the one it has, unless another holds it, else a free
+    one. One that came *back* gives way to the tree that took its bay while it was gone.
+
+    Views that show different trees save one layout, so a tree gone from this one may stand in
+    another. A tree moved off a shared bay keeps clear of those gone less than a day, or the views
+    would pass the clash around for ever.
+    """
+    held: set[int] = set()
+    new, moved = [], []
+    for tree in sorted(trees, key=lambda t: t.key in back):
+        bay = spots[tree.key].get("bay")
+        if bay is None:
+            new.append(tree)
+        elif bay in held:
+            moved.append(tree)
+        else:
+            held.add(bay)
+    recent = {
+        s["bay"]
+        for s in spots.values()
+        if "bay" in s and s.get("gone_since") and now - s["gone_since"] < new_spots.DAY
+    }
+    for tree in moved:
+        spots[tree.key]["bay"] = _lowest(held | recent)
+        held.add(spots[tree.key]["bay"])
+    for tree in new:
+        spots[tree.key]["bay"] = _lowest(held)
+        held.add(spots[tree.key]["bay"])
+
+
 def stand_trees(
     block: Block,
     plot: Plot,
@@ -114,10 +153,11 @@ def stand_trees(
 ) -> dict[str, Standing]:
     """Where each of *block*'s trees stands. *toward*, the packhouse relative to the plot's
     corner, is where the block's lead stands nearest; without it the lead keeps its own spot.
-    With *bays*, for the packhouse, each tree gets the lowest bay no live tree holds.
+    With *bays*, for the packhouse, each tree also gets a bay.
     """
     spots: dict[str, Any] = saved["trees"].setdefault(block.name, {})
     live = {tree.key for tree in block.trees} | {lead_spot.KEY}
+    back = {key for key, spot in spots.items() if key in live and spot.get("gone_since")}
     for key, spot in spots.items():
         if key in live:
             spot["gone_since"] = None
@@ -158,6 +198,8 @@ def stand_trees(
                 plot,
                 spots,
                 now,
+                # A bay is drawn wherever its spot is, and the spot may be another view's tree's.
+                reuse=not bays,
                 toward=_anchor(block, tree, spots, toward),
                 near=_parent(block, tree, spots) is not None,
             )
@@ -177,10 +219,7 @@ def stand_trees(
                 "letter": spots[tree.key]["letter"],
             }
     if bays:
-        for tree in block.trees:
-            if "bay" not in spots[tree.key]:
-                taken = {s["bay"] for s in spots.values() if "bay" in s and not s.get("gone_since")}
-                spots[tree.key]["bay"] = next(i for i in range(len(spots) + 1) if i not in taken)
+        _give_bays(block.trees, spots, back, now)
     lead = next((tree for tree in block.trees if tree.lead), None)
     if lead and toward and lead_spot.KEY not in spots:
         lead_spot.reserve(block, lead, short, drawn, plot, spots, now, toward)

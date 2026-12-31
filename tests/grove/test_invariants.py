@@ -47,21 +47,31 @@ def _blocks(rng: random.Random, trees: dict[str, dict[str, Tree]]) -> tuple[Bloc
     )
 
 
-def _change(rng: random.Random, trees: dict[str, dict[str, Tree]], serial: list[int]) -> None:
+def _change(
+    rng: random.Random,
+    trees: dict[str, dict[str, Tree]],
+    gone: dict[str, dict[str, Tree]],
+    serial: list[int],
+    returning: bool,
+) -> None:
     for name, group in trees.items():
+        left = gone.setdefault(name, {})
+        back = [key for key in left if returning and rng.random() < 0.4]
         for key in list(group):
             if rng.random() < 0.15 and not group[key].lead:
-                del group[key]  # a session ends
+                left[key] = group.pop(key)  # a session ends
             elif rng.random() < 0.2:
                 grown = _tree(rng, key, group[key].lead, serial)
                 group[key] = dataclasses.replace(grown, lemons=group[key].lemons + grown.lemons[:2])
         if rng.random() < 0.4:
             key = f"{rng.choice(_KEYS)}-{name}-{serial[0]}"
             group[key] = _tree(rng, key, False, serial)  # a session starts
+        for key in back:
+            group[key] = left.pop(key)  # one that ended before comes back
 
 
 @functools.cache  # each test reads the same scenarios; building them is the slow part
-def _steps(seed: int) -> tuple[tuple[Grove, dict], ...]:
+def _steps(seed: int, returning: bool = False) -> tuple[tuple[Grove, dict], ...]:
     rng = random.Random(seed)
     serial = [0]
     trees: dict[str, dict[str, Tree]] = {}
@@ -71,13 +81,14 @@ def _steps(seed: int) -> tuple[tuple[Grove, dict], ...]:
         trees[name] = {
             f"{key}-{name}": _tree(rng, f"{key}-{name}", key == lead, serial) for key in keys_here
         }
+    gone: dict[str, dict[str, Tree]] = {}
     saved: dict = {"plots": {}, "trees": {}}
     steps = []
-    for step in range(5):
+    for step in range(7 if returning else 5):
         found = _blocks(rng, trees)
         arrangement, saved = arrange.arrange(found, saved, NOW + step * 3600)
         steps.append((Grove(found, arrangement, saved), saved))
-        _change(rng, trees, serial)
+        _change(rng, trees, gone, serial, returning)
     return tuple(steps)
 
 
@@ -198,6 +209,13 @@ def test_a_zoomed_blocks_letters_all_show_at_every_step_as_its_lists_stay_put(se
         for block in grove.blocks:
             assert _hidden_letters(grove, block.digit, (120, 40), {}) == [], (step, block.name)
             assert _hidden_letters(grove, block.digit, (120, 40), lists) == [], (step, block.name)
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_every_letter_in_a_zoomed_block_shows_when_sessions_come_back(seed):
+    for step, (grove, _) in enumerate(_steps(seed, returning=True)):
+        for block in grove.blocks:
+            assert _hidden_letters(grove, block.digit, (210, 62), {}) == [], (step, block.name)
 
 
 def test_a_scenario_is_the_same_every_time():

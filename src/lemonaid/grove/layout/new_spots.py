@@ -9,7 +9,7 @@ from ..draw import trees
 from ..model import Plot, Tree
 from . import labels, placement, sizes
 
-_DAY = 86400
+DAY = 86400
 _PENNANT_ROWS = 2  # a lead's pennant flies this far above its crown
 
 
@@ -93,7 +93,7 @@ def new_spot(
     taken = {
         s["letter"]
         for s in spots.values()
-        if not s.get("gone_since") or now - s["gone_since"] < _DAY
+        if not s.get("gone_since") or now - s["gone_since"] < DAY
     }
     letter = labels.pick_letter(label, taken)
     found = (
