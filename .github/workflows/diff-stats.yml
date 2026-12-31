@@ -1,8 +1,16 @@
 name: diff-stats
 
+# A fork PR's own token can't edit its description, so a maintainer runs those from main:
+#   gh workflow run diff-stats.yml -f pr=<number>
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        required: true
+        type: number
 
 permissions:
   contents: read
@@ -10,8 +18,7 @@ permissions:
 
 jobs:
   diff-stats:
-    # Fork PRs get a read-only token, so they can't have their description edited.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -23,3 +30,27 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: python3 tools/diff-stats/diff-stats.py "$BASE" --pr "$PR"
+
+  # This job's token can write, so nothing from the PR head may be checked out or run: the
+  # files on disk stay main's, and the head is read as git objects.
+  requested:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          shas=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.base.sha + " " + .head.sha')
+          base=${shas% *} head=${shas#* }
+          git fetch --no-tags origin "$head"
+          git update-ref --no-deref HEAD "$head"  # diff-stats diffs HEAD; the work tree stays
+          # The report lists the PR's file names, and a name can read as a workflow command.
+          resume=$(openssl rand -hex 16)
+          echo "::stop-commands::$resume"
+          trap 'echo "::$resume::"' EXIT
+          python3 tools/diff-stats/diff-stats.py "$base" --pr "$PR" 2>&1
