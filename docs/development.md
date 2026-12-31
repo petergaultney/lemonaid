@@ -40,6 +40,10 @@ workflow (`.github/workflows/changes.yml`, `scripts/check-change-file.py`) enfor
 
 **Merging a PR publishes nothing.** Its change file waits on main until the next release.
 
+A PR's description gets its diff breakdown from the `diff-stats` workflow. A fork's PR
+gets none until someone with write access runs `gh workflow run diff-stats.yml -f pr=<number>`,
+and again after later pushes if the numbers should follow.
+
 A release is made of the change files added since the previous `v*` tag. Its version is
 that tag's raised by the highest bump among them, and its notes are their entries in
 date order within each change type, with one heading per type. `scripts/release.py version`
