@@ -80,7 +80,7 @@ def test_the_service_follows_what_is_connected_and_says_when_it_is_lost(monkeypa
         connection = connections.save(url, "Orchard", "")
         service.tick(quitting)
         _until(lambda: len(_names()) == 3)
-        assert snapshots.problem(connection, time.time()) == ""
+        _until(lambda: snapshots.problem(connection, time.time()) == "")  # saved after the grove
         monkeypatch.setattr(
             stand_client,
             "grove",
