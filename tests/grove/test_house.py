@@ -1,4 +1,7 @@
 import dataclasses
+import itertools
+
+import pytest
 
 from lemonaid.grove.draw import canvas, colors, house
 from lemonaid.grove.draw.plots import View
@@ -55,6 +58,50 @@ def test_a_new_session_takes_a_free_bay_and_moves_no_other():
         before, saved = _bay_b(block("", "0", tree("b")), {"plots": {}, "trees": {}}, NOW, zoomed)
         after, _ = _bay_b(block("", "0", tree("a"), tree("b")), saved, NOW + 60, zoomed)
         assert before == after, zoomed
+
+
+def _bays(saved, now, *keys: str):
+    found, saved = arrange.arrange((block("", "0", *(tree(k) for k in keys)),), saved, now)
+    return {key: found.trees[("", key)].bay for key in keys}, saved
+
+
+def test_a_session_that_comes_back_to_a_taken_bay_moves_and_its_taker_stays():
+    _, saved = _bays({"plots": {}, "trees": {}}, NOW, "a", "b", "c", "e")
+    _, saved = _bays(saved, NOW + 60, "a", "b", "c")
+    _, saved = _bays(saved, NOW + 120, "a", "c")
+    taken, saved = _bays(saved, NOW + 180, "a", "c", "d")
+    assert taken == {"a": 0, "c": 2, "d": 1}
+    back, saved = _bays(saved, NOW + 240, "a", "b", "c", "d")
+    assert back == {"a": 0, "b": 4, "c": 2, "d": 1}  # clear of e's too, which only just left
+    assert _bays(saved, NOW + 300, "a", "b", "c", "d")[0] == back
+
+
+@pytest.mark.parametrize(
+    ("before", "views"),
+    [
+        (("abe", "ab", "b", "bd"), ("ab", "bd", "ad")),
+        (("abe", "ab"), ("acef", "abcdf", "abde")),
+    ],
+)
+def test_views_showing_different_sessions_settle_on_their_bays(before, views):
+    saved: dict = {"plots": {}, "trees": {}}
+    times = itertools.count(NOW, 60)
+    for shown in before:
+        _, saved = _bays(saved, next(times), *shown)
+    passes = []
+    for _ in range(5):
+        drawn = []
+        for shown in views:
+            bays, saved = _bays(saved, next(times), *shown)
+            drawn.append(bays)
+        passes.append(drawn)
+    assert passes[2] == passes[3] == passes[4]
+
+
+def test_sessions_saved_in_one_bay_are_given_one_each():
+    _, saved = _bays({"plots": {}, "trees": {}}, NOW, "a", "b", "c")
+    saved["trees"][""]["c"]["bay"] = 1
+    assert _bays(saved, NOW + 60, "a", "b", "c")[0] == {"a": 0, "b": 1, "c": 2}
 
 
 def test_a_big_session_lists_five_rows_ending_with_how_many_more():
