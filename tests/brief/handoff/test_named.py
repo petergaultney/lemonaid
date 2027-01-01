@@ -93,6 +93,38 @@ def test_handoff_rejects_a_preset_for_an_unsupported_backend(monkeypatch):
         handoff_launch.destination("other")
 
 
+def _preset_running_a_claude_wrapper(harness, tmp_path, monkeypatch):
+    wrapper = tmp_path / "my-agent"
+    wrapper.write_text('#!/bin/sh\nsetup && exec claude "$@"\n')
+    wrapper.chmod(0o755)
+    config = Config(
+        tmux_session=TmuxSessionConfig(
+            launch=launch_config.Settings(
+                presets={"opus": launch_config.Preset(harness, ("--model", "opus"))}
+            )
+        )
+    )
+    monkeypatch.setattr(handoff_launch, "load_config", lambda: config)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+
+@pytest.mark.parametrize("harness", ["my-agent", "{}/my-agent"])
+def test_a_preset_that_runs_a_claude_wrapper_is_claude(harness, tmp_path, monkeypatch):
+    _preset_running_a_claude_wrapper(harness.format(tmp_path), tmp_path, monkeypatch)
+
+    assert handoff_launch.destination("opus") == "claude"
+
+
+@pytest.mark.parametrize("harness", ["./my-agent", "~/my-agent"])
+def test_a_wrapper_the_launch_line_may_not_find_is_refused(harness, tmp_path, monkeypatch):
+    _preset_running_a_claude_wrapper(harness, tmp_path, monkeypatch)
+
+    with pytest.raises(ValueError, match="by absolute path"):
+        handoff_launch.destination("opus")
+
+
 @pytest.mark.parametrize(
     ("line", "backend"),
     [
