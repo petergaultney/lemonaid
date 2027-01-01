@@ -33,6 +33,17 @@ def configured_line(harness: str, fallback: str = "") -> str:
     return line
 
 
+def _behind_wrapper(line: str) -> str:
+    """The harness a wrapper script starting *line* becomes, else "". Only a name on PATH or
+    an absolute path counts: the line runs quoted, in the outgoing lemon's directory, so a
+    relative or `~` path could name a different file there than here, or none."""
+    program = shlex.split(line)[0]
+    if "/" in program and not Path(program).is_absolute():
+        return ""
+
+    return harness_launches.starting(line, Path.cwd()).name
+
+
 def destination(name: str) -> str:
     """The harness *name* starts. `openclaw:<agent-id>` is OpenClaw, in that agent."""
     if name in harnesses.HARNESSES:
@@ -41,11 +52,16 @@ def destination(name: str) -> str:
     if name.startswith("openclaw:") and name != "openclaw:":
         return "openclaw"
 
-    if not (
-        backend := handoff_executable.harness_executable(configured_line(name), harnesses.HARNESSES)
-    ):
+    line = configured_line(name)
+    backend = handoff_executable.harness_executable(line, harnesses.HARNESSES) or _behind_wrapper(
+        line
+    )
+    if backend not in harnesses.HARNESSES:
         known = ", ".join(sorted(harnesses.HARNESSES))
-        raise ValueError(f"Handoff destination {name!r} must run one of: {known}")
+        raise ValueError(
+            f"Handoff destination {name!r} must run one of: {known}. A wrapper script must be "
+            "named as on PATH or by absolute path"
+        )
 
     return backend
 
