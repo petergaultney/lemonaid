@@ -875,7 +875,13 @@ $("say").addEventListener("drop", event => {
 // reloading it doesn't lose it.
 const draftKey = `lemonaid-draft:${channel}`;
 // The box grows with what's in it, up to its max-height, and shrinks again once it's sent.
-const fit = () => { const box = $("text"); box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; };
+const fit = () => {
+  const box = $("text"), log = $("log"), top = log.scrollTop;
+  box.style.height = "auto";  // one line while measured, so the log is taller and can be scrolled back
+  box.style.height = `${box.scrollHeight}px`;
+  log.scrollTop = top;
+  followEnd();  // the box's new height takes from the log's, so the end has moved
+};
 let boxWas = "";  // what the box held when last saved, to tell an echo arriving at once
 const keepDraft = () => {
   fit();
