@@ -1339,7 +1339,7 @@ resolved through `[brief] vaults`), and `brief show` displays that section under
 `brief check` ignores the `#heading` when matching a linked file against `### Docs` rows, and warns
 when the heading is absent. When the person answers such a bullet from the brief view, the lemon
 gets a message in its mailbox, with the bullet's text up to its first colon as the label:
-`Answer to <label>: <text>`, from the person's `$USER`. While your Status is `blocked`, `alert`, `merge` or
+`Answer to <label>:` followed by their words as a blockquote, from the person's `$USER`. While your Status is `blocked`, `alert`, `merge` or
 `approve`, an answer ends with a line naming the `Needs` labels it leaves, as a reminder to update
 Status if the answer changes it.
 

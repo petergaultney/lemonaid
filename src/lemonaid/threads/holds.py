@@ -6,16 +6,16 @@ The hook runs once per attempt to end a turn, so the count is a file per session
 
 import os
 import re
-import textwrap
 from pathlib import Path
 
+from .. import quoted
 from ..watch import cursors
 from . import reading
 
 LIMIT = 5  # what a lemon that can't write its brief may spend before its turn ends anyway
 
 _UNANSWERED = (
-    "Your user said this in a thread in {brief}, and it has no reply yet:\n{questions}\n"
+    "Your user said this in a thread in {brief}, and it has no reply yet:\n\n{questions}\n\n"
     "Write each reply with `lemonaid brief reply --self <number> -` (Markdown on stdin), then end"
     " your turn. If you can't answer yet, write what you know and what you are waiting for. If one"
     ' needs no reply, run `lemonaid brief settle --self <number> "<why>"` instead.'
@@ -48,8 +48,7 @@ def owed(name: str, text: str) -> str:
     if not waiting:
         return ""
 
-    listed = "\n".join(
-        textwrap.indent(f"- T{entry.number}: {entry.turns[-1].text}", "  ").removeprefix("  ")
-        for entry in waiting
+    listed = "\n\n".join(
+        f"T{entry.number}:\n{quoted.block(entry.turns[-1].text)}" for entry in waiting
     )
     return _UNANSWERED.format(brief=name, questions=listed)

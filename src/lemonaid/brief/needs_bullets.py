@@ -9,6 +9,8 @@ import dataclasses
 import re
 from collections import abc
 
+from .. import quoted
+
 _TOP_LEVEL_BULLET = re.compile(r"[-*+]\s+(?P<text>.*)")
 _CODE_SPAN = re.compile(r"(`+)(?P<code>.+?)\1")
 _EMPHASIS = re.compile(r"\*+|(?<!\w)_+|_+(?!\w)")  # intraword underscores are not emphasis
@@ -116,4 +118,4 @@ def labels(needs: str, without: str = "") -> list[str]:
 
 
 def answer(label: str, text: str) -> str:
-    return f"Answer to {label}: {text}"
+    return f"Answer to {label}:\n\n{quoted.block(text)}"

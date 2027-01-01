@@ -64,9 +64,9 @@ def test_the_brief_view_appends_the_reminder_to_its_answer(tmp_path):
 
     body = brief_questions.answer(path, "render timeouts owner", "Alex does")
 
-    assert body.startswith("Answer to render timeouts owner: Alex does\n\nThis answers ")
+    assert body.startswith("Answer to render timeouts owner:\n\n> Alex does\n\nThis answers ")
     assert nudge.carries_note(body)
-    assert brief_questions.answer(tmp_path / "gone.md", "x", "y") == "Answer to x: y"
+    assert brief_questions.answer(tmp_path / "gone.md", "x", "y") == "Answer to x:\n\n> y"
 
 
 def test_code_spans_in_a_label_stay_as_written():
