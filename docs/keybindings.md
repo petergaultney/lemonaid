@@ -243,7 +243,7 @@ that does neither shows as written.
 
 An answer to a need that a thread asks goes into [that thread](briefs.md#threads-in-a-brief). Any
 other goes to the brief's lemon the way `lemonaid tell` sends it, as
-`Answer to <label>: <text>`, from your `$USER`. When the brief's Status is `blocked`,
+`Answer to <label>:` followed by your words as a blockquote, from your `$USER`. When the brief's Status is `blocked`,
 `alert`, `merge` or `approve`, the answer ends with a line naming what else is under `Needs`, so the
 lemon remembers to update its Status. A bullet's label is its text up to its first colon, or the
 whole bullet. This needs no tmux, and a lemon not running yet gets the answer when it starts. A line along the bottom of the view

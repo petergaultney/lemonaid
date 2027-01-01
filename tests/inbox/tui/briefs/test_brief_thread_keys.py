@@ -36,7 +36,7 @@ def test_a_typed_question_goes_into_the_brief_and_to_the_lemon():
 
     assert [e.title for e in reading.unanswered(path.read_text())] == ["Why [30] seconds?"]
     [message] = _messages(inbox)
-    assert message.startswith("T1, a thread from your brief view: Why [30] seconds?")
+    assert message.startswith("T1, a thread from your brief view:\n\n> Why [30] seconds?")
     assert "lemonaid brief reply --self 1 -" in message
 
 
@@ -171,7 +171,7 @@ def test_a_reply_goes_into_the_thread_the_key_went_to():
     assert [turn.text for turn in entry.turns] == ["Why?", "Because.", "Since when?"]
     assert entry.waiting
     [message] = _messages(inbox)
-    assert message.startswith("T1, your user replied in your brief: Since when?")
+    assert message.startswith("T1, your user replied in your brief:\n\n> Since when?")
 
 
 def test_answering_a_need_that_a_thread_asks_replies_in_the_thread():

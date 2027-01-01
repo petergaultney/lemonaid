@@ -366,7 +366,7 @@ def test_a_question_without_an_answer_holds_the_turn_even_when_done(capsys):
     blocked = _stop(capsys)
 
     assert blocked is not None
-    assert "- T1: Why 30 seconds?" in blocked["reason"]
+    assert "T1:\n> Why 30 seconds?\n" in blocked["reason"]
     assert "lemonaid brief reply --self" in blocked["reason"]
 
     path.write_text(
@@ -409,8 +409,8 @@ def test_a_held_turn_is_told_what_its_user_last_said_in_full(capsys):
     blocked = _stop(capsys)
 
     assert blocked is not None
-    assert "- T1: Some background first." in blocked["reason"]
-    assert "\n\n  Which option?\n" in blocked["reason"]
+    assert "T1:\n> Some background first." in blocked["reason"]
+    assert "\n>\n> Which option?\n" in blocked["reason"]
 
 
 def test_an_unanswered_thread_holds_one_turn_five_times_and_the_next_again(capsys):

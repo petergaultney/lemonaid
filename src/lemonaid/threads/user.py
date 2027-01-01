@@ -5,6 +5,7 @@ import datetime
 from collections import abc
 from pathlib import Path
 
+from .. import quoted
 from ..brief import responsible, store, verbs_cli
 from ..messages import to_brief
 from . import editing, reading
@@ -63,7 +64,7 @@ def start(path: Path, said: str) -> str:
     if error:
         return error
 
-    body = f"T{number}, a thread from your brief view: {said.strip()}\n\n{how(number)}"
+    body = f"T{number}, a thread from your brief view:\n\n{quoted.block(said.strip())}\n\n{how(number)}"
     return _told(path, body, "The thread is in the brief")
 
 
@@ -83,7 +84,7 @@ def reply(path: Path, number: int, title: str, said: str) -> str:
     if error := _edited(path, change):
         return error
 
-    body = f"T{number}, your user replied in your brief: {said.strip()}\n\n{how(number)}"
+    body = f"T{number}, your user replied in your brief:\n\n{quoted.block(said.strip())}\n\n{how(number)}"
     return _told(path, body, "The reply is in the brief")
 
 

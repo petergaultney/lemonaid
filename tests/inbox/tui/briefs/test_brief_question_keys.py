@@ -97,7 +97,7 @@ def test_the_first_question_starts_selected_and_the_keys_move_and_ask():
     asyncio.run(run())
 
     assert _messages(inbox) == [
-        "Answer to retry policy: exponential, capped at 5\n\n"
+        "Answer to retry policy:\n\n> exponential, capped at 5\n\n"
         'This answers "retry policy". Your brief says `blocked` on: "rename the flag", '
         '"an aside". Update Status if that changes.',
     ]
@@ -135,7 +135,7 @@ def test_yes_answers_the_selected_popup_question_without_an_answer_box():
     asyncio.run(run())
 
     assert _messages(inbox) == [
-        "Answer to rename the flag: Yes, approved\n\n"
+        "Answer to rename the flag:\n\n> Yes, approved\n\n"
         'This answers "rename the flag". Your brief says `blocked` on: "retry policy", '
         '"an aside". Update Status if that changes.'
     ]
@@ -192,7 +192,7 @@ def test_configured_yes_key_sends_an_answer():
 
     asyncio.run(run())
 
-    assert _messages(inbox)[0].startswith("Answer to retry policy: Yes, approved\n\n")
+    assert _messages(inbox)[0].startswith("Answer to retry policy:\n\n> Yes, approved\n\n")
 
 
 def test_the_key_that_opened_the_popup_closes_it():
@@ -289,10 +289,10 @@ def test_the_scratch_pane_brief_takes_the_same_keys(monkeypatch, tmp_path):
     asyncio.run(run())
 
     assert _messages(inbox) == [
-        "Answer to rename the flag: yes\n\n"
+        "Answer to rename the flag:\n\n> yes\n\n"
         'This answers "rename the flag". Your brief says `blocked` on: "retry policy", '
         '"an aside". Update Status if that changes.',
-        "Answer to rename the flag: Yes, approved\n\n"
+        "Answer to rename the flag:\n\n> Yes, approved\n\n"
         'This answers "rename the flag". Your brief says `blocked` on: "retry policy", '
         '"an aside". Update Status if that changes.',
     ]

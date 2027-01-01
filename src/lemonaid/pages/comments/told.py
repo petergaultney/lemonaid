@@ -2,6 +2,7 @@
 
 from collections import abc
 
+from ... import quoted
 from . import log, threads
 
 MAX_QUOTE = 300
@@ -14,10 +15,10 @@ OTHERS = (
 )
 
 
-def _quoted(text: str, limit: int, rest: str) -> str:
+def _cut(text: str, limit: int, rest: str) -> str:
     """*text* with every line marked, so nothing in it can pass for the message's own words."""
     cut = text[:limit]
-    marked = "\n".join(f"> {line}" for line in cut.splitlines())
+    marked = quoted.block(cut)
     return f"{marked}\n(cut at {limit} characters; {rest})" if len(text) > limit else marked
 
 
@@ -59,11 +60,11 @@ def message(
             continue
 
         rest = f"all of it: `lemonaid page comments --self {name} {thread.id}`"
-        about = f", on:\n{_quoted(thread.quote, MAX_QUOTE, rest)}" if thread.quote else ""
+        about = f", on:\n{_cut(thread.quote, MAX_QUOTE, rest)}" if thread.quote else ""
         told.append(
             f"Thread {thread.id}{about or ', on the whole page.'}\n"
             f"{_who(record)} wrote:\n"
-            f"{_quoted(record['body'], MAX_BODY, rest)}\n\n"
+            f"{_cut(record['body'], MAX_BODY, rest)}\n\n"
             f"{instructions(record, chosen)}\n"
             f'Answer with: lemonaid page reply --self {name} {thread.id} "<reply>"'
         )
