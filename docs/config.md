@@ -80,7 +80,7 @@ In `classic` mode a lemon loads the docs `classic` names, the same in every sess
 Code loads them itself, when `~/.claude/CLAUDE.md` imports the `classic` file, so a lemon
 keeps them through compaction. Codex has no `@` imports, so lemonaid's Codex SessionStart
 hook expands the file the way Claude Code does and passes the text to Codex: on a new
-thread, after `/clear` and after compaction, but not on resume or fork, whose history
+thread, after `/clear` and after compaction, but not on a later resume or a fork, whose history
 already holds it. See [codex.md](codex.md#always-loaded-docs) for the hook setting it needs.
 
 In `packages` mode a lemon starts with the packages under `roots` that are for it, in

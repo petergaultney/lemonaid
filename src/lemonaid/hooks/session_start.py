@@ -18,7 +18,7 @@ from . import context_docs, harness_start, session_brief, session_gate
 
 _log = get_logger("hooks.session_start")
 
-# A resumed or forked thread's history still holds the copy its start injected.
+# A forked thread's history still holds the copy its start injected; `_docs` judges a resume's.
 _DOCS_SOURCES = frozenset({"startup", "clear", "compact"})
 
 
@@ -82,7 +82,8 @@ def context(data: dict, harness: str) -> str:
 def _docs(data: dict, harness: str) -> str:
     """The classic docs for a history that doesn't hold them, in a harness that loads none itself.
 
-    A resume holds them already, unless the thread last started in another mode."""
+    A resume holds them already, unless it is the thread's first start, as in a lemon launched
+    on Codex's shared daemon, or the thread last started in another mode."""
     config = load_config()
     session = data.get("session_id") or ""
     mode = docs.mode.session_mode(harness, session, os.environ.get(docs.mode.ENV, ""), config.docs)
@@ -91,12 +92,12 @@ def _docs(data: dict, harness: str) -> str:
 
     source = data.get("source", "startup")
     try:
-        before = docs.mode.began(harness, session, mode) if session else ""
+        before = docs.mode.began(harness, session, mode) if session else mode
     except OSError as e:
         _log.warning("could not record the docs mode %s started in: %s", session, e)
-        before = ""
-    changed = source == "resume" and before not in ("", mode)
-    if source not in _DOCS_SOURCES and not changed:
+        before = mode  # most resumes hold the docs, and each would get them again
+    lacking = source == "resume" and before != mode
+    if source not in _DOCS_SOURCES and not lacking:
         return ""
 
     root = docs.mode.classic_root(config)
