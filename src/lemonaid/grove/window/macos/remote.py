@@ -72,6 +72,13 @@ class _GroveApi(links.LinkApi):
         return True
 
 
+# Without data yet, the block kept for a reload must go too, or the first data would reopen on it.
+_WHOLE = """
+try { sessionStorage.removeItem("lemonaid-grove-zoomed"); } catch {}
+if (typeof wholeGrove === "function" && DATA) { wholeGrove(); draw(); }
+"""
+
+
 def _show(windows: abc.Sequence[webview.Window], shown: list[int], at: int) -> bool:
     """*shown* holds the index of the window shown now."""
     if len(windows) < 2 or at == shown[0]:
@@ -81,6 +88,7 @@ def _show(windows: abc.Sequence[webview.Window], shown: list[int], at: int) -> b
     then.move(now.x, now.y)
     then.resize(now.width, now.height)
     then.show()
+    then.evaluate_js(_WHOLE)
     now.hide()
     shown[0] = at
     return True

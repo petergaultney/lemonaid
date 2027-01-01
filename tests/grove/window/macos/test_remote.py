@@ -22,6 +22,10 @@ class _Window:
     destroyed: int = 0
     url: str = ""
     loaded: list[str] = dataclasses.field(default_factory=list)
+    evaluated: list[str] = dataclasses.field(default_factory=list)
+
+    def evaluate_js(self, script: str) -> None:
+        self.evaluated.append(script)
 
     def get_current_url(self) -> str:
         return self.url
@@ -56,6 +60,18 @@ def test_the_next_grove_takes_the_shown_ones_place():
     assert (first.hidden, second.hidden, shown) == (True, False, [1])
     assert not remote._show([first, second], shown, 1)
     assert not remote._show([first], [0], 0)
+
+
+def test_the_grove_switched_to_shows_the_whole_grove():
+    first, second = _Window(), _Window(hidden=True)
+
+    remote._show([first, second], [0], 1)
+
+    assert second.evaluated == [remote._WHOLE]
+    assert (
+        'sessionStorage.removeItem("lemonaid-grove-zoomed")' in remote._WHOLE
+    )  # also before data arrives
+    assert first.evaluated == []
 
 
 def test_closing_one_grove_closes_them_all_once():
