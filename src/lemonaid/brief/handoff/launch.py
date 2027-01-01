@@ -53,9 +53,10 @@ def destination(name: str) -> str:
         return "openclaw"
 
     line = configured_line(name)
-    backend = handoff_executable.harness_executable(line, harnesses.HARNESSES) or _behind_wrapper(
-        line
-    )
+    aliases = load_config().tmux_session.launch.aliases
+    backend = handoff_executable.harness_executable(
+        line, harnesses.HARNESSES, aliases
+    ) or _behind_wrapper(line)
     if backend not in harnesses.HARNESSES:
         known = ", ".join(sorted(harnesses.HARNESSES))
         raise ValueError(

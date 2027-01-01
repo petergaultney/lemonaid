@@ -508,6 +508,11 @@ def brief_statuses() -> tuple[status_registry.Status, ...]:
     return _current_config().brief.statuses
 
 
+def harness_aliases() -> dict[str, str]:
+    """`[launch.aliases]` as the config file says now: program name to the harness it runs."""
+    return _current_config().tmux_session.launch.aliases
+
+
 def grove_trees() -> tuple[str, ...]:
     """`[tui] grove_trees` as the config file says now."""
     return _current_config().tui.grove_trees

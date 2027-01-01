@@ -19,8 +19,10 @@ from collections import abc
 from pathlib import Path
 
 from .. import launch_token, untracked
+from ..brief.handoff import executable
 from ..harness.codex import channels, daemon
 from ..inbox import db
+from . import alias
 
 _SANDBOXES = {"-s", "--sandbox"}
 _APPROVALS = {"-a", "--ask-for-approval"}
@@ -52,7 +54,15 @@ def _pairs(words: abc.Sequence[str]) -> abc.Iterator[tuple[str, str]]:
 
 
 def _codex_at(words: abc.Sequence[str]) -> int | None:
-    """Where Codex itself starts in a line's *words*, after any wrapper such as `env -u VAR`."""
+    """Where Codex itself starts in a line's *words*, after any wrapper such as `env -u VAR`.
+
+    An alias counts only at the program position. Otherwise the first word named `codex`
+    counts, so wrappers that `executable.command_start` doesn't know, such as `nice`, work.
+    """
+    start = executable.command_start(words)
+    if start is not None and alias.program_name(words[start]) == "codex":
+        return start
+
     return next((i for i, word in enumerate(words) if Path(word).name == "codex"), None)
 
 

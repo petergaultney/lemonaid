@@ -12,7 +12,7 @@ from collections import abc
 from pathlib import Path
 
 from ..harness.codex import daemon
-from . import codex_hosted
+from . import alias, codex_hosted
 from .harness_launch import HarnessLaunch, Line, Setup, SharedServer
 
 
@@ -44,7 +44,7 @@ def flags(trusted: Path | None, writable: abc.Iterable[Path]) -> list[str]:
 
 
 def _runs(program: str, directory: Path) -> bool:
-    return Path(program).name == "codex"
+    return alias.program_name(program) == "codex"
 
 
 def _set_up(line: Line, setup: Setup) -> str:
@@ -75,7 +75,7 @@ def _unclaimable(line: str) -> str:
     words = shlex.split(line)
     if (
         words
-        and Path(words[0]).name == "codex"
+        and alias.program_name(words[0]) == "codex"
         and "--no-daemon" not in words
         and not codex_hosted.address(line)
     ):

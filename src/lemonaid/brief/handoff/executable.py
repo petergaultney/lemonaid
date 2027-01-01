@@ -65,7 +65,7 @@ def _segments(line: str) -> list[list[_Word]]:
 def _command_words(words: list[_Word]) -> list[_Word]:
     """`words` without leading assignments and wrappers; empty if the wrapper can't launch."""
     while words:
-        wrapper = words[0].value
+        wrapper = words[0].value.rsplit("/", 1)[-1]
         if _ASSIGNMENT.match(words[0].raw):
             words = words[1:]
         elif wrapper in _ARG_OPTIONS:
@@ -93,15 +93,28 @@ def _command_words(words: list[_Word]) -> list[_Word]:
     return words
 
 
-def harness_executable(line: str, names: abc.Collection[str]) -> str:
-    """The first executable named in *names* launched by any command in `line`, else "".
+def command_start(words: abc.Sequence[str]) -> int | None:
+    """Index of the program the first command in shell-split *words* launches, past any
+    assignments and wrappers; None if a wrapper there launches nothing."""
+    rest = _command_words([_Word(word, word) for word in words])
+    if not rest:
+        return None
+
+    return len(words) - len(rest)
+
+
+def harness_executable(
+    line: str, names: abc.Collection[str], aliases: abc.Mapping[str, str]
+) -> str:
+    """The first executable launched by any command in `line` that is named in *names*, or
+    that *aliases* maps to one of them; "" if none is.
 
     Wrapper options outside a small known set mean nothing is launched.
     """
     for words in _segments(line):
-        if (command := _command_words(words)) and (
-            backend := command[0].value.rsplit("/", 1)[-1]
-        ) in names:
-            return backend
+        if command := _command_words(words):
+            program = command[0].value.rsplit("/", 1)[-1]
+            if (backend := aliases.get(program, program)) in names:
+                return backend
 
     return ""

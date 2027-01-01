@@ -202,6 +202,15 @@ args = ["--remote-control", "--thinking-display", "summarized"]
 
 Lemonaid treats a wrapper as Claude when it is a shell script whose last command is `exec claude "$@"`, whatever the script is called: `lemon start` and `place open` then give it the docs of its [docs mode](#docs), its title as `--name`, and `--` before the first prompt, as they give `claude` itself, and `brief handoff --to NAME` takes a preset that runs it, if its `harness` is a name on `PATH` or an absolute path, not a relative or `~` path. A script that adds arguments of its own to that command, runs `claude` without `exec`, or has another `exec` is started as an unknown harness and gets none of these, and `brief handoff --to NAME` refuses its preset.
 
+`[launch.aliases]` names programs that stand for a harness, without a script around them. Each key is a program name on `PATH` (no `/`), and its value is `claude` or `codex`:
+
+```toml
+[launch.aliases]
+claude-opus = "claude"
+```
+
+A preset, template or `lemon start` line whose program is `claude-opus` then counts as Claude, and `brief handoff --to NAME` accepts a preset that runs it as the harness it names. Keys may not be `claude` or `codex` themselves, and `openclaw` is not aliasable. Without `[launch.aliases]`, nothing changes.
+
 Existing configuration and `--harness` names keep working. No configuration migrates automatically: add independent shapes and presets when desired, and keep old entries for callers that still use them. `lemon presets` includes legacy entries with `legacy: true`. Resume still uses the backend's `resume_command` to reopen its recorded session; `brief handoff --to NAME` can select a preset that runs Claude, Codex or OpenClaw. The handoff records the named lemon separately from its backend so the replacement can claim and accept the brief.
 
 ### `[tmux-session.templates]`

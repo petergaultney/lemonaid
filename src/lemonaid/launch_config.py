@@ -23,10 +23,14 @@ class Settings:
     default: str = ""
     shape: str = ""
     presets: dict[str, Preset] = field(default_factory=dict)
+    aliases: dict[str, str] = field(default_factory=dict)
 
 
 BUILT_IN = Preset("claude")
 # What starts when the config names no preset or template at all.
+
+_ALIASABLE = ("claude", "codex")
+_RESERVED = (*_ALIASABLE, "openclaw")
 
 
 def _strings(value: object, label: str) -> tuple[str, ...]:
@@ -65,6 +69,21 @@ def parse_shapes(raw: object) -> dict[str, Shape]:
     return shapes
 
 
+def _aliases(raw: object) -> dict[str, str]:
+    aliases = {}
+    for name, harness in _table(raw, "[launch.aliases]").items():
+        label = f"[launch.aliases] {name}"
+        if "/" in name or not name.strip():
+            raise ValueError(f"{label} must name a program on PATH")
+        if name in _RESERVED:
+            raise ValueError(f"{label} names a harness; an alias must name another program")
+        if _string(harness, label) not in _ALIASABLE:
+            raise ValueError(f"{label} must be one of: {', '.join(_ALIASABLE)}")
+        aliases[name] = harness
+
+    return aliases
+
+
 def parse(raw: object) -> Settings:
     raw = _table(raw, "[launch]")
     presets = {}
@@ -86,4 +105,5 @@ def parse(raw: object) -> Settings:
         _string(raw.get("default", ""), "[launch] default"),
         _string(raw.get("shape", ""), "[launch] shape"),
         presets,
+        _aliases(raw.get("aliases", {})),
     )

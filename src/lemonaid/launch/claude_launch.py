@@ -5,12 +5,12 @@ from pathlib import Path
 
 from ..config import PlaceRoot
 from ..harness.claude import trust
-from . import wrapper
+from . import alias, wrapper
 from .harness_launch import HarnessLaunch, Line, Setup
 
 
 def _runs(program: str, directory: Path) -> bool:
-    return Path(program).name == "claude" or wrapper.becomes(program, "claude", directory)
+    return alias.program_name(program) == "claude" or wrapper.becomes(program, "claude", directory)
 
 
 def _names_session(words: list[str]) -> bool:

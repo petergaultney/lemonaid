@@ -125,6 +125,21 @@ def test_a_wrapper_the_launch_line_may_not_find_is_refused(harness, tmp_path, mo
         handoff_launch.destination("opus")
 
 
+def test_a_preset_running_an_aliased_program_is_its_harness(tmp_path, monkeypatch):
+    config = Config(
+        tmux_session=TmuxSessionConfig(
+            launch=launch_config.Settings(
+                presets={"mine": launch_config.Preset("my-codex")},
+                aliases={"my-codex": "codex"},
+            )
+        )
+    )
+    monkeypatch.setattr(handoff_launch, "load_config", lambda: config)
+    monkeypatch.chdir(tmp_path)
+
+    assert handoff_launch.destination("mine") == "codex"
+
+
 @pytest.mark.parametrize(
     ("line", "backend"),
     [
@@ -159,7 +174,7 @@ def test_a_wrapper_the_launch_line_may_not_find_is_refused(harness, tmp_path, mo
     ],
 )
 def test_harness_executable_skips_wrappers(line, backend):
-    assert handoff_executable.harness_executable(line, ("claude", "codex")) == backend
+    assert handoff_executable.harness_executable(line, ("claude", "codex"), {}) == backend
 
 
 def test_heal_migration_adds_missing_launch_name_and_is_idempotent():
