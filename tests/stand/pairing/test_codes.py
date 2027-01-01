@@ -74,3 +74,11 @@ def test_a_code_carries_how_long_its_device_stays_paired():
     issued = codes.issue(1000.0, lasts=30 * 86400.0)
 
     assert codes.redeem(issued.typed, 1001.0).lasts == 30 * 86400.0
+
+
+def test_a_view_only_code_is_kept_where_an_older_lemonaid_finds_it_wrong():
+    issued = codes.issue(1000.0, view_only=True)
+
+    hashes = store.read("pending.json")["hashes"]
+    assert not {codes._hash(issued.long), codes._hash(issued.typed.replace("-", ""))} & set(hashes)
+    assert codes.redeem(issued.typed, 1001.0).view_only

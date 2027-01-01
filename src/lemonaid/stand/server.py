@@ -161,6 +161,11 @@ def _handler(
                     self._send(401, b"pair this browser with `lemonaid stand pair`", "text/plain")
                 return False
 
+            if device.view_only and path not in gate.VIEW_PATHS:
+                self.close_connection = True  # a call's body is left unread
+                self._send(403, gate.VIEW_ONLY_SAID, "text/plain")
+                return False
+
             if touched:
                 self._set_cookie = gate.set_cookie(cookie, let_in.secure, device.lasts)
             self._device = device
@@ -179,8 +184,13 @@ def _handler(
                 return
 
             named = spent.label or gate.label(self.headers.get("User-Agent", ""))
-            cookie = devices.pair(named, time.time(), spent.lasts)
-            _log.info("paired %s from %s", named, self.client_address[0])
+            cookie = devices.pair(named, time.time(), spent.lasts, spent.view_only)
+            _log.info(
+                "paired %s%s from %s",
+                named,
+                " (view only)" if spent.view_only else "",
+                self.client_address[0],
+            )
             self._set_cookie = gate.set_cookie(cookie, let_in.secure, spent.lasts)
             self._send(200, json.dumps({"paired": named}).encode(), "application/json")
 

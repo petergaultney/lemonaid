@@ -17,10 +17,16 @@ _PHONE = lan.Spot(
 )
 
 
-def _pair(new_home=False, url="", lasts=7, add_home=False, lan=False):
+def _pair(new_home=False, url="", lasts=7, add_home=False, lan=False, view_only=False):
     cli._cmd_pair(
         argparse.Namespace(
-            label="", url=url, new_home=new_home, add_home=add_home, lasts=lasts, lan=lan
+            label="",
+            url=url,
+            new_home=new_home,
+            add_home=add_home,
+            lasts=lasts,
+            lan=lan,
+            view_only=view_only,
         )
     )
 
@@ -49,6 +55,16 @@ def test_pair_prints_a_link_and_a_code_that_pairs(monkeypatch, capsys):
         "open https://grove-host.local:8770/pair (or https://10.20.30.40:8770/pair) and type" in out
     )
     assert codes.redeem(typed, 0.0) == codes.Spent("", 3 * 86400.0)
+
+
+def test_a_view_only_code_comes_with_the_command_that_uses_it(monkeypatch, capsys):
+    _serving_lan()
+    monkeypatch.setattr(lan, "here", lambda: _HOME)
+    _pair(view_only=True)
+    out = capsys.readouterr().out
+    typed = out.split("lemonaid grove connect https://10.20.30.40:8770 ")[1].split()[0]
+
+    assert codes.redeem(typed, 0.0) == codes.Spent("", 7 * 86400.0, view_only=True)
 
 
 def test_the_first_pairing_records_home_and_another_network_is_refused(monkeypatch):

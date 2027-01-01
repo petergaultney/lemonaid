@@ -53,16 +53,19 @@ def test_a_change_on_the_stand_reaches_the_snapshot(monkeypatch):
         thread.join(5)
 
 
-def test_a_code_from_stand_pair_connects_once_and_the_cookie_after(monkeypatch):
+@pytest.mark.parametrize("view_only", [False, True])
+def test_a_code_from_stand_pair_connects_once_and_the_cookie_after(monkeypatch, view_only):
     calls = shared.Calls(shared.grove(monkeypatch))
-    code = codes.issue(time.time(), "maple").typed
+    code = codes.issue(time.time(), "maple", view_only=view_only).typed
     with shared.stand(calls, changes.Changes(), PAIRING) as url:
         with pytest.raises(stand_client.Unpaired):
             stand_client.grove(connections.Connection("", url, ""))
 
         cookie = stand_client.pair(url, code)
 
-        assert len(stand_client.grove(connections.Connection("", url, "", cookie))["blocks"]) == 2
+        connection = connections.Connection("", url, "", cookie)
+        assert len(stand_client.grove(connection)["blocks"]) == 2
+        next(stand_client.signs(connection))
         with pytest.raises(stand_client.Refused, match="wrong or has expired"):
             stand_client.pair(url, code)
         devices.revoke(None)
