@@ -51,6 +51,7 @@ def zoomed(
             highlight.edited if highlight else "",
             flipped,
             key_prefix,
+            highlight.selected if highlight else "",
         )
 
     view = scene_parts.block_view(canvas, arrangement, block)

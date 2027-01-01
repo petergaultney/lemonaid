@@ -6,6 +6,7 @@ import pytest
 from lemonaid.grove.draw import canvas, colors, house
 from lemonaid.grove.draw.plots import View
 from lemonaid.grove.layout import arrange
+from lemonaid.grove.tui import frame, keys
 
 from . import shared
 from .shared import NOW, block, lemon
@@ -186,3 +187,80 @@ def test_sessions_pack_onto_lines_past_a_gap_in_the_bay_numbers():
     lines, _ = _drawn([sessions[0], sessions[5]], saved, NOW + 60, 6)
     shown = "\n".join(lines)
     assert " a" in shown and " f" in shown and "more" not in shown
+
+
+def _zoomed(
+    count: int, width: int, height: int, lemons: int = 1, opened: str = "", selected: str = ""
+):
+    """A zoomed packhouse of *count* sessions: its lines, and where each session shown went."""
+    sessions = [
+        tree(f"s{i:02}", *(lemon(f"claude:s{i:02}.{n}") for n in range(lemons)))
+        for i in range(count)
+    ]
+    packhouse = block("", "0", *sessions)
+    found, _ = arrange.arrange((packhouse,), {"plots": {}, "trees": {}}, NOW)
+    picture = canvas.blank(width, height)
+    opened = opened and found.trees[("", opened)].letter
+    drawn = house.zoomed(picture, packhouse, found, 0.0, None, opened, selected=selected)
+    return canvas.plain_lines(picture), drawn
+
+
+@pytest.mark.parametrize("size", [(120, 40), (80, 24), (70, 14), (80, 12), (80, 11), (80, 10)])
+@pytest.mark.parametrize("lemons", [1, 4])
+def test_a_zoomed_packhouse_keeps_every_bay_inside_and_counts_the_rest(size, lemons):
+    width, height = size
+    for count in (1, 3, 8, 17, 30):
+        lines, drawn = _zoomed(count, width, height, lemons)
+        bottom = next(i for i, line in enumerate(lines) if "╚" in line)
+        taken = [(x, y, x + w, y + h) for x, y, w, h in drawn.values()]
+        assert taken
+        assert all(right < width - 3 and under <= bottom for _, _, right, under in taken), count
+        for a, b in itertools.combinations(taken, 2):
+            assert a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1], count
+        left_out = count - len(drawn)
+        said = any(f"+{left_out} more" in line for line in lines[bottom - 1 : bottom + 1])
+        assert said == (left_out > 0), count
+
+
+def test_a_zoomed_packhouse_shows_sixteen_sessions_on_a_small_terminal():
+    assert len(_zoomed(16, 120, 40)[1]) == 16
+
+
+@pytest.mark.parametrize("height", [40, 10])
+def test_the_opened_or_selected_session_is_shown_when_not_all_fit(height):
+    usual = _zoomed(30, 120, height)[1]
+    assert "s29" not in usual
+    for shown in (
+        _zoomed(30, 120, height, opened="s29")[1],
+        _zoomed(30, 120, height, selected="claude:s29.0")[1],
+    ):
+        assert list(shown) == [*list(usual)[:-1], "s29"]
+
+
+def test_sessions_past_the_last_letter_are_told_apart():
+    usual = list(_zoomed(60, 120, 40)[1])
+    assert usual == [f"s{i:02}" for i in range(len(usual))]
+    assert list(_zoomed(60, 120, 40, selected="claude:s52.0")[1])[-1] == "s52"
+
+
+def test_a_match_is_shown_as_the_search_moves_to_it():
+    sessions = [tree(f"s{i:02}", lemon(f"claude:s{i:02}")) for i in range(30)]
+    packhouse = block("", "0", *sessions)
+    found, saved = arrange.arrange((packhouse,), {"plots": {}, "trees": {}}, NOW)
+    grove = frame.Grove((packhouse,), found, saved)
+    for chosen, key in ((8, "s28"), (9, "s29"), (18, "s28")):  # ten match
+        where = keys.Where(search="claude:s2", chosen=chosen)
+        picture = frame.render(grove, where, 120, 40, 0.0)
+        assert any(f" {key} ─" in line for line in canvas.plain_lines(picture)), key
+
+
+def test_bays_keep_their_places_until_one_would_cross_the_border():
+    sessions = [tree(f"s{i}", lemon(f"claude:s{i}")) for i in range(4)]
+    _, saved = arrange.arrange((block("", "0", *sessions),), {"plots": {}, "trees": {}}, NOW)
+    left = block("", "0", sessions[0], sessions[3])
+    found, _ = arrange.arrange((left,), saved, NOW + 60)
+    rows = {
+        height: house.zoomed(canvas.blank(80, height), left, found, 0.0, None, "")["s3"][1]
+        for height in (26, 25)
+    }
+    assert rows == {26: 20, 25: 13}
