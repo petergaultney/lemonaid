@@ -13,6 +13,7 @@ COMPACTED = "compacted"  # the summary a harness writes in place of the conversa
 FAILED = "failed"  # a turn that ended in an error, with why
 
 _TAIL = 2 * 1024 * 1024
+_MAX_TAIL = 64 * 1024 * 1024  # a transcript's records can each be megabytes of pasted images
 
 
 class Entry(ty.NamedTuple):
@@ -26,12 +27,12 @@ class Entry(ty.NamedTuple):
     call: str = ""  # the id of the lemon's call that sent them
 
 
-def tail_records(path: Path) -> abc.Iterator[dict]:
-    """The JSON records in the last part of a JSONL file, oldest first."""
+def tail_records(path: Path, size: int = _TAIL) -> abc.Iterator[dict]:
+    """The JSON records in the last *size* bytes of a JSONL file, oldest first."""
     try:
         with path.open("rb") as f:
             f.seek(0, 2)
-            start = max(0, f.tell() - _TAIL)
+            start = max(0, f.tell() - size)
             f.seek(start)
             lines = f.read().splitlines()
     except OSError:
@@ -44,6 +45,28 @@ def tail_records(path: Path) -> abc.Iterator[dict]:
             continue
         if isinstance(record, dict):
             yield record
+
+
+def read_tail(
+    path: Path,
+    entries_of: abc.Callable[[abc.Iterable[dict]], abc.Iterable[Entry]],
+    limit: int,
+) -> list[Entry]:
+    """The newest *limit* messages of a JSONL conversation. Records vary from a few bytes to
+    megabytes, so the tail read grows until it holds *limit* messages, the whole file or
+    `_MAX_TAIL`. A file that can't be opened has none."""
+    try:
+        total = path.stat().st_size
+    except OSError:
+        return []
+
+    size = _TAIL
+    while True:
+        found = list(entries_of(tail_records(path, size)))
+        if sum(each.role != TOOL for each in found) >= limit or size >= min(total, _MAX_TAIL):
+            return newest(found, limit)
+
+        size = min(size * 4, _MAX_TAIL)
 
 
 def newest(entries: abc.Iterable[Entry], limit: int) -> list[Entry]:

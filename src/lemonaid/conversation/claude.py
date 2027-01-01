@@ -138,6 +138,10 @@ def _entries(record: dict, delivered: abc.Container[str]) -> abc.Iterator[entry.
 
 def read(transcript: Path, limit: int) -> list[entry.Entry]:
     """The transcript's newest *limit* messages and the tool calls among them, oldest first."""
-    records = list(entry.tail_records(transcript))
-    delivered = _delivered(records)
-    return entry.newest((each for record in records for each in _entries(record, delivered)), limit)
+
+    def entries_of(records: abc.Iterable[dict]) -> abc.Iterator[entry.Entry]:
+        kept = list(records)
+        delivered = _delivered(kept)
+        return (each for record in kept for each in _entries(record, delivered))
+
+    return entry.read_tail(transcript, entries_of, limit)

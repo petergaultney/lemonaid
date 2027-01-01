@@ -56,4 +56,4 @@ def _conversation(records: abc.Iterable[dict]) -> abc.Iterator[entry.Entry]:
 
 def read(rollout: Path, limit: int) -> list[entry.Entry]:
     """The rollout's newest *limit* messages and the tool calls among them, oldest first."""
-    return entry.newest(_conversation(entry.tail_records(rollout)), limit)
+    return entry.read_tail(rollout, _conversation, limit)
