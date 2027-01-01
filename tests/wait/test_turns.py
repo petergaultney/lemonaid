@@ -37,7 +37,8 @@ def test_a_body_change_made_during_the_turn_wakes_nobody_and_a_later_comment_doe
 
     def observing(w, body, latest_turn):
         observe(w, body, latest_turn)
-        observed.append(body)
+        if w.doc == doc:  # the scout watches its brief too
+            observed.append(body)
 
     monkeypatch.setattr(doc_body, "observe", observing)
     doc = tmp_path / "draft.md"
