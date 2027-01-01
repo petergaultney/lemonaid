@@ -17,6 +17,7 @@
   const HOP = "lemonaid-hop-hash";  // the fragment a pairing gate's hop kept (pairing/gate.py)
   const PREFIX = "#groves=";
   const VISIT = "#visit";  // before the list, or alone: another grove opened this lemon's page (visit.js)
+  const ZOOMED = ["lemonaid-grove-zoomed", "lemonaid-group"];  // the block the canvas, and the group the phone's list, last showed in this tab
   const ASK_SECONDS = 10;  // how often a served page asks for the grove's name and color
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
 
@@ -222,7 +223,10 @@
     const told = carried.map(({name, url, color}, i) => ({name, url, color, letter: letters[address(url)], ...(i === carried.length - 1 && {view})}));
     return `${PREFIX}${encodeURIComponent(JSON.stringify(told))}`;
   };
-  const open = grove => { const view = overview(); location.href = `${grove.url}${view}${handed(view)}`; };
+  // A grove is always opened whole: its tab's kept zoom goes when the tab leaves it, and again when
+  // the other grove's page takes the switch in, so neither a zoom of this visit nor an older one shows.
+  const wholly = () => { try { for (const key of ZOOMED) sessionStorage.removeItem(key); } catch {} };
+  const open = grove => { wholly(); const view = overview(); location.href = `${grove.url}${view}${handed(view)}`; };
   // Where going up from a visit started here leads: the overview it starts from, whole (prefix.js reads `home`);
   // "" in the local window, whose page nothing else can open.
   const origin = () => self() && `${base(location.href)}${overview()}?home=1`;
@@ -238,6 +242,7 @@
   const visiting = (page, addresses = [page]) => page + VISIT + (from => from && `&from=${encodeURIComponent(from)}&as=${encodeURIComponent(told(addresses))}`)(origin()) + (clean(read()).some(g => g.url === base(page)) ? handed(overview()).replace("#", "&") : "");
   const take = hash => {
     if (!hash.startsWith(PREFIX)) return false;
+
     try { const given = JSON.parse(decodeURIComponent(hash.slice(PREFIX.length))); merge(given); adopt(given); } catch {}
     return true;
   };
@@ -269,6 +274,8 @@
   const asOf = hash => { try { return JSON.parse(decodeURIComponent(hash.match(/^#visit&from=[^&]*&as=([^&]*)/)[1])); } catch { return null; } };
   const visitedAs = asOf(location.hash) || asOf(hopped);
   const listOf = hash => hash.replace(/^#visit(&from=[^&]*)?(&as=[^&]*)?&?/, "#");
+  // A visit to a lemon's page carries the list too, but it is not a switch: the grove's own zoom stays.
+  if (hopped.startsWith(PREFIX) || location.hash.startsWith(PREFIX)) wholly();
   take(listOf(hopped));
   if (take(listOf(location.hash)) || visited) history.replaceState(visited ? {...history.state, visited, visitedAs} : history.state, "", location.pathname + location.search);
   // The grove this page was visited from, as it showed itself there, else as listed here; null when it was not visited,

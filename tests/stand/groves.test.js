@@ -17,7 +17,7 @@ const storage = (kept = {}) => ({
 
 // A page at *href* in a browser whose storage for that address holds *local*; *hopped* is what a
 // pairing gate's hop kept.
-function page(href, {local = {}, hopped = "", fetch = undefined, document = {readyState: "loading", addEventListener: () => {}, querySelector: () => null, documentElement: {style: {setProperty: () => {}}}}, window = {}, states = []} = {}) {
+function page(href, {local = {}, hopped = "", session = {}, fetch = undefined, document = {readyState: "loading", addEventListener: () => {}, querySelector: () => null, documentElement: {style: {setProperty: () => {}}}}, window = {}, states = []} = {}) {
   const url = new URL(href);
   const replaced = [], intervals = [], shows = [];
   const context = {
@@ -25,7 +25,7 @@ function page(href, {local = {}, hopped = "", fetch = undefined, document = {rea
     setInterval: run => intervals.push(run),
     location: {href, protocol: url.protocol, host: url.host, hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash},
     localStorage: storage(local),
-    sessionStorage: storage(hopped ? {"lemonaid-hop-hash": hopped} : {}),
+    sessionStorage: storage(hopped ? {...session, "lemonaid-hop-hash": hopped} : {...session}),
     history: {state: null, replaceState: (to, _, at) => { states.push(to); replaced.push(at); }},
     document,
     addEventListener: (kind, run) => { if (kind === "pageshow") shows.push(run); },
@@ -104,6 +104,30 @@ test("a fragment kept through the pairing gate's hop is read too", () => {
 
   assert.deepEqual(listed(api), ["work http://work.local:8770/"]);
   assert.equal(context.sessionStorage.getItem("lemonaid-hop-hash"), null);
+});
+
+test("a switch leaves the grove whole on both sides, whatever block either was zoomed in", () => {
+  const zoomed = {"lemonaid-grove-zoomed": "3", "lemonaid-group": "docs"};
+  const {api, context} = page("http://maple.local:8770/grove", {});
+  Object.assign(context.sessionStorage.kept, zoomed);
+  api.add("cedar", "http://cedar.local:8770/");
+
+  api.open(api.list()[0]);
+
+  assert.deepEqual(context.sessionStorage.kept, {});
+
+  const arrived = page("http://cedar.local:8770/grove#groves=%5B%5D", {session: {...zoomed}});
+  assert.deepEqual(arrived.context.sessionStorage.kept, {});
+});
+
+test("a visit to a lemon's page keeps the zoom its grove had", () => {
+  const zoomed = {"lemonaid-grove-zoomed": "3", "lemonaid-group": "docs"};
+  const from = page("http://maple.local:8770/grove");
+  from.api.add("cedar", "http://cedar.local:8770/");
+  const visit = from.api.visiting("http://cedar.local:8770/lemon?channel=x");
+  assert.ok(visit.includes("&groves=") || visit.includes("groves="));  // it carries the list, as a switch does
+  const {context} = page(visit, {session: {...zoomed}});
+  assert.deepEqual(context.sessionStorage.kept, zoomed);
 });
 
 test("the canvas switches to the other grove's canvas", () => {
