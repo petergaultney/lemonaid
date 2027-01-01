@@ -67,3 +67,15 @@ def test_a_device_paired_to_last_longer_does():
 
     assert devices.find(cookie, 3 * WEEK)[0].expires == 7 * WEEK
     assert devices.find(cookie, 7 * WEEK - 1)[0] is not None
+
+
+def test_a_view_only_device_is_kept_where_an_older_lemonaid_finds_no_device():
+    cookie = devices.pair("maple", 0.0, view_only=True)
+
+    assert devices._hash(cookie) not in store.read("devices.json")["devices"]
+    for now in (1.0, devices.TOUCH_SECONDS, 2 * devices.TOUCH_SECONDS):
+        found, _ = devices.find(cookie, now)
+        assert found is not None and found.view_only
+    assert [d.view_only for d in devices.listed(1.0)] == [True]
+    devices.revoke({found.id})
+    assert devices.find(cookie, now)[0] is None

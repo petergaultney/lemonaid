@@ -107,8 +107,16 @@ def _cmd_pair(args: argparse.Namespace) -> None:
                 by_address = _at(url, spot.address)
                 either = f" (or {by_address}/pair)"
 
-    issued = codes.issue(time.time(), args.label, args.lasts * _DAY)
+    issued = codes.issue(time.time(), args.label, args.lasts * _DAY, args.view_only)
     until = datetime.datetime.fromtimestamp(issued.expires).strftime("%H:%M")
+    if args.view_only:
+        print(
+            f"On the other machine: lemonaid grove connect {by_address} {issued.typed}\n"
+            "It can then list this grove's lemons and do nothing else here. The code works once,"
+            f" until {until}; the machine stays paired until it goes {args.lasts} days unused."
+        )
+        return
+
     if segno is None:
         print(
             "No QR code without the `pair` extra (uv tool install 'lemonaid-inbox[pair]'):"
@@ -140,7 +148,7 @@ def _cmd_devices(args: argparse.Namespace) -> None:
     for d in found:
         print(
             f"{d.id:<8}{d.label:<{width + 2}}{_when(d.paired):<18}{_when(d.seen):<18}"
-            f"{_when(d.expires)}"
+            f"{_when(d.expires)}{'  view only' if d.view_only else ''}"
         )
 
 
@@ -174,6 +182,12 @@ def add_parsers(grove_subparsers: argparse._SubParsersAction) -> None:
         default=devices.LASTS_SECONDS // _DAY,
         metavar="DAYS",
         help="how long the device stays paired without being used (default: %(default)s)",
+    )
+    pair.add_argument(
+        "--view-only",
+        action="store_true",
+        help="let the device list this grove's lemons and do nothing else, for another machine's"
+        " `lemonaid grove connect`",
     )
     pair.add_argument(
         "--url", default="", help="the grove's address for the link (default: where it serves)"

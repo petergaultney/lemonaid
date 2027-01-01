@@ -26,6 +26,12 @@ OPEN_PATHS = frozenset(
         "apple-touch-icon.png",
     }
 )
+# All a view-only device may ask for besides: what another machine needs to list this grove's lemons.
+VIEW_PATHS = frozenset({"api/data", "api/changes"})
+VIEW_ONLY_SAID = (
+    b"This device is paired to list this grove's lemons only. To open them from it, pair it again"
+    b" with a code from `lemonaid stand pair` without --view-only."
+)
 
 
 @dataclasses.dataclass(frozen=True)

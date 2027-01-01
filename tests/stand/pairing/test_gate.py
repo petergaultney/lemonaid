@@ -10,7 +10,7 @@ import time
 import pytest
 
 from lemonaid import stand_config
-from lemonaid.stand import changes, pages, server
+from lemonaid.stand import browser_calls, changes, pages, server
 from lemonaid.stand.pairing import codes, devices, gate
 
 
@@ -275,3 +275,26 @@ def test_an_unpaired_browser_is_sent_to_pair_with_the_lemon_it_asked_for():
     assert gate.pairing_page("lemon", "channel=codex%3Am2&x=1") == "/pair?channel=codex%3Am2"
     assert gate.pairing_page("lemon", "") == gate.pairing_page("grove", "channel=a") == "/pair"
     assert "\r" not in gate.pairing_page("lemon", "channel=a%0D%0AX: y")
+
+
+def test_a_view_only_device_gets_the_grove_and_its_changes_and_nothing_else(lan_gate):
+    issued = codes.issue(time.time(), view_only=True)
+    paired, _ = _ask(lan_gate, "POST", "/api/pair", {"code": issued.typed})
+    cookie = {"Cookie": paired.getheader("Set-Cookie").split(";")[0]}
+
+    data, content = _ask(lan_gate, "POST", "/api/data", [], cookie)
+    assert (data.status, json.loads(content)) == (200, {"blocks": []})
+    stream = http.client.HTTPConnection("127.0.0.1", lan_gate, timeout=5)
+    stream.request("GET", "/api/changes", headers=cookie)
+    assert stream.getresponse().status == 200
+    stream.close()
+
+    calls = {*browser_calls.CALLS, "note", "comment_as"} - {"data"}
+    refused = {("POST", f"/api/{name}") for name in calls} | {
+        ("GET", path)
+        for path in ("/", "/grove", "/groups", "/lemon", "/settings", "/sw.js", "/attachment/a")
+    }
+    refused |= {("GET", "/api/talk-changes?channel=claude:a"), ("GET", "/sent/a")}
+    for method, path in refused:
+        response, said = _ask(lan_gate, method, path, [] if method == "POST" else None, cookie)
+        assert (response.status, said) == (403, gate.VIEW_ONLY_SAID), (method, path)
