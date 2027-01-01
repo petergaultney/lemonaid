@@ -126,7 +126,7 @@ def test_an_answer_is_collapsed_in_the_brief_and_deleted_once_confirmed():
     asyncio.run(run())
 
     assert "Threads" not in path.read_text()
-    assert _messages(inbox) == ["T2 is withdrawn, so do nothing more on it: Which?"]
+    assert _messages(inbox) == ["T2 is withdrawn, so do nothing more on it:\n\n> Which?"]
 
 
 def test_a_thread_still_waiting_for_an_answer_is_kept_collapsed_too():
