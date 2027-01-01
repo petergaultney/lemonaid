@@ -110,6 +110,6 @@ def delete(path: Path, number: int, title: str) -> str:
 
     return _told(
         path,
-        f"T{number} is withdrawn, so do nothing more on it: {title}",
+        f"T{number} is withdrawn, so do nothing more on it:\n\n{quoted.block(title)}",
         f"T{number} is deleted",
     )
