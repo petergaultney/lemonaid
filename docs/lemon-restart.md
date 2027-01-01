@@ -26,6 +26,12 @@ verify those settings, parse model displays, or replay the old process's flags
 and environment. Put any required launch overrides in the configured resume
 command or native configuration, as for an ordinary resume.
 
+The lemon resumes in the directory its inbox row records, as with `lemon resume`. For a
+Claude lemon that is where its last Bash `cd` left it, which may not be where it started.
+Restart refuses if that directory is gone, or if Codex's configured resume command has a
+`--cd` to a different one; `lemon resume` goes ahead in both cases. A launcher that changes
+directory itself is not checked.
+
 The command adds one initial instruction:
 
 > You were just restarted in the same native session. Keep your existing task
@@ -50,9 +56,9 @@ recorded the session's OS process identity. Install session hooks with
 The identity records only PID, parent, start time, executable and terminal;
 there is no new native-settings database or schema migration.
 
-Restart checks the recorded tmux socket, pane, working directory and process
-ancestry. It refuses dead or ambiguous targets, unrelated terminal jobs, changed
-process generations, and launchers that remain alive after their harness exits. A Codex
+Restart checks the recorded tmux socket, pane and process ancestry. It refuses dead or
+ambiguous targets, unrelated terminal jobs, changed process generations, and launchers
+that remain alive after their harness exits. A Codex
 session that joined the shared app-server by itself cannot identify a dedicated process to
 stop; use `--no-daemon`, or let lemonaid host it there with `--remote unix://` (see
 [Lemons on Codex's shared daemon](codex.md#lemons-on-codexs-shared-daemon)). For a hosted

@@ -27,10 +27,11 @@ def _execute(token: str, plan: dict) -> None:
             plan.get("interactive", False),
         )
         if any(
-            current[k] != plan[k] for k in ("source", "pane", "line", "environment", "lemon_id")
+            current[k] != plan[k]
+            for k in ("source", "pane", "cwd", "line", "environment", "lemon_id")
         ):
             raise ValueError(
-                "The process, pane, attachment or resume command changed after preflight"
+                "The process, pane, attachment, directory or resume command changed after preflight"
             )
         if conn.execute(
             "SELECT 1 FROM brief_handoffs WHERE source = ? AND phase NOT IN ('complete','failed')",

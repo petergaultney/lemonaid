@@ -118,7 +118,7 @@ def build(
         dedicated=True,
         flags=_flags(harness, server, argv, onto_daemon),
     )
-    if planned is None or not planned.prompted or planned.cwd != target_pane.cwd:
+    if planned is None or not planned.prompted or planned.cwd != row.metadata["cwd"]:
         raise ValueError(
             "The configured resume command cannot resume here with restart instructions"
         )
