@@ -234,7 +234,9 @@ See [recovery](recovery.md#a-codex-lemon-whose-messages-codex-holds) to bring th
 With [`[docs] classic`](config.md#docs) set, the SessionStart hook passes that file and
 the files its `@` imports name to every new Codex thread, and again after `/clear` and after
 each compaction (Codex reruns SessionStart then, so the docs return when compaction drops
-them). An import is `@path` at the start of a line or after a space, outside code; it is
+them). A thread whose first event is a resume, as on
+[Codex's shared daemon](#lemons-on-codexs-shared-daemon), gets them then, once.
+An import is `@path` at the start of a line or after a space, outside code; it is
 relative to the importing file, `~` expands and `\ ` is a space. Each file is included once,
 imports are followed four hops deep, as in Claude Code, and a file that can't be read is logged and skipped. If the
 docs were also listed for Codex to read in `~/.codex/AGENTS.md`, remove that list, or Codex

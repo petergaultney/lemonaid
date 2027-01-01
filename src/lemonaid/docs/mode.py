@@ -40,12 +40,10 @@ def classic_root(config: Config) -> Path | None:
 
 
 def _recorded(path: Path) -> str:
+    """What *path* holds, "" when it doesn't exist. Raises OSError when it can't be read."""
     try:
         return path.read_text().strip()
     except FileNotFoundError:
-        return ""
-    except OSError as e:
-        _log.warning("could not read %s: %s", path, e)
         return ""
 
 
@@ -60,7 +58,11 @@ def _known(mode: str, harness: str, session: str) -> str:
 def wanted(harness: str, session: str, launched: str) -> str:
     """The mode recorded for *session*, else *launched* (its `LEMONAID_DOCS`); "" for
     neither."""
-    recorded = _recorded(paths.session_mode(harness, session)) if session else ""
+    try:
+        recorded = _recorded(paths.session_mode(harness, session)) if session else ""
+    except OSError as e:
+        _log.warning("could not read the docs mode of %s-%s: %s", harness, session, e)
+        recorded = ""
     return _known(recorded, harness, session) or _known(launched, harness, session)
 
 
@@ -79,12 +81,12 @@ def record(harness: str, session: str, mode: str) -> None:
     A session started before lemonaid noted the mode each start began in has only this
     record, which then held the mode it runs in; that is kept as its start's (`began`).
 
-    Raises OSError when it can't be written.
+    Raises OSError when it can't be read or written.
     """
     path, started = paths.session_mode(harness, session), _began_path(harness, session)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not started.exists() and (running := _recorded(path)):
-        started.write_text(running)
+    if not started.exists():
+        started.write_text(_recorded(path))  # "" before a first start, so *mode* isn't taken for it
     path.write_text(mode)
 
 
@@ -102,10 +104,11 @@ def session_mode(harness: str, session: str, launched: str, config: DocsConfig) 
 def began(harness: str, session: str, mode: str) -> str:
     """Record that *session* starts in *mode*; the mode it last started in, "" for none.
 
-    Raises OSError when it can't be written.
+    Raises OSError when it can't be read or written, so "" is never a failed read.
     """
     path = _began_path(harness, session)
     before = _recorded(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(mode)
+    if before != mode:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(mode)
     return before
