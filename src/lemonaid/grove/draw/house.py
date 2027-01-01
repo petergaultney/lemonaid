@@ -5,15 +5,12 @@ from collections import abc
 
 from ..layout.arrange import Arrangement
 from ..model import Block, Tree
-from . import colors, grove_chip, lemon_list
+from . import bays, colors, grove_chip, lemon_list
 from .canvas import BACKGROUND, DOUBLE, Canvas, box, fill, mix, put, text, wide
 from .plots import View
 
 _FLOOR = "#1d1f24"
 _ROOF = "#7a3b2e"
-# Lemons a zoomed bay lists before saying how many more, so every row of bays is the same
-# height and no bay moves as sessions come, go or grow; fewer when the screen can't fit them.
-_BAY_LEMONS = 5
 
 
 def _bay(
@@ -59,24 +56,31 @@ def _bay(
     canvas.target = ()
 
 
-def _rows(block: Block, arrangement: Arrangement, room: int) -> list[tuple[Tree, int]]:
-    """Each drawn session and its line within `room` lines, in bay order.
-
-    Sessions sit at their saved bays, two lines apart, while all of them fit that way. Otherwise
-    they pack onto the lines of the sessions that exist, a blank line apart if that fits and
-    one per line if not; when even that is too many, the last line is left for a count of the rest.
-    """
-    trees = sorted(block.trees, key=lambda t: arrangement.trees[(block.name, t.key)].bay)
-    if all(arrangement.trees[(block.name, t.key)].bay * 2 < room for t in trees):
-        return [(t, arrangement.trees[(block.name, t.key)].bay * 2) for t in trees]
-
-    if len(trees) * 2 - 1 <= room:
-        return [(t, i * 2) for i, t in enumerate(trees)]
-
-    if len(trees) <= room:
-        return list(zip(trees, range(room), strict=False))
-
-    return list(zip(trees[: room - 1], range(room - 1), strict=False))
+def _lines(
+    canvas: Canvas,
+    block: Block,
+    arrangement: Arrangement,
+    building: tuple[int, int, int, int],
+    phase: float,
+    fade: abc.Callable[[Tree], float],
+    chosen: str = "",
+) -> dict[str, tuple[int, int, int, int]]:
+    """The sessions on a line each inside *building*, and how many are left out; returns where
+    each one drawn is."""
+    x0, y0, w, h = building
+    drawn = {}
+    for tree, row in bays.lines(block, arrangement, h - 3, chosen):
+        canvas.dim = fade(tree)
+        standing = arrangement.trees[(block.name, tree.key)]
+        drawn[tree.key] = (x0 + 2, y0 + 2 + row, w - 4, 1)
+        _bay(
+            canvas, block, tree, standing.letter, standing.label, x0 + 2, y0 + 2 + row, w - 4, phase
+        )
+        canvas.dim = 0.0
+    if len(drawn) < len(block.trees):
+        more = f"+{len(block.trees) - len(drawn)} more"
+        text(canvas, x0 + 2, y0 + h - 2, more, colors.TEXT, _FLOOR)
+    return drawn
 
 
 def draw(
@@ -100,18 +104,18 @@ def draw(
     sign = f" {block.digit} PACKHOUSE "
     text(canvas, x0 + (w - len(sign)) // 2, y0, sign, "#0b0e13", block.color, bold=True)
     canvas.target = ()
-    for tree, row in _rows(block, arrangement, h - 3):
-        canvas.dim = fade(tree)
-        standing = arrangement.trees[(block.name, tree.key)]
-        _bay(
-            canvas, block, tree, standing.letter, standing.label, x0 + 2, y0 + 2 + row, w - 4, phase
-        )
-        canvas.dim = 0.0
-    shown = len(_rows(block, arrangement, h - 3))
-    if shown < len(block.trees):
-        more = f"+{len(block.trees) - shown} more"
-        text(canvas, x0 + 2, y0 + h - 2, more, colors.TEXT, _FLOOR)
+    _lines(canvas, block, arrangement, (x0, y0, w, h), phase, fade)
     return x0 - 1, y0, w + 2, h
+
+
+def _chosen(block: Block, arrangement: Arrangement, opened: str, selected: str) -> str:
+    """The key of the session whose letter is *opened*, else of the one with lemon *selected*."""
+    for tree in block.trees:
+        letter = arrangement.trees[(block.name, tree.key)].letter
+        if letter == opened if opened else selected in {n.channel for n in tree.lemons}:
+            return tree.key
+
+    return ""
 
 
 def zoomed(
@@ -124,9 +128,11 @@ def zoomed(
     edited: str = "",
     flipped: bool = False,
     key_prefix: str = "",
+    selected: str = "",
 ) -> dict[str, tuple[int, int, int, int]]:
-    """The packhouse filling the screen, each session's lemons listed in its own bay; returns
-    where each session's list went.
+    """The packhouse filling the screen, each session's lemons listed in its own bay, or the
+    sessions on a line each when there is no room for a list; returns where each one shown went.
+    The *opened* session, else the one with the *selected* lemon, is always shown.
     """
     x0, y0, w, h = 3, 2, canvas.width - 6, canvas.height - 4
     canvas.target = (block.digit,)
@@ -138,15 +144,22 @@ def zoomed(
     text(canvas, x0 + (w - len(sign)) // 2, y0, sign, "#0b0e13", block.color, bold=True)
     canvas.target = ()
     across = lemon_list.width(canvas.width)
-    columns = max(1, (w - 4) // (across + 2))
-    # Rows for every bay the layout has saved, gone ones included, so a session leaving moves
-    # no other bay; the count rises only when the packhouse holds more sessions than ever before.
-    rows = arrangement.bays.get(block.name, 0) // columns + 1
-    # Fewer lemons a bay when they don't all fit, so every bay stays on screen.
-    lemons = max(2, min(_BAY_LEMONS, (h - 4) // rows - 3))  # 2: a key, then how many more
+    columns = max(1, (w - 2) // (across + 2))  # two cells between lists, none after the last
+    chosen = _chosen(block, arrangement, opened, selected)
+    shown, lemons = bays.lists(block, arrangement, columns, h - 4, chosen)
+    if not shown:
+
+        def fade(tree: Tree) -> float:
+            return 0.0 if hits is None or any(n.channel in hits for n in tree.lemons) else 0.6
+
+        return _lines(canvas, block, arrangement, (x0, y0, w, h), phase, fade, chosen)
+
+    if len(shown) < len(block.trees):
+        more = f" +{len(block.trees) - len(shown)} more "
+        text(canvas, x0 + 2, y0 + h - 1, more, colors.TEXT, _FLOOR)
     drawn = {}
-    for tree in block.trees:
-        row, column = divmod(arrangement.trees[(block.name, tree.key)].bay, columns)
+    for tree, bay in shown:
+        row, column = divmod(bay, columns)
         letter = arrangement.trees[(block.name, tree.key)].letter
         x, y = x0 + 2 + column * (across + 2), y0 + 3 + row * (lemons + 3)
         drawn[tree.key] = (x, y, across, min(len(tree.lemons), lemons) + 2)
