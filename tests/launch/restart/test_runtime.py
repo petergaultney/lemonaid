@@ -111,6 +111,19 @@ def test_native_resume_gets_rearm_instruction_without_rebuilding_watchers(runtim
             watcher.wait(timeout=5)
 
 
+def test_a_lemon_whose_shell_moved_restarts_in_its_recorded_directory(runtime, tmp_path):
+    _path, _lemon_id, original = runtime
+    moved = shared.after_a_cd(tmp_path)
+    with db.connect() as conn:
+        plan = planning.build(conn, shared.CHANNEL, Config(), True)
+    token = state.reserve(plan)
+
+    coordinator.run(token)
+
+    assert state.get(token)["phase"] == "started", state.get(token).get("error")
+    _until(lambda: pane.by_id(original.socket, original.pane).cwd == moved)
+
+
 def test_self_restart_detached_worker_survives_callers_exit(runtime, tmp_path):
     _path, _lemon_id, original = runtime
     (tmp_path / "self-restart").touch()

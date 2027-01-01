@@ -1,11 +1,12 @@
 import dataclasses
+from pathlib import Path
 
 import pytest
 
-from lemonaid.config import Config
+from lemonaid.config import BackendConfig, Config
 from lemonaid.harness import launch_args
 from lemonaid.inbox import db
-from lemonaid.launch.restart import cli, native, pane, planning, process, state
+from lemonaid.launch.restart import cli, coordinator, native, pane, planning, process, state
 from lemonaid.restore import launch
 
 from . import shared
@@ -94,6 +95,44 @@ def test_refuses_stale_process_even_with_force(prepared, monkeypatch):
     monkeypatch.setattr(process, "same", lambda *a: False)
     with db.connect() as conn, pytest.raises(ValueError, match="no longer owns"):
         planning.build(conn, shared.CHANNEL, Config(), True)
+
+
+def test_a_lemon_whose_shell_moved_resumes_in_its_recorded_directory(prepared, tmp_path):
+    moved = shared.after_a_cd(tmp_path)
+
+    with db.connect() as conn:
+        assert planning.build(conn, shared.CHANNEL, Config())["cwd"] == moved
+
+
+def test_a_directory_recorded_after_preflight_stops_the_restart(prepared, tmp_path, monkeypatch):
+    def resume(row, config, prompt, *, dedicated=False, flags=()):
+        return launch.Launch(row.metadata["cwd"], "claude", {}, True)
+
+    monkeypatch.setattr(launch, "launch", resume)  # like Claude's, its line names no directory
+    monkeypatch.setattr(process, "terminate", lambda *a: pytest.fail("it stopped the harness"))
+    with db.connect() as conn:
+        token = state.reserve(planning.build(conn, shared.CHANNEL, Config()))
+    shared.after_a_cd(tmp_path)
+
+    coordinator.run(token)
+
+    assert "changed after preflight" in state.get(token)["error"]
+
+
+def test_refuses_a_resume_command_that_leaves_the_recorded_directory(prepared):
+    elsewhere = Config(
+        backends={"codex": BackendConfig(resume_command="codex resume {session_id} --cd /")}
+    )
+
+    with db.connect() as conn, pytest.raises(ValueError, match="cannot resume here"):
+        planning.build(conn, shared.CHANNEL, elsewhere)
+
+
+def test_refuses_a_recorded_directory_that_is_gone(prepared, tmp_path):
+    Path(shared.after_a_cd(tmp_path)).rmdir()
+
+    with db.connect() as conn, pytest.raises(ValueError, match="cannot resume here"):
+        planning.build(conn, shared.CHANNEL, Config())
 
 
 def test_refuses_a_dead_pane_by_name(prepared, monkeypatch):
