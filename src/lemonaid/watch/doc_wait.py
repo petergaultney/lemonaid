@@ -35,6 +35,23 @@ def _deliverer(
     return attempt
 
 
+def _naming(doc: str, attempt: ty.Callable[[str], bool]) -> ty.Callable[[str], bool]:
+    """*attempt*, with each message opening as the unified watcher's does, so a list's events name their file."""
+
+    def named(message: str) -> bool:
+        return attempt(
+            delivery.Labeled(
+                f"[doc: {doc}] {message}",
+                delivery.label_of(message),
+                delivery.events_in(message),
+                delivery.has_comments(message),
+                delivery.has_mail(message),
+            )
+        )
+
+    return named
+
+
 def wait_doc(
     w: doc_events.DocWatch,
     deliver: delivery.Deliver,
@@ -97,6 +114,6 @@ def wait_list(
             for d in docs
         }
         for d, w in watches.items():
-            if doc_events.poll(w, attempt) is doc_events.Outcome.DELIVERED:
+            if doc_events.poll(w, _naming(d, attempt)) is doc_events.Outcome.DELIVERED:
                 watch_list.touch(list_path, pathlib.Path(d))
         time.sleep(interval)

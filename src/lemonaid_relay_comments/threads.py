@@ -120,6 +120,12 @@ def _nearest_prose(lines: list[str]) -> list[str]:
     return out
 
 
+def _quoted(text: str) -> str:
+    """Every line marked, so a blank line in the text cannot end the quote and leave the rest
+    passing for the wake's own words."""
+    return "\n".join(f"> {line}" if line else ">" for line in text.split("\n"))
+
+
 def _passage(thread: str, where: list[str], prose: list[str], index: int) -> str:
     if highlight := _HIGHLIGHT.match(thread):
         label, shown = "Highlighted text", highlight.group(1)
@@ -129,8 +135,7 @@ def _passage(thread: str, where: list[str], prose: list[str], index: int) -> str
         if not shown:
             return ""
 
-    quoted = "\n".join(f"> {line}" for line in shorten(shown.strip(), PASSAGE_LIMIT).split("\n"))
-    return f"{label} ({', '.join(where)}):\n{quoted}\n"
+    return f"{label} ({', '.join(where)}):\n\n{_quoted(shorten(shown.strip(), PASSAGE_LIMIT))}\n\n"
 
 
 def passages(text: str) -> list[tuple[str, str]]:
@@ -150,7 +155,7 @@ def passages(text: str) -> list[tuple[str, str]]:
     def one(thread: str, start: int) -> str:
         where = [f"line {bisect.bisect_left(newlines, start) + 1}"]
         index = bisect.bisect_right(line_starts, start) - 1
-        if heading := body_without_threads(headings[index]):
+        if heading := body_without_threads(headings[index]).lstrip("#").strip():
             where.append(f"under {heading}")
 
         return _passage(thread, where, prose, index)
@@ -159,9 +164,9 @@ def passages(text: str) -> list[tuple[str, str]]:
 
 
 def full_text(thread: str, passage: str = "") -> str:
-    """The thread's last comment in full, line breaks kept, under its author, after the passage."""
+    """The passage, then the thread's last comment in full, quoted, under its author."""
     author, text = last_block(thread)
-    return f"{passage}{author}:\n{shorten(text.strip(), COMMENT_LIMIT)}"
+    return f"{passage}{author} wrote:\n\n{_quoted(shorten(text.strip(), COMMENT_LIMIT))}"
 
 
 def body_without_threads(text: str) -> str:

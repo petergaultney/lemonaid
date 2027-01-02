@@ -63,7 +63,6 @@ def still_reported(reported: Reported, readings: abc.Sequence[document.PluginRea
 
 
 def message(
-    doc: pathlib.Path,
     readings: abc.Sequence[document.PluginReading],
     new: abc.Sequence[Waiting],
     reminders: abc.Sequence[Waiting],
@@ -73,10 +72,10 @@ def message(
     limit still says how to answer."""
     notes = [n for r in readings if any(w.plugin == r.plugin for w in new) for n in r.reading.notes]
     return clip.shorten(
-        f"{len(new)} new or changed unanswered thread(s) in {doc} ({total} unanswered in all)\n\n"
+        f"{len(new)} new or changed comment thread(s) waiting for you ({total} unanswered in all)\n\n"
         + "".join(f"{n}\n" for n in notes)
         + ("\n" if notes else "")
-        + "\n\n".join(w.thread.text for w in new)
+        + "\n\n---\n\n".join(w.thread.text for w in new)
         + "".join(f"\n\nStill unanswered, already reported: {w.thread.gist}" for w in reminders),
         clip.BATCH_LIMIT,
     )
