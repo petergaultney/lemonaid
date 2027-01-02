@@ -90,7 +90,7 @@ def _settled(thread: str, message: str, steered: codex_steer.Steered) -> bool:
 
 
 def _handed(
-    mailbox: Path, thread: str, found: tuple[Path, str], settler: abc.Callable[[], None]
+    mailbox: Path, thread: str, found: tuple[Path, str], settler: abc.Callable[[], object]
 ) -> bool:
     """Whether *found* is now *thread*'s: queued, or steered into a turn that read it.
 
@@ -118,7 +118,7 @@ def _handed(
 def deliver_next(
     mailbox: Path,
     thread: str,
-    settler: abc.Callable[[], None],
+    settler: abc.Callable[[], object],
     while_current: abc.Callable[[], ty.ContextManager[bool]] = lambda: contextlib.nullcontext(True),
 ) -> tuple[Path, str] | None:
     """Hand the oldest pending message to `thread`, then move it to done/.
@@ -143,7 +143,7 @@ def deliver_next(
 def _deliver_next(
     mailbox: Path,
     thread: str,
-    settler: abc.Callable[[], None],
+    settler: abc.Callable[[], object],
     while_current: abc.Callable[[], ty.ContextManager[bool]],
 ) -> tuple[Path, str] | None:
     with home.guard.operation(), store.receive_lock(mailbox, wait=False) as held:

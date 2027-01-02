@@ -1,9 +1,9 @@
 """An environment without what belongs to the lemon whose command has it.
 
 A tmux server hands the environment of the command that started it to every pane it ever
-opens, Codex's shared daemon to every thread, and the scout host works for every lemon. A
-command some lemon runs can start any of them, and its environment names that lemon's
-session and turns off color and pagers.
+opens, Codex's shared daemon to every thread, and the scout host and the message delivery
+service work for every lemon. A command some lemon runs can start any of them, and its
+environment names that lemon's session and turns off color and pagers.
 
 Each harness's `command_variables` module lists what it sets: `SESSION` names the session,
 `SANDBOX` is set in its sandbox, and `OWN` are all that only it sets. `SHARED` are

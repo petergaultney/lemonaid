@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 from collections import abc
 from pathlib import Path
@@ -26,6 +27,7 @@ from lemonaid.front_end.tmux import (
 from lemonaid.harness import command_environment, programs
 from lemonaid.harness.codex import app_server, daemon
 from lemonaid.inbox import db
+from lemonaid.messages import service, tell_delivery
 from lemonaid.places import teardown
 from lemonaid.restore import run
 from lemonaid.watch import (
@@ -42,6 +44,7 @@ from lemonaid.watch import (
 # conftest stubs these for each test.
 _spawn = scout_start._spawn
 _refusal = command_environment.refusal
+_start_delivery = service.ensure_running
 
 _LEMONS = {"LEMONAID_CHANNEL": "claude:x", "LEMONAID_LAUNCH_TOKEN": "t"}
 _USERS = {"CODEX_HOME": "/u/codex", "CLAUDE_CONFIG_DIR": "/u/claude", "LANG": "C.UTF-8"}
@@ -205,6 +208,20 @@ def test_a_codex_daemon_starts_with_none_of_the_starting_lemon_s_environment(
     assert "TMUX_PANE" not in env
 
 
+def test_a_delivery_service_starts_with_none_of_the_starting_lemon_s_environment(
+    given: dict[str, str], monkeypatch: pytest.MonkeyPatch
+):
+    started: list[dict[str, str]] = []
+    monkeypatch.setenv("TMUX_PANE", "%1")
+    monkeypatch.setattr(service.subprocess, "Popen", lambda *_, env, **__: started.append(env))
+
+    _start_delivery()
+
+    [env] = started
+    _assert_only_the_users(env, given)
+    assert "TMUX_PANE" not in env
+
+
 @pytest.fixture
 def _sandboxed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(command_environment, "refusal", _refusal)
@@ -332,14 +349,65 @@ def test_a_sandboxed_command_starts_no_scout_host(monkeypatch: pytest.MonkeyPatc
 _LEMON = "task.IndexElf"
 
 
-def _push_from_codex(monkeypatch: pytest.MonkeyPatch) -> int:
-    """`watch --self --push` for a Codex lemon."""
+def _codex_lemon() -> None:
     brief = store.briefs_dir() / "task.md"
     brief.parent.mkdir(parents=True)
     brief.write_text(f"# task\n\nBrief-ID: {_LEMON}\n")
     with db.connect() as conn:
         db.add(conn, "codex:test", "", metadata={})
         attached.attach(conn, "codex:test", brief)
+
+
+def _busy_codex() -> tell_delivery.Recipient:
+    _codex_lemon()
+    with db.connect() as conn:
+        db.start_turn(conn, "codex:test", "", time.time(), seen=True)
+        return tell_delivery.by_id(conn, _LEMON)
+
+
+@pytest.fixture
+def _no_delivery_starts(monkeypatch: pytest.MonkeyPatch, _sandboxed: None) -> None:
+    """A sandboxed `tell` asks for a delivery service for real."""
+    monkeypatch.setattr(service, "ensure_running", _start_delivery)
+    monkeypatch.setattr(service.subprocess, "Popen", lambda *_, **__: pytest.fail("started"))
+
+
+def _sent(to: tell_delivery.Recipient) -> tell_delivery.Delivery:
+    return tell_delivery.deliver(to, "hello", "claude:sender", wake_it=False)
+
+
+@pytest.mark.usefixtures("_no_delivery_starts")
+@pytest.mark.parametrize("running", [False, True])
+def test_a_sandboxed_tell_starts_no_delivery_service_and_says_when_a_busy_codex_gets_it(
+    running: bool,
+):
+    to = _busy_codex()
+
+    with service._try_lock() if running else contextlib.nullcontext():
+        sent = _sent(to)
+
+    assert sent.will_read and sent.state == "mid-turn"
+    assert ("once its turn ends" in sent.line) == (not running)
+    assert ("the delivery service queues" in sent.line) == running
+
+
+@pytest.mark.usefixtures("_no_delivery_starts")
+def test_a_sandboxed_tell_promises_nothing_from_a_turn_that_ended_before_it_was_queued():
+    """That turn's end looked for mail before there was any, so it starts no service for it."""
+    to = _busy_codex()
+    with db.connect() as conn:
+        db.record_turn_end(conn, "codex:test", "", time.time(), interrupted=False)
+
+    sent = _sent(to)
+
+    assert (sent.will_read, sent.state) == (False, "deaf")
+    assert "turn ends" not in sent.line
+    assert "`lemonaid mailbox deliver` run outside the sandbox" in sent.line
+
+
+def _push_from_codex(monkeypatch: pytest.MonkeyPatch) -> int:
+    """`watch --self --push` for a Codex lemon."""
+    _codex_lemon()
     parser = argparse.ArgumentParser()
     watch_cli.setup_parser(parser.add_subparsers(dest="command"))
     return wait_cli.run(parser.parse_args(["watch", "--self", "--codex-thread", "test", "--push"]))

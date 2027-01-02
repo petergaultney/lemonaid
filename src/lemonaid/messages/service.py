@@ -7,6 +7,7 @@ pending, so no lemon has to arm a waiter and nothing lingers.
 
 import contextlib
 import fcntl
+import os
 import sqlite3
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from collections import abc
 from pathlib import Path
 
 from .. import brief
+from ..harness import command_environment
 from ..harness.codex import outside
 from ..inbox import db
 from ..log import get_logger
@@ -193,19 +195,29 @@ def serve(interval: float = 1.0, idle_exit: float = 120.0, retry: float = 30.0) 
         lock.close()
 
 
-def ensure_running() -> None:
-    """Start a detached service unless one holds the lock."""
+def ensure_running() -> str:
+    """Start a detached service unless one holds the lock; why this process must not, or "".
+
+    In a harness's sandbox `codex queue` can't write Codex's home, so a service there would
+    deliver nothing, and hold the lock against one that could for as long as mail is pending.
+    """
     lock = _try_lock()
     if lock is None:
-        return
+        return ""
 
     lock.close()
+    if why := command_environment.refusal(os.environ, "a message delivery service"):
+        _log.warning("no delivery service was started: %s", why)
+        return why
+
     subprocess.Popen(
         [sys.executable, "-m", "lemonaid", "mailbox", "deliver"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        env=command_environment.for_background(os.environ),
         cwd=Path.home(),
         start_new_session=True,
     )
     _log.info("started the message delivery service")
+    return ""

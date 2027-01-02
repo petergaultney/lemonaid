@@ -101,9 +101,9 @@ The guard covers `kill-server` by its full name, however tmux is run: a script, 
 
 ### A server a lemon's command starts
 
-tmux gives every pane the environment of the command that started the server. When no server runs and a lemon's `lemonaid lemon resume --recreate`, `lemonaid place open` or `lemonaid restore` starts one, lemonaid leaves out what belongs to that lemon: the variables its harness sets for commands, such as `CLAUDECODE` and `CODEX_THREAD_ID`, and settings such as `NO_COLOR=1` and `PAGER=cat` when they still have the harness's value. A variable the harness replaced comes back only from your shell's startup files. The same goes for the scout host and Codex's shared daemon.
+tmux gives every pane the environment of the command that started the server. When no server runs and a lemon's `lemonaid lemon resume --recreate`, `lemonaid place open` or `lemonaid restore` starts one, lemonaid leaves out what belongs to that lemon: the variables its harness sets for commands, such as `CLAUDECODE` and `CODEX_THREAD_ID`, and settings such as `NO_COLOR=1` and `PAGER=cat` when they still have the harness's value. A variable the harness replaced comes back only from your shell's startup files. The same goes for the scout host, the message delivery service and Codex's shared daemon.
 
-A process started inside a harness's sandbox stays in it on macOS, so there lemonaid starts none of the three. The command says to run it outside the sandbox. A scout host that already runs in one stops when it is asked to restart, and the command that asked starts another in its place.
+A process started inside a harness's sandbox stays in it on macOS, so there lemonaid starts none of these. The command says to run it outside the sandbox, except `tell`, whose message is already queued (see [messages](messages.md#delivery)). A scout host that already runs in one stops when it is asked to restart, and the command that asked starts another in its place.
 
 ### Add a back-navigation keybinding (optional but recommended)
 
