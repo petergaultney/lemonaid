@@ -56,7 +56,7 @@ def root(tmp_path, monkeypatch) -> PlaceRoot:
     found = PlaceRoot(
         path=(tmp_path / "repo").resolve(),
         create="mkdir -p {key}",
-        path_of="test -d {key} && cd {key} && pwd",
+        path_of="echo $PWD/{key}",  # names it before it exists too, as a sandbox needs
     )
     found.path.mkdir()
     monkeypatch.setattr(
@@ -214,7 +214,7 @@ def test_a_directory_the_places_log_does_not_name_is_refused(capsys, started, ro
 def test_a_resume_in_a_sandbox_recreates_nothing_on_a_tmux_server_outside_it(
     within, capsys, started, root, tmux, monkeypatch
 ):
-    monkeypatch.setenv(dev_sandbox.ROOT, "/tmp" if within else "/tmp/sandbox")
+    monkeypatch.setenv(dev_sandbox.ROOT, "/" if within else "/tmp/sandbox")  # holds `root` too
     place = root.path / "feat-x"
     audit.record("open", "created", key="feat-x", directory=str(place), session="feat-x")
     path, lemon_id = _lemon(place)

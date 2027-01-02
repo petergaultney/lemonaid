@@ -78,7 +78,11 @@ def _attached(config: po_box_config.PoBoxConfig) -> list[po_box_config.Folder]:
     folders = po_box_config.attached(config)
     if not folders:
         roots = ", ".join(str(f.root) for f in config.folders)
-        print(f"No PO box folder is there ({roots}); is one attached?", file=sys.stderr)
+        print(
+            po_box_config.outside_sandbox(config)
+            or f"No PO box folder is there ({roots}); is one attached?",
+            file=sys.stderr,
+        )
         raise SystemExit(1)
 
     return folders

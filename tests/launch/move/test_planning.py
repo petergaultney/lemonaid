@@ -1,5 +1,6 @@
 import pytest
 
+from lemonaid import dev_sandbox
 from lemonaid.config import BackendConfig, Config, PlaceRoot, PlacesConfig
 from lemonaid.harness import launch_args
 from lemonaid.harness.claude import trust
@@ -129,3 +130,12 @@ def test_plans_to_trust_a_destination_its_root_lets_claude_trust(tmp_path, monke
     with db.connect() as conn:
         plan = planning.build(conn, shared.CHANNEL, to, config)
     assert plan["claude_trust"] is True
+
+
+def test_a_move_in_a_sandbox_does_not_plan_to_write_claudes_own_config(tmp_path, monkeypatch):
+    to = _claude_move(tmp_path, monkeypatch)
+    monkeypatch.setenv(dev_sandbox.ROOT, str(tmp_path))
+    config = Config(places=PlacesConfig(roots=[PlaceRoot(tmp_path / "places", claude_trust=True)]))
+
+    with db.connect() as conn, pytest.raises(ValueError, match="from a sandbox"):
+        planning.build(conn, shared.CHANNEL, to, config)

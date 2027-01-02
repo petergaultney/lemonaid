@@ -9,6 +9,7 @@ import dataclasses
 from collections import abc
 from pathlib import Path
 
+from .. import dev_sandbox
 from ..config import Config, PlaceRoot
 from ..front_end import tmux
 from ..log import get_logger
@@ -128,6 +129,19 @@ def harness_window(config: Config, template_name: str) -> str:
     return str(tmux.session.get_base_index() + max(0, min(idx, len(windows) - 1)))
 
 
+def _create_refusal(root: PlaceRoot, key: str) -> str:
+    """Why *root*'s `create` hook may not run for *key* in a sandbox, or "". Its `path_of` must
+    name the directory before it exists."""
+    if not dev_sandbox.active():
+        return ""
+
+    named = [Path(line).expanduser() for line in hooks.run_lines(root, root.path_of, key=key)]
+    if why := dev_sandbox.directory_refusal(root.path, *named):
+        return why
+
+    return "" if named else "its `path_of` doesn't say where it would be, maybe outside the sandbox"
+
+
 def acquire_key(key: str, root: PlaceRoot) -> tuple[Path | None, str | None]:
     """Get the directory for *key*, creating it if needed. No session is involved.
 
@@ -145,6 +159,9 @@ def acquire_key(key: str, root: PlaceRoot) -> tuple[Path | None, str | None]:
 
     if not root.create:
         return None, f"No create command configured for {root.path}"
+
+    if why := _create_refusal(root, key):
+        return None, f"Could not acquire a directory for {key!r}: {why}"
 
     _log.info("acquiring %r under %s", key, root.path)
     directory = hooks.create(root, key, timeout=_ACQUIRE_TIMEOUT_SECONDS)

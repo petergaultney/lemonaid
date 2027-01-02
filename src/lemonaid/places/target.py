@@ -4,6 +4,7 @@ import os
 from collections import abc
 from pathlib import Path
 
+from .. import dev_sandbox
 from ..config import Config, PlaceRoot
 from ..front_end import tmux
 from . import hooks, ownership, plan, session, workspace, workspace_purpose
@@ -35,6 +36,9 @@ def _place_refusal(place: ownership.Place, known: abc.Sequence[ownership.Place])
             f"{place.key!r} is protected and will not be released. Change `protected` "
             f"for {place.root.path} under [[places.roots]] if that is wrong."
         )
+
+    if why := dev_sandbox.directory_refusal(place.root.path, place.directory):
+        return f"{place.key!r} will not be released: {why}"
 
     outer = place.directory.resolve()
     inside = sorted(p.key for p in known if outer in p.directory.resolve().parents)

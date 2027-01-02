@@ -2,6 +2,7 @@
 
 from collections import abc
 
+from .. import dev_sandbox
 from ..config import Config
 from ..front_end.tmux import session
 from . import hooks, ownership, workspace_purpose
@@ -17,6 +18,9 @@ def _kept_reason(
     directory = place.directory.resolve()
     if place.root.is_protected(place.key):
         return "protected directory"
+
+    if why := dev_sandbox.directory_refusal(place.root.path, place.directory):
+        return why
 
     if not place.root.destroy:
         return "no destroy hook"

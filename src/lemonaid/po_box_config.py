@@ -7,6 +7,8 @@ from collections import abc
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import dev_sandbox
+
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 
 
@@ -30,8 +32,18 @@ class PoBoxConfig:
 
 
 def attached(config: PoBoxConfig) -> list[Folder]:
-    """The configured folders that are there now; a detached one is skipped, never created."""
-    return [folder for folder in config.folders if folder.root.is_dir()]
+    """The configured folders that are there now; a detached one is skipped, never created, and
+    so is one outside the sandbox this command runs in."""
+    return [
+        folder
+        for folder in config.folders
+        if folder.root.is_dir() and not dev_sandbox.directory_refusal(folder.root)
+    ]
+
+
+def outside_sandbox(config: PoBoxConfig) -> str:
+    """Which folder `attached` skips because it is outside the sandbox, or ""."""
+    return dev_sandbox.directory_refusal(*(folder.root for folder in config.folders))
 
 
 def _warn(key: str, expected: str) -> None:

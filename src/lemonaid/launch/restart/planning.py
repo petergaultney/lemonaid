@@ -6,6 +6,7 @@ import shlex
 import typing as ty
 from pathlib import Path
 
+from ... import dev_sandbox
 from ...brief import identity, lemon
 from ...config import Config
 from ...harness import launch_args, programs, resume_lines
@@ -29,6 +30,12 @@ QUIET = " End your turn with (quiet) if nothing is waiting for the user."
 def idle(row: db.Notification, force: bool) -> None:
     if not force and (row.asks or row.turn_at is not None):
         raise ValueError("The lemon is mid-turn or asking for input; use --force to interrupt it")
+
+
+def in_reach(source: process.Identity) -> None:
+    """Raises ValueError when *source* runs outside the sandbox this command runs in."""
+    if why := dev_sandbox.refusal((source.pid,)):
+        raise ValueError(f"Its harness, pid {source.pid}, can't be stopped: {why}")
 
 
 class Owned(ty.NamedTuple):
@@ -107,6 +114,7 @@ def build(
         raise ValueError("Restart supports Claude and Codex sessions")
     idle(row, force)
     target_pane, source, root, lineage = owned(row)
+    in_reach(source)
     argv = launch_args.argv(source.pid)
     if reason := harness_launches.unclaimable(shlex.join(argv)):
         raise ValueError(reason)

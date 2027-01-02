@@ -4,6 +4,7 @@ import dataclasses
 import shlex
 from pathlib import Path
 
+from ... import dev_sandbox
 from ...brief import identity, lemon
 from ...config import Config
 from ...front_end import location, pick
@@ -13,7 +14,7 @@ from ...restore import carried, launch
 from ...resume import build_resume_command
 from .. import harness_launches
 from ..restart import native, process, state
-from ..restart.planning import idle
+from ..restart.planning import idle, in_reach
 from .destination import Destination
 
 PROMPT = (
@@ -71,6 +72,12 @@ def build(
     needs_trust = harness_launches.of(row.channel).needs_trust(
         Path(destination.directory), config.places.root_for(destination.directory)
     )
+    if needs_trust and dev_sandbox.active():
+        raise ValueError(
+            f"The harness doesn't trust {destination.directory} yet, and a move from a sandbox "
+            "records no trust in your own harness config. Start the harness there once and "
+            "accept its prompt, then move the lemon"
+        )
 
     native.refresh(row.channel)
     recorded = native.binding(row.channel)
@@ -83,6 +90,7 @@ def build(
     if not process.same(source) or row.metadata.get("tty") != "/dev/" + source.tty:
         raise ValueError("The native process no longer owns the recorded terminal")
 
+    in_reach(source)
     argv = launch_args.argv(source.pid)
     if reason := harness_launches.unclaimable(shlex.join(argv)):
         raise ValueError(reason)
