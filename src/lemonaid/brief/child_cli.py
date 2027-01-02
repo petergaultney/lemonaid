@@ -16,7 +16,18 @@ from ..inbox import db
 from ..tasks.briefs import options_cli
 from ..tasks.model import ledger
 from ..watch import children_waiter
-from . import child, created, frontmatter, identity, lemon, name_words_cli, review_link, store
+from . import (
+    child,
+    child_naming,
+    created,
+    frontmatter,
+    identity,
+    lemon,
+    name_words,
+    name_words_cli,
+    review_link,
+    store,
+)
 
 
 def _responsible(conn: sqlite3.Connection, parent_id: str) -> tuple[str, ...]:
@@ -69,6 +80,9 @@ def _create(args: argparse.Namespace, today: datetime.date) -> tuple[Path, str, 
             if args.name_words
             else name_words_cli.of_parent(conn, parent[0])
         )
+        if args.semantic_name and not child_naming.eligible(config.brief, conn, parent[0]):
+            raise child.Problem(child_naming.REFUSAL)
+
         try:
             task_plan = options_cli.plan(
                 conn,
@@ -89,13 +103,18 @@ def _create(args: argparse.Namespace, today: datetime.date) -> tuple[Path, str, 
     }
     title = args.title.strip()
     name = store.slug(args.slug or title)
+    area = args.area.strip()
+    if args.semantic_name and not args.name_words and words == name_words.NONE:
+        draft = child.render(
+            body, title, "", parent, today, values, area, values.get("output_doc", ""), stamp
+        )
+        words = child_naming.suggestions(config.brief.child_name_command, draft)
     try:
         planned = store.new_lemon_id(
             store.briefs_dir() / f"{today.isoformat()}-{name}.md", words=words
         )
     except ValueError as e:
         raise child.Problem(str(e)) from None
-    area = args.area.strip()
     text = child.render(
         body, title, planned, parent, today, values, area, values.get("output_doc", ""), stamp
     )  # fails before any file
@@ -138,7 +157,11 @@ def _create(args: argparse.Namespace, today: datetime.date) -> tuple[Path, str, 
             print(
                 f"--author {target} names no lemon, so its PR row was left alone", file=sys.stderr
             )
-    name_words_cli.report(words, lemon_id)
+    if args.semantic_name:
+        if not args.json:
+            print(f"Brief-ID: {lemon_id}", file=sys.stderr)
+    else:
+        name_words_cli.report(words, lemon_id)
     if task_plan is None:
         return path, lemon_id, parent[0], {}
 
@@ -152,7 +175,7 @@ def _create(args: argparse.Namespace, today: datetime.date) -> tuple[Path, str, 
 def given(args: argparse.Namespace) -> list[str]:
     """The --child options *args* sets, which mean nothing without --child."""
     defaults = {"template": "child", "parent": "self"}
-    return [
+    return (["--semantic-name"] if args.semantic_name else []) + [
         f"--{name.replace('_', '-')}"
         for name in (
             "template",
@@ -243,4 +266,5 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         metavar="LEMON",
         help="The PR's author, if not the parent; $tell names it too",
     )
+    child_naming.add_argument(group)
     options_cli.add_arguments(parser)
