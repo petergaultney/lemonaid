@@ -33,6 +33,8 @@ def _unsupported(args: argparse.Namespace) -> list[str]:
         for flag, given in (
             ("--harness", args.harness != "default"),
             ("--preset", args.preset),
+            ("--model", getattr(args, "model", "")),
+            ("--effort", getattr(args, "effort", "")),
             ("--shape", args.shape),
             ("--docs", args.docs),
             ("--lemon-arg", args.lemon_arg),

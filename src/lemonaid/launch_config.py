@@ -2,6 +2,7 @@
 
 import typing as ty
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,13 @@ class Preset:
     args: tuple[str, ...] = ()
     description: str = ""
     tags: tuple[str, ...] = ()
+    command: str = ""
+    """What runs, when that isn't an executable called *harness*; *harness* then names the
+    harness it starts."""
+
+    @property
+    def program(self) -> str:
+        return self.command or self.harness
 
 
 @dataclass(frozen=True)
@@ -50,6 +58,18 @@ def _table(value: object, label: str) -> dict[str, ty.Any]:
     return value
 
 
+def _command(entry: dict[str, ty.Any], label: str) -> str:
+    """The preset's `command`, with `~` expanded: a launch quotes it, so no shell would."""
+    if "command" not in entry:
+        return ""
+
+    command = _string(entry["command"], f"{label} command")
+    if not command.strip():
+        raise ValueError(f"{label} command must name an executable")
+
+    return str(Path(command).expanduser()) if command.startswith("~") else command
+
+
 def parse_shapes(raw: object) -> dict[str, Shape]:
     shapes = {}
     for name, entry in _table(raw, "[tmux-session.shapes]").items():
@@ -80,6 +100,7 @@ def parse(raw: object) -> Settings:
             _strings(entry.get("args", []), f"{label} args"),
             _string(entry.get("description", ""), f"{label} description"),
             _strings(entry.get("tags", []), f"{label} tags"),
+            _command(entry, label),
         )
 
     return Settings(

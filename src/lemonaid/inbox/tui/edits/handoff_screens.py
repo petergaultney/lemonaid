@@ -3,10 +3,12 @@
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Label, Select
+from textual.widgets import Button, Input, Label, Select
+
+from ....launch.model_choice import Choice
 
 
-class HandoffScreen(ModalScreen[tuple[str, bool] | None]):
+class HandoffScreen(ModalScreen[tuple[str, bool, Choice] | None]):
     CSS = """
     HandoffScreen, HandoffConfirm { align: center middle; }
     HandoffScreen > VerticalScroll, HandoffConfirm > VerticalScroll {
@@ -29,6 +31,8 @@ class HandoffScreen(ModalScreen[tuple[str, bool] | None]):
             yield Select(
                 [(name, name) for name in self.destinations], allow_blank=False, id="destination"
             )
+            yield Input(placeholder="Model (blank: the destination's own)", id="model")
+            yield Input(placeholder="Effort (blank: the destination's own)", id="effort")
             yield Select(
                 [
                     ("Cooperative: request a fresh handoff note", "cooperative"),
@@ -46,7 +50,11 @@ class HandoffScreen(ModalScreen[tuple[str, bool] | None]):
         if event.button.id == "review":
             destination = self.query_one("#destination", Select).value
             recovery = self.query_one("#handoff-mode", Select).value == "recovery"
-            self.dismiss((str(destination), recovery))
+            choice = Choice(
+                self.query_one("#model", Input).value.strip(),
+                self.query_one("#effort", Input).value.strip(),
+            )
+            self.dismiss((str(destination), recovery, choice))
         else:
             self.dismiss(None)
 
@@ -58,15 +66,18 @@ class HandoffConfirm(ModalScreen[bool]):
     CSS = HandoffScreen.CSS
     BINDINGS = [("escape", "cancel", "Cancel")]
 
-    def __init__(self, source: str, destination: str, recovery: bool) -> None:
+    def __init__(self, source: str, destination: str, recovery: bool, choice: Choice) -> None:
         super().__init__()
         self.source = source
         self.destination = destination
         self.recovery = recovery
+        self.choice = choice
 
     def compose(self) -> ComposeResult:
         with VerticalScroll():
-            yield Label(f"Hand off {self.source} to {self.destination}?", markup=False)
+            asked = [f"{k} {v}" for k, v in self.choice._asdict().items() if v]
+            to = f"{self.destination} ({', '.join(asked)})" if asked else self.destination
+            yield Label(f"Hand off {self.source} to {to}?", markup=False)
             yield Label(
                 "Recovery uses only existing durable context, which may be incomplete. "
                 "It requests no final outgoing turn. The outgoing process is stopped and replaced in this same pane. "

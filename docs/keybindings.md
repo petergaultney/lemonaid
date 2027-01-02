@@ -439,7 +439,7 @@ Leave empty (the default) to use only arrow keys.
 
 ### Harness handoff
 
-`Alt+h` on a live lemon opens a destination harness/preset picker. Choose cooperative
+`Alt+h` on a live lemon opens a destination harness/preset picker, with an optional model and effort. Choose cooperative
 handoff (fresh outgoing notes, replacement in its pane) or recovery (saved context,
 no final outgoing turn, verified process replacement in the same pane). A second dialog names the source and destination
 and requires confirmation. Recovery is selected manually; Lemonaid does not detect

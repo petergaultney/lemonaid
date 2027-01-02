@@ -1,12 +1,15 @@
 """Replace the outgoing harness in its original pane after readiness."""
 
 import shlex
+import sqlite3
+import typing as ty
 from pathlib import Path
 
 from ...config import load_config
 from ...harness import resume_lines
 from ...inbox import db
 from ...launch import command, harness_launches, resolve
+from ...launch.model_choice import NO_CHOICE, Choice
 from ...launch.restart import native
 from ...restore import carried
 from ...resume import build_resume_command
@@ -15,52 +18,74 @@ from . import harnesses
 from . import pane as handoff_tmux
 
 
-def configured_line(harness: str, fallback: str = "") -> str:
-    config = load_config()
+class Receiver(ty.NamedTuple):
+    """What starts the new lemon."""
+
+    line: str
+    harness: str = ""  # as in `harness_launches`
+
+
+def configured(name: str, choice: Choice = NO_CHOICE, fallback: str = "") -> Receiver:
+    config = load_config().tmux_session
     if (
         fallback
-        and harness not in config.tmux_session.templates
-        and harness not in config.tmux_session.launch.presets
-        and not (harness == "default" and config.tmux_session.launch.default)
+        and name not in config.templates
+        and name not in config.launch.presets
+        and not (name == "default" and config.launch.default)
     ):
-        return fallback
+        name = fallback
 
-    line = resolve.resolve(config.tmux_session, harness).line
+    resolved = resolve.resolve(config, name, choice=choice)
+    if not resolved.line.strip():
+        raise ValueError(f"Tmux-session template {name!r} has no harness command")
 
-    if not line.strip():
-        raise ValueError(f"Tmux-session template {harness!r} has no harness command")
-
-    return line
-
-
-def _behind_wrapper(line: str) -> str:
-    """The harness a wrapper script starting *line* becomes, else "". Only a name on PATH or
-    an absolute path counts: the line runs quoted, in the outgoing lemon's directory, so a
-    relative or `~` path could name a different file there than here, or none."""
-    program = shlex.split(line)[0]
-    if "/" in program and not Path(program).is_absolute():
-        return ""
-
-    return harness_launches.starting(line, Path.cwd()).name
+    return Receiver(resolved.line, resolved.harness)
 
 
-def destination(name: str) -> str:
-    """The harness *name* starts. `openclaw:<agent-id>` is OpenClaw, in that agent."""
-    if name in harnesses.HARNESSES:
-        return name
+def requested(row: sqlite3.Row, fallback: str = "") -> Receiver:
+    """What *row*'s handoff asked to start."""
+    return configured(
+        row["launch_name"] or row["harness"], Choice(row["model"], row["effort"]), fallback
+    )
 
+
+def for_pane(row: sqlite3.Row) -> Receiver:
+    """`requested`, for a launch in the outgoing lemon's pane. Raises ValueError if that lemon
+    could not accept the brief from there."""
+    receiver = requested(row)
+    shlex.split(receiver.line)
+    if error := harness_launches.unclaimable(*receiver):
+        raise ValueError(error)
+    if server := harness_launches.server(*receiver):
+        raise ValueError(server.handoff_refused)
+
+    return receiver
+
+
+def destination(name: str, choice: Choice = NO_CHOICE) -> str:
+    """The harness *name* starts. `openclaw:<agent-id>` is OpenClaw, in that agent. Raises
+    ValueError if it can't be started with *choice*."""
+    direct = name if name in harnesses.HARNESSES else ""
     if name.startswith("openclaw:") and name != "openclaw:":
-        return "openclaw"
+        direct = "openclaw"
+    if direct and harnesses.named(direct).start is not None:
+        if any(choice):
+            raise ValueError(f"{direct} starts the new lemon on its agent's own model")
 
-    line = configured_line(name)
-    backend = handoff_executable.harness_executable(line, harnesses.HARNESSES) or _behind_wrapper(
-        line
+        return direct
+
+    line, stated = configured(name, choice)
+    backend = (
+        stated
+        or handoff_executable.harness_executable(line, harnesses.HARNESSES)
+        or harness_launches.anywhere(shlex.split(line)[0]).name
+        or direct
     )
     if backend not in harnesses.HARNESSES:
         known = ", ".join(sorted(harnesses.HARNESSES))
         raise ValueError(
-            f"Handoff destination {name!r} must run one of: {known}. A wrapper script must be "
-            "named as on PATH or by absolute path"
+            f"Handoff destination {name!r} must run one of: {known}. If its preset runs another "
+            "program that starts one, set `harness` to that one and `command` to the program"
         )
 
     return backend
@@ -74,13 +99,7 @@ def _resumed_on_its_server(channel: str, argv: list[str]) -> list[str]:
 
 
 def run(conn, row) -> None:
-    line = configured_line(row["launch_name"] or row["harness"])
-
-    if error := harness_launches.unclaimable(line):
-        raise ValueError(error)
-    if server := harness_launches.server(line):
-        raise ValueError(server.handoff_refused)
-
+    receiver = for_pane(row)
     source = db.get_by_channel(conn, row["source"], unread_only=False)
     directory = Path(str(source.metadata.get("cwd"))) if source else None
     if directory is None or not directory.is_dir():
@@ -91,8 +110,6 @@ def run(conn, row) -> None:
         raise ValueError("The outgoing session has no usable resume command")
     if not resume[1] or not Path(resume[0]).is_dir():
         raise ValueError("The outgoing session cannot be resumed from its recorded directory")
-    # Validate the configured command before replacing the only running harness.
-    shlex.split(line)
 
     prompt = (
         f"Read {row['path']}, especially ## Handoff. Rearm ## Waiters, then run "
@@ -100,7 +117,11 @@ def run(conn, row) -> None:
         f"Your brief will attach only after that acknowledgement."
     )
     typed, environment = command.harness_line(
-        line, directory, prompt, command.writable_roots(load_config().tmux_session)
+        receiver.line,
+        directory,
+        prompt,
+        command.writable_roots(load_config().tmux_session),
+        harness=receiver.harness,
     )
     pane_id = row["source_pane_id"]
     window_id = row["source_window_id"]

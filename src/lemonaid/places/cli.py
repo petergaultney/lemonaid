@@ -57,7 +57,7 @@ def cmd_open(args: argparse.Namespace) -> None:
     )
     line = resolved.line
     if not error and given.brief:
-        error = launch.harness_launches.unclaimable(line)
+        error = launch.harness_launches.unclaimable(line, resolved.harness)
 
     if error:
         print(error, file=sys.stderr)
@@ -89,6 +89,7 @@ def cmd_open(args: argparse.Namespace) -> None:
             launch.handoff.docs_kin(given),
             config,
             line,
+            resolved.harness,
         )
         if started.warning:
             print(f"Warning: {started.warning}", file=sys.stderr)
@@ -103,6 +104,7 @@ def cmd_open(args: argparse.Namespace) -> None:
         prompt=prompt,
         title=title,
         launch_for=launch_for,
+        stated_harness=resolved.harness,
     )
 
     session, error = opened.session, opened.error

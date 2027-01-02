@@ -6,6 +6,7 @@ from collections import abc
 from pathlib import Path
 
 from ..config import PlaceRoot
+from .model_choice import Setting
 
 
 class Line(ty.NamedTuple):
@@ -93,4 +94,6 @@ class HarnessLaunch:
     """Whether `grant_trust` must run before it starts in a directory of a places root. Raises
     ValueError if it would stop at its trust prompt and the root doesn't let lemonaid answer."""
     grant_trust: abc.Callable[[Path], None] = _no_record
+    model: Setting | None = None
+    effort: Setting | None = None
     server: SharedServer | None = None

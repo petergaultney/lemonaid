@@ -320,18 +320,20 @@ list and competes for the directory when something later tries to resolve who wo
 
 `--preset NAME` selects a named lemon from `[launch.presets.NAME]`. `--harness NAME` preserves existing `[tmux-session.templates].NAME` entries, then tries preset names, and otherwise names an executable directly. With neither, `[launch] default` selects the lemon or the legacy `default` template applies; with no preset or template in config at all, it is `claude`.
 
+`--model MODEL` and `--effort LEVEL` replace the preset's own, in the spelling its harness takes. They are refused for a legacy template, or a program lemonaid can't tell the harness of.
+
 Select session shape separately with `--shape NAME`, or `[launch] shape`. New `[tmux-session.shapes.NAME]` entries define `windows` and a zero-based `lemon_window`. Without a selected shape, legacy templates keep their layout; new presets/executables use the legacy default layout or one shell window. See [config](config.md#independent-session-shapes-and-lemon-presets).
 
 ```bash
 lemonaid lemon presets --json
-lemonaid lemon presets show sonnet --shape work --directory /path/to/work --json -- --model opus
-lemonaid place open feat/thing --preset sonnet --shape work --brief <file> --parent self --detach --json -- --model opus
+lemonaid lemon presets show sonnet --model opus --shape work --directory /path/to/work --json
+lemonaid place open feat/thing --preset sonnet --shape work --brief <file> --parent self --detach --json --model opus --effort high
 lemonaid place open feat/thing --preset codex --shape work --dry-run --json -- --no-daemon -m custom
 ```
 
 Tokens after `--` keep their order and boundaries, including repeated options, empty strings and flags such as `--json` that also name lemonaid options. The harness decides their meaning and precedence. `--lemon-arg=TOKEN` needs the `=` for a token starting with `-`, and those arguments precede the ones after `--`. Presets optionally include a `description` and `tags` for scanning. The list includes legacy templates marked `legacy: true`; `--preset` disambiguates a new preset from a legacy template of the same name.
 
-`presets show` prints `lemon`, `shape`, `lemon_window` (zero-based), resolved `windows`, `command`, `environment` and `directory`. The command includes Codex's trust, update and writable-root overrides. `place open --dry-run` and `lemon start --dry-run` print the same fields plus a note that the current directory is used, without directory hooks, tmux queries or brief attachment. Use `presets show --directory PATH` to resolve for the eventual working directory.
+A preset row has a `command` when what it runs isn't called what its `harness` is. `presets show` prints `lemon`, `harness` (the one it starts, or `""` if unknown), `shape`, `lemon_window` (zero-based), resolved `windows`, `command`, `environment` and `directory`. The command includes Codex's trust, update and writable-root overrides. `place open --dry-run` and `lemon start --dry-run` print the same fields plus a note that the current directory is used, without directory hooks, tmux queries or brief attachment. Use `presets show --directory PATH` to resolve for the eventual working directory.
 
 `--prompt TEXT` reaches the lemon command as one positional argument through its window environment. A lemon command that is one command (no operator such as `&&`, `;`, `|` or `>`, and no newline) and whose program is `claude`, or a [wrapper](config.md#independent-session-shapes-and-lemon-presets) that becomes it, gets `--` before the prompt, unless it already passes `--`, so that a flag with an optional value can't take the prompt as its value. All startup options affect only creation. If a session already exists, `open` switches to it without starting another harness or sending the prompt.
 
@@ -850,11 +852,13 @@ lemonaid brief handoff --to codex                        # this lemon, in its ow
 lemonaid brief handoff --to claude                       # from a Claude lemon: a fresh Claude session there
 lemonaid brief handoff --source LemonAce --to codex      # another lemon, by name
 lemonaid brief handoff --source LemonAce.control-center --to codex-low  # or full Lemon-ID, to a configured preset
+lemonaid brief handoff --to claude --model opus --effort high  # on that model, not the preset's
 lemonaid brief handoff --source LemonAce --to codex --recover --yes   # it can't take a final turn
 lemonaid brief handoff status TOKEN                      # phase, channels, missing check, exact user phrases
 ```
 
-The destination is Claude, Codex, OpenClaw, or a configured preset that runs one of them.
+The destination is Claude, Codex, OpenClaw, or a configured preset that runs Claude or Codex.
+`--model` and `--effort` are as for [`place open`](#getting-a-session-for-a-place); OpenClaw takes neither.
 `--brief FILE` selects a source too, and also accepts Lemon-IDs; naming a source either way opts
 out of finding the one stopped on your terminal (below).
 

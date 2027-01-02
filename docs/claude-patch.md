@@ -46,7 +46,7 @@ lemonaid claude patch
 
 The TUI will show the warning again when an update invalidates the patch.
 
-To re-apply it on every launch, run `lemonaid claude patch` (a no-op when already patched) from a wrapper script that then becomes `claude`, and use that as the preset's `harness`:
+To re-apply it on every launch, run `lemonaid claude patch` (a no-op when already patched) from a wrapper script that then becomes `claude`, and use that as the preset's `command`:
 
 ```sh
 #!/bin/sh
@@ -56,11 +56,12 @@ lemonaid claude patch && exec claude "$@"
 
 ```toml
 [launch.presets.claude]
-harness = "claude-patched"
+harness = "claude"
+command = "claude-patched"
 args = ["--remote-control"]
 ```
 
-A preset's `harness` is one executable, so it cannot hold the `&&` itself. Lemonaid starts a wrapper that ends in `exec claude "$@"` as it starts `claude`, and `brief handoff --to` takes a preset that runs it; see [the configuration reference](config.md#independent-session-shapes-and-lemon-presets).
+`command` is one executable, so it cannot hold the `&&` itself. `harness` tells lemonaid to start it as it starts `claude`; see [the configuration reference](config.md#independent-session-shapes-and-lemon-presets).
 
 ## Technical details
 

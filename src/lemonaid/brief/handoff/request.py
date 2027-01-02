@@ -10,6 +10,7 @@ import time
 from ...config import load_config
 from ...harness.openclaw import sessions
 from ...inbox import db, unarchive
+from ...launch.model_choice import NO_CHOICE, Choice
 from ...messages import to_brief
 from ...resume import build_resume_command
 from ...watch import openclaw_scout
@@ -64,9 +65,10 @@ def prepare(
     brief: str = "",
     source: str = "",
     recover: bool = False,
+    choice: Choice = NO_CHOICE,
 ) -> tuple[str, bool, tuple | None]:
     source_job = None
-    backend = launch.destination(destination)
+    backend = launch.destination(destination, choice)
     on_tty = not (brief or source) and sys.stdin.isatty()
     stopped = None
     if on_tty:
@@ -106,7 +108,7 @@ def prepare(
     )
     notification = db.get_by_channel(conn, channel, unread_only=False)
     if same_terminal:
-        shlex.split(launch.configured_line(destination, destination))
+        shlex.split(launch.configured(destination, choice, backend).line)
         tty = os.ttyname(sys.stdin.fileno())
         if notification.metadata.get("tty") != tty:
             raise ValueError("The outgoing harness was recorded on another terminal")
@@ -148,6 +150,7 @@ def prepare(
         time.time() + 600,
         launch_name=destination,
         recovery_hash=state.digest(path.read_text()) if recover else "",
+        choice=choice,
     )
     if resume and not replacing:
         conn.execute(
