@@ -39,7 +39,7 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
     if error:
         return None, error
 
-    if given.brief and (error := harness_launches.unclaimable(resolved.line)):
+    if given.brief and (error := harness_launches.unclaimable(resolved.line, resolved.harness)):
         return None, error
 
     started = docs.launch.prepare(
@@ -48,21 +48,24 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
         handoff.docs_kin(given),
         config,
         resolved.line,
+        resolved.harness,
     )
     if started.warning:
         print(f"Warning: {started.warning}", file=sys.stderr)
     token = launch_token.new() if given.brief else ""
     writable = command.writable_roots(config.tmux_session)
     line = resolved.line
-    if server := harness_launches.server(line):
+    if server := harness_launches.server(line, resolved.harness):
         try:
-            line = server.bind(
+            line = harness_launches.bind(
+                server,
                 line,
                 writable,
                 directory,
                 handoff.session_title(given),
                 token,
                 not getattr(args, "untracked", False),
+                resolved.harness,
             )
         except ValueError as error:
             return None, str(error)
@@ -74,6 +77,7 @@ def plan(args: argparse.Namespace, config: Config, directory: Path) -> tuple[Pla
         writable,
         handoff.session_title(given),
         started.docs_flags,
+        resolved.harness,
     )
     return Plan(
         resolved.lemon,

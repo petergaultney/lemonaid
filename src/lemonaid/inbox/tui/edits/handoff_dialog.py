@@ -8,6 +8,7 @@ from textual.app import App
 from ....brief import identity, lemon
 from ....brief.handoff import coordinator, launch, request, state
 from ....config import Config
+from ....launch.model_choice import Choice
 from ... import db
 from .handoff_screens import HandoffConfirm, HandoffScreen
 
@@ -34,12 +35,14 @@ def _inspect(channel: str, config: Config) -> tuple[str, tuple[str, ...]]:
     return source, tuple(destinations)
 
 
-def _start(channel: str, source: str, destination: str, recovery: bool) -> dict:
+def _start(channel: str, source: str, destination: str, recovery: bool, choice: Choice) -> dict:
     with db.connect() as conn:
         attached = lemon.attachment(conn, source, claim_pending=False)
         if attached.channel != channel:
             raise ValueError("The selected lemon changed sessions; select it again")
-        token, _, _ = request.prepare(conn, destination, source=channel, recover=recovery)
+        token, _, _ = request.prepare(
+            conn, destination, source=channel, recover=recovery, choice=choice
+        )
         try:
             report = coordinator.advance(conn, token)
         except (ValueError, LookupError, OSError, subprocess.SubprocessError):
@@ -58,14 +61,16 @@ def open_dialog(app: App, channel: str, config: Config) -> None:
             app.notify(str(error), severity="error")
             return
 
-        def chosen(choice: tuple[str, bool] | None) -> None:
-            if choice is None:
+        def chosen(picked: tuple[str, bool, Choice] | None) -> None:
+            if picked is None:
                 return
-            destination, recovery = choice
+            destination, recovery, choice = picked
 
             async def execute() -> None:
                 try:
-                    report = await asyncio.to_thread(_start, channel, source, destination, recovery)
+                    report = await asyncio.to_thread(
+                        _start, channel, source, destination, recovery, choice
+                    )
                 except (ValueError, LookupError, OSError, subprocess.SubprocessError) as error:
                     app.notify(f"Handoff failed: {error}", severity="error", timeout=10)
                     return
@@ -86,7 +91,7 @@ def open_dialog(app: App, channel: str, config: Config) -> None:
                 if yes:
                     app.run_worker(execute(), group="handoff")
 
-            app.push_screen(HandoffConfirm(source, destination, recovery), confirmed)
+            app.push_screen(HandoffConfirm(source, destination, recovery, choice), confirmed)
 
         app.push_screen(HandoffScreen(source, destinations), chosen)
 

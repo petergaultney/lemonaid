@@ -16,7 +16,11 @@ from .shared import recovery_runtime
 
 def _prepare(conn, path, monkeypatch):
     monkeypatch.setenv("LEMONAID_BRIEFS_DIR", str(path.parent))
-    monkeypatch.setattr(recovery.handoff_launch, "configured_line", lambda *_: "codex --no-daemon")
+    monkeypatch.setattr(
+        recovery.handoff_launch,
+        "requested",
+        lambda *_: recovery.handoff_launch.Receiver("codex --no-daemon"),
+    )
     monkeypatch.setattr(coordinator, "source", lambda *_: (path, "work", "2", "@2", "%2", "claude"))
     monkeypatch.setattr(
         request.to_brief, "send", Mock(side_effect=AssertionError("no outgoing turn"))

@@ -7,6 +7,7 @@ import sqlite3
 import time
 from pathlib import Path
 
+from ...launch.model_choice import NO_CHOICE, Choice
 from ...launch.restart import gates
 from .. import check
 from . import harnesses
@@ -65,6 +66,7 @@ def request(
     deadline: float,
     launch_name: str = "",
     recovery_hash: str = "",
+    choice: Choice = NO_CHOICE,
 ) -> sqlite3.Row:
     existing = conn.execute(
         "SELECT * FROM brief_handoffs WHERE path = ? AND phase NOT IN ('complete', 'failed')",
@@ -76,6 +78,7 @@ def request(
             or existing["source"] != source
             or existing["harness"] != harness
             or (existing["launch_name"] or existing["harness"]) != (launch_name or harness)
+            or (existing["model"], existing["effort"]) != choice
         ):
             raise ValueError("A different handoff is already pending for this brief")
 
@@ -93,8 +96,9 @@ def request(
     conn.execute(
         """INSERT INTO brief_handoffs
            (token, path, source, harness, launch_name, phase, section_hash, session, source_window,
-            source_window_id, source_pane_id, source_command, created_at, deadline, recovery_hash)
-           VALUES (?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            source_window_id, source_pane_id, source_command, created_at, deadline, recovery_hash,
+            model, effort)
+           VALUES (?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             token,
             str(path),
@@ -110,6 +114,7 @@ def request(
             time.time(),
             deadline,
             recovery_hash,
+            *choice,
         ),
     )
     conn.commit()

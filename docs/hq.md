@@ -58,7 +58,7 @@ harness = "codex"
 args = ["--no-daemon"]
 ```
 
-Swap `emacsclient -nw .` for your editor, or an empty string for a plain shell. `lemon_window` is the 0-based index of the window that holds the lemon. Choose another lemon with `--preset codex`, and add one-off arguments after `--`. See [config](config.md#independent-session-shapes-and-lemon-presets) and [places](places.md).
+Swap `emacsclient -nw .` for your editor, or an empty string for a plain shell. `lemon_window` is the 0-based index of the window that holds the lemon. Choose another lemon with `--preset codex`, its model with `--model`, and add one-off arguments after `--`. See [config](config.md#independent-session-shapes-and-lemon-presets) and [places](places.md).
 
 ### The sidebar
 

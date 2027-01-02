@@ -15,6 +15,7 @@ from lemonaid.brief.handoff import report as handoff_report
 from lemonaid.brief.handoff import state as handoff_state
 from lemonaid.config import Config, TmuxSessionConfig
 from lemonaid.inbox.migrations import m027_handoff_launch_name
+from lemonaid.launch.model_choice import Choice
 
 
 def _args(*argv):
@@ -65,6 +66,62 @@ def test_named_codex_preset_moves_brief_through_request_and_accept(setup, monkey
     args.func(args)
     assert json.loads(capsys.readouterr().out)["phase"] == "complete"
     assert attached.by_channel(conn, ["codex:new"])["codex:new"] == path
+
+
+def test_a_preset_with_its_own_command_is_handed_to_with_a_model(setup, monkeypatch, capsys):
+    conn, path = setup
+    config = Config(
+        tmux_session=TmuxSessionConfig(
+            launch=launch_config.Settings(
+                presets={
+                    "mine": launch_config.Preset(
+                        "claude", ("--model", "old"), command="/opt/my-agent"
+                    )
+                }
+            )
+        )
+    )
+    for module in (handoff_cli.request, handoff_launch, handoff_report):
+        monkeypatch.setattr(module, "load_config", lambda: config)
+    monkeypatch.setenv("LEMONAID_BRIEFS_DIR", str(path.parent))
+    monkeypatch.setattr(handoff_cli.db, "connect", lambda: nullcontext(conn))
+    monkeypatch.setattr(handoff_cli.request.subprocess, "Popen", Mock())
+    monkeypatch.setattr(handoff_cli.request.to_brief, "send", Mock())
+    asked = ("--to", "mine", "--brief", str(path), "--model", "new", "--effort", "high")
+    args = _args(*asked)
+    args.func(args)
+    token = json.loads(capsys.readouterr().out)["token"]
+    row = handoff_state.get(conn, token)
+    assert (row["harness"], row["model"], row["effort"]) == ("claude", "new", "high")
+
+    with pytest.raises(SystemExit):
+        args = _args(*asked[:-3], "other")
+        args.func(args)
+    assert "different handoff is already pending" in capsys.readouterr().err
+
+    path.write_text(path.read_text().replace("Old notes.", f"New notes.\nHandoff-Ready: {token}"))
+    args = _args("status", token)
+    args.func(args)
+    report = json.loads(capsys.readouterr().out)
+    assert "/opt/my-agent --model new --effort high -- " in report["start_command"]
+
+
+@pytest.mark.parametrize("choice", [Choice(), Choice("new")])
+@pytest.mark.parametrize(
+    "preset", [launch_config.Preset("claude", command="my-agent"), launch_config.Preset("claude")]
+)
+def test_a_preset_named_for_another_harness_goes_by_what_it_starts(preset, choice, monkeypatch):
+    config = Config(
+        tmux_session=TmuxSessionConfig(launch=launch_config.Settings(presets={"codex": preset}))
+    )
+    monkeypatch.setattr(handoff_launch, "load_config", lambda: config)
+
+    assert handoff_launch.destination("codex", choice) == "claude"
+
+
+def test_an_openclaw_destination_takes_no_model():
+    with pytest.raises(ValueError, match="its agent's own model"):
+        handoff_launch.destination("openclaw:main", Choice("new"))
 
 
 def test_migration_keeps_old_handoff_backend_and_is_repeatable():
@@ -121,7 +178,7 @@ def test_a_preset_that_runs_a_claude_wrapper_is_claude(harness, tmp_path, monkey
 def test_a_wrapper_the_launch_line_may_not_find_is_refused(harness, tmp_path, monkeypatch):
     _preset_running_a_claude_wrapper(harness, tmp_path, monkeypatch)
 
-    with pytest.raises(ValueError, match="by absolute path"):
+    with pytest.raises(ValueError, match="`command` to the program"):
         handoff_launch.destination("opus")
 
 

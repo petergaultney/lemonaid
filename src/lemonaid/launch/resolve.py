@@ -6,7 +6,8 @@ from collections import abc
 
 from .. import launch_config
 from ..config import TmuxSessionConfig
-from . import command
+from . import command, harness_launches
+from .model_choice import NO_CHOICE, Choice
 
 
 @dataclasses.dataclass(frozen=True)
@@ -15,6 +16,8 @@ class Resolved:
     shape: str
     windows: tuple[str, ...]
     lemon_window: int
+    harness: str = ""
+    """The harness its preset says its `command` starts; "" to go by the program."""
 
     @property
     def line(self) -> str:
@@ -38,12 +41,18 @@ def configured(config: TmuxSessionConfig) -> bool:
     return bool(config.templates or chosen.presets or chosen.default or chosen.shape)
 
 
+def _program_line(program: str, args: abc.Sequence[str], choice: Choice, harness: str = "") -> str:
+    chosen = harness_launches.chosen(program, args, choice, harness)
+    return shlex.join([program, *chosen])
+
+
 def resolve(
     config: TmuxSessionConfig,
     harness: str = "default",
     preset: str = "",
     shape: str = "",
     extra: abc.Sequence[str] = (),
+    choice: Choice = NO_CHOICE,
 ) -> Resolved:
     selected = preset or (config.launch.default if harness == "default" else "") or harness
     legacy = config.get_template(selected)
@@ -59,13 +68,20 @@ def resolve(
     legacy_selected = legacy is not None and not (
         named_preset and selected in config.launch.presets
     )
+    stated = ""
     if legacy_selected:
+        if any(choice):
+            raise ValueError(
+                f"{selected!r} is a tmux-session template, a shell command lemonaid can't set a "
+                "model or effort in; use a [launch.presets] entry, or pass its flags after --"
+            )
         if not legacy:
             raise ValueError(f"No tmux-session template {selected!r} in config")
         line = legacy[command.template_window(config, legacy)]
     elif selected in config.launch.presets:
         entry = config.launch.presets[selected]
-        line = shlex.join([entry.harness, *entry.args])
+        stated = harness_launches.named(entry.harness).name if entry.command else ""
+        line = _program_line(entry.program, entry.args, choice, stated)
     elif selected == "default":
         if shape or config.launch.shape:
             line = ""
@@ -75,9 +91,9 @@ def resolve(
                 "or pass --preset"
             )
         else:
-            line = launch_config.BUILT_IN.harness
+            line = _program_line(launch_config.BUILT_IN.program, (), choice)
     else:
-        line = shlex.quote(selected)
+        line = _program_line(selected, (), choice)
 
     shape_name = shape or config.launch.shape
     if shape_name:
@@ -96,11 +112,11 @@ def resolve(
             f"template:{selected if legacy_selected else 'default'}" if template else "shell"
         )
 
-    if extra and not line.strip():
+    if (extra or any(choice)) and not line.strip():
         raise ValueError("Extra lemon arguments need a preset or harness command")
 
     windows[index] = " ".join(part for part in (line, shlex.join(extra)) if part)
-    return Resolved(selected, shape_name, tuple(windows), index)
+    return Resolved(selected, shape_name, tuple(windows), index, stated)
 
 
 def entries(config: TmuxSessionConfig) -> list[dict]:
@@ -108,6 +124,7 @@ def entries(config: TmuxSessionConfig) -> list[dict]:
         {
             "name": name,
             "harness": preset.harness,
+            **({"command": preset.command} if preset.command else {}),
             "args": list(preset.args),
             "description": preset.description,
             "tags": list(preset.tags),

@@ -142,6 +142,7 @@ def _spawn(
     title: str,
     environment: abc.Mapping[str, str] | None = None,
     docs_flags: abc.Sequence[str] = (),
+    harness: str = "",
 ) -> tuple[str | None, str]:
     """`spawn_session`, plus the tmux target of the window running *resume_argv*."""
     try:
@@ -149,6 +150,7 @@ def _spawn(
     except ValueError as error:
         return str(error), ""
 
+    harness = harness or resolved.harness
     config = resolved.session_config(config, template_name)
     windows = list(resolved.windows)
 
@@ -169,23 +171,25 @@ def _spawn(
 
     writable = launch.command.writable_roots(config)
     environments: list[dict[str, str]] = [{} for _ in windows]
-    server = None if resume_argv else launch.harness_launches.server(windows[idx])
+    server = None if resume_argv else launch.harness_launches.server(windows[idx], harness)
     if server:
         try:
-            windows[idx] = server.bind(
+            windows[idx] = launch.harness_launches.bind(
+                server,
                 windows[idx],
                 writable,
                 Path(cwd),
                 title,
                 (environment or {}).get(launch_token.ENV, ""),
                 True,
+                harness,
             )
         except ValueError as error:
             return str(error), ""
 
     if windows[idx].strip():
         windows[idx], prompt_environment = launch.command.harness_line(
-            windows[idx], Path(cwd), initial_prompt, writable, title, docs_flags
+            windows[idx], Path(cwd), initial_prompt, writable, title, docs_flags, harness
         )
         environments[idx] = {**prompt_environment, **(environment or {})}
 
@@ -241,6 +245,7 @@ def spawn_session(
     title: str = "",
     environment: abc.Mapping[str, str] | None = None,
     docs_flags: abc.Sequence[str] = (),
+    harness: str = "",
 ) -> str | None:
     """Create a tmux session from a configured template, rooted at *cwd*.
 
@@ -250,7 +255,8 @@ def spawn_session(
 
     For Claude sessions, resolves the project directory from history.jsonl to
     use as the session root. The template's harness window also starts with
-    *environment*, and a harness that takes them with *docs_flags*.
+    *environment*, and a harness that takes them with *docs_flags*. *harness* is the one
+    the template's preset says it starts, when *config* no longer holds the preset.
 
     Returns an error message string on failure, or None on success.
     """
@@ -267,6 +273,7 @@ def spawn_session(
         title,
         environment,
         docs_flags,
+        harness,
     )
     return error
 

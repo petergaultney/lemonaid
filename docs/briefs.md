@@ -124,7 +124,7 @@ Start the lemon with either of:
 
 A handoff lets a different assistant program pick up a lemon's work from its brief. The new lemon keeps the Lemon-ID, so its mail, parent and watchers follow it. Use one to move work from Claude to Codex or back, or to give a lemon a fresh session.
 
-`lemonaid brief handoff --to <harness>` starts one. In the inbox, `Alt+h` picks the destination and asks you to confirm ([the handoff key](keybindings.md#harness-handoff)). `--source LemonAce` (or a full ID) picks which lemon to move.
+`lemonaid brief handoff --to <harness or preset>` starts one, on another model with `--model`. In the inbox, `Alt+h` picks the destination and asks you to confirm ([the handoff key](keybindings.md#harness-handoff)). `--source LemonAce` (or a full ID) picks which lemon to move.
 
 For a Claude or Codex destination in tmux, the new harness replaces the old one in the same pane once it is ready. No second lemon or extra window is left behind, and the old session stays available under its original ID. If the cutover fails, the old session resumes in its pane.
 
