@@ -26,7 +26,11 @@ def _setup(conn, path, monkeypatch):
     monkeypatch.setattr(cli.db, "connect", lambda: nullcontext(conn))
     monkeypatch.setattr(coordinator, "source", lambda *_: (path, "work", "2", "@2", "%2", "claude"))
     monkeypatch.setattr(pane, "has_pane", lambda *_: True)
-    monkeypatch.setattr(recovery.handoff_launch, "configured_line", lambda *_: "codex --no-daemon")
+    monkeypatch.setattr(
+        recovery.handoff_launch,
+        "requested",
+        lambda *_: recovery.handoff_launch.Receiver("codex --no-daemon"),
+    )
     monkeypatch.setattr(request, "watch", Mock())
     return _args("--source", "claude:old", "--to", "codex", "--recover", "--yes")
 

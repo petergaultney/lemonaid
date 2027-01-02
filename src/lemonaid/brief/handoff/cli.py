@@ -9,6 +9,7 @@ import sys
 import time
 
 from ...inbox import db
+from ...launch import options
 from .. import attached, lemon
 from . import coordinator as handoff_coordinator
 from . import harnesses, request
@@ -79,6 +80,9 @@ def _cmd(args: argparse.Namespace) -> None:
                 or not (getattr(args, "source", "") or getattr(args, "brief", ""))
             ):
                 raise ValueError("Recovery needs --to, an explicit --source or --brief, and --yes")
+            choice = options.choice(args)
+            if any(choice) and not args.to:
+                raise ValueError("--model and --effort need --to")
             if args.to:
                 token, direct_tty, source_job = request.prepare(
                     conn,
@@ -86,6 +90,7 @@ def _cmd(args: argparse.Namespace) -> None:
                     args.brief,
                     getattr(args, "source", ""),
                     getattr(args, "recover", False),
+                    choice,
                 )
             else:
                 token, source_job = args.token, None
@@ -160,8 +165,9 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--to",
         metavar="NAME",
-        help="Claude, Codex, a named lemon running either backend, or openclaw[:AGENT-ID]",
+        help="Claude, Codex, a preset that runs either, or openclaw[:AGENT-ID]",
     )
+    options.add_choice(parser)
     selector = parser.add_mutually_exclusive_group()
     selector.add_argument("--brief", default="", help="Outgoing brief path or Lemon-ID")
     selector.add_argument("--source", default="", help="Outgoing full Lemon-ID or unique name half")

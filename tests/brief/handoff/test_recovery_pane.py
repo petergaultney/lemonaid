@@ -31,8 +31,12 @@ def test_recovery_reuses_existing_pane_without_extra_window(setup, server, monke
     monkeypatch.setenv("TMUX", f"{server.socket},0,0")
     monkeypatch.setattr(recovery.planning, "build", lambda *_args, **_kwargs: plan)
     monkeypatch.setattr(recovery.registry, "mine", lambda *_: [])
-    monkeypatch.setattr(recovery.handoff_launch, "configured_line", lambda *_: "codex --no-daemon")
-    monkeypatch.setattr(recovery.command, "harness_line", lambda *_: ("exec sleep 30", {}))
+    monkeypatch.setattr(
+        recovery.handoff_launch,
+        "requested",
+        lambda *_: recovery.handoff_launch.Receiver("codex --no-daemon"),
+    )
+    monkeypatch.setattr(recovery.command, "harness_line", lambda *_, **__: ("exec sleep 30", {}))
     monkeypatch.setattr(
         coordinator, "source", lambda *_: (path, "test", "0", server.window, server.pane, "sleep")
     )

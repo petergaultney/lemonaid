@@ -128,7 +128,7 @@ See [wezterm.md](wezterm.md).
 
 ### Independent session shapes and lemon presets
 
-A shape chooses the windows of a new session. A lemon preset chooses an executable and its default arguments. Any preset or executable can use any shape:
+A shape chooses the windows of a new session. A lemon preset chooses a harness and its default arguments. Any preset or executable can use any shape:
 
 ```toml
 [tmux-session.shapes.work]
@@ -156,19 +156,21 @@ args = ["--no-daemon", "-c", 'model_reasoning_effort="low"']
 
 `windows` is a nonempty array of shell commands; an empty string opens a shell. `lemon_window` is a zero-based index, defaulting to `0`, whose command is replaced by the selected lemon. New shapes use that slot for restored sessions too, independently of the legacy `resume_window` and `harness_window` settings. The default layout's other windows also open in a session that `lemonaid restore`, `lemon resume --recreate` or `tell --wake` recreates ([tmux.md](tmux.md#bringing-lemons-back-to-work)).
 
-Presets and shapes are the way to configure launches. A shape says where the lemon goes, a preset says what runs, and `[launch] default` and `shape` pick both when you name neither. Add a preset for each model or effort level you use, and pick it per launch with `--preset`.
+Presets and shapes are the way to configure launches. A shape says where the lemon goes, a preset says what runs, and `[launch] default` and `shape` pick both when you name neither. Add a preset for each way you start lemons, pick one per launch with `--preset`, and pick its model and effort with `--model` and `--effort`.
 
-Each preset's `harness` is one executable name or path, and `args` is an array of individual argument strings, defaulting to `[]`. Optional `description` and `tags` help callers scan names; they do not change launch behavior. Presets do not inherit from other presets or select a shape.
+Each preset's `harness` is `claude`, `codex` or another executable name or path, and `args` is an array of individual argument strings, defaulting to `[]`. Optional `description` and `tags` help callers scan names; they do not change launch behavior. Presets do not inherit from other presets or select a shape.
 
 ```bash
-lemonaid place open feat/thing --preset sonnet --shape solo -- --model opus
+lemonaid place open feat/thing --preset sonnet --shape solo --model opus --effort high
 lemonaid lemon start work:4 --preset codex-low --shape work -- --no-daemon -m custom
 lemonaid lemon presets --json
 lemonaid lemon presets show codex-low --shape solo --directory /path/to/work --json -- -c 'model_reasoning_effort="high"'
 lemonaid place open feat/thing --preset sonnet --shape work --dry-run --json
 ```
 
-Put lemonaid options before `--`. Everything after that separator passes to the lemon as individual arguments, appended after preset defaults. Arguments remain in order, including duplicates and flags that share lemonaid option names; the harness decides whether a later value overrides an earlier one. Lemonaid does not interpret model or effort options. Extra arguments on a legacy shell command are quoted and appended to its end.
+`--model` and `--effort` start the lemon on that model and effort level in place of the preset's own, as the harness takes them: `--model` and `--effort` for Claude, `--model` and `-c model_reasoning_effort=...` for Codex. Lemonaid passes the values on without checking them. They work with a preset, a bare `claude` or `codex`, and [`brief handoff`](for-lemons.md#harness-handoff), but not with a legacy template, which is a shell command.
+
+Put lemonaid options before `--`. Everything after that separator passes to the lemon as individual arguments, appended after preset defaults. Arguments remain in order, including duplicates and flags that share lemonaid option names; the harness decides whether a later value overrides an earlier one. Extra arguments on a legacy shell command are quoted and appended to its end.
 
 Repeatable `--lemon-arg=TOKEN` is also available before the separator. Use the equals sign for tokens starting with `-`; when both forms are used, these tokens precede the passthrough tail.
 
@@ -186,7 +188,7 @@ harness = "codex"
 args = ["--remote", "unix://", "-c", 'model_reasoning_effort="low"']
 ```
 
-A preset's `harness` is a single executable, so it cannot be a compound command such as `lemonaid claude patch && claude ...`. If an old template began that way, put the compound in a small wrapper script on your `PATH`, and point the Claude presets at it:
+When what you run isn't called `claude` or `codex`, set `command` to it and `harness` to the one it starts. `command` is a single executable, so a compound such as `lemonaid claude patch && claude ...` goes in a small script on your `PATH`:
 
 ```sh
 #!/bin/sh
@@ -196,11 +198,14 @@ lemonaid claude patch && exec claude "$@"
 
 ```toml
 [launch.presets.claude]
-harness = "claude-patched"
+harness = "claude"
+command = "claude-patched"
 args = ["--remote-control", "--thinking-display", "summarized"]
 ```
 
-Lemonaid treats a wrapper as Claude when it is a shell script whose last command is `exec claude "$@"`, whatever the script is called: `lemon start` and `place open` then give it the docs of its [docs mode](#docs), its title as `--name`, and `--` before the first prompt, as they give `claude` itself, and `brief handoff --to NAME` takes a preset that runs it, if its `harness` is a name on `PATH` or an absolute path, not a relative or `~` path. A script that adds arguments of its own to that command, runs `claude` without `exec`, or has another `exec` is started as an unknown harness and gets none of these, and `brief handoff --to NAME` refuses its preset.
+Lemonaid then starts the script with everything it gives `claude` itself: the docs of its [docs mode](#docs), its title as `--name`, and `--` before the first prompt. The script must pass its arguments on. With `command`, `harness` must be `claude` or `codex`.
+
+Without `command`, `harness` is the executable, and lemonaid goes by its name. It also reads a shell script whose last command is `exec claude "$@"`, and whose only `exec` that is, as Claude. Any other program is started as an unknown harness: it gets none of the above, and `--model`, `--effort` and `brief handoff --to NAME` refuse it. Those three also refuse a script given by a relative or `~` path, which could be a different script in another directory.
 
 Existing configuration and `--harness` names keep working. No configuration migrates automatically: add independent shapes and presets when desired, and keep old entries for callers that still use them. `lemon presets` includes legacy entries with `legacy: true`. Resume still uses the backend's `resume_command` to reopen its recorded session; `brief handoff --to NAME` can select a preset that runs Claude, Codex or OpenClaw. The handoff records the named lemon separately from its backend so the replacement can claim and accept the brief.
 

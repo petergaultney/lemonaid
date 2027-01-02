@@ -1,13 +1,12 @@
 """Replace a verified outgoing process using its saved brief instead of a final turn."""
 
 import os
-import shlex
 import sqlite3
 import subprocess
 from pathlib import Path
 
 from ...config import load_config
-from ...launch import command, harness_launches
+from ...launch import command
 from ...launch.restart import pane, planning, process, state
 from ...watch import registry, stopping
 from .. import check
@@ -48,12 +47,7 @@ def validate(
 def _launch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
     if row["phase"] != "requested":
         raise ValueError("Recovery launch interrupted; inspect its pane before retrying")
-    line = handoff_launch.configured_line(row["launch_name"] or row["harness"])
-    shlex.split(line)
-    if error := harness_launches.unclaimable(line):
-        raise ValueError(error)
-    if server := harness_launches.server(line):
-        raise ValueError(server.handoff_refused)
+    receiver = handoff_launch.for_pane(row)
     plan = _plan(conn, row["source"], row["source_pane_id"], row["source_window_id"])
     target = pane.Pane(**plan["pane"])
     source = process.Identity(**plan["source"])
@@ -67,7 +61,11 @@ def _launch(conn: sqlite3.Connection, row: sqlite3.Row) -> None:
         "and continue its task. The outgoing process was stopped; this is its original pane."
     )
     typed, environment = command.harness_line(
-        line, Path(plan["cwd"]), prompt, command.writable_roots(load_config().tmux_session)
+        receiver.line,
+        Path(plan["cwd"]),
+        prompt,
+        command.writable_roots(load_config().tmux_session),
+        harness=receiver.harness,
     )
     pane.preserve(target)
     conn.execute(

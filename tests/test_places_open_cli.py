@@ -74,7 +74,7 @@ def _records(monkeypatch, config: Config, cwd, *, allow_outside: bool = False) -
     )
 
     def open_key(
-        key, cfg, root, attach=True, harness="default", prompt="", title="", launch_for=None
+        key, cfg, root, attach=True, harness="default", prompt="", title="", launch_for=None, **_
     ):
         target = sessions if synthetic_root else keyed
         target.append((key, cwd if synthetic_root else root.path, attach, harness, prompt))
@@ -519,7 +519,8 @@ def _dialog_checks(monkeypatch, created: bool) -> list[str]:
         harness="default",
         prompt="",
         title="",
-        launch_for=None: (
+        launch_for=None,
+        **_: (
             root.path,
             lifecycle.Opened(key, created=created),
         ),

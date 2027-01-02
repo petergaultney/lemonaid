@@ -42,10 +42,10 @@ def _is_simple(line: str) -> bool:
     return "\n" not in line.strip() and not any(set(token) <= set("();<>|&") for token in lexer)
 
 
-def prompt_separator(line: str, directory: Path) -> str:
+def prompt_separator(line: str, directory: Path, harness: str = "") -> str:
     """What goes between *line* and a prompt appended to it, with a trailing space, or "".
     Only a line that is one command and doesn't have it yet needs it."""
-    separator = harness_launches.starting(line, directory).prompt_separator
+    separator = harness_launches.starting(line, directory, harness).prompt_separator
     return f"{separator} " if separator and _is_simple(line) and not passes(line, separator) else ""
 
 
@@ -56,6 +56,7 @@ def harness_line(
     writable: abc.Iterable[Path] = (),
     title: str = "",
     docs_flags: abc.Sequence[str] = (),
+    harness: str = "",
 ) -> tuple[str, dict[str, str]]:
     """*line* with the flags its harness needs to start in *directory*, and the
     environment the line's shell must be started with.
@@ -65,8 +66,11 @@ def harness_line(
     POSIX shell, fish, and xonsh alike, whatever the prompt contains.
 
     The harness decides what it takes of *writable* (directories a sandbox must let it write),
-    *title* and *docs_flags* (`HarnessLaunch.set_up`).
+    *title* and *docs_flags* (`HarnessLaunch.set_up`). *harness* is the one the line's preset
+    says it starts, or "" to go by its program.
     """
+    own_program = shlex.split(line)[0] if harness else ""
+    line = harness_launches.under(line, harness)
     lexer = shlex.shlex(line.strip(), posix=True)
     lexer.whitespace_split = True
     lexer.commenters = ""
@@ -75,6 +79,7 @@ def harness_line(
     line = harness_launches.running(program, directory).set_up(
         parts, Setup(directory, title, docs_flags, tuple(writable))
     )
+    line = harness_launches.under(line, own_program)
     if not prompt:
         return line, {}
 
@@ -82,5 +87,5 @@ def harness_line(
     # harness's own children never see it. A compound line (`a && b`) would only
     # have its first command wrapped, so it is left as is.
     wrapped = f"env -u {PROMPT_VARIABLE} {line}" if _is_simple(line) else line
-    separator = prompt_separator(line, directory)
+    separator = prompt_separator(line, directory, harness)
     return f'{wrapped} {separator}"${PROMPT_VARIABLE}"', {PROMPT_VARIABLE: prompt}

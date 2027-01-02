@@ -14,6 +14,7 @@ from pathlib import Path
 from ..harness.codex import daemon
 from . import codex_hosted
 from .harness_launch import HarnessLaunch, Line, Setup, SharedServer
+from .model_choice import Setting
 
 
 def flags(trusted: Path | None, writable: abc.Iterable[Path]) -> list[str]:
@@ -107,6 +108,8 @@ def _load(line: str, writable: abc.Sequence[Path], directory: Path) -> None:
     codex_hosted.load(line, flags(None, writable), directory)
 
 
+_CONFIG_FLAGS = frozenset({"-c", "--config"})
+
 LAUNCH = HarnessLaunch(
     "codex",
     _runs,
@@ -121,5 +124,13 @@ LAUNCH = HarnessLaunch(
         _load,
         codex_hosted.released,
         codex_hosted.require_trust,
+    ),
+    model=Setting(
+        lambda value: ["--model", value], frozenset({"-m", "--model"}), _CONFIG_FLAGS, "model"
+    ),
+    effort=Setting(
+        lambda value: ["-c", f"model_reasoning_effort={json.dumps(value)}"],
+        config_flags=_CONFIG_FLAGS,
+        config_key="model_reasoning_effort",
     ),
 )

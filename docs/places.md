@@ -105,7 +105,7 @@ naming it after creation misdescribes the common case.)
 Choose a named lemon with `--preset NAME`. (`--harness NAME` still selects an old template or a bare executable.) Select its session layout separately with `--shape NAME`, and put any harness arguments after `--`:
 
 ```bash
-lemonaid place open feat/thing --preset sonnet --shape work --prompt 'read .z/brief.md and do what it says' -- --model opus
+lemonaid place open feat/thing --preset sonnet --shape work --model opus --prompt 'read .z/brief.md and do what it says'
 lemonaid place open feat/thing --preset codex --dry-run --json -- --no-daemon
 ```
 

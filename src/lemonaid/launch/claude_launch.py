@@ -7,6 +7,7 @@ from ..config import PlaceRoot
 from ..harness.claude import trust
 from . import wrapper
 from .harness_launch import HarnessLaunch, Line, Setup
+from .model_choice import Setting
 
 
 def _runs(program: str, directory: Path) -> bool:
@@ -54,4 +55,6 @@ LAUNCH = HarnessLaunch(
     prompt_separator="--",
     needs_trust=_needs_trust,
     grant_trust=_grant_trust,
+    model=Setting(lambda value: ["--model", value], frozenset({"--model"})),
+    effort=Setting(lambda value: ["--effort", value], frozenset({"--effort"})),
 )

@@ -38,12 +38,14 @@ def build(row) -> dict:
             "Your brief will attach only after that acknowledgement."
         )
         report["start_prompt"] = prompt
+        receiver = handoff_launch.requested(row, row["harness"])
         typed, _ = command.harness_line(
-            handoff_launch.configured_line(row["launch_name"] or row["harness"], row["harness"]),
+            receiver.line,
             Path(row["source_command"]),
             writable=command.writable_roots(load_config().tmux_session),
+            harness=receiver.harness,
         )
-        separator = command.prompt_separator(typed, Path(row["source_command"]))
+        separator = command.prompt_separator(typed, Path(row["source_command"]), receiver.harness)
         report["start_command"] = (
             f"cd {shlex.quote(row['source_command'])} && "
             f"export LEMONAID_HANDOFF_TOKEN={shlex.quote(row['token'])} && "

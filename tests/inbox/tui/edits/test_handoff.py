@@ -5,13 +5,14 @@ from unittest.mock import Mock
 
 import pytest
 from textual.app import App
-from textual.widgets import Select
+from textual.widgets import Input, Select
 
 from lemonaid.config import Config
 from lemonaid.inbox import db
 from lemonaid.inbox.tui.app import LemonaidApp
 from lemonaid.inbox.tui.edits import handoff_dialog
 from lemonaid.inbox.tui.edits.handoff_screens import HandoffConfirm, HandoffScreen
+from lemonaid.launch.model_choice import Choice
 
 from .. import shared
 
@@ -47,6 +48,7 @@ def test_selection_confirm_cancel(monkeypatch, recovery, cancel_at, size):
                     await pilot.press("escape")
             else:
                 app.screen.query_one("#destination", Select).value = "codex-low"
+                app.screen.query_one("#model", Input).value = "small"
                 app.screen.query_one("#handoff-mode", Select).value = (
                     "recovery" if recovery else "cooperative"
                 )
@@ -78,7 +80,9 @@ def test_selection_confirm_cancel(monkeypatch, recovery, cancel_at, size):
 
     asyncio.run(run())
     if cancel_at == "never":
-        start.assert_called_once_with("claude:old", "LemonAce.work", "codex-low", recovery)
+        start.assert_called_once_with(
+            "claude:old", "LemonAce.work", "codex-low", recovery, Choice("small")
+        )
     else:
         start.assert_not_called()
 
@@ -115,4 +119,4 @@ def test_top_inbox_shortcut_scrolls_buttons_into_view(monkeypatch):
                     await worker.wait()
 
     asyncio.run(run())
-    start.assert_called_once_with("claude:source", "LemonAce.work", "codex", True)
+    start.assert_called_once_with("claude:source", "LemonAce.work", "codex", True, Choice())

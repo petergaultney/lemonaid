@@ -87,17 +87,19 @@ def _in_prompt(
     return {start.START_ENV: str(manifest)}, tuple(flags)
 
 
-def prepare(wanted: str, directory: Path, kin: Kin, config: Config, line: str) -> Launch:
+def prepare(
+    wanted: str, directory: Path, kin: Kin, config: Config, line: str, harness: str = ""
+) -> Launch:
     """The docs side of launching the lemon *line* starts in *directory*, with `--docs`
     *wanted* ("" for the brief's or `[docs] mode`). Without `[docs] roots` and a mode
-    asked for, it changes nothing.
+    asked for, it changes nothing. *harness* is as in `harness_launches`.
 
     Claude takes only the last of several `--settings`, so a Claude line that passes its
     own can't also turn off the always-loaded docs, and starts in `classic`.
     """
     wanted = wanted or brief_mode(kin.brief)
     chosen, warning = wanted or config.docs.mode, ""
-    harness = harness_launches.starting(line, directory).name
+    harness = harness_launches.starting(line, directory, harness).name
     in_prompt = harness_docs.named(harness).in_prompt
     if not config.docs.roots:
         if chosen == "packages":

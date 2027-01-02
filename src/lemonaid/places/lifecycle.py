@@ -44,9 +44,11 @@ def _spawn(
     title: str,
     environment: abc.Mapping[str, str] | None = None,
     docs_flags: abc.Sequence[str] = (),
+    stated_harness: str = "",
 ) -> Opened:
     """A new session from the *harness* template, its harness window started with
-    *environment* and, for a harness that takes them, *docs_flags*.
+    *environment* and, for a harness that takes them, *docs_flags*. *stated_harness* is the
+    one the lemon's preset says it starts (`resolve.Resolved.harness`).
 
     The name comes from the spawn, not from looking the directory up again: a
     pane in another session can report the same directory, as lemonaid's scratch
@@ -62,6 +64,7 @@ def _spawn(
         title=title,
         environment=environment,
         docs_flags=docs_flags,
+        harness=stated_harness,
     )
     return Opened(tmux.session.spawned_name(session_name, str(directory)), True, error)
 
@@ -76,6 +79,7 @@ def open_place(
     title: str = "",
     environment: abc.Mapping[str, str] | None = None,
     docs_flags: abc.Sequence[str] = (),
+    stated_harness: str = "",
 ) -> Opened:
     """Switch to a session rooted at *directory*, creating one if none exists."""
     session, pane_id = tmux.navigation.get_pane_for_cwd(str(directory))
@@ -91,7 +95,16 @@ def open_place(
         return _switch(session, pane_id, attach)
 
     return _spawn(
-        directory, config, session_name, attach, harness, prompt, title, environment, docs_flags
+        directory,
+        config,
+        session_name,
+        attach,
+        harness,
+        prompt,
+        title,
+        environment,
+        docs_flags,
+        stated_harness,
     )
 
 
@@ -164,6 +177,7 @@ def open_key(
     prompt: str = "",
     title: str = "",
     launch_for: abc.Callable[[Path], tuple[abc.Mapping[str, str], abc.Sequence[str]]] | None = None,
+    stated_harness: str = "",
 ) -> tuple[Path | None, Opened]:
     """Get a session for *key* under *root*, acquiring its directory if needed.
 
@@ -192,4 +206,5 @@ def open_key(
         title=title,
         environment=environment,
         docs_flags=docs_flags,
+        stated_harness=stated_harness,
     )

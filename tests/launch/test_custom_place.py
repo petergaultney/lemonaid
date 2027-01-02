@@ -81,6 +81,30 @@ def test_place_runs_shape_and_custom_lemon_and_attaches_at_shape_slot(
     assert pending["tmux_window"] == "1"
 
 
+def test_place_starts_a_preset_s_own_command_as_its_harness_on_the_chosen_model(
+    monkeypatch,
+    capsys,
+    tmp_path,
+    tmux,  # noqa: F811
+):
+    executable, out = _recorder(tmp_path)
+    preset = launch_config.Preset("claude", ("--model", "old", "-v"), command=executable)
+    config = Config(
+        tmux_session=TmuxSessionConfig(launch=launch_config.Settings(presets={"test": preset})),
+        places=PlacesConfig(roots=[PlaceRoot(tmp_path, path_of=f"echo {tmp_path}")]),
+    )
+    monkeypatch.setattr(cli, "load_config", lambda: config)
+    parser = argparse.ArgumentParser()
+    cli.setup_parser(parser.add_subparsers())
+    asked = ["--preset", "test", "--model", "new", "--effort", "high", "--prompt", "go"]
+    args = parser.parse_args(
+        ["place", "open", "new", "--root", str(tmp_path), "--detach", "--no-check", *asked]
+    )
+    args.func(args)
+    assert _wait_for(out)
+    assert json.loads(out.read_text()) == ["--model", "new", "--effort", "high", "-v", "--", "go"]
+
+
 def test_resume_uses_new_default_shape_without_starting_preset(monkeypatch, tmp_path):
     created = []
     monkeypatch.setattr(session, "create_session", lambda **kw: created.append(kw) or "")
@@ -110,4 +134,4 @@ def test_handoff_uses_the_same_preset_defaults(monkeypatch):
         )
     )
     monkeypatch.setattr(handoff_launch, "load_config", lambda: config)
-    assert handoff_launch.configured_line("small") == "claude --model small"
+    assert handoff_launch.configured("small").line == "claude --model small"
