@@ -4,7 +4,7 @@ import dataclasses
 import sqlite3
 from collections import abc
 
-from ... import status_registry
+from ... import dev_sandbox, status_registry
 from ...brief import archive, status
 from ...config import Config
 from ...harness.openclaw import sessions
@@ -21,9 +21,12 @@ def _harness(row: db.Notification | None) -> planning.Owned | None:
         return None
 
     try:
-        return planning.owned(row)
+        found = planning.owned(row)
     except ValueError as error:
         raise ValueError(f"Cannot tell which process to stop: {error}") from error
+
+    planning.in_reach(found.source)
+    return found
 
 
 def _waiter(waiter: registry.Waiter) -> str:
@@ -41,8 +44,9 @@ def build(
     """What ending *target* does, on behalf of *by*.
 
     Raises LookupError for no such lemon, and ValueError when its brief's Status is none of
-    *expected*, it has live children and *orphan_children* is false, or its harness can't be
-    told apart from what else runs in its pane.
+    *expected*, it has live children and *orphan_children* is false, its harness can't be
+    told apart from what else runs in its pane, or it runs outside the sandbox this command
+    runs in.
     """
     found = lemon_restart.named(conn, target)
     if found.brief is None or not found.brief.is_file():
@@ -64,6 +68,9 @@ def build(
 
     row = db.get_by_channel(conn, found.channel, unread_only=False) if found.channel else None
     session_key = sessions.session_key(found.channel) if found.channel else ""
+    if session_key and (why := dev_sandbox.refusal(())):  # its gateway runs it
+        raise ValueError(f"Its OpenClaw session can't be archived: {why}")
+
     owned = None if session_key else _harness(row)
     return {
         "kind": "end",

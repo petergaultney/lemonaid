@@ -827,7 +827,7 @@ not call the hook.
 | `LEMONAID_MESSAGES_DIR` | Root of the lemon mailboxes, replacing the home's `mailbox/` (`<briefs dir>/mailbox` when `LEMONAID_BRIEFS_DIR` is set). |
 | `LEMONAID_CHANNEL` | The channel `lemonaid tell` sends from and the `lemonaid mailbox` commands read for, ahead of the harness session id or tmux pane. |
 | `LEMONAID_LOG` | Path of the shared log, replacing `/tmp/lemonaid.log`. The test suite sets it, so test runs stay out of the real log. |
-| `LEMONAID_SANDBOX` | The directory of a `scripts/sandbox` run, which sets it. lemonaid then delivers messages and watch batches only to a session started with the same value, and types only into terminals whose socket is in that directory. |
+| `LEMONAID_SANDBOX` | The directory of a `scripts/sandbox` run, which sets it. lemonaid then delivers messages and watch batches only to a session started with the same value, and types only into terminals whose socket is in that directory. `lemon end`, `restart` and `move` refuse a lemon started without it, no OpenClaw session is created or archived, and places and PO box folders outside that directory are left as they are. |
 | `LEMONAID_DEBUG` | `1` turns on debug logging in the hook entry points. |
 | `LEMONAID_LOG_FILE` | Path to write those debug logs to. |
 

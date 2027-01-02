@@ -17,7 +17,7 @@ import time
 import uuid
 from pathlib import Path
 
-from .. import brief
+from .. import brief, dev_sandbox
 from ..front_end import openclaw_chat
 from ..harness.openclaw import gateway, lemons, sessions, sync
 from ..inbox import db
@@ -57,6 +57,9 @@ def first_message(key: str, prompt: str) -> str:
 
 def new_session(conn: sqlite3.Connection, agent: sync.Agent, title: str) -> sessions.Session:
     """Create a root session of *agent* and register it as a lemon. Raises OSError."""
+    if why := dev_sandbox.refusal(()):  # the gateway would run it
+        raise OSError(why)
+
     key = f"agent:{agent.id}:dashboard:{uuid.uuid4()}"
     created = gateway.call(
         sessions.cli(),

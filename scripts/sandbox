@@ -26,10 +26,13 @@ Codex thread, never by resuming a live one: the sandbox uses your own Codex home
 and `codex queue` addresses a message by thread ID, so a test message to a resumed thread can
 reach that thread outside the sandbox.
 
-`lemon end`, `restart` and `move` don't check where a lemon started, and `place` commands run
-the hooks your copied config declares on your real directories, so don't aim one at a live
-lemon or place. An OpenClaw session that `lemon start` or a brief handoff creates is in your
-real gateway.
+With it set, `lemon end`, `restart` and `move` refuse a lemon started outside the sandbox,
+`lemon move` refuses to record trust in your `~/.claude.json`, and no OpenClaw session starts
+or is archived. The copied config names your real place roots and PO box folders, which are
+left alone. To try those, put a root or folder under `.z/sandbox/` in the sandbox's config.
+That root's `path_of` must name a directory in the sandbox, also before it exists, and its
+`create` and `destroy` must stay there, since lemonaid can't confine a shell command. A root's
+other hooks, such as `list` and `inspect`, still run on your real directories.
 
 Commands that write outside lemonaid's own state - `claude hooks`, `claude
 patch`, `claude patch-restore` - are refused, since no environment variable can

@@ -21,6 +21,7 @@ from pathlib import Path
 from websockets import exceptions as websocket_errors
 from websockets.sync import client as websocket_client
 
+from ... import dev_sandbox
 from ...log import get_logger
 from .. import command_environment
 from . import app_server, daemon_setup
@@ -246,6 +247,9 @@ def interrupt(address: str, thread: str) -> bool:
     """
     if not socket_path(address).exists():
         return False
+
+    if why := dev_sandbox.refusal(()):  # the daemon serves lemons on both sides
+        raise Unreachable(why)
 
     with connected(address) as connection:
         if thread not in connection.ask("thread/loaded/list", {})["data"]:

@@ -14,7 +14,11 @@ def cmd_list(args: argparse.Namespace) -> None:
     config = load_config().po_box
     folders = po_box_config.attached(config)
     if not folders:
-        print("PO boxes aren't set up: set [po-box] root to a shared folder", file=sys.stderr)
+        print(
+            po_box_config.outside_sandbox(config)
+            or "PO boxes aren't set up: set [po-box] root to a shared folder",
+            file=sys.stderr,
+        )
         raise SystemExit(1)
 
     now = datetime.datetime.now(datetime.UTC)

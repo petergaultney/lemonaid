@@ -56,6 +56,16 @@ def test_a_lemon_with_a_po_box_receives_a_message_labeled_as_from_afar(
         shared.run("mailbox", "next", "--self", "--channel", "claude:recipient")
 
 
+def test_listing_without_the_configured_folder_says_po_boxes_are_not_set_up(
+    capsys, monkeypatch, tmp_path
+):
+    shared.configure_po_box(monkeypatch, tmp_path).rmdir()
+
+    with pytest.raises(SystemExit, match="1"):
+        shared.run("po-box", "list")
+    assert "aren't set up" in capsys.readouterr().err
+
+
 def test_turning_the_toggle_off_moves_unread_mail_home(capsys, monkeypatch, tmp_path):
     root = shared.configure_po_box(monkeypatch, tmp_path)
     recipient, brief = shared.attach("claude:recipient", "recipient")
