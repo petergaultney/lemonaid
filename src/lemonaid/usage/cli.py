@@ -3,7 +3,9 @@
 Without `--watch`, prints one line per limit window and exits. With `--watch`, blocks until a
 window crosses a step (every 20% by default) or its pace projects running out before the
 reset, prints one line per alert, and exits, so a Claude background Bash task wakes its session
-once. Thresholds are set in the `[usage]` config table. The summary colors usage by pace and the
+once. Thresholds are set in the `[usage]` config table. A watch with a lemon identity registers
+as a `usage` waiter, so a lemon stops it with `lemonaid watch stop --self usage`. The summary
+colors usage by pace and the
 projection at reset by closeness to the cap (red means reaching it) when stdout is a terminal
 and `NO_COLOR` is unset. Claude data comes from the statusLine command,
 `lemonaid-claude-statusline`, so it updates only while a Claude session is running.
@@ -17,10 +19,26 @@ import sys
 import time
 
 from .. import config
+from ..watch import registry
 from . import alerts, backtest, curve_report, curves, samples, settings, state, summary, weekly
 
 
 def _watch(thresholds: settings.UsageConfig) -> int:
+    """Wait for an alert. With a lemon identity, register as its `usage` waiter, so `watch stop --self usage` ends it."""
+    channel = registry.owner_channel()
+    if not channel:
+        print(
+            "usage --watch has no lemon identity, so `lemonaid watch stop` cannot stop it. "
+            "Stop it by its task or pid.",
+            file=sys.stderr,
+        )
+        return _wait_for_alert(thresholds)
+
+    with registry.registered("usage", (), channel, "lemonaid usage --watch"):
+        return _wait_for_alert(thresholds)
+
+
+def _wait_for_alert(thresholds: settings.UsageConfig) -> int:
     while True:
         new_state, lines = alerts.crossings(
             state.load(), samples.current_samples(thresholds), time.time(), thresholds

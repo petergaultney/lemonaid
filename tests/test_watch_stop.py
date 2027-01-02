@@ -92,6 +92,29 @@ def test_stop_ends_only_the_callers_waiters_and_drops_their_entries(capsys, tmp_
             process.wait()
 
 
+def test_stop_ends_only_the_callers_usage_watch(capsys, tmp_path):
+    _briefed("claude:mine", "mine")
+    _briefed("claude:other", "other")
+    mine = _start("claude:mine", tmp_path, "usage", "--watch")
+    other = _start("claude:other", tmp_path, "usage", "--watch")
+    try:
+        assert _registered("claude:mine", "usage")
+        assert _registered("claude:other", "usage")
+
+        assert f"pid {mine.pid}" in _stop(capsys, "claude:mine", "usage")
+        _, err = mine.communicate(timeout=30)
+        assert mine.returncode == 143
+        assert "stopped by SIGTERM from `lemonaid watch stop`, run by claude:mine" in err
+        assert "lemonaid usage --watch" in err
+
+        assert other.poll() is None
+        assert [w.pid for w in registry.mine("claude:other", "usage")] == [other.pid]
+    finally:
+        for process in (mine, other):
+            process.kill()
+            process.wait()
+
+
 def test_stop_without_a_waiter_says_so(capsys):
     _briefed("claude:mine", "mine")
 
