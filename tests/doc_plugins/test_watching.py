@@ -41,7 +41,7 @@ def test_a_waiting_thread_wakes_the_reader_once(tmp_path, doc):
     _add(doc, "%% Ana: is this right?\n")
 
     [message] = _poll(w)
-    assert "1 new or changed unanswered thread(s)" in message
+    assert "1 new or changed comment thread(s)" in message
     assert "Ana: is this right?" in message
     assert _poll(w) == []
 
@@ -69,8 +69,8 @@ def test_two_plugins_in_one_doc_each_report_their_own_threads(tmp_path, doc):
     _add(doc, '%% Ana: fake ask\nSee {{author="Sam">>relay ask<<}}\n')
 
     [message] = _poll(w)
-    assert "2 new or changed unanswered thread(s)" in message
-    assert "Ana: fake ask" in message and "Sam:\nrelay ask" in message
+    assert "2 new or changed comment thread(s)" in message
+    assert "Ana: fake ask" in message and "Sam wrote:\n\n> relay ask" in message
     _poll(w)
     assert _poll(w) == []  # the body edit is "See " only, then quiet
 

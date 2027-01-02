@@ -67,3 +67,32 @@ def test_the_list_waiter_delivers_touches_and_exits_once_its_list_is_empty(tmp_p
     assert "is this true?" in sent[0]
     assert watch_list.read(list_path) == {}
     assert watch_list.hold_waiter(list_path) is not None  # released on exit
+
+
+def test_each_list_event_names_its_own_file_when_two_files_hold_the_same_comment(
+    tmp_path, list_path
+):
+    docs = [tmp_path / "a.md", tmp_path / "b.md"]
+    for doc in docs:
+        doc.write_text(f"A claim.{_ASK}\n")
+        watch_list.add(list_path, doc)
+    waiter = watch_list.hold_waiter(list_path)
+    assert waiter is not None
+    sent: list[str] = []
+
+    def deliver(message: str) -> None:
+        sent.append(message)
+        if len(sent) == len(docs):
+            for doc in docs:
+                watch_list.remove(list_path, doc)
+
+    thread = threading.Thread(
+        target=doc_wait.wait_list,
+        args=(tmp_path / "state", list_path, waiter, "Ada", [], False, 45.0, deliver, 0.0, 0.01),
+        kwargs={"plugins": plugin.defaults()},
+    )
+    thread.start()
+    thread.join(timeout=10)
+
+    assert not thread.is_alive()
+    assert sorted(m.split("]")[0] for m in sent) == [f"[doc: {d.resolve()}" for d in docs]

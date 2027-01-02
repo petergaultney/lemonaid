@@ -43,7 +43,15 @@ def test_the_gist_names_the_last_author_and_flattens_newlines():
 def test_thread_text_keeps_line_breaks_and_the_whole_comment():
     body = "line one\nline two " + "x" * 3000
 
-    assert threads.full_text(f'{{{{author="Sam">>{body}<<}}}}') == f"Sam:\n{body}"
+    quoted = "> line one\n> line two " + "x" * 3000
+
+    assert threads.full_text(f'{{{{author="Sam">>{body}<<}}}}') == f"Sam wrote:\n\n{quoted}"
+
+
+def test_a_blank_line_in_a_comment_stays_inside_its_quote():
+    text = threads.full_text('{{author="Sam">>one\n\ntwo<<}}')
+
+    assert text == "Sam wrote:\n\n> one\n>\n> two"
 
 
 def test_thread_text_is_cut_with_a_pointer_to_the_source():
@@ -68,7 +76,7 @@ def test_a_highlight_is_quoted_with_its_line_and_heading_and_kept_multiline():
     )
 
     assert _passage(text) == (
-        "Highlighted text (line 7, under ## Facts):\n> | 1 | 2 |\n> | 3 | 4 |\n"
+        "Highlighted text (line 7, under Facts):\n\n> | 1 | 2 |\n> | 3 | 4 |\n\n"
     )
 
 
@@ -76,14 +84,14 @@ def test_a_thread_without_a_highlight_shows_its_line_without_comment_blocks():
     text = 'Intro\n\nThe sky is blue. {{author="Sam">>why?<<}} Really.\n'
 
     assert _passage(text) == (
-        "Line the comment is attached to (line 3):\n> The sky is blue.  Really.\n"
+        "Line the comment is attached to (line 3):\n\n> The sky is blue.  Really.\n\n"
     )
 
 
 def test_a_comment_on_its_own_line_falls_back_to_the_line_above():
     text = 'Intro text\n{{author="Sam">>why?<<}}\n'
 
-    assert _passage(text).startswith("Line the comment is attached to (line 2):\n> Intro text")
+    assert _passage(text).startswith("Line the comment is attached to (line 2):\n\n> Intro text")
 
 
 def test_a_lone_comment_has_no_passage_and_headings_in_code_fences_are_ignored():
@@ -96,7 +104,7 @@ def test_a_long_passage_is_cut_but_the_comment_is_whole():
     text = threads.full_text(thread, _passage(thread))
 
     assert "500 characters omitted" in text
-    assert text.endswith("Sam:\n" + "x" * 3000)
+    assert text.endswith("Sam wrote:\n\n> " + "x" * 3000)
 
 
 def test_a_reply_still_shows_the_highlight():
@@ -106,7 +114,7 @@ def test_a_reply_still_shows_the_highlight():
 def test_a_code_example_inside_a_longer_fence_does_not_become_the_heading():
     text = "# Real\n\n````md\n```py\n# Example\n```\n````\n\n" + _ASKED
 
-    assert "under # Real)" in _passage(text)
+    assert "under Real)" in _passage(text)
 
 
 def test_a_comment_heavy_document_is_scanned_once():

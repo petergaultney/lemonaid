@@ -49,8 +49,8 @@ def test_a_new_thread_is_delivered_once(doc, state_dir):
     assert doc_events.poll(w, _collect(sent)) is doc_events.Outcome.DELIVERED
     assert doc_events.poll(w, _collect(sent)) is doc_events.Outcome.NOTHING
     assert len(sent) == 1
-    assert "1 new or changed unanswered thread(s)" in sent[0]
-    assert "Sam:\nis this true?" in sent[0]
+    assert "1 new or changed comment thread(s)" in sent[0]
+    assert "Sam wrote:\n\n> is this true?" in sent[0]
 
 
 def test_a_restarted_waiter_does_not_report_an_untouched_thread(doc, state_dir):
@@ -186,7 +186,7 @@ def test_a_comment_and_a_large_edit_each_keep_a_share_of_the_batch(doc, state_di
     doc_events.poll(w, _collect(sent))
 
     assert len(sent[0]) < 31000
-    assert "Sam:\nis this true?" in sent[0]
+    assert "Sam wrote:\n\n> is this true?" in sent[0]
     assert "body of" in sent[0]
 
 

@@ -61,8 +61,8 @@ def test_once_prints_the_first_event_and_exits(tmp_path, doc):
     result = _run(tmp_path, "--wait", str(doc), "--me", "Claude", "--once")
 
     assert result.returncode == 0
-    assert result.stdout.startswith("1 new or changed unanswered thread(s) in ")
-    assert "Sam:\nis this true?" in result.stdout
+    assert result.stdout.startswith("1 new or changed comment thread(s) waiting for you")
+    assert "Sam wrote:\n\n> is this true?" in result.stdout
 
 
 def test_status_names_a_running_waiter_and_a_second_one_refuses(tmp_path, doc):
@@ -115,7 +115,7 @@ def test_codex_thread_queues_the_event_and_exits(tmp_path, doc, fake_codex):
     assert result.returncode == 0
     queued = fake_codex.read_text().splitlines()
     assert queued[:4] == ["queue", "--thread", "t-123", "--message"]
-    assert queued[4].startswith("watch-doc event: 1 new or changed unanswered thread(s)")
+    assert queued[4].startswith("watch-doc event: 1 new or changed comment thread(s)")
     assert queued[-1].endswith(
         "Use $watch-doc to handle every pending thread, then rearm the waiter."
     )
@@ -152,7 +152,7 @@ def test_a_failed_codex_queue_leaves_the_event_for_the_next_waiter(
 
     assert failed.returncode == 1
     assert "will be reported to the next waiter" in failed.stdout
-    assert retried.stdout.startswith("1 new or changed unanswered thread(s)")
+    assert retried.stdout.startswith("1 new or changed comment thread(s)")
 
 
 def test_codex_mode_refuses_to_start_when_it_could_not_deliver(tmp_path, doc, monkeypatch):

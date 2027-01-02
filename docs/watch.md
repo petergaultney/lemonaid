@@ -843,13 +843,25 @@ A batch can look like this:
 ```text
 [pr: petergaultney/lemonaid, 274] PR #274 head moved aaaaaaaa -> bbbbbbbb; PR #274 CI passed at bbbbbbbb
 
-[doc: /path/to/design.md] 2 new or changed unanswered thread(s) in /path/to/design.md (2 unanswered in all)
+[doc: /path/to/design.md] 2 new or changed comment thread(s) waiting for you (2 unanswered in all)
 
-Sam:
-clarify the defaults
+Highlighted text (line 20, under Defaults):
 
-Reviewer:
-check the migration
+> the defaults
+
+Sam wrote:
+
+> clarify the defaults
+
+---
+
+Line the comment is attached to (line 31, under Migration):
+
+> Run the migration first.
+
+Reviewer wrote:
+
+> check the migration
 
 [mailbox] From: another-lemon.MovieLay
 Sent: 2026-10-14T13:00:00+00:00

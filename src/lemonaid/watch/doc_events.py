@@ -198,7 +198,7 @@ def poll(w: DocWatch, deliver: ty.Callable[[str], bool]) -> Outcome:
     reminders = (
         [t for t in waiting if doc_threads.was_reported(w.reported, t)] if w.all_threads else []
     )
-    messages = [doc_threads.message(w.doc, readings, new, reminders, len(waiting))] if new else []
+    messages = [doc_threads.message(readings, new, reminders, len(waiting))] if new else []
     edit, consumed = (
         doc_body.changed(w, body, lambda consumed: _settle(w, body, consumed))
         if w.edits and body is not None and _baseline_ready(w)
