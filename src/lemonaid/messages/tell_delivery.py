@@ -14,6 +14,7 @@ from pathlib import Path
 from .. import brief, lineage
 from ..brief import archive
 from ..config import load_config
+from ..inbox import db
 from ..launch.restart import state
 from ..log import get_logger
 from ..watch import harness_scouts
@@ -109,6 +110,24 @@ def _pending_copy(to: Recipient, mailbox: Path, body: str, sender: str) -> Path 
     )
 
 
+def _without_service(found: recipient.State) -> recipient.State:
+    """*found*, worded for a sender whose sandbox kept it from starting the delivery service.
+
+    It isn't told to run `tell` again outside the sandbox: the message is already queued.
+    """
+    why = "no delivery service runs, and this command can't start one in its harness's sandbox"
+    if found.state == recipient.MID_TURN:
+        return found._replace(detail=f"it gets the message once its turn ends; {why}")
+
+    if found.state == recipient.DEAF:
+        return found._replace(
+            detail=f"{found.detail}; {why}, but `lemonaid mailbox deliver` run outside the "
+            "sandbox delivers the queued message"
+        )
+
+    return found
+
+
 def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
     """Queue *body* for *to*, and start or prompt it as `tell` does. Raises ValueError."""
     mailbox = store.mailbox_for_id(to.lemon_id)
@@ -131,11 +150,18 @@ def deliver(to: Recipient, body: str, sender: str, wake_it: bool) -> Delivery:
 
     if not (found_state := recipient.ended(row)):
         scout, session = harness_scouts.of(channel)
+        refused = ""
         if scout.mail_by_service:
-            service.ensure_running()
+            refused = service.ensure_running()
         elif row is not None:
             scout.ensure(session, to.lemon_id, str(row.metadata.get("cwd") or ""))
+        if refused:
+            with db.connect() as conn:
+                row = db.get_by_channel(conn, channel, unread_only=False)
+                # a turn that ended before the message was queued won't deliver it
         found_state = recipient.probe(channel, row, mailbox)
+        if refused:
+            found_state = _without_service(found_state)
     if found_state.state not in recipient.UNREAD:
         return Delivery(
             path, recipient.describe(to.lemon_id, found_state), True, False, found_state.state

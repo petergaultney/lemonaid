@@ -140,8 +140,18 @@ The service starts itself: `tell` starts it when the recipient is a Codex
 lemon, and a Codex turn ending with messages pending starts it too. It runs
 detached (no terminal or tmux needed), and it exits once no Codex mailbox has
 had anything pending for two minutes. One service runs at a time, held by
-`<mailbox root>/.delivery.lock`, so starting it again does nothing. To run it
-yourself, for example under launchd or systemd:
+`<mailbox root>/.delivery.lock`, so starting it again does nothing. It gets none of
+the variables that belong to the lemon whose command starts it (see
+[tmux](tmux.md#a-server-a-lemons-command-starts)).
+
+A command inside a harness's sandbox starts no service (see
+[tmux](tmux.md#a-server-a-lemons-command-starts)): `codex queue` can't write `~/.codex`
+there, so the service would hold the lock and deliver nothing. The message stays pending,
+and `tell` says so. A busy Codex lemon gets it once its turn ends. For an idle one in tmux
+whose brief isn't `done`, a running scout host starts a scout within seconds, which delivers
+it. `lemonaid mailbox deliver`, run outside the sandbox, delivers it at once.
+
+To run it yourself, for example under launchd or systemd:
 
 ```bash
 lemonaid mailbox deliver                 # until idle for 120s
